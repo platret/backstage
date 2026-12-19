@@ -644,3 +644,146 @@ fn a_kept_file_in_a_folder_shared_since_still_finishes() {
     assert_eq!(result["keptTargets"], json!(["dir/file"]));
     assert_eq!(result["retainedDirectories"], json!(["dir"]));
 }
+
+#[test]
+fn an_unfingerprintable_file_is_kept_and_the_rest_undone() {
+    let run = |program: &str, args: &[&str], path: &Path| {
+        let mut command = std::process::Command::new(program);
+        let status = backstage_core::spawn::status(command.args(args).arg(path)).unwrap();
+        assert!(status.success(), "{program} {args:?}");
+    };
+    type Change<'a> = (&'a str, Box<dyn Fn(&Path) + 'a>);
+    let changes: Vec<Change> = vec![
+        ("edited", Box::new(|path| fs::write(path, b"edit").unwrap())),
+        (
+            "hard link",
+            Box::new(|path| fs::hard_link(path, path.with_file_name("alias")).unwrap()),
+        ),
+        (
+            "ACL",
+            Box::new(|path| run("/bin/chmod", &["+a", "everyone allow read"], path)),
+        ),
+        (
+            "locked in Finder",
+            Box::new(|path| run("/usr/bin/chflags", &["uchg"], path)),
+        ),
+        (
+            "hidden flag",
+            Box::new(|path| run("/usr/bin/chflags", &["hidden"], path)),
+        ),
+        (
+            "closed to its owner",
+            Box::new(|path| run("/bin/chmod", &["000"], path)),
+        ),
+        (
+            "over 128 MiB",
+            Box::new(|path| {
+                let file = fs::File::options().write(true).open(path).unwrap();
+                file.set_len(crate::environment::MAX_FILE + 1).unwrap();
+            }),
+        ),
+        (
+            "replaced by a folder",
+            Box::new(|path| {
+                fs::remove_file(path).unwrap();
+                fs::create_dir(path).unwrap();
+            }),
+        ),
+        (
+            "replaced by a symlink",
+            Box::new(|path| {
+                fs::rename(path, path.with_file_name("moved")).unwrap();
+                symlink("moved", path).unwrap();
+            }),
+        ),
+        (
+            "over 16 KiB of attributes",
+            Box::new(|path| {
+                for name in ["a", "b", "c"] {
+                    let value = "x".repeat(7000);
+                    run("/usr/bin/xattr", &["-w", name, &value], path);
+                }
+            }),
+        ),
+    ];
+
+    let mut stuck = Vec::new();
+    for (name, change) in &changes {
+        let sandbox = Sandbox::new();
+        let plan = sandbox.plan(vec![
+            sandbox.payload("first", b"one"),
+            sandbox.payload("second", b"two"),
+        ]);
+        assert_eq!(sandbox.apply(&plan)["applied"], true);
+        let first = sandbox.home.join("first");
+        change(&first);
+
+        let result = sandbox.rollback(&plan, true);
+        run("/usr/bin/chflags", &["-h", "nouchg"], &first);
+        if result["rolledBack"] != true
+            || result["keptTargets"] != json!(["first"])
+            || sandbox.home.join("second").exists()
+        {
+            stuck.push(format!(
+                "{name}: second left={}, {}",
+                sandbox.home.join("second").exists(),
+                result["error"]
+            ));
+        }
+    }
+    assert!(stuck.is_empty(), "nothing undone:\n{}", stuck.join("\n"));
+}
+
+#[test]
+fn a_file_whose_folder_was_replaced_is_kept_and_the_rest_undone() {
+    for replace in [
+        (|moved, folder| symlink(moved, folder).unwrap()) as fn(&Path, &Path),
+        |_, folder| fs::write(folder, b"a file now").unwrap(),
+    ] {
+        let sandbox = Sandbox::new();
+        let plan = sandbox.plan(vec![
+            sandbox.payload("folder/first", b"one"),
+            sandbox.payload("second", b"two"),
+        ]);
+        assert_eq!(sandbox.apply(&plan)["applied"], true);
+        let folder = sandbox.home.join("folder");
+        let moved = sandbox.home.join("moved");
+        fs::rename(&folder, &moved).unwrap();
+        replace(&moved, &folder);
+
+        let result = sandbox.rollback(&plan, true);
+        assert_eq!(result["rolledBack"], true, "{result}");
+        assert_eq!(result["keptTargets"], json!(["folder/first"]));
+        assert_eq!(fs::read(moved.join("first")).unwrap(), b"one");
+        assert!(!sandbox.home.join("second").exists());
+    }
+}
+
+#[test]
+fn an_unfingerprintable_file_part_way_never_blocks_other_plans() {
+    let sandbox = Sandbox::new();
+    let plan = sandbox.plan(vec![
+        sandbox.payload("first", b"one"),
+        sandbox.payload("second", b"two"),
+    ]);
+    let state = sandbox.home.join(STATE);
+    let stopped = stop_apply(&sandbox, &plan, || {
+        fs::read_to_string(state.join("files.json")).is_ok_and(|ledger| ledger.contains("first"))
+    });
+    assert_eq!(stopped["completedTargets"], json!(["first"]), "{stopped}");
+    fs::hard_link(sandbox.home.join("first"), sandbox.home.join("alias")).unwrap();
+
+    let undone = sandbox.rollback(&plan, true);
+    let other = worker::preview(
+        &sandbox.home,
+        nix::unistd::getuid().as_raw(),
+        &backstage_core::files::token(),
+        vec![sandbox.payload("other", b"x")],
+        &|| Ok(()),
+    );
+    assert!(
+        other.is_ok(),
+        "undo: {}; other plan: {other:?}",
+        undone["error"]
+    );
+}

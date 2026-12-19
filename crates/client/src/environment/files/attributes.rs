@@ -1,6 +1,6 @@
 //! A file's extended attributes, read and restored by descriptor within a
 //! bound, leaving alone those macOS keeps itself.
-use super::{Result, open_regular, problem};
+use super::{Result, open_regular, problem, unsupported};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{ffi::CString, fs, os::fd::AsRawFd, path::Path};
 
@@ -23,7 +23,7 @@ pub(super) fn attributes(file: &fs::File) -> Result<std::collections::BTreeMap<S
     }
 
     if size as usize > MAX_ATTRIBUTES {
-        return Err(problem(
+        return Err(unsupported(
             "Extended attributes exceed the supported 16 KiB limit",
         ));
     }
@@ -48,7 +48,7 @@ pub(super) fn attributes(file: &fs::File) -> Result<std::collections::BTreeMap<S
         .filter(|name| !name.is_empty())
     {
         let text = std::str::from_utf8(name)
-            .map_err(|_| problem("Unsupported attribute name encoding"))?;
+            .map_err(|_| unsupported("Unsupported attribute name encoding"))?;
         let name = attribute_name(name)?;
 
         // SAFETY: a live descriptor and NUL-terminated name; null buffer, size only.
@@ -70,7 +70,7 @@ pub(super) fn attributes(file: &fs::File) -> Result<std::collections::BTreeMap<S
         total += size as usize;
 
         if total > MAX_ATTRIBUTES {
-            return Err(problem(
+            return Err(unsupported(
                 "Extended attributes exceed the supported 16 KiB limit",
             ));
         }

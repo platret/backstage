@@ -47,6 +47,10 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
         destination(self.home, &self.file(index).payload.target)
     }
 
+    fn place(&self, index: usize) -> PathBuf {
+        self.home.join(&self.file(index).payload.target)
+    }
+
     fn entry(&self, index: usize) -> Option<&Entry> {
         self.ledger.files.get(&self.file(index).payload.target)
     }
@@ -144,11 +148,13 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
             return Ok(true);
         };
 
-        let path = self.path(index)?;
+        let path = self.place(index);
         let waiting = self.candidate(&path, index, false)?;
+        let holds = |path: &Path| -> Result<bool> {
+            Ok(matches!(sight(path)?, Sight::File(found) if found == *prepared))
+        };
 
-        Ok(fingerprint(&path)?.as_ref() != Some(prepared)
-            && fingerprint(&waiting)?.as_ref() == Some(prepared))
+        Ok(!holds(&path)? && holds(&waiting)?)
     }
 
     pub(super) fn apply(&mut self) -> Result<()> {
@@ -304,7 +310,18 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
             return Ok(RollbackState::Untouched);
         }
 
-        let current = fingerprint(&self.path(index)?)?;
+        let later = || {
+            problem(format!(
+                "{} was copied again by a later plan; roll that back first",
+                file.payload.target.display()
+            ))
+        };
+        let current = match sight(&self.place(index))? {
+            Sight::Missing => None,
+            Sight::File(found) => Some(found),
+            Sight::Unsupported if self.undoable(index) => return Ok(RollbackState::Changed),
+            Sight::Unsupported => return Err(later()),
+        };
         let entry = self.entry(index);
         let ours = self.own_copy(index).is_some();
 
@@ -336,10 +353,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
             return Ok(RollbackState::Changed);
         }
 
-        Err(problem(format!(
-            "{} was copied again by a later plan; roll that back first",
-            file.payload.target.display()
-        )))
+        Err(later())
     }
 
     /// Judge every file in `states` before anything changes, and refuse when
@@ -397,7 +411,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
         (self.guard)()?;
 
         let file = self.file(index).clone();
-        let path = self.path(index)?;
+        let path = self.place(index);
         let status = self.rollback_state(index)?;
         let unchanged = !file.operation.places_a_copy();
         self.record_candidate(&path, &file, index)?;
@@ -459,7 +473,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
             return Ok(());
         }
 
-        let Some(prepared) = fingerprint(&self.candidate(path, index, false)?)? else {
+        let Sight::File(prepared) = sight(&self.candidate(path, index, false)?)? else {
             return Ok(());
         };
         if prepared.sha256 != file.payload.sha256 || prepared.mode != desired_mode(&file.payload) {
@@ -539,6 +553,13 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
     /// recorded holds the backed-up file and goes too; any other copy the
     /// transaction did not record is kept for inspection.
     fn discard_candidates(&self, path: &Path, index: usize) -> Result<()> {
+        if path
+            .parent()
+            .is_some_and(|folder| directory(folder, false).is_err_and(|e| is_unsupported(&e)))
+        {
+            return Ok(());
+        }
+
         for restore in [false, true] {
             let candidate = self.candidate(path, index, restore)?;
             discard_partial(&candidate)?;

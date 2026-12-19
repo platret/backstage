@@ -433,8 +433,10 @@ pub(crate) fn apply_plan(
     // A file that changed in the helper some other way can never be copied
     // by this plan: only undoing it finishes.
     let stuck = result.is_err()
-        && (0..plan.files.len())
-            .any(|index| matches!(changing.install_state(index), Ok(Installation::Changed)));
+        && (0..plan.files.len()).any(|index| match changing.install_state(index) {
+            Ok(state) => state == Installation::Changed,
+            Err(error) => is_unsupported(&error),
+        });
 
     let mut value = report(&changing.transaction, result, false);
     if stuck {

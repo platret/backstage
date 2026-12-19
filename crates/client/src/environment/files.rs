@@ -1,6 +1,6 @@
 //! Bounded file reads, private staging and descriptor-relative installation.
 use super::{
-    Result, STATE,
+    Error, Result, STATE,
     model::{Fingerprint, Node},
     problem,
 };
@@ -27,6 +27,51 @@ use std::{
     },
     path::{Component, Path, PathBuf},
 };
+
+#[derive(Debug)]
+struct Unsupported;
+
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("not a file Backstage can keep a record of")
+    }
+}
+
+impl std::error::Error for Unsupported {}
+
+fn unsupported(message: impl Into<String>) -> Error {
+    problem(message).with_source(Unsupported)
+}
+
+pub(super) fn is_unsupported(error: &Error) -> bool {
+    error
+        .source
+        .as_ref()
+        .is_some_and(|source| source.is::<Unsupported>())
+}
+
+fn not_opened(error: Errno) -> Error {
+    let refused = Error::from(std::io::Error::from(error));
+    match error {
+        Errno::ELOOP | Errno::ENOTDIR | Errno::EACCES => refused.with_source(Unsupported),
+        _ => refused,
+    }
+}
+
+pub(super) enum Sight {
+    Missing,
+    File(Fingerprint),
+    Unsupported,
+}
+
+pub(super) fn sight(path: &Path) -> Result<Sight> {
+    match fingerprint(path) {
+        Ok(None) => Ok(Sight::Missing),
+        Ok(Some(found)) => Ok(Sight::File(found)),
+        Err(error) if is_unsupported(&error) => Ok(Sight::Unsupported),
+        Err(error) => Err(error),
+    }
+}
 
 pub(crate) fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let file = open_regular(path, false)?.ok_or_else(|| problem("Environment file is missing"))?;
@@ -78,11 +123,11 @@ pub(crate) fn open_regular(path: &Path, create: bool) -> Result<Option<fs::File>
     let file = match opened {
         Ok(fd) => fs::File::from(fd),
         Err(Errno::ENOENT) => return Ok(None),
-        Err(error) => return Err(std::io::Error::from(error).into()),
+        Err(error) => return Err(not_opened(error)),
     };
 
     if !file.metadata()?.is_file() {
-        return Err(problem("Expected a regular environment file"));
+        return Err(unsupported("Expected a regular environment file"));
     }
 
     Ok(Some(file))
@@ -105,7 +150,7 @@ pub(super) fn snapshot(path: &Path) -> Result<Option<(Fingerprint, Vec<u8>)>> {
         || flags != 0
         || metadata.mode() & 0o7000 != 0
     {
-        return Err(problem(format!(
+        return Err(unsupported(format!(
             "Unsupported destination metadata (owner={}, links={}, ACL={}, flags={}, mode={:o}); it was not changed",
             metadata.uid(),
             metadata.nlink(),
@@ -113,6 +158,10 @@ pub(super) fn snapshot(path: &Path) -> Result<Option<(Fingerprint, Vec<u8>)>> {
             flags,
             metadata.mode() & 0o7777
         )));
+    }
+
+    if metadata.len() > super::MAX_FILE {
+        return Err(unsupported("Environment file exceeds its size limit"));
     }
 
     let bytes = read_file(file.try_clone()?, super::MAX_FILE)?;
@@ -284,7 +333,7 @@ fn checked_path(home: &Path, relative: &Path) -> Result<PathBuf> {
 
         match fs::symlink_metadata(&path) {
             Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(problem(format!("Refusing symlink: {}", path.display())));
+                return Err(unsupported(format!("Refusing symlink: {}", path.display())));
             }
             Ok(_) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -335,7 +384,7 @@ pub(crate) fn directory(path: &Path, create: bool) -> Result<Option<fs::File>> {
         directory = match opened {
             Ok(fd) => fs::File::from(fd),
             Err(Errno::ENOENT) => return Ok(None),
-            Err(error) => return Err(std::io::Error::from(error).into()),
+            Err(error) => return Err(not_opened(error)),
         };
     }
 
