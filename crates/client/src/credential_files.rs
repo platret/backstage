@@ -352,7 +352,7 @@ fn refuse_whole_within(path: &Path, limit: usize) -> Result<()> {
             let kind = entry.file_type().map_err(unreadable)?;
             let at = entry.path();
             let inside = at.strip_prefix(path).unwrap_or(&at);
-            if let Some(found) = inside_whole(&at, inside, kind, in_app).map_err(unreadable)? {
+            if let Some(found) = inside_whole(&at, kind, in_app).map_err(unreadable)? {
                 return Err(Error::new(
                     Code::Credentials,
                     format!(
@@ -378,12 +378,7 @@ fn real_app(folder: &Path) -> bool {
         && folder.join("Contents/Info.plist").is_file()
 }
 
-fn inside_whole(
-    at: &Path,
-    inside: &Path,
-    kind: fs::FileType,
-    in_app: bool,
-) -> std::io::Result<Option<Store>> {
+fn inside_whole(at: &Path, kind: fs::FileType, in_app: bool) -> std::io::Result<Option<Store>> {
     if kind.is_symlink() {
         return Ok(None);
     }
@@ -391,7 +386,7 @@ fn inside_whole(
     let copied = original(&name);
     let package = PACKAGE_SETTINGS.iter().find(|(file, _)| *file == copied);
     if !kind.is_file() {
-        return Ok(anywhere(&parts(inside)));
+        return Ok(anywhere(&parts(at)));
     }
     if let Some((_, marks)) = package {
         let settings = backstage_core::files::read_up_to(fs::File::open(at)?, contents::SMALL)?;
@@ -402,7 +397,7 @@ fn inside_whole(
     let shipped = in_app
         && (copied.ends_with(".env") && !copied.starts_with('.') || ends_in(&copied, KEY_STORES));
     let named = by_name(&name).filter(|_| !shipped);
-    if let Some(found) = named.or_else(|| anywhere(&parts(inside))) {
+    if let Some(found) = named.or_else(|| anywhere(&parts(at))) {
         return Ok(Some(found));
     }
     if in_app {

@@ -815,3 +815,19 @@ fn a_copied_package_setting_is_searched_for_a_sign_in_like_the_original() {
         assert_eq!(refuse_whole(folder.path()).is_err(), refused, "{settings}");
     }
 }
+
+#[test]
+fn a_folder_copied_whole_is_searched_for_stores_its_own_name_is_part_of() {
+    for (folder, file) in [
+        (".aws", "credentials"),
+        (".config/gh", "hosts.yml"),
+        (".docker copy", "config.json"),
+    ] {
+        let dotfiles = tempfile::tempdir().unwrap();
+        let folder = dotfiles.path().join(folder);
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(file), "token = invented").unwrap();
+        let said = refuse_whole(&folder);
+        assert!(said.is_err(), "{} was let through", folder.display());
+    }
+}
