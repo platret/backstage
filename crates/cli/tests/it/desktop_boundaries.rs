@@ -1404,6 +1404,11 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
         "owner: the report of the desktop's readiness",
     ),
     (
+        "crates/client/src/readiness.rs",
+        &["open_home"],
+        "owner: whether the desktop's account is shut out of the person's home folder",
+    ),
+    (
         "crates/core/src/config.rs",
         &[
             "Config",

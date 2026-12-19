@@ -255,6 +255,16 @@ fn usable_bundle(candidates: &[PathObservation]) -> Option<&str> {
         .to_str()
 }
 
+async fn open_home(client: &Client) -> Option<&'static str> {
+    let uid = match client.desktop().kind() {
+        backstage_core::desktop::Kind::User(login) => login.uid,
+    };
+    tokio::task::spawn_blocking(move || crate::user::home_privacy::warning(uid))
+        .await
+        .ok()
+        .flatten()
+}
+
 /// Report readiness for the selected tools and apps. `ready` means every
 /// tool ran and every app is installed; for apps it does not cover
 /// `NOT_VERIFIED`.
@@ -309,16 +319,10 @@ pub async fn readiness(client: &Client, tools: &[String], apps: &[String]) -> Re
         reports.push(report);
     }
 
-    let helper = client.config.helper_uid;
-    let open = tokio::task::spawn_blocking(move || crate::user::home_privacy::warning(helper))
-        .await
-        .ok()
-        .flatten();
-
     Ok(json!({
         "ok": true,
         "ready": ready,
-        "warnings": open.into_iter().collect::<Vec<_>>(),
+        "warnings": open_home(client).await.into_iter().collect::<Vec<_>>(),
         "notVerified": if apps.is_empty() { &[][..] } else { &NOT_VERIFIED[..] },
         "items": reports,
     }))
