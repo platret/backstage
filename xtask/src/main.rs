@@ -1,10 +1,10 @@
-//! Release tooling. `cargo xtask dist` builds Atlas.app for both Mac
+//! Release tooling. `cargo xtask dist` builds Backstage.app for both Mac
 //! architectures, signs it inside out with a Developer ID, checks it against
 //! the same requirement setup enforces, optionally notarizes and staples it,
 //! and writes a zip with its SHA-256 sum. scripts/release.sh publishes both
 //! as a GitHub release.
 
-use atlas_core::{
+use backstage_core::{
     app_bundle::{APP_EXECUTABLE, IDENTIFIER, LOGIN_JOB, exact_version},
     digest::read_sha256,
     files::exchange,
@@ -23,7 +23,7 @@ const TARGETS: [(&str, &str); 2] = [
     ("x86_64-apple-darwin", "x86_64"),
 ];
 /// Beside an app this tool published, so it never replaces anything else.
-const MARKER: &str = ".atlas-dist";
+const MARKER: &str = ".backstage-dist";
 /// What every property list opens and closes with.
 const PLIST_HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -118,7 +118,7 @@ fn root() -> PathBuf {
 fn exec(program: &str, args: &[&str]) -> Result<()> {
     println!("+ {program} {}", args.join(" "));
 
-    let status = atlas_core::spawn::status(
+    let status = backstage_core::spawn::status(
         Command::new(program)
             .env_remove("MACOSX_DEPLOYMENT_TARGET")
             .args(args),
@@ -132,7 +132,7 @@ fn exec(program: &str, args: &[&str]) -> Result<()> {
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String> {
-    let output = atlas_core::spawn::output(Command::new(program).args(args))
+    let output = backstage_core::spawn::output(Command::new(program).args(args))
         .map_err(|error| format!("{program}: {error}"))?;
     if !output.status.success() {
         return Err(format!(
@@ -158,11 +158,11 @@ fn info_plist(version: &str) -> String {
         r#"{PLIST_HEAD}	<key>CFBundleIdentifier</key>
 	<string>{IDENTIFIER}</string>
 	<key>CFBundleName</key>
-	<string>Atlas</string>
+	<string>Backstage</string>
 	<key>CFBundleDisplayName</key>
-	<string>Atlas</string>
+	<string>Backstage</string>
 	<key>CFBundleExecutable</key>
-	<string>atlas</string>
+	<string>backstage</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIconName</key>
@@ -178,14 +178,14 @@ fn info_plist(version: &str) -> String {
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>InsaneArts</string>
+	<string>platret</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Atlas silences apps in its helper login so they don't play on your speakers.</string>
+	<string>Backstage silences apps in its helper login so they don't play on your speakers.</string>
 {PLIST_TAIL}"#
     )
 }
 
-/// What the hardened runtime lets the app's `atlas` do beyond its default:
+/// What the hardened runtime lets the app's `backstage` do beyond its default:
 /// record audio, which muting the helper's apps takes once the person allows
 /// it. Nothing else.
 fn entitlements() -> String {
@@ -261,7 +261,7 @@ fn version(text: &str) -> Vec<u32> {
         .collect()
 }
 
-/// The menu bar's LaunchAgent: `atlas menubar` from inside the app,
+/// The menu bar's LaunchAgent: `backstage menubar` from inside the app,
 /// started at login once the person turns on "Open at Login". Quitting it
 /// keeps it quit until the next login.
 fn menubar_agent() -> String {
@@ -269,10 +269,10 @@ fn menubar_agent() -> String {
         r#"{PLIST_HEAD}	<key>Label</key>
 	<string>{LOGIN_JOB}</string>
 	<key>BundleProgram</key>
-	<string>Contents/MacOS/atlas</string>
+	<string>Contents/MacOS/backstage</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>atlas</string>
+		<string>backstage</string>
 		<string>menubar</string>
 	</array>
 	<key>AssociatedBundleIdentifiers</key>
@@ -316,9 +316,9 @@ fn publishable(out: &Path) -> Result<()> {
         return Err("--out must be a build directory, not an Applications folder".into());
     }
 
-    if out.join("Atlas.app").exists() && !out.join(MARKER).exists() {
+    if out.join("Backstage.app").exists() && !out.join(MARKER).exists() {
         return Err(format!(
-            "{} holds an Atlas.app this tool did not build; choose another --out",
+            "{} holds a Backstage.app this tool did not build; choose another --out",
             out.display()
         ));
     }
@@ -326,11 +326,11 @@ fn publishable(out: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Put the verified `staged` app at `out/Atlas.app`. The marker is
+/// Put the verified `staged` app at `out/Backstage.app`. The marker is
 /// written first and the previous app is exchanged atomically, so an
 /// interruption never leaves the output without an app this tool owns.
 fn publish(staged: &Path, out: &Path) -> Result<PathBuf> {
-    let app = out.join("Atlas.app");
+    let app = out.join("Backstage.app");
     io(fs::write(out.join(MARKER), "Built by cargo xtask dist\n"))?;
 
     if app.exists() {
@@ -367,19 +367,19 @@ fn committed_version(root: &Path) -> Result<()> {
 }
 
 /// A release's version must be plain numbers (`0.2.0`, not `0.2.0-beta`):
-/// `atlas update` reads it from the archive's name and refuses any other.
+/// `backstage update` reads it from the archive's name and refuses any other.
 fn release_version(version: &str) -> Result<()> {
     if exact_version(version).is_some() {
         return Ok(());
     }
 
     Err(format!(
-        "Version {version} is not plain numbers such as 0.2.0, so atlas update would refuse it"
+        "Version {version} is not plain numbers such as 0.2.0, so backstage update would refuse it"
     ))
 }
 
 fn dist(options: &Options) -> Result<()> {
-    let version = atlas_core::VERSION;
+    let version = backstage_core::VERSION;
     release_version(version)?;
     committed_version(&root())?;
     publishable(&options.out)?;
@@ -401,7 +401,7 @@ fn dist(options: &Options) -> Result<()> {
     let _ = fs::remove_dir_all(&stage);
     let app = published?;
 
-    let name = format!("Atlas-{version}-macos.zip");
+    let name = format!("Backstage-{version}-macos.zip");
     let zip = options.out.join(&name);
     let sums_path = options.out.join("SHA256SUMS");
     // Never leave sums that describe an earlier zip.
@@ -460,7 +460,7 @@ fn sha256(path: &Path) -> Result<String> {
     io(read_sha256(&io(fs::File::open(path))?))
 }
 
-/// Build, sign and verify Atlas.app in `stage` (notarizing it through
+/// Build, sign and verify Backstage.app in `stage` (notarizing it through
 /// `upload` when asked): the app, ready to publish. `host_only` builds for
 /// this Mac's architecture alone.
 fn build(options: &Options, stage: &Path, upload: &Path, host_only: bool) -> Result<PathBuf> {
@@ -483,9 +483,9 @@ fn compile_executables(root: &Path, stage: &Path, host_only: bool) -> Result<Pat
         "--manifest-path",
         text(&manifest)?,
         "--package",
-        "atlas-cli",
+        "backstage-cli",
         "--bin",
-        "atlas",
+        "backstage",
         "--release",
         "--locked",
         "--target-dir",
@@ -494,11 +494,11 @@ fn compile_executables(root: &Path, stage: &Path, host_only: bool) -> Result<Pat
 
     if host_only {
         exec(&cargo, &args)?;
-        cli.push(target_dir.join("release/atlas"));
+        cli.push(target_dir.join("release/backstage"));
     }
     for &(rust, _) in targets {
         exec(&cargo, &[args.as_slice(), &["--target", rust]].concat())?;
-        cli.push(target_dir.join(format!("{rust}/release/atlas")));
+        cli.push(target_dir.join(format!("{rust}/release/backstage")));
     }
 
     // The Swift app package, for every architecture in one build.
@@ -519,21 +519,21 @@ fn compile_executables(root: &Path, stage: &Path, host_only: bool) -> Result<Pat
         &[swift.as_slice(), &["--show-bin-path"]].concat(),
     )?;
     let executable = PathBuf::from(bin.trim()).join(APP_EXECUTABLE);
-    let app = stage.join("Atlas.app");
+    let app = stage.join("Backstage.app");
     let macos = app.join("Contents/MacOS");
 
     io(fs::create_dir_all(&macos))?;
     io(fs::create_dir_all(app.join("Contents/Resources")))?;
     io(fs::write(
         app.join("Contents/Info.plist"),
-        info_plist(atlas_core::VERSION),
+        info_plist(backstage_core::VERSION),
     ))?;
 
     if host_only {
-        io(fs::copy(&cli[0], macos.join("atlas")))?;
-        check_minimum(&macos.join("atlas"))?;
+        io(fs::copy(&cli[0], macos.join("backstage")))?;
+        check_minimum(&macos.join("backstage"))?;
     } else {
-        universal(&cli, &macos.join("atlas"))?;
+        universal(&cli, &macos.join("backstage"))?;
     }
     io(fs::copy(&executable, macos.join(APP_EXECUTABLE)))?;
     if host_only {
@@ -633,9 +633,9 @@ fn bundle_permissions(app: &Path) -> Result<()> {
 
 fn sign_and_verify(options: &Options, app: &Path, upload: &Path) -> Result<()> {
     // Inside out: the Swift executable carries its own identifier, then the app
-    // (whose main executable is the consented `atlas`) seals it.
-    // The app's own `atlas`, the helper daemon, mutes the helper's apps.
-    let granted = app.with_file_name("Atlas.entitlements");
+    // (whose main executable is the consented `backstage`) seals it.
+    // The app's own `backstage`, the helper daemon, mutes the helper's apps.
+    let granted = app.with_file_name("Backstage.entitlements");
     io(fs::write(&granted, entitlements()))?;
     let sign = |identifier: Option<&str>, entitled: Option<&Path>, path: &Path| -> Result<()> {
         let mut args = vec!["--force", "--options", "runtime", "--timestamp"];
@@ -650,7 +650,7 @@ fn sign_and_verify(options: &Options, app: &Path, upload: &Path) -> Result<()> {
     };
 
     sign(
-        Some(atlas_core::app_bundle::APP_IDENTIFIER),
+        Some(backstage_core::app_bundle::APP_IDENTIFIER),
         None,
         &app.join("Contents/MacOS").join(APP_EXECUTABLE),
     )?;
@@ -664,7 +664,7 @@ fn sign_and_verify(options: &Options, app: &Path, upload: &Path) -> Result<()> {
         &["--verify", "--strict", "--deep", text(app)?],
     )?;
 
-    if !atlas_core::app_bundle::developer_id(&app.join("Contents/MacOS/atlas")) {
+    if !backstage_core::app_bundle::developer_id(&app.join("Contents/MacOS/backstage")) {
         return Err(
             "the app does not satisfy setup's Developer ID requirement (identity and team)".into(),
         );

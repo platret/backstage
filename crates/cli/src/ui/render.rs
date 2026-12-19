@@ -9,8 +9,8 @@ mod manage;
 mod observe;
 
 use super::{style, text};
-use atlas_core::error::advice as hints;
-use atlas_core::error::{Code, Error};
+use backstage_core::error::advice as hints;
+use backstage_core::error::{Code, Error};
 use serde_json::Value;
 
 /// Which command produced a result, with what the result alone cannot say.
@@ -304,7 +304,7 @@ fn point(at: &Value) -> Option<(f64, f64)> {
 pub(crate) fn card(message: &str, code: Option<Code>, uncertain: bool) -> String {
     let fix = if uncertain {
         Some(hints::UNCERTAIN)
-    } else if message.to_lowercase().contains("run atlas ") {
+    } else if message.to_lowercase().contains("run backstage ") {
         // The message already says what to run.
         None
     } else {

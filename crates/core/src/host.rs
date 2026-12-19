@@ -1,6 +1,6 @@
 //! The agent conversation a command comes from, as its host tells the
 //! shell: a Claude Code session, a Codex thread, an opencode or Pi session.
-//! It is a label for the person and the agent, never a permission. Atlas's
+//! It is a label for the person and the agent, never a permission. Backstage's
 //! own "session" is the helper's login; this is the host's.
 pub mod ancestry;
 pub mod verification;
@@ -32,7 +32,7 @@ const FOLDER_DEPTH: usize = 32;
 /// also generates the complete scan, so a new host cannot omit attribution.
 macro_rules! hosts {
     ($($(#[$attr:meta])* $host:ident => ($word:literal, $label:literal, $hint:expr, [$($source:literal),*])),* $(,)?) => {
-        /// An agent host Atlas can tell a session of.
+        /// An agent host Backstage can tell a session of.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
         #[serde(rename_all = "lowercase")]
         pub enum Host { $($(#[$attr])* $host),* }
@@ -48,7 +48,7 @@ macro_rules! hosts {
                     .iter()
                     .flat_map(|(_, names)| names.iter().copied())
                     .chain([$(Self::$host),*].into_iter().filter_map(Self::pid_hint))
-                    .chain(["ATLAS_SESSION", "ATLAS_TASK"])
+                    .chain(["BACKSTAGE_SESSION", "BACKSTAGE_TASK"])
             }
 
             fn pid_hint(self) -> Option<&'static str> {
@@ -72,10 +72,10 @@ macro_rules! hosts {
 hosts! {
     Claude => ("claude", "Claude Code", Some("CLAUDE_PID"), ["CLAUDE_CODE_SESSION_ID"]),
     Codex => ("codex", "Codex", None, ["CODEX_SESSION_ID", "CODEX_THREAD_ID"]),
-    Opencode => ("opencode", "opencode", Some("ATLAS_OPENCODE_PID"), ["ATLAS_OPENCODE_SESSION"]),
-    Pi => ("pi", "Pi", Some("ATLAS_PI_PID"), ["PI_SESSION_ID"]),
-    Cursor => ("cursor", "Cursor", None, ["ATLAS_CURSOR_SESSION"]),
-    /// A name given with ATLAS_SESSION, outside any host Atlas knows.
+    Opencode => ("opencode", "opencode", Some("BACKSTAGE_OPENCODE_PID"), ["BACKSTAGE_OPENCODE_SESSION"]),
+    Pi => ("pi", "Pi", Some("BACKSTAGE_PI_PID"), ["PI_SESSION_ID"]),
+    Cursor => ("cursor", "Cursor", None, ["BACKSTAGE_CURSOR_SESSION"]),
+    /// A name given with BACKSTAGE_SESSION, outside any host Backstage knows.
     Named => ("named", "", None, []),
 }
 
@@ -133,7 +133,7 @@ impl Key {
     }
 
     /// The first [`KEY_LEN`] hex digits of SHA-256 of `text`: how every
-    /// key Atlas makes from a label is drawn.
+    /// key Backstage makes from a label is drawn.
     pub fn digest(text: &str) -> Self {
         let mut hex = hex(&Sha256::digest(text.as_bytes()));
         hex.truncate(KEY_LEN);
@@ -153,7 +153,7 @@ impl RecordName for Key {
 }
 
 name_type! {
-    /// A host's own id for a session, or an ATLAS_SESSION label: 1 to
+    /// A host's own id for a session, or an BACKSTAGE_SESSION label: 1 to
     /// [`ID_MAX`] bytes of ASCII letters, digits, `.`, `_`, `:` and `-`, so
     /// no other value is ever kept or shown.
     pub struct HostId;
@@ -175,7 +175,7 @@ pub struct Label {
     pub host: Host,
     /// The project folder's name, never its path.
     pub folder: Option<String>,
-    /// A named session's own label, its ATLAS_SESSION value, which names
+    /// A named session's own label, its BACKSTAGE_SESSION value, which names
     /// it; none for a host's session.
     pub named: Option<HostId>,
 }
@@ -185,7 +185,7 @@ pub struct Label {
 pub struct HostSession {
     key: Key,
     host: Host,
-    /// The host's own id, or the ATLAS_SESSION label.
+    /// The host's own id, or the BACKSTAGE_SESSION label.
     id: HostId,
     /// The verified root host's exact process instance.
     pub process: Option<Instance>,
@@ -251,7 +251,7 @@ impl HostSession {
         self.host
     }
 
-    /// The host's own id, or the ATLAS_SESSION label.
+    /// The host's own id, or the BACKSTAGE_SESSION label.
     pub fn id(&self) -> &HostId {
         &self.id
     }
@@ -317,7 +317,7 @@ impl HostSession {
     ) -> Option<Self> {
         let candidates = Host::sessions(&env);
         if candidates.is_empty() {
-            return Self::new(Host::Named, env("ATLAS_SESSION")?.as_str());
+            return Self::new(Host::Named, env("BACKSTAGE_SESSION")?.as_str());
         }
         let hint = |host: Host| host.hint(&env);
         let walk = ancestors();

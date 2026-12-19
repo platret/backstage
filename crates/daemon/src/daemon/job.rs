@@ -26,12 +26,12 @@ mod verdict;
 
 pub(super) use supervise::supervise;
 
-use atlas_core::protocol::{
+use backstage_core::protocol::{
     Census, Expected, How, JobFailure, JobId, JobRefusal, JobReply, JobRequest, JobStart, JobState,
     Logged, NamedJob, RefusedJob, Showing, Shown, StopCameTo, StopReason, StoppedAll, Unread,
     Unreadable, failure,
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     process::Info,
     time::now_ms,
@@ -62,11 +62,11 @@ use verdict::Verdict;
 /// A log past this is emptied, and whatever writes it goes on from the start.
 const LOG_LIMIT: u64 = 32 * 1024 * 1024;
 /// What the daemon says of a record it cannot read.
-const UNREADABLE: &str = "Atlas cannot tell whether this job's process is running";
+const UNREADABLE: &str = "Backstage cannot tell whether this job's process is running";
 /// What the daemon says when a scan of its records cannot account for
 /// every job.
 const INCOMPLETE: &str =
-    "Atlas could not read every background job record; a job may still be running.";
+    "Backstage could not read every background job record; a job may still be running.";
 
 /// What the daemon holds of the jobs it supervises.
 struct State {
@@ -171,7 +171,7 @@ impl Jobs {
             uid,
             log_limit,
             Box::new(Live),
-            atlas_core::process::boot()
+            backstage_core::process::boot()
                 .map_err(|error| Error::new(Code::Job, error.error.clone()).with_source(error))?,
         )
     }
@@ -354,7 +354,7 @@ impl Jobs {
             return refused_by(&verdict, id);
         }
 
-        let grace_ms = atlas_core::time::ms(grace);
+        let grace_ms = backstage_core::time::ms(grace);
         let before = record.clone();
         record.state = JobState::Stopping;
         record.stopping = Some(Stopping::new(How::Stopped, now_ms(), grace_ms));
@@ -606,7 +606,7 @@ fn log_tail(path: &Path, bytes: u64) -> std::io::Result<(Vec<u8>, u64)> {
         .open(path)?;
     let size = file.metadata()?.len();
     file.seek(SeekFrom::Start(size.saturating_sub(bytes)))?;
-    Ok((atlas_core::files::read_up_to(file, bytes)?, size))
+    Ok((backstage_core::files::read_up_to(file, bytes)?, size))
 }
 
 #[cfg(test)]

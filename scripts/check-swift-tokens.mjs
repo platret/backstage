@@ -1,7 +1,7 @@
 // Fails on a literal color, font size, corner radius, inset, spacing,
 // opacity, size, offset (a view's or a shadow's), position, shadow or blur
-// radius, line width, scale, tracking or animation duration in AtlasUI or
-// AtlasApp outside AtlasUI/DesignSystem, or on arithmetic that bends a token
+// radius, line width, scale, tracking or animation duration in BackstageUI or
+// BackstageApp outside BackstageUI/DesignSystem, or on arithmetic that bends a token
 // with a literal: node scripts/check-swift-rules.mjs --rule tokens [FOLDER...]. The domain
 // packages draw nothing and are not read. Inside
 // the design system it fails on a name that holds a window or surface:
@@ -10,7 +10,7 @@
 //
 // The design system lives in DesignSystem/; everything else names it. A literal belongs
 // in a named `static let` constant on its owning type or a layout type in
-// its own file, respecting the one-type-per-file rule. One check is Atlas's own: a literal passed through
+// its own file, respecting the one-type-per-file rule. One check is Backstage's own: a literal passed through
 // `Typography.font(size:)`, the door for a glyph sized from its frame, which
 // takes a frame-derived size and never a number. Exempt by path: the design
 // system, PreviewStates/Samples/ and Rendering/ (sample and render sizes),
@@ -86,7 +86,7 @@ export const CHECKS = [
 const NAMED_CONSTANT = /\bstatic\s+let\s+\w+(?:\s*:\s*[\w.<>[\]?]+)?\s*=/g;
 
 // The design system, where literals are at home and only names are checked.
-const DESIGN_SYSTEM = /\/AtlasUI\/DesignSystem\//;
+const DESIGN_SYSTEM = /\/BackstageUI\/DesignSystem\//;
 
 // Exempt by path: samples, renders and the Orbit drawing.
 const EXEMPT_PATHS = [

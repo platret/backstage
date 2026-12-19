@@ -1,5 +1,5 @@
 use super::{elements::*, expect::*, input::*, quit::*, target::*, windows::*};
-use atlas_core::{
+use backstage_core::{
     actions::{Button, Expect},
     error::{Code, Error, Result},
     screen::select::ElementFilter,
@@ -46,7 +46,7 @@ pub(super) fn textedit_reads(request: &Value) -> Option<Value> {
 #[tokio::test]
 async fn a_helper_that_changes_after_it_is_verified_is_refused() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let filter = ElementFilter {
         role: Some("AXButton".into()),
@@ -323,7 +323,7 @@ fn an_unconfirmed_quit_always_says_what_it_asked_in_plain_words() {
 
     let named = said(&["TextEdit"]);
     assert!(
-        named.error.starts_with("Atlas asked TextEdit to quit"),
+        named.error.starts_with("Backstage asked TextEdit to quit"),
         "{named}"
     );
     for nameless in [said(&[]), said(&[""]), said(&["", ""])] {
@@ -426,13 +426,13 @@ async fn pictures_compare_two_readings_and_window_lists_remember_their_own_readi
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::{protocol::Crop, test_support::UID};
+    use backstage_core::{protocol::Crop, test_support::UID};
     use base64::{Engine, engine::general_purpose::STANDARD};
     use std::cell::RefCell;
 
     // Made once, before any operation is timed: a process's first PNG
     // starts macOS's image framework, which can take seconds.
-    let png = STANDARD.encode(atlas_native::native::capture::sample_png(10, 10));
+    let png = STANDARD.encode(backstage_native::native::capture::sample_png(10, 10));
     for named in [false, true] {
         for command in 0..4 {
             for change in 0..10 {
@@ -488,7 +488,7 @@ async fn pictures_compare_two_readings_and_window_lists_remember_their_own_readi
                             5 => windows[0].alpha = 0.0,
                             7 => windows[0].alpha = 0.5,
                             8 => windows.insert(0, window(99, 900, "SystemUIServer", 25)),
-                            9 => windows.insert(0, window(100, 812, "Editor", atlas_core::screen::windows::MENU_LAYER)),
+                            9 => windows.insert(0, window(100, 812, "Editor", backstage_core::screen::windows::MENU_LAYER)),
                             _ => {}
                         }
                     }
@@ -548,7 +548,7 @@ async fn a_changed_look_refuses_point_actions_before_control_is_acquired() {
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for change in 0..3 {
         let directory = tempfile::tempdir().unwrap();
@@ -595,7 +595,7 @@ async fn a_failed_window_read_preserves_memory_and_stops_the_look() {
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::{screen::windows::HitWindow, test_support::UID};
+    use backstage_core::{screen::windows::HitWindow, test_support::UID};
     use std::cell::Cell;
 
     for failed_read in [1, 2] {
@@ -656,7 +656,7 @@ async fn looks_and_window_lists_fail_when_window_memory_cannot_be_replaced() {
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     use std::os::unix::fs::PermissionsExt;
 
     for listing in [false, true] {

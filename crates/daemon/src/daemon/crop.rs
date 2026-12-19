@@ -1,6 +1,6 @@
 //! What part of the display a cropped screenshot shows: an app's windows
 //! with a small margin, or a region cut to the display.
-use atlas_core::{
+use backstage_core::{
     protocol::{Part, Region},
     screen::windows::{Bounds, Dock, MENU_BAR_LAYER, Window},
 };

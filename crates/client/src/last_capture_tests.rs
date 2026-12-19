@@ -1,6 +1,6 @@
 use super::*;
-use atlas_core::{protocol::Region, session::Display};
-use atlas_native::native::capture::{banded_png, sample_png};
+use backstage_core::{protocol::Region, session::Display};
+use backstage_native::native::capture::{banded_png, sample_png};
 use std::{sync::Arc, time::Instant};
 
 fn window_key(name: &str) -> Key {
@@ -35,7 +35,7 @@ fn epoch() -> Epoch {
 }
 
 fn frame(png: Vec<u8>) -> Frame {
-    let (width, height) = atlas_core::screen::png::png_dimensions(&png).unwrap();
+    let (width, height) = backstage_core::screen::png::png_dimensions(&png).unwrap();
     Frame {
         png: Arc::from(png),
         width,
@@ -367,7 +367,7 @@ fn window_memory_replaces_an_existing_observation_while_the_capture_lock_is_busy
         number: 42,
         pid: 812,
         layer: 0,
-        bounds: atlas_core::screen::windows::Bounds::display(1000.0, 800.0),
+        bounds: backstage_core::screen::windows::Bounds::display(1000.0, 800.0),
     };
     remember_windows(dir.path(), "one", &[window], &epoch()).unwrap();
     let _lock = locked(dir.path()).unwrap();
@@ -400,7 +400,7 @@ fn window_memory_reports_denied_replacements_and_invalidation() {
 }
 
 /// A capture keeps its display epoch as eight flat fields, so a record
-/// matches only exactly what Atlas writes.
+/// matches only exactly what Backstage writes.
 #[test]
 fn a_kept_epoch_is_its_eight_flat_fields() {
     let mut kept = json!({
@@ -462,7 +462,7 @@ fn window_memory_is_separate_from_capture_retention() {
         number: 42,
         pid: 812,
         layer: 0,
-        bounds: atlas_core::screen::windows::Bounds::display(1000.0, 800.0),
+        bounds: backstage_core::screen::windows::Bounds::display(1000.0, 800.0),
     };
     remember_windows(dir.path(), "large", &[], &epoch()).unwrap();
     assert!(remember_windows(dir.path(), "large", &vec![large; 1024], &epoch()).is_err());

@@ -1,4 +1,4 @@
-//! Which accessibility elements a name or role picks out, as `atlas
+//! Which accessibility elements a name or role picks out, as `backstage
 //! elements --name` matches them: shared by the commands that list and click
 //! elements and by the helper's check of the focused field. A name that
 //! picks out nothing is judged by how close it comes to the names there are.

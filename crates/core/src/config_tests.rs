@@ -59,7 +59,7 @@ fn a_settings_read_failure_names_the_path_once_and_keeps_the_cause() {
     assert_eq!(
         error.error,
         format!(
-            "Atlas could not read its settings in {}: Read settings: {cause}",
+            "Backstage could not read its settings in {}: Read settings: {cause}",
             tilde(&path)
         )
     );
@@ -70,10 +70,10 @@ fn a_settings_read_failure_names_the_path_once_and_keeps_the_cause() {
 #[test]
 fn the_probe_path_is_not_followed_through_a_link() {
     let dir = tempfile::tempdir().unwrap();
-    let real = dir.path().join("App/atlas");
+    let real = dir.path().join("App/backstage");
     fs::create_dir_all(real.parent().unwrap()).unwrap();
     fs::write(&real, b"").unwrap();
-    let link = dir.path().join("shared/atlas");
+    let link = dir.path().join("shared/backstage");
     fs::create_dir_all(link.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(&real, &link).unwrap();
 
@@ -84,7 +84,7 @@ fn the_probe_path_is_not_followed_through_a_link() {
     );
     let config = Config::parse(text.as_bytes(), &dir.path().join("c.toml")).unwrap();
     let shared = fs::canonicalize(link.parent().unwrap()).unwrap();
-    assert_eq!(config.identity_probe, shared.join("atlas"));
+    assert_eq!(config.identity_probe, shared.join("backstage"));
 }
 
 #[test]
@@ -206,7 +206,7 @@ fn a_picture_setting_changes_only_its_own_line_in_the_settings_file() -> Result<
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("u.toml");
     let written = format!(
-        "# Atlas settings\n{}\n[activity]\n# how long\nkeep_days = 3 # days\n",
+        "# Backstage settings\n{}\n[activity]\n# how long\nkeep_days = 3 # days\n",
         crate::test_support::SETTINGS
     );
     fs::write(&path, &written)?;

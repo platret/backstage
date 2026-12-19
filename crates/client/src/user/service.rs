@@ -2,7 +2,7 @@
 //! and folder on this disk, and its input service: launched and waited for,
 //! gone, or keeping a Stop saved.
 use crate::client::Client;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     session::Observation,
     transport::run_output,
@@ -24,7 +24,7 @@ pub(crate) fn process_exists(pid: u32) -> bool {
 
 /// [`daemon_listens`](crate::jobs::daemon_listens) for the second login
 /// `login`: whether its socket is on this disk.
-pub(crate) fn daemon_listens_in(client: &Client, _login: &atlas_core::user::User) -> bool {
+pub(crate) fn daemon_listens_in(client: &Client, _login: &backstage_core::user::User) -> bool {
     client.transport.path.exists()
 }
 
@@ -32,7 +32,7 @@ pub(crate) fn daemon_listens_in(client: &Client, _login: &atlas_core::user::User
 /// creates its directory before accepting jobs and keeps it across
 /// shutdowns. Only an absent directory establishes a first setup; a
 /// missing socket can leave background jobs running.
-pub(crate) fn first_setup_in(client: &Client, _login: &atlas_core::user::User) -> bool {
+pub(crate) fn first_setup_in(client: &Client, _login: &backstage_core::user::User) -> bool {
     client.transport.path.parent().is_some_and(|directory| {
         std::fs::symlink_metadata(directory)
             .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
@@ -44,7 +44,7 @@ pub(crate) fn first_setup_in(client: &Client, _login: &atlas_core::user::User) -
 /// Mac sees them.
 pub(crate) async fn input_exited_in(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
     pid: u32,
 ) -> bool {
     matches!(
@@ -60,7 +60,7 @@ pub(crate) async fn input_exited_in(
 /// saved: a file beside its socket on this disk.
 pub(crate) fn service_stop_saved_in(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
 ) -> std::io::Result<bool> {
     client
         .config
@@ -69,14 +69,14 @@ pub(crate) fn service_stop_saved_in(
         .try_exists()
 }
 
-/// Launch the shared Atlas command, installed on this disk, as the input
+/// Launch the shared Backstage command, installed on this disk, as the input
 /// service of the second login `login`, for this account: its process
 /// ID, before it is known to be ready.
-async fn launch_input_in(client: &Client, login: &atlas_core::user::User) -> Result<u32> {
+async fn launch_input_in(client: &Client, login: &backstage_core::user::User) -> Result<u32> {
     // Arguments stay separate from shell syntax, including configured paths.
     let script = concat!(
         "nohup \"$1\" input-service --uid \"$2\" --controller-uid \"$3\" --socket \"$4\" ",
-        ">\"$HOME/Library/Logs/Atlas-input.log\" 2>&1 </dev/null & echo $!",
+        ">\"$HOME/Library/Logs/Backstage-input.log\" 2>&1 </dev/null & echo $!",
     );
     let controller_uid = nix::unistd::getuid().as_raw();
     let request = json!({
@@ -95,7 +95,10 @@ async fn launch_input_in(client: &Client, login: &atlas_core::user::User) -> Res
 
 /// [`Client::spawn_input`] in the second login `login`: launched, then
 /// waited for until it is ready.
-pub(crate) async fn spawn_input_in(client: &Client, login: &atlas_core::user::User) -> Result<u32> {
+pub(crate) async fn spawn_input_in(
+    client: &Client,
+    login: &backstage_core::user::User,
+) -> Result<u32> {
     let child = launch_input_in(client, login).await?;
     let deadline = Instant::now() + Duration::from_secs(6);
 
@@ -112,7 +115,7 @@ pub(crate) async fn spawn_input_in(client: &Client, login: &atlas_core::user::Us
         if Instant::now() >= deadline {
             return Err(Error::new(
                 Code::Startup,
-                "Input service did not become ready. Check ~/Library/Logs/Atlas-input.log \
+                "Input service did not become ready. Check ~/Library/Logs/Backstage-input.log \
                  in the helper account and confirm that identity_probe points to the current Rust binary.",
             )
             .uncertain());

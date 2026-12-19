@@ -6,7 +6,7 @@
 //!
 //! The call that starts it, `AuthorizationExecuteWithPrivileges`, is
 //! deprecated but still part of macOS; it is looked up when used, so a
-//! macOS without it refuses here rather than keeping Atlas from launching.
+//! macOS without it refuses here rather than keeping Backstage from launching.
 #![allow(
     unsafe_code,
     reason = "FFI: Security.framework's Authorization calls have no safe binding"
@@ -221,7 +221,7 @@ impl Pipe {
             unsafe { libc::fcntl(libc::fileno(self.0.as_ptr()), libc::F_DUPFD_CLOEXEC, 0) };
         if descriptor < 0 {
             return Err(Refusal::Failed(
-                "Atlas could not talk to the approved step".into(),
+                "Backstage could not talk to the approved step".into(),
             ));
         }
         // SAFETY: fcntl returned a fresh descriptor nothing else owns.

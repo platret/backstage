@@ -13,7 +13,7 @@ pub mod pairing;
 
 use crate::helper_paths::HelperPaths;
 use crate::identity::Identity;
-use atlas_core::{
+use backstage_core::{
     account::{Account, account_named, account_with_uid},
     acl::{acl_lines, acl_policy},
     digest::file_sha256,
@@ -37,8 +37,8 @@ pub fn problem(message: impl Into<String>) -> Error {
 
 /// Where retired LaunchAgent definitions are kept, in the helper's root.
 const BACKUP: &str = "backup";
-/// Label of the managed LaunchAgent running Atlas's own helper daemon.
-pub const LABEL: &str = "com.insanearts.atlas.helper";
+/// Label of the managed LaunchAgent running Backstage's own helper daemon.
+pub const LABEL: &str = "com.platret.backstage.helper";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -93,7 +93,7 @@ pub enum Request {
     },
     /// Ready the account for its next login: macOS's setup questions marked
     /// answered while it runs nothing, and, with `opener`, the one-time job
-    /// that opens Atlas there (started now when it is logged in).
+    /// that opens Backstage there (started now when it is logged in).
     FirstLogin { uid: u32, opener: bool },
     /// Take away a waiting opener.
     ForgetOpener { uid: u32 },
@@ -305,8 +305,8 @@ impl Layout {
             let account = checked_account(
                 guard,
                 || observe(self.uid),
-                || atlas_core::user::logins::confirm_gone(&[self.uid]),
-                || atlas_core::user::logins::logged_out(self.uid) == Some(true),
+                || backstage_core::user::logins::confirm_gone(&[self.uid]),
+                || backstage_core::user::logins::logged_out(self.uid) == Some(true),
             )?;
             if account.home != self.home {
                 return Err(problem(
@@ -381,7 +381,7 @@ fn checked_account(
             || account.name != expected.name
         {
             Err(problem(
-                "This account is no longer the helper Atlas chose, so nothing more was changed",
+                "This account is no longer the helper Backstage chose, so nothing more was changed",
             ))
         } else {
             Ok(())
@@ -417,8 +417,8 @@ pub fn run_guarded(request: Request, guard: &Guard) -> Result<Value> {
         request,
         guard,
         || observe(uid),
-        || atlas_core::user::logins::confirm_gone(&[uid]),
-        || atlas_core::user::logins::logged_out(uid) == Some(true),
+        || backstage_core::user::logins::confirm_gone(&[uid]),
+        || backstage_core::user::logins::logged_out(uid) == Some(true),
         execute,
     )
 }
@@ -435,7 +435,7 @@ fn run_guarded_with(
     // Never as root with the helper's real user ID: files would be root's,
     // written in a home the helper controls.
     if request.uid() != uid
-        || uid < atlas_core::account::FIRST_USER_UID
+        || uid < backstage_core::account::FIRST_USER_UID
         || nix::unistd::geteuid() != nix::unistd::getuid()
     {
         return Err(problem(
@@ -474,12 +474,12 @@ fn execute(request: Request, layout: &Layout) -> Result<Value> {
 /// Start the managed job launchd has not started on its own.
 fn kickstart(layout: &Layout, uid: u32) -> Result<Value> {
     layout.check()?;
-    let output = atlas_core::spawn::output(
+    let output = backstage_core::spawn::output(
         Command::new("/bin/launchctl").args(["kickstart", &format!("gui/{uid}/{LABEL}")]),
     )?;
     if !output.status.success() {
         return Err(
-            problem("The helper job did not start; reopen Atlas in the helper").uncertain(),
+            problem("The helper job did not start; reopen Backstage in the helper").uncertain(),
         );
     }
     Ok(json!({"ok":true}))
@@ -600,7 +600,7 @@ fn prepare(layout: &Layout, controller: &str) -> Result<Value> {
 
         if *shared && !granted {
             layout.check()?;
-            let status = atlas_core::spawn::status(
+            let status = backstage_core::spawn::status(
                 Command::new("/bin/chmod")
                     .args(["+a", &format!("user:{controller} allow search")])
                     .arg(path),
@@ -645,14 +645,14 @@ fn install(layout: &Layout, agent: &Agent) -> Result<Value> {
             layout.check()?;
             fs::create_dir_all(path.parent().unwrap_or(&layout.home))?;
             layout.check()?;
-            atlas_core::files::write_atomic(&path, text.as_bytes(), 0o644)?;
+            backstage_core::files::write_atomic(&path, text.as_bytes(), 0o644)?;
         }
-        // An earlier Atlas's definition is replaced only from outside the
-        // daemon it runs: atlas init does that, with a backup.
+        // An earlier Backstage's definition is replaced only from outside the
+        // daemon it runs: backstage init does that, with a backup.
         File::Regular(_) | File::Other => {
             return Ok(refused(format!(
-                "The helper's background job was set up by another version of Atlas, so {} \
-                 was not changed. Run atlas init to replace it.",
+                "The helper's background job was set up by another version of Backstage, so {} \
+                 was not changed. Run backstage init to replace it.",
                 path.display()
             )));
         }

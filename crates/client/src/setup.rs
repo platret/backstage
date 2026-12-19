@@ -7,7 +7,7 @@ pub mod installed_app;
 
 pub use executor::{AdministratorRights, administrator_rights_current};
 
-use atlas_core::error::{Code, Error};
+use backstage_core::error::{Code, Error};
 use serde_json::Value;
 
 /// A setup failure, as setup and its executor report it.
@@ -16,7 +16,7 @@ pub fn problem(message: impl Into<String>) -> Error {
 }
 
 /// The full name a new helper account gets.
-pub const FULL_NAME: &str = "Atlas";
+pub const FULL_NAME: &str = "Backstage";
 
 /// The permissions the helper still lacks, by their System Settings names.
 pub fn missing(status: &Value) -> Vec<&'static str> {

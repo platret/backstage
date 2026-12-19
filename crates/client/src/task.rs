@@ -16,7 +16,7 @@ use crate::{
         store::{ReplyFacts, Store as Sessions},
     },
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     name::name_type,
@@ -31,10 +31,10 @@ use {crate::host_session::store::Kind, serde_json::Value};
 const NAME_LIMIT: usize = 64;
 
 /// What names a task of the session a command comes from.
-const VARIABLE: &str = "ATLAS_TASK";
+const VARIABLE: &str = "BACKSTAGE_TASK";
 
 name_type! {
-    /// A task's name, as ATLAS_TASK gives it: 1 to [`NAME_LIMIT`] bytes of
+    /// A task's name, as BACKSTAGE_TASK gives it: 1 to [`NAME_LIMIT`] bytes of
     /// ASCII letters, digits, `.`, `_`, `:` and `-`, so no other value is
     /// ever kept or shown.
     pub struct Name;
@@ -45,12 +45,12 @@ name_type! {
 impl Name {
     /// `value` as a task name, when it is a plain one.
     fn parse(value: &str) -> Option<Self> {
-        atlas_core::name::plain(value, NAME_LIMIT).then(|| Self(value.to_owned()))
+        backstage_core::name::plain(value, NAME_LIMIT).then(|| Self(value.to_owned()))
     }
 }
 
 /// The task a command belongs to: its session's default task, or one the
-/// agent named with ATLAS_TASK.
+/// agent named with BACKSTAGE_TASK.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Task {
     /// The host session's key.
@@ -58,12 +58,12 @@ pub struct Task {
     /// The session's key for its default task; otherwise drawn from the
     /// session's key and the name. The only form activity rows carry.
     key: Key,
-    /// The name ATLAS_TASK gave, if any.
+    /// The name BACKSTAGE_TASK gave, if any.
     name: Option<Name>,
 }
 
 impl Task {
-    /// The task of `session` that `name` (ATLAS_TASK's value) names: the
+    /// The task of `session` that `name` (BACKSTAGE_TASK's value) names: the
     /// session's default task when it is unset or empty. A name that is not
     /// a plain [`Name`] is a usage error, so an agent that meant to split
     /// its work never finds it silently merged.
@@ -89,7 +89,7 @@ impl Task {
     }
 
     /// The task `name` names of a command from `session`; none without a
-    /// host session, whatever the name: ATLAS_TASK alone makes no session.
+    /// host session, whatever the name: BACKSTAGE_TASK alone makes no session.
     /// A name that is not text is no plainer than any other: a usage error.
     ///
     /// # Errors
@@ -125,19 +125,19 @@ impl Task {
         &self.key
     }
 
-    /// The name ATLAS_TASK gave the task; none for the default task.
+    /// The name BACKSTAGE_TASK gave the task; none for the default task.
     pub fn name(&self) -> Option<&Name> {
         self.name.as_ref()
     }
 }
 
-/// Why an ATLAS_TASK value was refused.
+/// Why an BACKSTAGE_TASK value was refused.
 fn not_plain() -> Error {
     Error::new(
         Code::Usage,
         format!(
             "{VARIABLE} must be 1 to {NAME_LIMIT} letters, digits, '.', '_', ':' or '-', so \
-             Atlas did nothing. Set it to a short plain name, or unset it."
+             Backstage did nothing. Set it to a short plain name, or unset it."
         ),
     )
 }

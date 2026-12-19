@@ -26,7 +26,7 @@ async fn a_copy_that_is_missing_blocks_removing_its_source_and_nothing_else() {
         receipt.to_string(),
         crate::collect::Intact {
             missing: vec![copy_of(
-                "/Users/atlas/.config/probe/settings.toml",
+                "/Users/backstage/.config/probe/settings.toml",
                 ".config/probe/settings.toml",
             )],
             ..Default::default()
@@ -40,7 +40,7 @@ async fn a_copy_that_is_missing_blocks_removing_its_source_and_nothing_else() {
     assert_eq!(reply["steps"][0]["reason"], "output-not-kept");
     assert_eq!(
         reply["steps"][0]["notKept"][0]["source"],
-        "/Users/atlas/.config/probe/settings.toml"
+        "/Users/backstage/.config/probe/settings.toml"
     );
     assert_eq!(
         (&reply["steps"][1]["state"], &reply["steps"][1]["reason"]),
@@ -50,7 +50,12 @@ async fn a_copy_that_is_missing_blocks_removing_its_source_and_nothing_else() {
         !fake.logged().contains(&format!("undo {touching}")),
         "the source was kept"
     );
-    assert!(reply["error"].as_str().unwrap().contains("atlas collect"));
+    assert!(
+        reply["error"]
+            .as_str()
+            .unwrap()
+            .contains("backstage collect")
+    );
 
     // Collected again, the file is kept by its newer copy.
     let again = collected(&place, &task);
@@ -58,7 +63,7 @@ async fn a_copy_that_is_missing_blocks_removing_its_source_and_nothing_else() {
         again.to_string(),
         crate::collect::Intact {
             kept: vec![copy_of(
-                "/Users/atlas/.config/probe/settings.toml",
+                "/Users/backstage/.config/probe/settings.toml",
                 ".config/probe/settings.toml",
             )],
             ..Default::default()
@@ -81,8 +86,8 @@ async fn a_copy_of_a_file_no_step_removes_lets_every_step_run() {
         receipt.to_string(),
         crate::collect::Intact {
             changed: vec![copy_of(
-                "/Users/atlas/atlas-work/report.pdf",
-                "atlas-work/report.pdf",
+                "/Users/backstage/backstage-work/report.pdf",
+                "backstage-work/report.pdf",
             )],
             ..Default::default()
         },
@@ -105,8 +110,8 @@ async fn an_unreadable_plan_cannot_remove_the_source_of_a_missing_collected_copy
         receipt.to_string(),
         crate::collect::Intact {
             missing: vec![copy_of(
-                "/Users/atlas/atlas-work/report.pdf",
-                "atlas-work/report.pdf",
+                "/Users/backstage/backstage-work/report.pdf",
+                "backstage-work/report.pdf",
             )],
             ..Default::default()
         },
@@ -196,7 +201,7 @@ fn version(sha256: &str, read: Option<(u64, u64)>) -> crate::collect::Kept {
         sha256: sha256.into(),
         read: read.map(|(started, finished)| crate::collect::ReadSpan { started, finished }),
         ..copy_of(
-            "/Users/atlas/.config/probe/settings.toml",
+            "/Users/backstage/.config/probe/settings.toml",
             ".config/probe/settings.toml",
         )
     }
@@ -329,7 +334,7 @@ async fn a_source_named_in_another_case_is_kept_all_the_same() {
         receipt.to_string(),
         crate::collect::Intact {
             missing: vec![copy_of(
-                "/Users/atlas/.Config/Probe/settings.toml",
+                "/Users/backstage/.Config/Probe/settings.toml",
                 ".Config/Probe/settings.toml",
             )],
             ..Default::default()

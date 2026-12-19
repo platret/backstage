@@ -4,7 +4,7 @@
 //! nothing here lists the helper's store or the plans beside the shared
 //! command for anything else.
 use super::{model::*, reply::WorkerReply, *};
-use atlas_core::{files::Token, lenient::Lenient};
+use backstage_core::{files::Token, lenient::Lenient};
 
 /// How far a plan got, as a cleanup reads it before it undoes anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

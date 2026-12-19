@@ -1,8 +1,8 @@
-// Draws every Atlas.app render group into OUT, in the light and the dark
+// Draws every Backstage.app render group into OUT, in the light and the dark
 // appearance, for comparing a change's renders with the last:
 // node scripts/render-app.mjs OUT [--only a,b] [--appearance light,dark].
 //
-// It builds the debug AtlasApp, whose preview states only a debug build
+// It builds the debug BackstageApp, whose preview states only a debug build
 // carries, then writes each group to OUT/<appearance>/<group>/ for each
 // appearance asked for, both by default, replacing what was there; the app
 // draws light, or dark with --dark:
@@ -48,9 +48,9 @@ export const GROUPS = [
   'menubar',
 ];
 
-// The one table of ATLAS_RENDER_* settings. It must match PanelRender.modes
+// The one table of BACKSTAGE_RENDER_* settings. It must match PanelRender.modes
 // PanelRender.alerts and PanelRender.notices in
-// app/Sources/AtlasApp/Rendering/PanelRender.swift;
+// app/Sources/BackstageApp/Rendering/PanelRender.swift;
 // tests/test_render_table.mjs checks that it does.
 export const PANEL_MODES = [
   'observing',
@@ -64,9 +64,9 @@ export const PANEL_MODES = [
   'elsewhere',
 ];
 
-// The host sessions ATLAS_RENDER_SESSIONS names, each with the mode it is
+// The host sessions BACKSTAGE_RENDER_SESSIONS names, each with the mode it is
 // drawn over. They must match PanelRender.sessions in
-// app/Sources/AtlasApp/Rendering/PanelRender.swift.
+// app/Sources/BackstageApp/Rendering/PanelRender.swift.
 export const PANEL_SESSIONS = [
   { name: 'one', mode: 'agent' },
   { name: 'two', mode: 'agent' },
@@ -78,52 +78,52 @@ export const PANEL_SESSIONS = [
 export const ALERT_RENDERS = [
   {
     file: 'alert-recover',
-    environment: { ATLAS_RENDER_ALERT: 'recover', ATLAS_RENDER_MODE: 'recovering' },
+    environment: { BACKSTAGE_RENDER_ALERT: 'recover', BACKSTAGE_RENDER_MODE: 'recovering' },
   },
   {
     file: 'alert-switch',
-    environment: { ATLAS_RENDER_ALERT: 'switch', ATLAS_RENDER_ALERT_ON_CONSOLE: '1' },
+    environment: { BACKSTAGE_RENDER_ALERT: 'switch', BACKSTAGE_RENDER_ALERT_ON_CONSOLE: '1' },
   },
-  { file: 'alert-switch-off-console', environment: { ATLAS_RENDER_ALERT: 'switch' } },
-  { file: 'alert-log-out', environment: { ATLAS_RENDER_ALERT: 'logOut' } },
-  { file: 'alert-log-out-anyway', environment: { ATLAS_RENDER_ALERT: 'logOutAnyway' } },
+  { file: 'alert-switch-off-console', environment: { BACKSTAGE_RENDER_ALERT: 'switch' } },
+  { file: 'alert-log-out', environment: { BACKSTAGE_RENDER_ALERT: 'logOut' } },
+  { file: 'alert-log-out-anyway', environment: { BACKSTAGE_RENDER_ALERT: 'logOutAnyway' } },
   {
     file: 'alert-recover-refused',
     environment: {
-      ATLAS_RENDER_ALERT: 'recover',
-      ATLAS_RENDER_MODE: 'recovering',
-      ATLAS_RENDER_MESSAGE: "The helper is in use. Try Recover again once it's free.",
+      BACKSTAGE_RENDER_ALERT: 'recover',
+      BACKSTAGE_RENDER_MODE: 'recovering',
+      BACKSTAGE_RENDER_MESSAGE: "The helper is in use. Try Recover again once it's free.",
     },
   },
   {
     file: 'alert-recovering',
     environment: {
-      ATLAS_RENDER_ALERT: 'recover',
-      ATLAS_RENDER_MODE: 'recovering',
-      ATLAS_RENDER_BUSY: '1',
+      BACKSTAGE_RENDER_ALERT: 'recover',
+      BACKSTAGE_RENDER_MODE: 'recovering',
+      BACKSTAGE_RENDER_BUSY: '1',
     },
   },
   {
     file: 'alert-logging-out',
-    environment: { ATLAS_RENDER_ALERT: 'logOut', ATLAS_RENDER_BUSY: '1' },
+    environment: { BACKSTAGE_RENDER_ALERT: 'logOut', BACKSTAGE_RENDER_BUSY: '1' },
   },
   {
     file: 'alert-recovered',
     environment: {
-      ATLAS_RENDER_ALERT: 'recover',
-      ATLAS_RENDER_MODE: 'recovering',
-      ATLAS_RENDER_ALERT_PHASE: 'done',
+      BACKSTAGE_RENDER_ALERT: 'recover',
+      BACKSTAGE_RENDER_MODE: 'recovering',
+      BACKSTAGE_RENDER_ALERT_PHASE: 'done',
     },
   },
 ];
 
 export const NOTICE_RENDERS = [
-  { file: 'notice-set-up', environment: { ATLAS_RENDER_NOTICE: 'setUp' } },
-  { file: 'notice-running-again', environment: { ATLAS_RENDER_NOTICE: 'runningAgain' } },
+  { file: 'notice-set-up', environment: { BACKSTAGE_RENDER_NOTICE: 'setUp' } },
+  { file: 'notice-running-again', environment: { BACKSTAGE_RENDER_NOTICE: 'runningAgain' } },
 ];
 
 // The menu bar item's states and bars. They must match MenuBarRender.states
-// and MenuBarRender.bars in app/Sources/AtlasApp/Rendering/MenuBarRender.swift;
+// and MenuBarRender.bars in app/Sources/BackstageApp/Rendering/MenuBarRender.swift;
 // tests/test_render_table.mjs checks that they do.
 export const MENUBAR_STATES = [
   'idle',
@@ -150,22 +150,22 @@ export const MENUBAR_FILES = MENUBAR_ICON_PREFIXES.flatMap((prefix) =>
 export const PANEL_RENDERS = [
   ...PANEL_MODES.map((mode) => ({
     file: mode,
-    environment: { ATLAS_RENDER_MODE: mode, ATLAS_RENDER_PREVIEW: '1' },
+    environment: { BACKSTAGE_RENDER_MODE: mode, BACKSTAGE_RENDER_PREVIEW: '1' },
   })),
   {
     file: 'paused',
     environment: {
-      ATLAS_RENDER_MODE: 'observing',
-      ATLAS_RENDER_PAUSED: '1',
-      ATLAS_RENDER_PREVIEW: '1',
+      BACKSTAGE_RENDER_MODE: 'observing',
+      BACKSTAGE_RENDER_PAUSED: '1',
+      BACKSTAGE_RENDER_PREVIEW: '1',
     },
   },
   ...PANEL_SESSIONS.map(({ name, mode }) => ({
     file: `sessions-${name}`,
     environment: {
-      ATLAS_RENDER_MODE: mode,
-      ATLAS_RENDER_PREVIEW: '1',
-      ATLAS_RENDER_SESSIONS: name,
+      BACKSTAGE_RENDER_MODE: mode,
+      BACKSTAGE_RENDER_PREVIEW: '1',
+      BACKSTAGE_RENDER_SESSIONS: name,
     },
   })),
 ];
@@ -248,20 +248,20 @@ function clear(folder) {
 }
 
 function build() {
-  const args = ['build', '--package-path', path.join(root, 'app'), '--product', 'AtlasApp'];
+  const args = ['build', '--package-path', path.join(root, 'app'), '--product', 'BackstageApp'];
   const built = spawnSync('swift', args, { stdio: ['ignore', 'inherit', 'inherit'] });
   if (built.error) throw new Error(`could not run swift: ${built.error.message}`);
   if (built.status !== 0) throw new Error('swift build failed');
   const bin = spawnSync('swift', [...args.slice(0, 3), '--show-bin-path'], { encoding: 'utf8' });
   if (bin.error) throw new Error(`could not run swift: ${bin.error.message}`);
   if (bin.status !== 0) throw new Error('swift build --show-bin-path failed');
-  return path.join(bin.stdout.trim(), 'AtlasApp');
+  return path.join(bin.stdout.trim(), 'BackstageApp');
 }
 
-// The environment without any ATLAS_RENDER_* this shell carries, plus `extra`.
+// The environment without any BACKSTAGE_RENDER_* this shell carries, plus `extra`.
 function environment(extra = {}) {
   const clean = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith('ATLAS_RENDER_')),
+    Object.entries(process.env).filter(([key]) => !key.startsWith('BACKSTAGE_RENDER_')),
   );
   return { ...clean, ...extra };
 }
@@ -293,7 +293,7 @@ function run(app, args, { env = environment(), stdinLine, timeout }) {
     child.on('exit', (code, signal) => {
       clearTimeout(timer);
       child.stdin?.end();
-      const command = `AtlasApp ${args.join(' ')}`;
+      const command = `BackstageApp ${args.join(' ')}`;
       if (code === 0) resolve();
       else if (timedOut) reject(new Error(`${command} timed out after ${timeout / 1000} s`));
       else reject(new Error(`${command} failed (${signal ?? code}) ${errors}`));

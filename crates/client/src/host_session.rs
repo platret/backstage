@@ -1,6 +1,6 @@
-//! What Atlas records of host sessions: who left what in the helper, read
+//! What Backstage records of host sessions: who left what in the helper, read
 //! back for the person and for cleanup. Who a session is belongs to
-//! [`atlas_core::host`].
+//! [`backstage_core::host`].
 pub mod activity;
 pub mod brief;
 pub mod explain;
@@ -11,12 +11,12 @@ pub mod record;
 mod recovery;
 pub mod store;
 
-pub(crate) use atlas_core::host::{Host, HostId, HostSession, Key};
-pub(crate) use atlas_core::process::Instance;
+pub(crate) use backstage_core::host::{Host, HostId, HostSession, Key};
+pub(crate) use backstage_core::process::Instance;
 pub use recovery::{Asker, Recovery};
 
 use crate::client::Client;
-use atlas_core::desktop::Kind;
+use backstage_core::desktop::Kind;
 
 /// The host session of this process's command, resolved locally, asking the
 /// daemon when ancestry or the previous host's exit needs proof. Failure

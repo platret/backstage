@@ -4,7 +4,7 @@ use super::{
     model::{Fingerprint, Node},
     problem,
 };
-use atlas_core::{
+use backstage_core::{
     acl::{self, Acl},
     files::{Lock, LockFile},
     fs_move::{Replace, rename_within},
@@ -40,7 +40,7 @@ pub(super) fn read_file(file: fs::File, limit: u64) -> Result<Vec<u8>> {
         ));
     }
 
-    let bytes = atlas_core::files::read_up_to(file, limit + 1)?;
+    let bytes = backstage_core::files::read_up_to(file, limit + 1)?;
 
     if bytes.len() as u64 > limit {
         return Err(problem("Environment file exceeds its size limit"));
@@ -408,7 +408,7 @@ fn partial_name(path: &Path) -> Result<CString> {
         .file_name()
         .ok_or_else(|| problem("Missing file name"))?;
 
-    let mut partial = b".atlas-partial-".to_vec();
+    let mut partial = b".backstage-partial-".to_vec();
     partial.extend_from_slice(name.as_bytes());
 
     CString::new(partial).map_err(|_| problem("Invalid path"))

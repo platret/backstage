@@ -1,8 +1,8 @@
 use super::*;
-use atlas_daemon::identity::Identity;
+use backstage_daemon::identity::Identity;
 
 #[test]
-fn root_ends_the_login_only_after_the_helpers_own_atlas_could_not() {
+fn root_ends_the_login_only_after_the_helpers_own_backstage_could_not() {
     assert_eq!(after(Way::Ask, Came::Gone, false), Next::Done);
     assert_eq!(after(Way::Ask, Came::Stayed, false), Next::Try(Way::Root));
     assert_eq!(after(Way::Ask, Came::Held, true), Next::Try(Way::Force));

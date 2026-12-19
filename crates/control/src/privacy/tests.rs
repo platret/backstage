@@ -1,6 +1,6 @@
 use super::*;
 use crate::{Beside, Lease};
-use atlas_core::error::Holder;
+use backstage_core::error::Holder;
 use std::time::Duration;
 
 fn github() -> PrivateHold {
@@ -74,9 +74,9 @@ fn a_hold_whose_holder_was_killed_is_ignored() {
     let controller = Controller::at(505, directory.path());
     let _person = controller.acquire_for_person(Beside::Commands).unwrap();
     let mut child =
-        atlas_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let pid = i32::try_from(child.id()).unwrap();
-    let holder = Instance::new(pid, atlas_core::process::start(pid).unwrap());
+    let holder = Instance::new(pid, backstage_core::process::start(pid).unwrap());
     marker_of(&controller, holder);
     hidden(&controller.screen_visible().unwrap_err());
 

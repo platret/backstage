@@ -5,8 +5,8 @@ use super::{
     state::Store,
     *,
 };
-use atlas_core::files::Lock;
-use atlas_core::lenient::Lenient;
+use backstage_core::files::Lock;
+use backstage_core::lenient::Lenient;
 use changing::{Changing, Installation, RollbackState};
 
 mod changing;
@@ -28,7 +28,7 @@ pub fn worker(path: &Path, apply: bool) -> Result<Value> {
     }
 
     let guard = || {
-        let current = Identity::from_proof(&atlas_native::native::session_info()?)?;
+        let current = Identity::from_proof(&backstage_native::native::session_info()?)?;
         if current != packet.expected {
             return Err(problem(
                 "Expected helper session or display changed; no further mutation is allowed",
@@ -211,7 +211,7 @@ fn recorded_transactions(path: &Path) -> Result<Recorded> {
 }
 
 fn account_home(uid: u32) -> Result<PathBuf> {
-    let account = atlas_core::account::account_with_uid(uid)
+    let account = backstage_core::account::account_with_uid(uid)
         .map_err(|cause| problem("Cannot resolve the helper account home").with_source(cause))?
         .ok_or_else(|| problem("Cannot resolve the helper account home"))?;
     if account.uid != uid {
@@ -329,7 +329,7 @@ fn validate_files<'a>(files: impl ExactSizeIterator<Item = &'a Payload> + Clone)
     unique_targets(files.clone().map(|file| file.target.as_path()))?;
 
     for file in files {
-        if !file.source.is_absolute() || !atlas_core::name::lower_hex(&file.sha256, 64) {
+        if !file.source.is_absolute() || !backstage_core::name::lower_hex(&file.sha256, 64) {
             return Err(problem("Invalid frozen file selection"));
         }
     }
@@ -444,7 +444,7 @@ pub(crate) fn apply_plan(
     Ok(value)
 }
 
-/// Refuse a target that differs only by case from a file Atlas copied
+/// Refuse a target that differs only by case from a file Backstage copied
 /// earlier, or lies inside or around one: the ledger could not hold both.
 fn separate_from_ledger(ledger: &Ledger, target: &Path) -> Result<()> {
     let Some(other) = ledger
@@ -456,7 +456,7 @@ fn separate_from_ledger(ledger: &Ledger, target: &Path) -> Result<()> {
     };
 
     Err(problem(format!(
-        "{} overlaps {}, which Atlas copied earlier; roll that back or pick another target",
+        "{} overlaps {}, which Backstage copied earlier; roll that back or pick another target",
         target.display(),
         other.display(),
     )))

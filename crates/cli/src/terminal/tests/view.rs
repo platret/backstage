@@ -9,7 +9,9 @@ fn states(controlling: bool) -> watch::Sender<State> {
         revision: 0,
         frame: Some(Arc::new(SharedFrame {
             png: Vec::new(),
-            rgb: Some(Arc::new(atlas_core::buffer::Buffer::zeroed(12).unwrap())),
+            rgb: Some(Arc::new(
+                backstage_core::buffer::Buffer::zeroed(12).unwrap(),
+            )),
             pixels: (2, 2),
             metrics: None,
             key: "observed".into(),

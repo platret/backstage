@@ -12,7 +12,7 @@ use super::{
     verdict::{Verdict, verdict},
 };
 use crate::daemon::run;
-use atlas_core::{
+use backstage_core::{
     error::Result,
     process::Info,
     protocol::{How, JOB_GRACE, JobId, JobState, Left},
@@ -229,7 +229,7 @@ impl Jobs {
         if self.settle(state, record, &verdict, How::Exited, processes) {
             return;
         }
-        let mut stopping = Stopping::new(why, now, atlas_core::time::ms(JOB_GRACE));
+        let mut stopping = Stopping::new(why, now, backstage_core::time::ms(JOB_GRACE));
         if verdict.signals() {
             self.note_seen(record, processes);
         } else {
@@ -302,8 +302,9 @@ impl Jobs {
         self.note_seen(record, processes);
         stopping.refused = None;
 
-        let after =
-            |since: u64, wait: Duration| now >= since.saturating_add(atlas_core::time::ms(wait));
+        let after = |since: u64, wait: Duration| {
+            now >= since.saturating_add(backstage_core::time::ms(wait))
+        };
         let kill = match (stopping.killed, stopping.killed_last) {
             (None, _) => after(stopping.since, Duration::from_millis(stopping.grace_ms)),
             (Some(first), Some(last)) => {

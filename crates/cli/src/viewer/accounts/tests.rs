@@ -45,13 +45,13 @@ fn a_level_is_set_only_by_its_name() {
 #[test]
 fn the_status_shows_a_question_but_never_what_would_be_sent() {
     let dir = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(dir.path());
+    let client = backstage_client::test_support::client(dir.path());
     let canary = "the release notes canary 41c7";
-    let ask = atlas_control::asks::Ask {
+    let ask = backstage_control::asks::Ask {
         id: String::new(),
         session: "s1".to_owned(),
         process: None,
-        who: "Claude Code · atlas".to_owned(),
+        who: "Claude Code · backstage".to_owned(),
         task: None,
         account: "slack.com".to_owned(),
         question: json!({"what": "send-key", "batch": "b1", "message": {"preview": canary, "digest": "d"}}),
@@ -62,7 +62,7 @@ fn the_status_shows_a_question_but_never_what_would_be_sent() {
     client
         .controller
         .asks()
-        .ask(ask, atlas_core::time::now_ms())
+        .ask(ask, backstage_core::time::now_ms())
         .unwrap();
 
     let (asks, allowed) = asks_for_status(&client);
@@ -79,7 +79,7 @@ fn the_status_shows_a_question_but_never_what_would_be_sent() {
 #[test]
 fn an_answer_names_its_question_and_one_of_three_choices() {
     let dir = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(dir.path());
+    let client = backstage_client::test_support::client(dir.path());
     for body in [
         json!({"choice": "once"}),
         json!({"id": "a", "choice": "maybe"}),
@@ -105,14 +105,14 @@ fn an_answer_names_its_question_and_one_of_three_choices() {
 #[test]
 fn what_the_person_allowed_a_task_ends_with_its_host_process() {
     let dir = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(dir.path());
+    let client = backstage_client::test_support::client(dir.path());
     let asks = client.controller.asks();
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let key = json!({"kind": "site", "id": "slack.com"});
-    let live = atlas_core::process::Instance::current().unwrap();
-    let gone = atlas_core::process::Instance::new(live.pid, [1, 0]);
+    let live = backstage_core::process::Instance::current().unwrap();
+    let gone = backstage_core::process::Instance::new(live.pid, [1, 0]);
     for (session, process) in [("live1", live), ("gone1", gone)] {
-        let ask = atlas_control::asks::Ask {
+        let ask = backstage_control::asks::Ask {
             id: String::new(),
             session: session.to_owned(),
             process: Some(process),
@@ -125,7 +125,7 @@ fn what_the_person_allowed_a_task_ends_with_its_host_process() {
             picture: None,
         };
         let id = asks.ask(ask, now).unwrap();
-        asks.answer(&id, atlas_control::asks::Answer::Task, now)
+        asks.answer(&id, backstage_control::asks::Answer::Task, now)
             .unwrap();
     }
     let (_, allowed) = asks_for_status(&client);

@@ -58,7 +58,7 @@ const posts = (requests, route) =>
   requests.filter((request) => request.method === 'POST' && request.route === route);
 
 test('reads the URL from a record, or a folder holding menubar.json', async () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-client-'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-client-'));
   try {
     const record = path.join(folder, 'menubar.json');
     fs.writeFileSync(record, JSON.stringify({ url: 'http://127.0.0.1:1234/abc/' }));

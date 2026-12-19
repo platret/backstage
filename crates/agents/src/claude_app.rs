@@ -1,10 +1,10 @@
-//! The Claude app (Claude for Mac): Atlas's MCP server in its settings, so
+//! The Claude app (Claude for Mac): Backstage's MCP server in its settings, so
 //! its chats can show the helper's screen with Stop. The app has no plugin
-//! command line, so Atlas edits the one entry it owns in the app's own
+//! command line, so Backstage edits the one entry it owns in the app's own
 //! settings file, keeping every other setting and a copy of the file as it
 //! was; the app reads it when it next starts.
 use crate::Changed;
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::{Map, Value, json};
 use std::{
     fs,
@@ -12,8 +12,8 @@ use std::{
 };
 
 /// The entry's name in the app's `mcpServers`.
-const NAME: &str = "atlas";
-/// The app's id in `atlas agents` results.
+const NAME: &str = "backstage";
+/// The app's id in `backstage agents` results.
 pub const ID: &str = "claude-app";
 
 /// Where the app keeps its settings, under `home`.
@@ -32,19 +32,19 @@ pub fn installed() -> bool {
         || home().is_some_and(|home| settings_in(&home).parent().is_some_and(Path::is_dir))
 }
 
-/// The entry that runs `atlas` as the app's MCP server.
-fn entry(atlas: &Path) -> Value {
-    json!({"command": atlas, "args": ["mcp"]})
+/// The entry that runs `backstage` as the app's MCP server.
+fn entry(backstage: &Path) -> Value {
+    json!({"command": backstage, "args": ["mcp"]})
 }
 
-/// Whether `found`, the app's entry named atlas, is one Atlas wrote: it
-/// runs an `atlas` executable's MCP server.
+/// Whether `found`, the app's entry named backstage, is one Backstage wrote: it
+/// runs a `backstage` executable's MCP server.
 fn ours(found: &Value) -> bool {
     found["args"] == json!(["mcp"])
         && found["command"]
             .as_str()
             .and_then(|command| Path::new(command).file_name())
-            .is_some_and(|name| name == "atlas")
+            .is_some_and(|name| name == "backstage")
 }
 
 /// The app's settings in `text`, a JSON object; an empty object when there
@@ -63,10 +63,10 @@ fn parse(text: Option<&str>) -> Result<Map<String, Value>> {
     }
 }
 
-/// `settings` with Atlas's entry for `atlas` (`Some`) or without it (`None`);
-/// whether that changed them. Another program's entry named atlas is
+/// `settings` with Backstage's entry for `backstage` (`Some`) or without it (`None`);
+/// whether that changed them. Another program's entry named backstage is
 /// refused, never replaced.
-fn changed(settings: &mut Map<String, Value>, atlas: Option<&Path>) -> Result<bool> {
+fn changed(settings: &mut Map<String, Value>, backstage: Option<&Path>) -> Result<bool> {
     let servers = settings
         .entry("mcpServers")
         .or_insert_with(|| Value::Object(Map::new()));
@@ -80,26 +80,26 @@ fn changed(settings: &mut Map<String, Value>, atlas: Option<&Path>) -> Result<bo
     if let Some(found) = servers.get(NAME)
         && !ours(found)
     {
-        if atlas.is_none() {
+        if backstage.is_none() {
             return Ok(false);
         }
         return Err(Error::new(
             Code::Agents,
-            "The Claude app already has an MCP server named atlas that is not Atlas's; remove it \
+            "The Claude app already has an MCP server named backstage that is not Backstage's; remove it \
              in the app's settings, then try again",
         ));
     }
 
-    Ok(match atlas {
-        Some(atlas) => {
-            let entry = entry(atlas);
+    Ok(match backstage {
+        Some(backstage) => {
+            let entry = entry(backstage);
             servers.insert(NAME.into(), entry.clone()).as_ref() != Some(&entry)
         }
         None => servers.remove(NAME).is_some(),
     })
 }
 
-/// Whether the app's settings file in `home` runs Atlas's MCP server.
+/// Whether the app's settings file in `home` runs Backstage's MCP server.
 fn connected_in(home: &Path) -> bool {
     fs::read_to_string(settings_in(home))
         .ok()
@@ -112,21 +112,21 @@ fn connected_in(home: &Path) -> bool {
         })
 }
 
-/// Add Atlas's MCP server (`atlas`, the executable it runs) to the app's
+/// Add Backstage's MCP server (`backstage`, the executable it runs) to the app's
 /// settings in `home`, or remove it (`None`): whether the file changed.
 ///
-/// The file before Atlas first changed it is kept beside it, privately, and
+/// The file before Backstage first changed it is kept beside it, privately, and
 /// never replaced. The new file replaces the old one whole, with its
 /// permissions; a settings file that is a link is changed where it points.
-/// Removing leaves another program's entry named atlas alone; invalid
+/// Removing leaves another program's entry named backstage alone; invalid
 /// settings are reported without changing the file. Registrations share
 /// the connection lock in `locks`; tests use a directory of their own.
-fn change_in(home: &Path, atlas: Option<&Path>, locks: &Path) -> Result<bool> {
+fn change_in(home: &Path, backstage: Option<&Path>, locks: &Path) -> Result<bool> {
     let _lock = crate::connection_lock_in(locks)?;
     let named = settings_in(home);
     let (path, before) = read_settings(&named)?;
     let changing = parse(before.as_deref()).and_then(|mut settings| {
-        changed(&mut settings, atlas).map(|changed| changed.then_some(settings))
+        changed(&mut settings, backstage).map(|changed| changed.then_some(settings))
     });
     let settings = match changing {
         Ok(Some(settings)) => settings,
@@ -175,17 +175,17 @@ fn write_settings(
 
     let folder = path.parent().unwrap_or(home);
     fs::create_dir_all(folder).map_err(|error| Error::writing(folder, error))?;
-    let kept = path.with_extension("json.before-atlas");
+    let kept = path.with_extension("json.before-backstage");
     if let Some(before) = before
         && !kept.exists()
     {
-        atlas_core::files::write_private(&kept, before.as_bytes())?;
+        backstage_core::files::write_private(&kept, before.as_bytes())?;
     }
 
     let mode = fs::metadata(path).map_or(0o600, |metadata| metadata.permissions().mode() & 0o777);
     let mut text = serde_json::to_string_pretty(&Value::Object(settings))?;
     text.push('\n');
-    atlas_core::files::write_beside(
+    backstage_core::files::write_beside(
         path,
         0o600,
         |file| {
@@ -207,10 +207,10 @@ fn write_settings(
 }
 
 /// The executable the app should run: the one inside the installed
-/// Atlas.app, which updates keep current, else this one.
+/// Backstage.app, which updates keep current, else this one.
 fn executable() -> Result<PathBuf> {
-    if let Ok(app) = atlas_core::app_bundle::installed_app() {
-        let inside = app.join("Contents/MacOS/atlas");
+    if let Ok(app) = backstage_core::app_bundle::installed_app() {
+        let inside = app.join("Contents/MacOS/backstage");
         if inside.is_file() {
             return Ok(inside);
         }
@@ -219,7 +219,7 @@ fn executable() -> Result<PathBuf> {
     Ok(std::env::current_exe()?)
 }
 
-/// The app's row in `atlas agents`.
+/// The app's row in `backstage agents`.
 pub(crate) fn status() -> Value {
     let installed = installed();
     json!({
@@ -230,7 +230,7 @@ pub(crate) fn status() -> Value {
     })
 }
 
-/// Whether the app's settings here run Atlas's MCP server.
+/// Whether the app's settings here run Backstage's MCP server.
 fn connected() -> bool {
     home().is_some_and(|home| connected_in(&home))
 }
@@ -245,8 +245,8 @@ pub(crate) fn change(connect: bool) -> Changed {
     let outcome = home()
         .ok_or_else(|| Error::new(Code::Agents, "HOME is not set"))
         .and_then(|home| {
-            let atlas = if connect { Some(executable()?) } else { None };
-            change_in(&home, atlas.as_deref(), &std::env::temp_dir())
+            let backstage = if connect { Some(executable()?) } else { None };
+            change_in(&home, backstage.as_deref(), &std::env::temp_dir())
         });
 
     match outcome {

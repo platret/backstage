@@ -3,7 +3,7 @@ use crate::{
     agent::{click, drag, keys, move_to, scroll},
     host_session::{Host, HostSession},
 };
-use atlas_core::{
+use backstage_core::{
     actions::Button,
     screen::windows::{Bounds, Dock, hit_windows},
 };
@@ -15,8 +15,8 @@ fn session(client: &Client, name: &str) -> Client {
     client
 }
 
-fn display() -> atlas_core::session::Display {
-    atlas_core::session::Display {
+fn display() -> backstage_core::session::Display {
+    backstage_core::session::Display {
         width: 1000.0,
         height: 800.0,
         scale: 1.0,
@@ -41,9 +41,9 @@ fn window(number: i64, x: f64) -> Window {
     }
 }
 
-fn epoch() -> atlas_core::session::Epoch {
-    atlas_core::session::Epoch {
-        uid: atlas_core::test_support::UID,
+fn epoch() -> backstage_core::session::Epoch {
+    backstage_core::session::Epoch {
+        uid: backstage_core::test_support::UID,
         capture_pid: 123,
         input_pid: 0,
         display: display(),
@@ -221,7 +221,7 @@ fn remembered_points_target_the_frontmost_window_for_each_pointer_action() {
 #[tokio::test]
 async fn ineligible_actions_do_no_extra_reads() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -284,7 +284,7 @@ async fn ineligible_actions_do_no_extra_reads() {
 #[tokio::test]
 async fn point_actions_infer_only_the_observed_owner_in_the_observed_epoch() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     use tokio::{
         io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
         net::UnixListener,
@@ -306,7 +306,7 @@ async fn point_actions_infer_only_the_observed_owner_in_the_observed_epoch() {
                 let request: Value = serde_json::from_str(&line).unwrap();
                 let reply = if request["op"] == "hello" {
                     json!({"ok":true,"pid":456,"protocolVersion":1,"ready":true,"accessibility":true,
-                            "capabilities":[atlas_core::session::FOCUS_APP,atlas_core::session::FOCUS_DOCK,atlas_core::session::FOCUS_WINDOW],
+                            "capabilities":[backstage_core::session::FOCUS_APP,backstage_core::session::FOCUS_DOCK,backstage_core::session::FOCUS_WINDOW],
                             "session":{"ok":true,"uid":UID,"onConsole":false,"hasGraphicAccess":true,
                                 "securitySessionID":42,"displayID":7,"width":100,"height":100}})
                 } else {
@@ -368,8 +368,8 @@ async fn point_actions_infer_only_the_observed_owner_in_the_observed_epoch() {
                             1 | 12 =>
                                 "The app's process changed while it was being resolved; look again",
                             2 =>
-                                "No window 42 is on screen; run atlas windows to see their numbers",
-                            3..=10 => "The helper changed since Atlas checked it; look again",
+                                "No window 42 is on screen; run backstage windows to see their numbers",
+                            3..=10 => "The helper changed since Backstage checked it; look again",
                             _ => "Window changed; look again",
                         }
                     );
@@ -711,8 +711,8 @@ fn remembered_points_use_the_same_dock_regions_as_the_point_check() {
             ),
             &epoch(),
         );
-        let screen = atlas_core::screen::windows::Screen::new(display.clone(), dock);
-        let top = atlas_core::screen::windows::top_at(&windows, 30.0, 40.0, &screen).unwrap();
+        let screen = backstage_core::screen::windows::Screen::new(display.clone(), dock);
+        let top = backstage_core::screen::windows::top_at(&windows, 30.0, 40.0, &screen).unwrap();
         assert_eq!(
             number(&client, None, &move_to(30.0, 40.0)),
             top.is_apps().then_some(top.number)
@@ -788,7 +788,7 @@ fn two_apps(lists: &std::cell::Cell<usize>) -> impl FnMut(&Value) -> Option<Valu
 /// [`two_apps`], with how many window lists it read.
 async fn resolved(expected: Option<Expected>) -> (Result<Expect>, usize) {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);

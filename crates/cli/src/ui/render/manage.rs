@@ -1,14 +1,14 @@
-//! Views of looking after Atlas itself: agents, switching, updates,
+//! Views of looking after Backstage itself: agents, switching, updates,
 //! removal and the menu bar's login item.
 use super::{Rendered, card, items, style, text};
 use crate::ui::table;
-use atlas_core::error::Code;
+use backstage_core::error::Code;
 use serde_json::Value;
 
 fn agent_name(id: &str) -> &str {
-    match atlas_agents::Agent::named(id) {
+    match backstage_agents::Agent::named(id) {
         Some(agent) => agent.display_name(),
-        None if id == atlas_agents::claude_app::ID => "Claude app",
+        None if id == backstage_agents::claude_app::ID => "Claude app",
         None => id,
     }
 }
@@ -41,21 +41,21 @@ pub(super) fn agents(value: &Value) -> String {
         })
         .collect();
 
-    let mut lines = vec![table::render(&["AGENT", "VERSION", "ATLAS"], &rows)];
+    let mut lines = vec![table::render(&["AGENT", "VERSION", "BACKSTAGE"], &rows)];
 
     if agents.iter().any(|agent| {
         agent["installed"] == true && agent["connected"] != true && agent["error"].is_null()
     }) {
         lines.push(format!(
             "\nTo connect: {}",
-            style::cmd("atlas agents install")
+            style::cmd("backstage agents install")
         ));
     }
 
     lines.join("\n")
 }
 
-/// Which instruction files now carry the Atlas section.
+/// Which instruction files now carry the Backstage section.
 pub(super) fn agents_project(value: &Value) -> String {
     let mut lines = Vec::new();
     let mut changed = false;
@@ -67,11 +67,11 @@ pub(super) fn agents_project(value: &Value) -> String {
             .map_or(path.into(), |name| name.to_string_lossy());
 
         let line = match file["change"].as_str() {
-            Some("added") => format!("Added Atlas to {name}"),
-            Some("updated") => format!("Updated Atlas in {name}"),
-            Some("removed") => format!("Took Atlas out of {name}"),
-            Some("absent") => format!("{name} has no Atlas section"),
-            _ => format!("{name} already has Atlas"),
+            Some("added") => format!("Added Backstage to {name}"),
+            Some("updated") => format!("Updated Backstage in {name}"),
+            Some("removed") => format!("Took Backstage out of {name}"),
+            Some("absent") => format!("{name} has no Backstage section"),
+            _ => format!("{name} already has Backstage"),
         };
 
         changed |= matches!(file["change"].as_str(), Some("added" | "updated"));
@@ -84,7 +84,7 @@ pub(super) fn agents_project(value: &Value) -> String {
         ));
     }
     if lines.is_empty() {
-        lines.push(format!("{} No Atlas section here", style::ok()));
+        lines.push(format!("{} No Backstage section here", style::ok()));
     }
     for warning in items(&value["warnings"]) {
         lines.push(style::dim(text::printable(
@@ -124,7 +124,7 @@ pub(super) fn agents_change(value: &Value) -> Rendered {
         if agent["ok"] == true && agent["restart"] == true {
             let words = agent["agent"]
                 .as_str()
-                .and_then(atlas_agents::Agent::named)
+                .and_then(backstage_agents::Agent::named)
                 .and_then(|agent| agent.metadata().restart)
                 .unwrap_or("Quit and reopen the Claude app for this to take effect.");
             out.push(style::dim(words));
@@ -132,10 +132,10 @@ pub(super) fn agents_change(value: &Value) -> Rendered {
     }
 
     if connected {
-        out.push(style::dim("New sessions know how to use Atlas."));
+        out.push(style::dim("New sessions know how to use Backstage."));
         out.push(format!(
             "In each project, {} tells its agents to test with it.",
-            style::cmd("atlas agents project")
+            style::cmd("backstage agents project")
         ));
     }
 
@@ -180,9 +180,9 @@ pub(super) fn switch(value: &Value) -> String {
     }
 }
 
-/// `Atlas-0.3.0-macos.zip` as `0.3.0`.
+/// `Backstage-0.3.0-macos.zip` as `0.3.0`.
 fn version(name: &str) -> &str {
-    name.strip_prefix("Atlas-")
+    name.strip_prefix("Backstage-")
         .and_then(|rest| rest.strip_suffix("-macos.zip"))
         .unwrap_or(name)
 }
@@ -192,10 +192,10 @@ pub(super) fn update(value: &Value) -> Rendered {
         let installed = value["version"].as_str().unwrap_or("");
         let available = version(value["available"].as_str().unwrap_or(installed));
         return Rendered::out(if available.is_empty() || available == installed {
-            format!("{} Atlas {installed} is up to date", style::ok())
+            format!("{} Backstage {installed} is up to date", style::ok())
         } else {
             format!(
-                "{} Atlas {installed} is installed; {available} is not newer. --force installs it anyway.",
+                "{} Backstage {installed} is installed; {available} is not newer. --force installs it anyway.",
                 style::ok()
             )
         });
@@ -219,7 +219,7 @@ pub(super) fn update(value: &Value) -> Rendered {
             .unwrap_or("it did not finish");
 
         return Rendered::err(format!(
-            "{}\n  {} Fix that, then run atlas update again to finish.",
+            "{}\n  {} Fix that, then run backstage update again to finish.",
             card(
                 &format!("The app was updated, but {step} failed: {reason}"),
                 None,
@@ -232,18 +232,18 @@ pub(super) fn update(value: &Value) -> Rendered {
     let to = version(value["to"].as_str().unwrap_or(""));
 
     // Nothing was set up yet, so there was no helper to move.
-    if helper["next"] == "atlas init" {
+    if helper["next"] == "backstage init" {
         return Rendered::out(format!(
-            "{} Updated Atlas to {to}\n  Run {} to set up the helper.",
+            "{} Updated Backstage to {to}\n  Run {} to set up the helper.",
             style::ok(),
-            style::cmd("atlas init")
+            style::cmd("backstage init")
         ));
     }
 
     let mut lines = vec![if value["resumed"] == true {
         format!("{} Finished the earlier update", style::ok())
     } else {
-        format!("{} Updated Atlas to {to}", style::ok())
+        format!("{} Updated Backstage to {to}", style::ok())
     }];
 
     let refreshed = helper["agents"]["refreshed"]
@@ -262,7 +262,7 @@ pub(super) fn update(value: &Value) -> Rendered {
 }
 
 pub(super) fn uninstall(value: &Value) -> String {
-    let mut lines = vec![format!("{} Atlas is removed", style::ok())];
+    let mut lines = vec![format!("{} Backstage is removed", style::ok())];
 
     if let (Some(_), Some(command)) = (
         value["kept"]["helperAccount"].as_str(),
@@ -280,7 +280,7 @@ pub(super) fn uninstall(value: &Value) -> String {
 pub(super) fn login(value: &Value) -> String {
     if value["available"] == false {
         return format!(
-            "{} Open at Login needs Atlas.app in /Applications",
+            "{} Open at Login needs Backstage.app in /Applications",
             style::unknown()
         );
     }
@@ -298,7 +298,7 @@ pub(super) fn menubar(value: &Value) -> String {
     }
 
     format!(
-        "{} The menu bar is already running. Click Atlas at the top of the screen; quit it from its menu.",
+        "{} The menu bar is already running. Click Backstage at the top of the screen; quit it from its menu.",
         style::ok()
     )
 }

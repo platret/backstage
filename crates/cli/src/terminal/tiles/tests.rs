@@ -528,7 +528,7 @@ fn changed_channel_bounds_include_whole_pixels_and_preserve_the_surrounding_scen
 #[ignore = "Synthetic renderer timing only; no capture or terminal presentation latency"]
 fn native_resolution_rendering_benchmark() {
     use std::time::Instant;
-    let noise = std::env::var_os("ATLAS_TERMINAL_BENCH_NOISE").is_some();
+    let noise = std::env::var_os("BACKSTAGE_TERMINAL_BENCH_NOISE").is_some();
     let mut seed = 19_u32;
     let mut image = RgbImage::from_fn(2560, 1664, |x, y| {
         image::Rgb(if noise {

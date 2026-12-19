@@ -1,6 +1,8 @@
 use super::*;
-use atlas_core::{buffer::Buffer, frame_pipe::diagnostics::Lifecycle, protocol::ConnectionPhase};
-use atlas_native::native::capture::Shot;
+use backstage_core::{
+    buffer::Buffer, frame_pipe::diagnostics::Lifecycle, protocol::ConnectionPhase,
+};
+use backstage_native::native::capture::Shot;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio::{
     net::UnixStream,
@@ -410,7 +412,7 @@ async fn a_truncated_stop_request_still_gives_the_source_back() {
 fn refused_consent(_: u32, _: Option<u32>) -> Result<RawShot> {
     Err(Error::new(
         Code::Permission,
-        "Screen Recording is not allowed for Atlas in the helper account",
+        "Screen Recording is not allowed for Backstage in the helper account",
     ))
 }
 

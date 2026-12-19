@@ -1,4 +1,4 @@
-//! Atlas's helper daemon: the process inside the helper login that
+//! Backstage's helper daemon: the process inside the helper login that
 //! macOS grants Screen Recording and Accessibility. It answers protocol v1 —
 //! session facts, screenshots, running apps, commands, background jobs and
 //! reads of files to collect — on a private socket, and starts the input
@@ -31,7 +31,7 @@ mod sound;
 
 #[cfg(not(target_os = "macos"))]
 pub mod serve {
-    use atlas_core::error::{Code, Error, Result};
+    use backstage_core::error::{Code, Error, Result};
 
     /// The helper daemon runs on macOS only.
     pub fn serve_blocking(_: u32, _: u32, _: std::path::PathBuf) -> Result<()> {

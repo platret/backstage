@@ -1,7 +1,7 @@
 //! Moving one entry from a folder to another without ever replacing what
 //! is at the destination, between folders held open by descriptor: how
 //! cleanup puts something it is about to delete into quarantine, and how
-//! an install is put in place. Every rename Atlas makes goes through
+//! an install is put in place. Every rename Backstage makes goes through
 //! here, as libc's `renameatx_np` has no safe binding.
 use std::{
     ffi::{CStr, CString},

@@ -1,14 +1,14 @@
 //! The `hello` reply: who the daemon runs as, in which session, on which
 //! display, with which permissions.
 use super::recorder;
-use atlas_core::protocol::Census;
-use atlas_native::native::{accessibility_trusted as accessibility, capture, cf, resources};
+use backstage_core::protocol::Census;
+use backstage_native::native::{accessibility_trusted as accessibility, capture, cf, resources};
 use objc2_core_graphics::{
     CGDisplayBounds, CGDisplayCopyDisplayMode, CGDisplayMode, CGMainDisplayID,
 };
 use serde_json::{Value, json};
 
-/// This process's permissions now (`atlas permissions-info`).
+/// This process's permissions now (`backstage permissions-info`).
 pub fn permissions_now() -> Value {
     json!({
         "ok": true,
@@ -20,7 +20,7 @@ pub fn permissions_now() -> Value {
 /// This process's account: name, home and UID.
 fn user() -> Value {
     let uid = nix::unistd::getuid().as_raw();
-    match atlas_core::account::account_with_uid(uid) {
+    match backstage_core::account::account_with_uid(uid) {
         Ok(Some(account)) => json!({"uid": uid, "name": account.name, "home": account.home}),
         _ => json!({"uid": uid, "name": null, "home": null}),
     }
@@ -84,7 +84,7 @@ fn display() -> Value {
     json!({"width": bounds.size.width, "height": bounds.size.height, "scale": scale})
 }
 
-pub(super) use atlas_native::native::manager_name;
+pub(super) use backstage_native::native::manager_name;
 
 /// The daemon's hello: who and where the helper is, what it may do, and,
 /// when it keeps background jobs, how many may still run, are launching,
@@ -96,7 +96,7 @@ pub(super) fn hello(
     jobs: Option<Census>,
     recorder: Option<recorder::Report>,
 ) -> Value {
-    use atlas_core::protocol::{
+    use backstage_core::protocol::{
         APP_PARTS, JOBS, READ, RGB_STREAM, RGB_STREAM_HIGH_RES, RGB_STREAM_STOP, SCK_EXPERIMENTAL,
         SESSION_PIN, SESSION_PROOF, SOUND,
     };
@@ -111,7 +111,7 @@ pub(super) fn hello(
         SCK_EXPERIMENTAL,
         RGB_STREAM_STOP,
         SOUND,
-        atlas_core::outcomes::OUTCOMES,
+        backstage_core::outcomes::OUTCOMES,
     ];
     if jobs.is_some() {
         capabilities.push(JOBS);

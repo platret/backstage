@@ -3,7 +3,7 @@
 //! they were kept. They are kept for [`KEEP_FOR`], and within [`KEEP_BYTES`]
 //! with the current file; the oldest go first.
 use super::{FILE, PREVIOUS, ROTATE_AT};
-use atlas_core::error::Code;
+use backstage_core::error::Code;
 use std::{
     fs::{self, File, Metadata},
     io,
@@ -82,7 +82,7 @@ pub(super) fn history(directory: &Path) -> io::Result<History> {
             });
         }
         Err(error) => return Err(error),
-        Ok(_) if !atlas_core::files::own_folder(&folder) => {
+        Ok(_) if !backstage_core::files::own_folder(&folder) => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "The activity history is not a folder of this account's own",
@@ -151,7 +151,7 @@ fn keep_previous(directory: &Path) -> io::Result<()> {
         return Ok(());
     }
     let folder = directory.join(HISTORY);
-    atlas_core::files::private_folder(&folder, Code::State).map_err(io::Error::other)?;
+    backstage_core::files::private_folder(&folder, Code::State).map_err(io::Error::other)?;
     let kept = history(directory)?.files;
     let revision = Revision::from(&metadata);
     let mut next = 1;

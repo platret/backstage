@@ -1,10 +1,10 @@
-//! The facts every Atlas layer shares: names, errors, time, wire types,
-//! configuration, observed screens and sessions, and how Atlas is installed.
+//! The facts every Backstage layer shares: names, errors, time, wire types,
+//! configuration, observed screens and sessions, and how Backstage is installed.
 //!
 //! Nothing here reaches up to a macOS call or a controller decision. A
 //! dependency points only down the workspace: this crate, then
-//! `atlas-native`, `atlas-daemon`, `atlas-control`, `atlas-client`,
-//! `atlas-agents` and `atlas-cli`.
+//! `backstage-native`, `backstage-daemon`, `backstage-control`, `backstage-client`,
+//! `backstage-agents` and `backstage-cli`.
 
 pub mod account;
 pub mod acl;

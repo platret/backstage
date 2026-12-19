@@ -10,7 +10,7 @@ use super::{
     scan::Scan,
 };
 use crate::native;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     screen::{
         elements::{Element, Limits, Snapshot, Stop},

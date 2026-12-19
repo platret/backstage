@@ -17,14 +17,14 @@ use std::{
 struct Recording {
     directory: tempfile::TempDir,
     program: Program,
-    owned: Cell<Option<atlas_core::process::Instance>>,
+    owned: Cell<Option<backstage_core::process::Instance>>,
 }
 
 impl Recording {
     fn new(body: &str) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let executable = directory.path().join("recording child");
-        let config = directory.path().join("atlas config.toml");
+        let config = directory.path().join("backstage config.toml");
         fs::write(&config, b"").unwrap();
         fs::write(
             &executable,
@@ -34,8 +34,8 @@ set -eu
 umask 077
 directory=${{0%/*}}
 for arg do printf '%s\0' "$arg"; done > "$directory/argv"
-printf '%s' "$ATLAS_CLI" > "$directory/cli"
-printf '%s' "$ATLAS_CONFIG" > "$directory/config"
+printf '%s' "$BACKSTAGE_CLI" > "$directory/cli"
+printf '%s' "$BACKSTAGE_CONFIG" > "$directory/config"
 printf '%s' "${{XPC_SERVICE_NAME+x}}" > "$directory/xpc"
 printf '%s' "$$" > "$directory/pid"
 : > "$directory/started"
@@ -79,13 +79,13 @@ while IFS= read -r line; do printf '%s\n' "$line"; done > "$directory/rest"
         .expect("the recording child must signal within the watchdog");
     }
 
-    async fn started(&self) -> atlas_core::process::Instance {
+    async fn started(&self) -> backstage_core::process::Instance {
         self.wait_for("started").await;
         let pid = fs::read_to_string(self.directory.path().join("pid"))
             .unwrap()
             .parse()
             .unwrap();
-        let info = atlas_core::process::info(pid).unwrap().unwrap();
+        let info = backstage_core::process::info(pid).unwrap().unwrap();
         assert!(info.owned_by(nix::unistd::getuid().as_raw()));
         assert_eq!(info.ppid, std::process::id() as i32);
         self.owned.set(Some(info.instance));
@@ -132,7 +132,7 @@ while IFS= read -r line; do printf '%s\n' "$line"; done > "$directory/rest"
                     // Tokio may reap its dropped child before this kernel wait.
                     Err(Errno::ECHILD) => {
                         assert!(
-                            atlas_core::process::info(instance.pid)
+                            backstage_core::process::info(instance.pid)
                                 .unwrap()
                                 .is_none_or(|info| info.instance != instance)
                         );
@@ -164,7 +164,7 @@ impl Drop for Recording {
             return;
         };
         // A failed assertion must not leave a stand-in running or signal a reused PID.
-        if atlas_core::process::info(instance.pid)
+        if backstage_core::process::info(instance.pid)
             .ok()
             .flatten()
             .is_some_and(|info| {
@@ -237,8 +237,8 @@ async fn arrived(arrival: tokio::sync::oneshot::Receiver<()>) {
 fn startup(recording: &Recording, operation: Operation) -> Startup {
     let mut command = std::process::Command::new(&recording.program.executable);
     command
-        .env("ATLAS_CLI", "fixture")
-        .env("ATLAS_CONFIG", "fixture");
+        .env("BACKSTAGE_CLI", "fixture")
+        .env("BACKSTAGE_CONFIG", "fixture");
     Startup {
         config: recording.program.config.clone(),
         output: recording.directory.path().to_owned(),
@@ -263,7 +263,7 @@ fn assert_start_is_excluded(output: &Path) {
     assert!(fs2::FileExt::try_lock_exclusive(&lock).is_err());
 }
 
-async fn wait_for_start_lock(output: &Path) -> atlas_core::files::LockFile {
+async fn wait_for_start_lock(output: &Path) -> backstage_core::files::LockFile {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let lock = fs::OpenOptions::new()
@@ -273,7 +273,7 @@ async fn wait_for_start_lock(output: &Path) -> atlas_core::files::LockFile {
                 .open(output.join("menubar.lock"))
                 .unwrap();
             if fs2::FileExt::try_lock_exclusive(&lock).is_ok() {
-                return atlas_core::files::LockFile(lock);
+                return backstage_core::files::LockFile(lock);
             }
             // Observe actual lock release; elapsed time never implies cleanup.
             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -285,7 +285,7 @@ async fn wait_for_start_lock(output: &Path) -> atlas_core::files::LockFile {
 
 fn hung_startup() -> Recording {
     Recording::new(
-        "printf '%s' \"$ATLAS_JSON\" > \"$directory/json\"\n: > \"$directory/ready\"\nIFS= read -r held < \"$directory/hold\"",
+        "printf '%s' \"$BACKSTAGE_JSON\" > \"$directory/json\"\n: > \"$directory/ready\"\nIFS= read -r held < \"$directory/hold\"",
     )
 }
 
@@ -354,7 +354,11 @@ async fn startup_is_owned_until_the_ready_record_is_accepted() {
         let identity = recording.started().await;
         assert_eq!(running, (false, ready_record(identity.pid as u32)));
         assert_start_is_excluded(recording.directory.path());
-        assert!(atlas_core::process::info(identity.pid).unwrap().is_some());
+        assert!(
+            backstage_core::process::info(identity.pid)
+                .unwrap()
+                .is_some()
+        );
         if accept {
             acceptance.send(()).unwrap();
         }
@@ -363,7 +367,7 @@ async fn startup_is_owned_until_the_ready_record_is_accepted() {
         let _lock = wait_for_start_lock(recording.directory.path()).await;
         if accept {
             assert_eq!(
-                atlas_core::process::info(identity.pid)
+                backstage_core::process::info(identity.pid)
                     .unwrap()
                     .unwrap()
                     .instance,
@@ -443,7 +447,11 @@ async fn cleanup_failure_never_claims_the_child_ended() {
         }
         arrived(retrying).await;
         assert_start_is_excluded(recording.directory.path());
-        assert!(atlas_core::process::info(identity.pid).unwrap().is_some());
+        assert!(
+            backstage_core::process::info(identity.pid)
+                .unwrap()
+                .is_some()
+        );
         recover.send(()).unwrap();
         let _lock = wait_for_start_lock(recording.directory.path()).await;
         recording.assert_reaped();
@@ -659,8 +667,9 @@ fn startup_requires_a_matching_record_and_socket_reply() {
                     request.extend_from_slice(&byte);
                     assert!(request.len() < 4096);
                 }
-                let body = serde_json::json!({"ok":true,"service":"atlas-viewer","pid":answering})
-                    .to_string();
+                let body =
+                    serde_json::json!({"ok":true,"service":"backstage-viewer","pid":answering})
+                        .to_string();
                 write!(
                     stream,
                     "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -791,16 +800,16 @@ async fn losing_the_child_identity_stops_cleanup_signals_and_retains_exclusion()
 #[tokio::test]
 async fn the_launcher_sends_its_private_url_only_through_stdin() {
     let test = "menubar::tests::the_launcher_sends_its_private_url_only_through_stdin";
-    if std::env::var("ATLAS_LAUNCHER_TEST").as_deref() != Ok(test) {
-        let mut command = Command::from(atlas_core::test_support::rerun(test));
+    if std::env::var("BACKSTAGE_LAUNCHER_TEST").as_deref() != Ok(test) {
+        let mut command = Command::from(backstage_core::test_support::rerun(test));
         let output = tokio::time::timeout(
             Duration::from_secs(30),
-            atlas_core::spawn::output_async(
+            backstage_core::spawn::output_async(
                 command
-                    .env("ATLAS_LAUNCHER_TEST", test)
+                    .env("BACKSTAGE_LAUNCHER_TEST", test)
                     .env("XPC_SERVICE_NAME", LOGIN_JOB)
-                    .env("ATLAS_CLI", "inherited-cli")
-                    .env("ATLAS_CONFIG", "inherited-config")
+                    .env("BACKSTAGE_CLI", "inherited-cli")
+                    .env("BACKSTAGE_CONFIG", "inherited-config")
                     .kill_on_drop(true),
             ),
         )
@@ -812,8 +821,11 @@ async fn the_launcher_sends_its_private_url_only_through_stdin() {
         return;
     }
     assert_eq!(std::env::var("XPC_SERVICE_NAME").unwrap(), LOGIN_JOB);
-    assert_eq!(std::env::var("ATLAS_CLI").unwrap(), "inherited-cli");
-    assert_eq!(std::env::var("ATLAS_CONFIG").unwrap(), "inherited-config");
+    assert_eq!(std::env::var("BACKSTAGE_CLI").unwrap(), "inherited-cli");
+    assert_eq!(
+        std::env::var("BACKSTAGE_CONFIG").unwrap(),
+        "inherited-config"
+    );
     let recording = Recording::reader();
     let url = format!("http://127.0.0.1:12345/{:032x}", rand::random::<u128>());
     let args = ["--render", "a path with spaces.png", "--dark"];
@@ -940,7 +952,7 @@ async fn dropping_the_launcher_child_ends_only_its_own_process() {
         drop(child);
         recording.reaped().await;
         assert_eq!(
-            atlas_core::process::info(identity.pid)
+            backstage_core::process::info(identity.pid)
                 .unwrap()
                 .unwrap()
                 .instance,
@@ -973,10 +985,10 @@ fn open_at_login_takes_only_its_three_states() {
 
 #[test]
 fn a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent() {
-    use atlas_core::test_support::{TestChild, message, permitted, rerun};
+    use backstage_core::test_support::{TestChild, message, permitted, rerun};
     const NAME: &str =
         "menubar::tests::a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent";
-    if std::env::var_os("ATLAS_SUSPENDED_MENUBAR").is_some() {
+    if std::env::var_os("BACKSTAGE_SUSPENDED_MENUBAR").is_some() {
         message("ready");
         permitted("continue");
         return;
@@ -987,7 +999,7 @@ fn a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent() {
     let mut child = TestChild::spawn(
         rerun(NAME)
             .arg("--nocapture")
-            .env("ATLAS_SUSPENDED_MENUBAR", "1"),
+            .env("BACKSTAGE_SUSPENDED_MENUBAR", "1"),
     );
     child.expect("ready");
     let pid = Pid::from_raw(i32::try_from(child.process.id()).unwrap());
@@ -1013,8 +1025,8 @@ fn a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent() {
 }
 
 #[test]
-fn a_menu_bar_whose_records_are_unknown_runs_while_any_other_atlas_does() {
-    use atlas_core::process::{Info, Instance};
+fn a_menu_bar_whose_records_are_unknown_runs_while_any_other_backstage_does() {
+    use backstage_core::process::{Info, Instance};
     let process = |pid: i32, ppid: i32, name: &str, zombie: bool| Info {
         instance: Instance::new(pid, [1, 0]),
         ppid,
@@ -1027,49 +1039,49 @@ fn a_menu_bar_whose_records_are_unknown_runs_while_any_other_atlas_does() {
         name: name.to_owned(),
     };
     let unlocated = || Error::new(Code::Config, "The settings do not load");
-    let atlas = std::ffi::OsStr::new("atlas");
-    let find = |listed: Vec<Info>| elsewhere(unlocated(), Ok(listed), 30, atlas);
+    let backstage = std::ffi::OsStr::new("backstage");
+    let find = |listed: Vec<Info>| elsewhere(unlocated(), Ok(listed), 30, backstage);
 
-    // This process, the Atlas that started it, exited ones and other programs.
+    // This process, the Backstage that started it, exited ones and other programs.
     let quiet = vec![
-        process(10, 1, "atlas", false),
+        process(10, 1, "backstage", false),
         process(20, 10, "zsh", false),
-        process(30, 20, "atlas", false),
-        process(40, 1, "atlas", true),
-        process(50, 1, "AtlasApp", false),
+        process(30, 20, "backstage", false),
+        process(40, 1, "backstage", true),
+        process(50, 1, "BackstageApp", false),
     ];
     assert_eq!(find(quiet.clone()).unwrap(), None);
 
     let mut busy = quiet;
-    busy.push(process(60, 1, "atlas", false));
+    busy.push(process(60, 1, "backstage", false));
     let error = find(busy).unwrap_err();
     assert_eq!(error.code, Code::Menubar);
     assert_eq!(
         error.error,
-        "Atlas can't find the menu bar's record while Atlas runs as process 60"
+        "Backstage can't find the menu bar's record while Backstage runs as process 60"
     );
 
     // The kernel keeps only the first 16 bytes of a longer name.
-    let long = std::ffi::OsStr::new("atlas-0123456789abcdef");
-    let listed = vec![process(60, 1, "atlas-0123456789", false)];
+    let long = std::ffi::OsStr::new("backstage-0123456789abcdef");
+    let listed = vec![process(60, 1, "backstage-012345", false)];
     assert!(elsewhere(unlocated(), Ok(listed), 30, long).is_err());
 
     let unlisted = elsewhere(
         unlocated(),
         Err(Error::new(Code::State, "no listing")),
         30,
-        atlas,
+        backstage,
     )
     .unwrap_err();
     assert_eq!(
         unlisted.error,
-        "Atlas could not tell whether the menu bar runs"
+        "Backstage could not tell whether the menu bar runs"
     );
 }
 
 #[test]
 fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
-    use atlas_core::process::{Info, Instance};
+    use backstage_core::process::{Info, Instance};
     use std::io::ErrorKind;
 
     const PID: i32 = 4242;
@@ -1083,7 +1095,7 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
         svuid: uid,
         zombie,
         stopped: false,
-        name: "atlas".into(),
+        name: "backstage".into(),
     };
     let written = serde_json::json!({"url": "http://127.0.0.1:8123/private/", "pid": PID});
     let record = Path::new("/nowhere/menubar.json");
@@ -1093,7 +1105,7 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
         read: std::result::Result<Vec<u8>, ErrorKind>,
         info: std::result::Result<Option<Info>, ()>,
         answers: Option<u32>,
-        atlas: std::result::Result<bool, ()>,
+        backstage: std::result::Result<bool, ()>,
     }
     let find = |world: World| {
         serving(
@@ -1110,7 +1122,9 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
             },
             |pid| {
                 assert_eq!(pid, PID);
-                world.atlas.map_err(|()| std::io::Error::other("ps failed"))
+                world
+                    .backstage
+                    .map_err(|()| std::io::Error::other("ps failed"))
             },
         )
     };
@@ -1118,7 +1132,7 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
         read: Ok(written.to_string().into_bytes()),
         info: Ok(Some(live(me, false))),
         answers: Some(4242),
-        atlas: Ok(true),
+        backstage: Ok(true),
     };
     assert_eq!(
         find(running.clone()).unwrap(),
@@ -1159,7 +1173,7 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
             "another program",
             World {
                 answers: None,
-                atlas: Ok(false),
+                backstage: Ok(false),
                 ..running.clone()
             },
         ),
@@ -1221,18 +1235,18 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
             "a failed executable check",
             World {
                 answers: None,
-                atlas: Err(()),
+                backstage: Err(()),
                 ..running.clone()
             },
             "could not tell",
         ),
         (
-            "an answering process that is not Atlas",
+            "an answering process that is not Backstage",
             World {
-                atlas: Ok(false),
+                backstage: Ok(false),
                 ..running.clone()
             },
-            "not Atlas",
+            "not Backstage",
         ),
     ];
     for (case, world, said) in unknown {
@@ -1244,7 +1258,7 @@ fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
 
 #[test]
 fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
-    use atlas_core::process::State;
+    use backstage_core::process::State;
     use nix::errno::Errno;
 
     /// Stop with each look answering the next of `looks` (the last again
@@ -1297,7 +1311,7 @@ fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
     let (outcome, signalled, waits) = stop_seeing(&[State::Running], Err(Errno::EPERM));
     assert_eq!(
         outcome.unwrap_err().error,
-        "Atlas could not stop the menu bar"
+        "Backstage could not stop the menu bar"
     );
     assert!(signalled);
     assert_eq!(waits, 0, "a refused signal is not exit evidence");
@@ -1323,8 +1337,8 @@ fn a_second_menu_bar_refuses_while_one_serves_and_leaves_its_record_alone() {
     );
     assert_eq!(
         error.details["next"],
-        atlas_core::error::advice::MENUBAR_RUNNING,
-        "it says to use the running one or quit it, not that Atlas works without it"
+        backstage_core::error::advice::MENUBAR_RUNNING,
+        "it says to use the running one or quit it, not that Backstage works without it"
     );
     assert_eq!(fs::read(&record).unwrap(), written);
 
@@ -1340,14 +1354,14 @@ fn a_second_menu_bar_refuses_while_one_serves_and_leaves_its_record_alone() {
 }
 
 #[test]
-fn only_atlas_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
+fn only_backstage_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
     let port = |arguments: &[&str], parent: i32| {
         let arguments: Vec<String> = arguments.iter().map(|&argument| argument.into()).collect();
         menu_bar_port(&arguments, parent)
     };
 
     let launched = [
-        "/Users/a b/atlas",
+        "/Users/a b/backstage",
         "menubar",
         "--serve",
         "--port",
@@ -1358,43 +1372,46 @@ fn only_atlas_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
     assert_eq!(port(&launched, 40), Some(8799));
     assert_eq!(
         port(
-            &["atlas", "--json", "menubar", "--serve", "--port=8799"],
+            &["backstage", "--json", "menubar", "--serve", "--port=8799"],
             40
         ),
         Some(8799)
     );
     assert_eq!(
-        port(&["atlas", "--config", "menubar", "menubar", "--serve"], 40),
+        port(
+            &["backstage", "--config", "menubar", "menubar", "--serve"],
+            40
+        ),
         Some(PORT)
     );
     assert_eq!(
-        port(&["atlas", "menubar"], 1),
+        port(&["backstage", "menubar"], 1),
         Some(PORT),
         "started at login"
     );
     assert_eq!(
-        port(&["atlas", "menubar", "--serve", "--"], 40),
+        port(&["backstage", "menubar", "--serve", "--"], 40),
         Some(PORT),
         "an empty end of options"
     );
 
     for other in [
-        &["atlas", "menubar"][..],
-        &["atlas", "menubar", "--port", "8799"],
-        &["atlas", "menubar", "--serve", "--port", "nine"],
-        &["atlas", "update"],
-        &["atlas", "type", "menubar --serve"],
-        &["atlas", "run", "--", "atlas", "menubar", "--serve"],
-        &["atlas", "--config", "menubar", "--serve"],
+        &["backstage", "menubar"][..],
+        &["backstage", "menubar", "--port", "8799"],
+        &["backstage", "menubar", "--serve", "--port", "nine"],
+        &["backstage", "update"],
+        &["backstage", "type", "menubar --serve"],
+        &["backstage", "run", "--", "backstage", "menubar", "--serve"],
+        &["backstage", "--config", "menubar", "--serve"],
     ] {
         assert_eq!(port(other, 40), None, "{other:?}");
     }
     for other in [
-        &["atlas", "menubar", "--render", "/tmp/panel"][..],
-        &["atlas", "menubar", "--render=/tmp/panel"],
-        &["atlas", "menubar", "--login", "status"],
-        &["atlas", "menubar", "--login=on"],
-        &["atlas", "mcp"],
+        &["backstage", "menubar", "--render", "/tmp/panel"][..],
+        &["backstage", "menubar", "--render=/tmp/panel"],
+        &["backstage", "menubar", "--login", "status"],
+        &["backstage", "menubar", "--login=on"],
+        &["backstage", "mcp"],
     ] {
         assert_eq!(port(other, 1), None, "{other:?}");
     }
@@ -1402,7 +1419,7 @@ fn only_atlas_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
 
 #[test]
 fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
-    use atlas_core::process::{Info, Instance};
+    use backstage_core::process::{Info, Instance};
     let process = |pid: i32, ppid: i32, name: &str, zombie: bool| Info {
         instance: Instance::new(pid, [1, 0]),
         ppid,
@@ -1416,26 +1433,26 @@ fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
     };
     let line = |pid: i32| -> Option<&[&str]> {
         match pid {
-            10 => Some(&["atlas", "menubar", "--serve", "--port", "8799"]),
-            20 | 50 => Some(&["atlas", "menubar", "--serve"]),
-            30 => Some(&["atlas", "update"]),
-            40 => Some(&["atlas", "menubar", "--serve", "--port", "1234"]),
+            10 => Some(&["backstage", "menubar", "--serve", "--port", "8799"]),
+            20 | 50 => Some(&["backstage", "menubar", "--serve"]),
+            30 => Some(&["backstage", "update"]),
+            40 => Some(&["backstage", "menubar", "--serve", "--port", "1234"]),
             _ => None,
         }
     };
-    let atlas = std::ffi::OsStr::new("atlas");
+    let backstage = std::ffi::OsStr::new("backstage");
 
     // The menu bar this update runs beneath counts; this process, exited
     // ones, other programs and ones gone before being read do not.
     let listed = vec![
-        process(10, 1, "atlas", false),
-        process(20, 10, "atlas", false),
-        process(30, 20, "atlas", false),
-        process(40, 1, "atlas", true),
-        process(50, 1, "AtlasApp", false),
-        process(60, 1, "atlas", false),
+        process(10, 1, "backstage", false),
+        process(20, 10, "backstage", false),
+        process(30, 20, "backstage", false),
+        process(40, 1, "backstage", true),
+        process(50, 1, "BackstageApp", false),
+        process(60, 1, "backstage", false),
     ];
-    let found = menu_bars(Ok(listed), 30, atlas, |process| {
+    let found = menu_bars(Ok(listed), 30, backstage, |process| {
         Ok(line(process.instance.pid)
             .map(|line| line.iter().map(|&argument| argument.into()).collect()))
     });
@@ -1447,19 +1464,22 @@ fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
         ]
     );
 
-    let unreadable = menu_bars(Ok(vec![process(10, 1, "atlas", false)]), 30, atlas, |_| {
-        Err(Error::new(Code::State, "unreadable"))
-    })
+    let unreadable = menu_bars(
+        Ok(vec![process(10, 1, "backstage", false)]),
+        30,
+        backstage,
+        |_| Err(Error::new(Code::State, "unreadable")),
+    )
     .unwrap_err();
     assert_eq!(unreadable.code, Code::Menubar);
     assert_eq!(
         unreadable.error,
-        "Atlas could not tell whether the menu bar runs"
+        "Backstage could not tell whether the menu bar runs"
     );
     let unlisted = menu_bars(
         Err(Error::new(Code::State, "no listing")),
         30,
-        atlas,
+        backstage,
         |_| panic!("nothing listed is read"),
     )
     .unwrap_err();
@@ -1472,9 +1492,9 @@ fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
 /// it as xargs, waiting for input, never as a menu bar.
 fn stopping_a_stand_in(output: &Path) -> (Result<Option<u16>>, bool) {
     use std::os::unix::process::{CommandExt, ExitStatusExt};
-    let mut stand_in = atlas_core::spawn::spawn(
+    let mut stand_in = backstage_core::spawn::spawn(
         std::process::Command::new("/usr/bin/xargs")
-            .arg0("atlas")
+            .arg0("backstage")
             .args(["menubar", "--serve", "--port", "8123"])
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -1482,7 +1502,7 @@ fn stopping_a_stand_in(output: &Path) -> (Result<Option<u16>>, bool) {
     )
     .unwrap();
     let pid = i32::try_from(stand_in.id()).unwrap();
-    let mut listed = atlas_core::process::info(pid).unwrap().unwrap();
+    let mut listed = backstage_core::process::info(pid).unwrap().unwrap();
     let exe = std::env::current_exe().unwrap();
     let name = exe.file_name().unwrap().to_str().unwrap();
     listed.name = name.get(..16).unwrap_or(name).to_owned();
@@ -1508,7 +1528,7 @@ fn an_update_with_no_record_still_stops_and_restarts_the_running_menu_bar() {
 fn an_update_with_a_stale_record_finds_the_running_menu_bar() {
     let output = tempfile::tempdir().unwrap();
     let mut exited =
-        atlas_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
+        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
     let gone = exited.id();
     exited.wait().unwrap();
     fs::write(

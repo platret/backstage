@@ -1,6 +1,6 @@
 import Testing
 
-/// How long a test waits on background work before it fails; every Atlas test target shares it.
+/// How long a test waits on background work before it fails; every Backstage test target shares it.
 public enum Ceiling {
   /// The longest a test waits for background work before it fails: long beside the work it waits for, so a loaded
   /// machine never reaches it while the rule holds. A shared CI runner, running every suite at once, takes well over

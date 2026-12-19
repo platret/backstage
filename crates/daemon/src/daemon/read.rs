@@ -5,14 +5,14 @@
 //!
 //! Only files in the helper's home, its own temporary folder and
 //! `/private/tmp` are read, and none in the folders macOS guards (all of
-//! `~/Library` among them), in the Trash nor in Atlas's own `~/.atlas`:
+//! `~/Library` among them), in the Trash nor in Backstage's own `~/.backstage`:
 //! those are refused before anything is opened, by name and by the folder
 //! the path's first part is, so reading never makes macOS ask for access in
 //! a login nobody watches. No link is followed anywhere in the path. The
 //! session is checked again before the file is opened and between parts,
 //! so nothing is read once the helper has come on screen.
-use atlas_core::error::Code;
-use atlas_core::protocol::{FileIdentity, READ_RANGE_MAX, ReadRefusal, ReadRequest, failure};
+use backstage_core::error::Code;
+use backstage_core::protocol::{FileIdentity, READ_RANGE_MAX, ReadRefusal, ReadRequest, failure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -47,8 +47,8 @@ const PROTECTED: [&str; 8] = [
     "Movies",
     ".Trash",
 ];
-/// Atlas's own folder in the helper's home.
-const OWN: &str = ".atlas";
+/// Backstage's own folder in the helper's home.
+const OWN: &str = ".backstage";
 /// The system's shared temporary folder, as it really is.
 const SHARED_TEMPORARY: &str = "/private/tmp";
 /// Where every account's own temporary folder is, as it really is.
@@ -204,7 +204,7 @@ pub(crate) fn read_at(
 /// two fixed system links (`/tmp`, `/var/folders`) are read as their
 /// `/private` paths, a relative path (or one starting `~/`) starts at the
 /// helper's home, and `.` and `..` components, the folders macOS guards,
-/// Atlas's own and every temporary folder but the helper's own are
+/// Backstage's own and every temporary folder but the helper's own are
 /// refused. Nothing is opened: only the first part of a path in the home
 /// is looked at, without following it.
 fn locate(path: &str, places: &Places) -> Result<PathBuf, ReadRefusal> {
@@ -243,7 +243,7 @@ fn locate(path: &str, places: &Places) -> Result<PathBuf, ReadRefusal> {
 }
 
 /// Refuse a path inside the helper's `home` (`inside`) whose first part is
-/// a folder macOS guards or Atlas's own: by its name in any ASCII case, and
+/// a folder macOS guards or Backstage's own: by its name in any ASCII case, and
 /// by what the first part is on the disk, so a spelling the file system
 /// takes for one of them (another Unicode case, say) is refused too.
 fn refuse_inside(inside: &Path, home: &Path) -> Result<(), ReadRefusal> {
@@ -276,7 +276,7 @@ fn refuse_inside(inside: &Path, home: &Path) -> Result<(), ReadRefusal> {
 }
 
 /// Whether `name` folds, by Unicode's lowercase, to the name of a folder
-/// macOS guards or Atlas's own.
+/// macOS guards or Backstage's own.
 fn differs_only_in_unicode_case(name: &OsStr) -> bool {
     let Some(name) = name.to_str() else {
         return false;
@@ -433,7 +433,7 @@ fn digest(file: &File, size: u64, guard: &dyn Fn() -> Result<(), Value>) -> Resu
         hasher.update(&buffer[..count]);
         read += count as u64;
     }
-    Ok(atlas_core::name::hex(&hasher.finalize()))
+    Ok(backstage_core::name::hex(&hasher.finalize()))
 }
 
 /// The refusal for `reason`: nothing in the helper changed.

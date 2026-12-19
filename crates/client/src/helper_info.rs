@@ -1,8 +1,8 @@
 //! What the person's side shows of the helper without acting there: the
-//! screenshots agents took, and the pictures made from them. `atlas mcp`'s
+//! screenshots agents took, and the pictures made from them. `backstage mcp`'s
 //! view and the menu bar's viewer service both read through here, so each
 //! shows the same things under the same rules.
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::open_plain,
     name::name_type,
@@ -55,7 +55,7 @@ pub fn capture_time(name: &str) -> Option<u128> {
 }
 
 name_type! {
-    /// The file name of a screenshot an agent's capture wrote: Atlas's own
+    /// The file name of a screenshot an agent's capture wrote: Backstage's own
     /// timestamp name, never a path or a person's file.
     #[derive(PartialOrd, Ord)]
     pub struct Capture;
@@ -105,7 +105,7 @@ pub fn read_capture(output: &Path, name: &str) -> Result<Vec<u8>> {
     }
 
     let file = open_plain(&output.join(name)).ok_or_else(unknown)?;
-    let png = atlas_core::files::read_up_to(file, FRAME_LIMIT as u64 + 1)?;
+    let png = backstage_core::files::read_up_to(file, FRAME_LIMIT as u64 + 1)?;
     if png.len() > FRAME_LIMIT {
         return Err(Error::new(
             Code::Capture,
@@ -121,8 +121,8 @@ pub fn read_capture(output: &Path, name: &str) -> Result<Vec<u8>> {
 pub fn capture_size(output: &Path, name: &str) -> Option<(u32, u32)> {
     capture_time(name)?;
     let file = open_plain(&output.join(name))?;
-    let head = atlas_core::files::read_up_to(file, PNG_HEAD).ok()?;
-    atlas_core::screen::png::png_dimensions(&head).ok()
+    let head = backstage_core::files::read_up_to(file, PNG_HEAD).ok()?;
+    backstage_core::screen::png::png_dimensions(&head).ok()
 }
 
 /// How many base64 characters `bytes` bytes take.
@@ -138,12 +138,12 @@ pub(crate) fn base64_length(bytes: usize) -> usize {
 /// Returns an error when the PNG can't be read.
 #[cfg(target_os = "macos")]
 pub fn jpeg(png: &[u8], (limit, quality): (u32, f64)) -> Result<(Vec<u8>, u32, u32)> {
-    atlas_native::native::capture::jpeg(png, limit, quality)
+    backstage_native::native::capture::jpeg(png, limit, quality)
 }
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn jpeg(_png: &[u8], _: (u32, f64)) -> Result<(Vec<u8>, u32, u32)> {
-    Err(Error::new(Code::Platform, "Atlas runs on macOS only"))
+    Err(Error::new(Code::Platform, "Backstage runs on macOS only"))
 }
 
 #[cfg(target_os = "macos")]
@@ -152,7 +152,7 @@ pub(crate) fn jpeg_rgb(
     pixels: (usize, usize, usize),
     (limit, quality): (u32, f64),
 ) -> Result<(Vec<u8>, u32, u32)> {
-    atlas_native::native::capture::jpeg_rgb(rgb, pixels, limit, quality)
+    backstage_native::native::capture::jpeg_rgb(rgb, pixels, limit, quality)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -161,7 +161,7 @@ pub(crate) fn jpeg_rgb(
     _: (usize, usize, usize),
     _: (u32, f64),
 ) -> Result<(Vec<u8>, u32, u32)> {
-    Err(Error::new(Code::Platform, "Atlas runs on macOS only"))
+    Err(Error::new(Code::Platform, "Backstage runs on macOS only"))
 }
 
 #[cfg(test)]

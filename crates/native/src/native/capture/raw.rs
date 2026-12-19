@@ -4,7 +4,7 @@ use super::{
     shape::{Area, Shape},
     srgb,
 };
-use atlas_core::{
+use backstage_core::{
     buffer::Buffer,
     error::{Code, Error, Result},
 };

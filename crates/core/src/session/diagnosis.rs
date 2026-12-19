@@ -79,7 +79,7 @@ impl Observation {
 
         if self.native.ok && !self.input_build_current() {
             warnings.push(
-                "The input service is from an older build; atlas start-input replaces it."
+                "The input service is from an older build; backstage start-input replaces it."
                     .to_owned(),
             );
         }
@@ -181,7 +181,7 @@ impl Observation {
                 ok: reachable.then_some(self.capture == Some(true)),
                 next_step: if reachable {
                     "In the helper's System Settings › Privacy & Security › Screen & System Audio \
-                     Recording, turn Atlas on."
+                     Recording, turn Backstage on."
                 } else {
                     unknown
                 },
@@ -191,7 +191,7 @@ impl Observation {
                 ok: native_reachable.then_some(self.native.accessibility == Some(true)),
                 next_step: if native_reachable || self.accessibility == Some(false) {
                     "In the helper's System Settings › Privacy & Security › Accessibility, turn \
-                     Atlas on (atlas init walks you through it)."
+                     Backstage on (backstage init walks you through it)."
                 } else if queried {
                     START_INPUT
                 } else {
@@ -203,7 +203,7 @@ impl Observation {
                 ok: queried
                     .then_some(session.is_some_and(|s| s.input || self.native.repinnable(s))),
                 next_step: if queried && self.accessibility == Some(false) {
-                    "Turn on Accessibility for Atlas in the helper first; atlas init walks you through it."
+                    "Turn on Accessibility for Backstage in the helper first; backstage init walks you through it."
                 } else if queried {
                     START_INPUT
                 } else if reachable {
@@ -221,24 +221,24 @@ impl Observation {
                 .as_deref()
                 .unwrap_or("The socket belongs to another account")
         } else if self.code.as_deref() == Some("blocked") {
-            self.error
-                .as_deref()
-                .unwrap_or("This shell may not connect to the helper; run atlas outside a sandbox.")
+            self.error.as_deref().unwrap_or(
+                "This shell may not connect to the helper; run backstage outside a sandbox.",
+            )
         } else {
-            "Start the helper: run atlas init (safe to run again)."
+            "Start the helper: run backstage init (safe to run again)."
         }
     }
 
     fn hidden_guidance(&self, uid: u32) -> &str {
         if self.uid.is_some_and(|v| v != u64::from(uid)) {
-            "A different account answered than the configured helper; run atlas init."
+            "A different account answered than the configured helper; run backstage init."
         } else if self.on_console == Some(true) || self.proof.on_console == Some(true) {
             "Switch back to your own account without logging the helper out."
         } else {
             // The session check's own reason, when it gave one, says what to fix.
             self.proof.error.as_deref().unwrap_or(
-                "The helper could not be checked. Run atlas restart; if that does not help, \
-             run atlas init.",
+                "The helper could not be checked. Run backstage restart; if that does not help, \
+             run backstage init.",
             )
         }
     }
@@ -256,11 +256,11 @@ pub enum Absence {
 
 /// The doctor's step when input is down or pinned to a display that is
 /// gone, which Recover also takes.
-pub const START_INPUT: &str = "Run atlas start-input.";
+pub const START_INPUT: &str = "Run backstage start-input.";
 
 /// The doctor's step for a logged-out helper.
 pub const LOGGED_OUT: &str = "The helper is logged out (after a restart or a log-out). Log in \
-     to it once, then switch back: atlas switch locks the screen for that.";
+     to it once, then switch back: backstage switch locks the screen for that.";
 
 impl Absence {
     /// Its name in a report, as the overview reads it.
@@ -286,7 +286,7 @@ impl Absence {
 
         let step = match self {
             Self::Missing => {
-                "The helper account no longer exists. Run atlas init to set up a new one."
+                "The helper account no longer exists. Run backstage init to set up a new one."
             }
             Self::LoggedOut(name) => {
                 report["account"] = json!(name);

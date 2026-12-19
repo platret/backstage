@@ -4,7 +4,7 @@ use crate::{
     task::Task,
     test_support::Helper,
 };
-use atlas_core::test_support::UID;
+use backstage_core::test_support::UID;
 use serde_json::json;
 use std::os::unix::fs::DirBuilderExt;
 
@@ -24,7 +24,7 @@ async fn an_install_without_a_task_is_refused() {
 
     let error = install(&client, &bundle).await.unwrap_err();
     assert_eq!((error.code, error.uncertain), (Code::Usage, false));
-    assert!(error.error.contains("ATLAS_SESSION"), "{error}");
+    assert!(error.error.contains("BACKSTAGE_SESSION"), "{error}");
 }
 
 #[test]

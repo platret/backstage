@@ -9,9 +9,9 @@
 //! the viewer itself ending. The person's Stop is never touched.
 use super::{LEASE_SECONDS, Viewer};
 use crate::menubar::Line;
-use atlas_client::{agent, app_selection, client::Client, jobs};
-use atlas_control::{ActionPermit, Beside, HoldKind, PrivateHold};
-use atlas_core::error::{Code, Error, Holder, Result};
+use backstage_client::{agent, app_selection, client::Client, jobs};
+use backstage_control::{ActionPermit, Beside, HoldKind, PrivateHold};
+use backstage_core::error::{Code, Error, Holder, Result};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ impl Browser {
         }
     }
 
-    /// The browser of bundle identifier `bundle`, when Atlas opens it.
+    /// The browser of bundle identifier `bundle`, when Backstage opens it.
     fn of(bundle: &str) -> Option<Self> {
         [Self::Chrome, Self::Firefox]
             .into_iter()
@@ -106,7 +106,10 @@ impl Viewer {
         let (address, site) = site_of(&body["site"])?;
         let browser = match body["browser"].as_str() {
             Some(bundle) => Browser::of(bundle).ok_or_else(|| {
-                Error::new(Code::Input, "Atlas opens Google Chrome or Firefox for this")
+                Error::new(
+                    Code::Input,
+                    "Backstage opens Google Chrome or Firefox for this",
+                )
             })?,
             None => {
                 let desktop = self.client().desktop();
@@ -340,7 +343,7 @@ fn site_of(given: &Value) -> Result<(String, String)> {
         }
         _ => (authority, None),
     };
-    let host = atlas_core::name::web_host(host);
+    let host = backstage_core::name::web_host(host);
     let labels_fit = host.split('.').all(|label| {
         !label.is_empty()
             && label.len() <= 63
@@ -351,7 +354,7 @@ fn site_of(given: &Value) -> Result<(String, String)> {
     if host.is_empty() || host.len() > 253 || !labels_fit {
         return Err(refused());
     }
-    let site = atlas_client::sign_ins::site_key(&host);
+    let site = backstage_client::sign_ins::site_key(&host);
     let address = match port {
         Some(port) => format!("{host}:{port}"),
         None => host,

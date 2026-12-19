@@ -3,8 +3,8 @@
 //! come or go or Core Audio restarts; replies and the hello read only what
 //! it last reported, never Core Audio itself. The person's choice is kept in
 //! the helper, so a new daemon mutes again before any agent acts.
-use atlas_core::error::Result;
-use atlas_native::native::audio::{
+use backstage_core::error::Result;
+use backstage_native::native::audio::{
     self, Access, Backend, Change, CoreAudio, Engine, Listener, Refusal,
 };
 use serde_json::{Value, json};
@@ -65,22 +65,24 @@ impl Reason {
     fn words(self) -> &'static str {
         match self {
             Self::Unasked => {
-                "Atlas needs permission to keep the helper's apps silent. Switch to the helper \
-                 and allow Atlas when macOS asks."
+                "Backstage needs permission to keep the helper's apps silent. Switch to the helper \
+                 and allow Backstage when macOS asks."
             }
             Self::Denied => {
-                "Atlas may not keep the helper's apps silent. In the helper's System Settings › \
-                 Privacy & Security › Screen & System Audio Recording, turn on Atlas."
+                "Backstage may not keep the helper's apps silent. In the helper's System Settings › \
+                 Privacy & Security › Screen & System Audio Recording, turn on Backstage."
             }
             Self::TooOld => "Keeping the helper's apps silent needs macOS 14.2 or later.",
-            Self::Failed => "Atlas could not keep the helper's apps silent. Run atlas restart.",
+            Self::Failed => {
+                "Backstage could not keep the helper's apps silent. Run backstage restart."
+            }
             Self::Ending => {
-                "Atlas is still turning off an earlier mute, so apps in the helper may stay \
-                 silent; it keeps trying. Run atlas restart if this stays."
+                "Backstage is still turning off an earlier mute, so apps in the helper may stay \
+                 silent; it keeps trying. Run backstage restart if this stays."
             }
             Self::Behind => {
-                "Apps that just started in the helper may be heard: Atlas could not mute them \
-                 yet. Run atlas restart if this stays."
+                "Apps that just started in the helper may be heard: Backstage could not mute them \
+                 yet. Run backstage restart if this stays."
             }
         }
     }
@@ -100,7 +102,7 @@ impl Report {
 }
 
 /// What the mute should be, from the person's wish, whether this macOS
-/// has process taps, and whether the person allowed Atlas to record the
+/// has process taps, and whether the person allowed Backstage to record the
 /// helper's audio. Only a yes starts anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Plan {
@@ -119,7 +121,7 @@ pub(crate) fn plan(muted: bool, supported: bool, access: Access) -> Plan {
     }
 }
 
-/// Whether to ask the person, now on screen in the helper, to let Atlas
+/// Whether to ask the person, now on screen in the helper, to let Backstage
 /// record its audio: only for a wanted mute this macOS can make, only when
 /// never answered, and only when this daemon is not about to restart (a
 /// prompt whose process ends is lost).
@@ -271,9 +273,9 @@ impl Sound {
         }
     }
 
-    /// Ask the person, with macOS's prompt, to let Atlas record the
+    /// Ask the person, with macOS's prompt, to let Backstage record the
     /// helper's audio, when [`asks`] says so and `on_screen` still says the
-    /// helper is on screen right before asking. The only way Atlas asks. It
+    /// helper is on screen right before asking. The only way Backstage asks. It
     /// reads the permission, so it blocks. Whether macOS was asked.
     pub(crate) fn ask(&self, restarting: bool, on_screen: fn() -> bool) -> bool {
         let Some(sender) = self.sender.clone() else {
@@ -305,11 +307,11 @@ fn wanted(note: &Path) -> bool {
 /// then the one before.
 fn remember(note: &Path, muted: bool) -> Result<()> {
     let wish: &[u8] = if muted { b"muted\n" } else { b"on\n" };
-    atlas_core::files::save_private(note, wish)
+    backstage_core::files::save_private(note, wish)
 }
 
 /// What the mute's thread reaches outside itself: Core Audio and the
-/// permission in Atlas, fakes in tests.
+/// permission in Backstage, fakes in tests.
 trait Audio {
     type Backend: Backend;
     type Listener;

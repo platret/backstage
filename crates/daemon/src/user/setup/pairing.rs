@@ -2,13 +2,13 @@
 //! request naming them, and whether the onboarding window is open.
 use crate::helper_paths::ROOT;
 use crate::identity::Identity;
-use atlas_core::{account::account_with_uid, error::Result, files::read_limited};
+use backstage_core::{account::account_with_uid, error::Result, files::read_limited};
 use serde_json::{Value, json};
 use std::{fs, os::unix::fs::MetadataExt, path::Path, process::Command};
 
-/// Where the person's account names the helper it chose, for Atlas in the
+/// Where the person's account names the helper it chose, for Backstage in the
 /// helper to find. It holds no secret; the helper's owner confirms it.
-pub const REQUEST: &str = "/Users/Shared/Atlas/onboarding.json";
+pub const REQUEST: &str = "/Users/Shared/Backstage/onboarding.json";
 
 /// The onboarding window in the helper, while it is open: the helper's
 /// daemon then leaves telling the person to the window.
@@ -50,7 +50,7 @@ pub fn read_request(path: &Path) -> Option<Pairing> {
     let folder = fs::symlink_metadata(path.parent()?).ok()?;
 
     // Opened without following a link, and checked as opened.
-    let file = atlas_core::files::open_plain(path)?;
+    let file = backstage_core::files::open_plain(path)?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.mode() & 0o022 != 0 {
         return None;
@@ -66,7 +66,7 @@ pub fn read_request(path: &Path) -> Option<Pairing> {
         helper_name: value["helperName"].as_str()?.to_owned(),
         helper_identity: serde_json::from_value(value["helperIdentity"].clone()).ok()?,
     };
-    if request.ticket.len() != atlas_core::files::TOKEN_BYTES * 2
+    if request.ticket.len() != backstage_core::files::TOKEN_BYTES * 2
         || !request.ticket.bytes().all(|byte| byte.is_ascii_hexdigit())
         || request.helper_identity.uid != request.helper_uid
         || request.helper_identity.name != request.helper_name
@@ -95,11 +95,15 @@ pub fn write_request(path: &Path, request: &Pairing) -> Result<()> {
         "helperIdentity": request.helper_identity,
     });
 
-    atlas_core::files::write_atomic(path, serde_json::to_string_pretty(&body)?.as_bytes(), 0o644)
+    backstage_core::files::write_atomic(
+        path,
+        serde_json::to_string_pretty(&body)?.as_bytes(),
+        0o644,
+    )
 }
 
 /// Whether this account's onboarding window is open: the process it names
-/// still lives and is Atlas's window (a reused process ID is not).
+/// still lives and is Backstage's window (a reused process ID is not).
 pub(crate) fn window_open(home: &Path) -> bool {
     let Some(pid) = read_text(&home.join(ROOT).join(WINDOW_MARKER), 64)
         .and_then(|text| text.trim().parse::<i32>().ok())
@@ -112,14 +116,25 @@ pub(crate) fn window_open(home: &Path) -> bool {
         return false;
     }
 
-    atlas_core::spawn::output(Command::new("/bin/ps").args(["-o", "comm=", "-p", &pid.to_string()]))
-        .is_ok_and(|output| {
-            Path::new(String::from_utf8_lossy(&output.stdout).trim()).file_name()
-                == Some(std::ffi::OsStr::new(atlas_core::app_bundle::APP_EXECUTABLE))
-        })
+    backstage_core::spawn::output(Command::new("/bin/ps").args([
+        "-o",
+        "comm=",
+        "-p",
+        &pid.to_string(),
+    ]))
+    .is_ok_and(|output| {
+        Path::new(String::from_utf8_lossy(&output.stdout).trim()).file_name()
+            == Some(std::ffi::OsStr::new(
+                backstage_core::app_bundle::APP_EXECUTABLE,
+            ))
+    })
 }
 
 /// Read only a bounded plain text file, without waiting for a pipe's writer.
 pub fn read_text(path: &Path, limit: u64) -> Option<String> {
-    String::from_utf8(read_limited(atlas_core::files::open_plain(path)?, limit)?).ok()
+    String::from_utf8(read_limited(
+        backstage_core::files::open_plain(path)?,
+        limit,
+    )?)
+    .ok()
 }

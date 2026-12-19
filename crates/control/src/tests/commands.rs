@@ -2,7 +2,7 @@
 //! runs, recovery and everything strict wait for it, and one that died
 //! blocks everyone as any unknown outcome does.
 use crate::{faults::interrupt_replacing, marker::REPLACING, *};
-use atlas_core::error::Holder;
+use backstage_core::error::Holder;
 
 /// Two controllers of one helper, as two commands would hold them.
 fn pair(directory: &Path) -> (Controller, Controller) {
@@ -74,7 +74,7 @@ fn an_update_waits_for_a_running_command() {
         assert_eq!(refused.details["running"], "command");
         assert_eq!(
             refused.details["next"],
-            atlas_core::error::advice::COMMAND_RUNNING,
+            backstage_core::error::advice::COMMAND_RUNNING,
             "nobody is told to recover it"
         );
     }
@@ -82,7 +82,7 @@ fn an_update_waits_for_a_running_command() {
 
 #[test]
 fn a_command_whose_process_died_blocks_every_agent() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::a_command_whose_process_died_blocks_every_agent",
     ) {
         return;
@@ -117,7 +117,7 @@ fn an_unmarked_claim_still_blocks_agents_beside_it() {
 
 #[test]
 fn an_orphaned_privileged_executor_is_never_taken_for_a_command() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::an_orphaned_privileged_executor_is_never_taken_for_a_command",
     ) {
         return;
@@ -145,7 +145,7 @@ fn an_orphaned_privileged_executor_is_never_taken_for_a_command() {
 
 #[test]
 fn an_unknown_outcome_beside_a_running_command_still_blocks_agents() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::an_unknown_outcome_beside_a_running_command_still_blocks_agents",
     ) {
         return;
@@ -164,14 +164,14 @@ fn an_unknown_outcome_beside_a_running_command_still_blocks_agents() {
 
 #[test]
 fn settling_a_signalled_change_keeps_another_unknown_outcome_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::settling_a_signalled_change_keeps_another_unknown_outcome_pending",
     ) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
-    let first = Controller::at(atlas_core::test_support::UID, directory.path());
-    let other = Controller::at(atlas_core::test_support::UID, directory.path());
+    let first = Controller::at(backstage_core::test_support::UID, directory.path());
+    let other = Controller::at(backstage_core::test_support::UID, directory.path());
     let unknown = first.quarantine().unwrap();
     let generation = unknown.generation().to_owned();
     drop(unknown);
@@ -200,7 +200,7 @@ fn settling_a_signalled_change_keeps_another_unknown_outcome_pending() {
 
 #[test]
 fn recovery_keeps_a_running_command_and_its_mark() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::recovery_keeps_a_running_command_and_its_mark",
     ) {
         return;
@@ -235,7 +235,7 @@ fn settling_a_command_removes_its_mark() {
 
 #[test]
 fn a_labelled_command_is_noted_while_it_runs_and_forgotten_once_it_stops() {
-    use atlas_core::host::{Host, HostSession};
+    use backstage_core::host::{Host, HostSession};
 
     let directory = tempfile::tempdir().unwrap();
     let agent = HostSession::new(Host::Named, "agent-a")
@@ -279,8 +279,9 @@ fn a_labelled_command_is_noted_while_it_runs_and_forgotten_once_it_stops() {
 
 #[test]
 fn a_malformed_command_list_fails_closed() {
-    if !atlas_core::test_support::isolated("tests::commands::a_malformed_command_list_fails_closed")
-    {
+    if !backstage_core::test_support::isolated(
+        "tests::commands::a_malformed_command_list_fails_closed",
+    ) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -358,7 +359,7 @@ fn left_behind(directory: &Path) -> usize {
 
 #[test]
 fn a_change_interrupted_while_recorded_keeps_a_running_command_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::a_change_interrupted_while_recorded_keeps_a_running_command_pending",
     ) {
         return;
@@ -389,7 +390,7 @@ fn a_change_interrupted_while_recorded_keeps_a_running_command_pending() {
 
 #[test]
 fn a_settlement_interrupted_while_recorded_keeps_a_running_command_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::commands::a_settlement_interrupted_while_recorded_keeps_a_running_command_pending",
     ) {
         return;

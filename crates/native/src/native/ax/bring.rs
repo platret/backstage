@@ -7,7 +7,7 @@ use super::{
     keyboard::{Ask, BUSY_PAUSE, Live, PARENTS, REQUEST, Reader, UnknownNames, remaining},
 };
 use crate::native::focus::{CHECK_BUDGET, FIELDS, Need, Reason, field_of, refused};
-use atlas_core::{
+use backstage_core::{
     actions::Expect,
     error::{Code, Error, Result},
     name::same_text,
@@ -232,7 +232,7 @@ pub(in crate::native) fn application(pid: i64) -> Result<Instance> {
     application_with(
         pid,
         nix::unistd::geteuid().as_raw(),
-        atlas_core::process::info,
+        backstage_core::process::info,
     )
     .map_err(|cause| refused(Reason::App).with_source(cause))?
     .ok_or_else(|| refused(Reason::App))

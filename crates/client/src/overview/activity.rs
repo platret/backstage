@@ -1,7 +1,7 @@
 //! A logged row as every app shows it: what it did in words, who did it,
 //! how long ago, and why it failed in plain words.
 use crate::activity_log::{Failure, Op, Row};
-use atlas_core::error::Code;
+use backstage_core::error::Code;
 use serde::{Deserialize, Serialize};
 
 /// Why a failed action failed, in plain words, from the fixed code its row
@@ -32,7 +32,7 @@ pub(crate) fn reason(row: &Row) -> Option<&'static str> {
         },
         Code::SessionChanged => "The helper's screen changed meanwhile",
         Code::FocusChanged if focus == Some("unreadable") => {
-            "Atlas couldn't read which app was in front"
+            "Backstage couldn't read which app was in front"
         }
         Code::FocusChanged if focus == Some("window") => "Another window was in front",
         Code::FocusChanged if focus == Some("sheet") => "A sheet was open over the window",
@@ -44,10 +44,10 @@ pub(crate) fn reason(row: &Row) -> Option<&'static str> {
         Code::Uncertain => "It may not have finished",
         Code::Job => "A background job was refused",
         Code::Collect => "A file could not be collected",
-        Code::WaitingForPerson => "Atlas asked you before sending",
+        Code::WaitingForPerson => "Backstage asked you before sending",
         Code::Denied => "You didn't let it send",
         Code::Transport | Code::Identity | Code::Native | Code::Daemon | Code::OnConsole => {
-            "Atlas couldn't reach the helper"
+            "Backstage couldn't reach the helper"
         }
         Code::Agents
         | Code::Apps

@@ -29,8 +29,8 @@ fn the_live_request_is_accepted_by_the_helpers_session_pinned_protocol() {
     ] {
         let bytes = serde_json::to_vec(&request(&epoch(), 640, backend)).unwrap();
         assert_eq!(
-            atlas_core::protocol::parse(&bytes).unwrap().request,
-            atlas_core::protocol::Request::Stream {
+            backstage_core::protocol::parse(&bytes).unwrap().request,
+            backstage_core::protocol::Request::Stream {
                 max_dimension: 640,
                 backend,
                 pin: SessionPin {
@@ -64,7 +64,7 @@ fn epoch() -> Epoch {
         input_pid: 88,
         security_session_id: 123,
         display_id: 9,
-        display: atlas_core::session::Display {
+        display: backstage_core::session::Display {
             width: 1600.0,
             height: 1000.0,
             scale: 2.0,
@@ -172,7 +172,7 @@ async fn a_short_header_never_becomes_a_frame() {
 async fn verified_frame(changed_after_capture: bool) -> Result<LiveFrame> {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) =
-        crate::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(directory.path(), backstage_core::test_support::UID);
     let helper = if changed_after_capture {
         helper.moving_after(2)
     } else {
@@ -226,7 +226,7 @@ async fn valid_pixel_payloads_are_discarded_when_the_independent_after_proof_cha
 async fn after_a_consumed_stale_frame(second_sequence: u64) -> Result<LiveFrame> {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) =
-        crate::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(directory.path(), backstage_core::test_support::UID);
     helper.serve(async {
         let epoch = client.identity().await.unwrap().epoch;
         let (socket, mut producer) = UnixStream::pair().unwrap();
@@ -310,7 +310,7 @@ async fn a_consumed_stale_sequence_cannot_be_replayed_as_a_new_fresh_frame() {
 async fn a_partially_received_pixel_body_never_leaves_a_retryable_stream() {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) =
-        crate::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(directory.path(), backstage_core::test_support::UID);
     helper.serve(async {
         let epoch = client.identity().await.unwrap().epoch;
         let (socket, mut producer) = UnixStream::pair().unwrap();
@@ -392,7 +392,7 @@ async fn a_stop_is_confirmed_by_the_drained_reply_to_its_own_request() {
 async fn unanswered_stop(states: &[(&str, bool)], daemon: u32) -> (Result<()>, Vec<Value>) {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) =
-        crate::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(directory.path(), backstage_core::test_support::UID);
     let (socket, mut producer) = UnixStream::pair().unwrap();
     let mut stream = confirming(socket, &epoch());
     if let Some(served) = &mut stream.producer {

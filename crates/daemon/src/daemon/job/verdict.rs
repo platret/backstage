@@ -2,7 +2,7 @@
 //! the person's side's copy of it, and one fresh look at its leader and its
 //! group. Pure, so every rule is tested on its own.
 use super::record::Record;
-use atlas_core::{
+use backstage_core::{
     process::Info,
     protocol::{Expected, JobRefusal},
 };
@@ -71,7 +71,7 @@ impl Verdict {
             ),
             Self::Unknown => (
                 JobRefusal::Unobserved,
-                "Atlas could not read the job's processes, so nothing was signalled; try again",
+                "Backstage could not read the job's processes, so nothing was signalled; try again",
             ),
             Self::Signal { .. }
             | Self::Ended
@@ -80,7 +80,7 @@ impl Verdict {
             | Self::Restarted
             | Self::Identity => (
                 JobRefusal::Identity,
-                "The job is no longer the process Atlas started, so nothing was signalled",
+                "The job is no longer the process Backstage started, so nothing was signalled",
             ),
         }
     }

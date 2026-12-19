@@ -1,4 +1,4 @@
-//! Where Atlas is installed: the app bundle's layout, whether other accounts
+//! Where Backstage is installed: the app bundle's layout, whether other accounts
 //! can reach it, and who signed it.
 pub mod signature;
 
@@ -15,14 +15,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const BUNDLE_EXECUTABLE: &str = "Contents/MacOS/atlas";
+pub const BUNDLE_EXECUTABLE: &str = "Contents/MacOS/backstage";
 
-/// The app's executable, shipped beside `atlas` in Atlas.app.
-pub const APP_EXECUTABLE: &str = "AtlasApp";
+/// The app's executable, shipped beside `backstage` in Backstage.app.
+pub const APP_EXECUTABLE: &str = "BackstageApp";
 
-/// The login agent that runs `atlas menubar` from inside the app; launchd
+/// The login agent that runs `backstage menubar` from inside the app; launchd
 /// names the job in XPC_SERVICE_NAME.
-pub const LOGIN_JOB: &str = "com.insanearts.atlas.menubar";
+pub const LOGIN_JOB: &str = "com.platret.backstage.menubar";
 
 /// `X.Y.Z` as numbers, only when every part is one: the versions a release
 /// may have.
@@ -30,25 +30,28 @@ pub fn exact_version(text: &str) -> Option<Vec<u64>> {
     text.split('.').map(|part| part.parse().ok()).collect()
 }
 
-/// The command that installs Atlas, served by its website.
-pub const INSTALL_COMMAND: &str = "curl -fsSL https://atlas.insanearts.io/install.sh | sh";
+/// The command that installs Backstage, served by its website.
+pub const INSTALL_COMMAND: &str =
+    "curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh";
 
-/// The Atlas.app this executable belongs to.
+/// The Backstage.app this executable belongs to.
 ///
 /// # Errors
 ///
-/// Returns an error when Atlas is not running from the supported installed app layout.
+/// Returns an error when Backstage is not running from the supported installed app layout.
 pub fn installed_app() -> Result<PathBuf> {
     let executable = std::env::current_exe().and_then(fs::canonicalize)?;
     app_of(&executable).ok_or_else(|| {
         Error::new(
             Code::Update,
-            format!("This atlas is not inside Atlas.app; install it with: {INSTALL_COMMAND}"),
+            format!(
+                "This backstage is not inside Backstage.app; install it with: {INSTALL_COMMAND}"
+            ),
         )
     })
 }
 
-/// The `atlas` executable inside the installed Atlas.app.
+/// The `backstage` executable inside the installed Backstage.app.
 ///
 /// # Errors
 ///
@@ -84,7 +87,7 @@ pub fn require_helper_access(executable: &Path) -> Result<()> {
     let refused = || {
         Error::new(
             Code::Update,
-            "Atlas.app must be readable and executable by the helper account",
+            "Backstage.app must be readable and executable by the helper account",
         )
     };
     let mode = |path: &Path| {
@@ -103,13 +106,13 @@ pub fn require_helper_access(executable: &Path) -> Result<()> {
     Ok(())
 }
 
-pub const EXECUTABLE: &str = "/Applications/Atlas.app/Contents/MacOS/atlas";
+pub const EXECUTABLE: &str = "/Applications/Backstage.app/Contents/MacOS/backstage";
 
 /// The stable installed identity, including when a temporary worker calls us.
 ///
 /// # Errors
 ///
-/// Returns an error when Atlas.app is not where the helper account can run it.
+/// Returns an error when Backstage.app is not where the helper account can run it.
 pub fn app_executable() -> Result<PathBuf> {
     app_executable_using(reachable_by_others)
 }
@@ -119,18 +122,18 @@ pub(crate) fn app_executable_using(reachable: impl FnOnce(&Path) -> bool) -> Res
     if !reachable(&executable) {
         return Err(Error::new(
             Code::Init,
-            "Atlas.app must be in /Applications so the helper account can run it",
+            "Backstage.app must be in /Applications so the helper account can run it",
         ));
     }
 
     Ok(executable)
 }
 
-/// The installed Atlas.app's executable, refused unless its developer signed it.
+/// The installed Backstage.app's executable, refused unless its developer signed it.
 ///
 /// # Errors
 ///
-/// Returns an error when Atlas.app is not installed there or its developer did
+/// Returns an error when Backstage.app is not installed there or its developer did
 /// not sign it.
 pub fn signed_executable() -> Result<PathBuf> {
     signed_executable_using(app_executable()?, developer_id)
@@ -145,22 +148,22 @@ pub(crate) fn signed_executable_using(
     if !executable.starts_with("/Applications") {
         return Err(Error::new(
             Code::Onboarding,
-            "Atlas.app must be in Applications to set up the helper. Move it there, then open it again.",
+            "Backstage.app must be in Applications to set up the helper. Move it there, then open it again.",
         ));
     }
 
     if !developer_id(&executable) {
         return Err(Error::new(
             Code::Onboarding,
-            "This Atlas.app is not signed by Atlas's developer. Install it again.",
+            "This Backstage.app is not signed by Backstage's developer. Install it again.",
         ));
     }
 
     Ok(executable)
 }
 
-/// The app shipped beside `executable` in Atlas.app, if this is the
-/// bundle's `atlas` and the app is there as a regular file.
+/// The app shipped beside `executable` in Backstage.app, if this is the
+/// bundle's `backstage` and the app is there as a regular file.
 fn bundled(executable: &Path) -> Option<PathBuf> {
     let directory = executable.parent()?;
     let app = directory.join(APP_EXECUTABLE);
@@ -175,12 +178,12 @@ pub fn checkout() -> &'static Path {
     manifest.ancestors().nth(2).unwrap_or(manifest)
 }
 
-/// The signed app shipped beside this executable in Atlas.app, if this is
-/// the bundle's `atlas`.
+/// The signed app shipped beside this executable in Backstage.app, if this is
+/// the bundle's `backstage`.
 ///
 /// # Errors
 ///
-/// Returns an error when the app there is not the one Atlas signed.
+/// Returns an error when the app there is not the one Backstage signed.
 pub fn shipped_app() -> Result<Option<PathBuf>> {
     let Some(app) = std::env::current_exe()
         .and_then(fs::canonicalize)
@@ -191,12 +194,12 @@ pub fn shipped_app() -> Result<Option<PathBuf>> {
         return Ok(None);
     };
 
-    // It receives the viewer's private URL: run only the app Atlas signed,
+    // It receives the viewer's private URL: run only the app Backstage signed,
     // never a file merely placed there.
     if !app_signed(&app) {
         return Err(Error::new(
             Code::Menubar,
-            "The app inside Atlas.app is not signed by Atlas",
+            "The app inside Backstage.app is not signed by Backstage",
         ));
     }
 

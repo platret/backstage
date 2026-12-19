@@ -45,7 +45,7 @@ pub fn resolve_peer(
 
 pub fn process(pid: i32) -> Option<process::Info> {
     let (ppid, uid, name) = match pid {
-        90 => (80, UID, "atlas"),
+        90 => (80, UID, "backstage"),
         80 => (70, UID, "codex"),
         // A different account above the host must not end the daemon's walk.
         70 => (1, 0, "login"),

@@ -266,12 +266,14 @@ fn the_project_section_lets_a_loaded_skill_stand_for_the_guide() {
         .collect::<Vec<_>>()
         .join(" ");
     let skill = section
-        .find("If the atlas skill is loaded, follow it.")
+        .find("If the backstage skill is loaded, follow it.")
         .unwrap();
-    let guide = section.find("Otherwise run `atlas agent-guide`").unwrap();
+    let guide = section
+        .find("Otherwise run `backstage agent-guide`")
+        .unwrap();
     assert!(skill < guide, "{section}");
     assert!(
-        section.contains("`atlas doctor && atlas windows`"),
+        section.contains("`backstage doctor && backstage windows`"),
         "{section}"
     );
     assert!(

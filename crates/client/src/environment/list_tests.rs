@@ -1,6 +1,6 @@
 use super::*;
 use crate::environment::tests::Sandbox;
-use atlas_core::files::Lock;
+use backstage_core::files::Lock;
 use serde_json::json;
 use std::{fs, time::Duration};
 
@@ -17,7 +17,11 @@ fn every_record_the_list_comes_across_is_listed_or_counted() {
         .unwrap()
         .set_modified(before_1970)
         .unwrap();
-    fs::write(store.folder(&atlas_core::files::token()), b"not a folder").unwrap();
+    fs::write(
+        store.folder(&backstage_core::files::token()),
+        b"not a folder",
+    )
+    .unwrap();
     drop(store);
 
     let listed = sandbox.transactions();

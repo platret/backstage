@@ -2,7 +2,7 @@
 //! application with keyboard focus, and where the Dock takes clicks.
 use super::{Asked, Bounds, batch::Source, ffi, scan::Scan};
 use crate::native::windows as native_windows;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     screen::windows::{self, Dock},
 };

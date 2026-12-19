@@ -6,14 +6,14 @@ fn the_dispatcher_removes_first_login_copies_on_success_and_failure() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("Source.app/Contents/MacOS");
         fs::create_dir_all(&source).unwrap();
-        fs::write(source.join("atlas"), "worker").unwrap();
-        fs::write(source.join("AtlasApp"), "app").unwrap();
+        fs::write(source.join("backstage"), "worker").unwrap();
+        fs::write(source.join("BackstageApp"), "app").unwrap();
         let guid = "6DB4B7AF-BE3C-486C-BD46-1B4558946919";
         let mut script = [crate::setup::executor::staging().as_str(), DISPATCH]
             .concat()
             .replace(
-                "/private/var/tmp/atlas-approved.XXXXXXXX",
-                &format!("{}/atlas-approved.XXXXXXXX", dir.path().display()),
+                "/private/var/tmp/backstage-approved.XXXXXXXX",
+                &format!("{}/backstage-approved.XXXXXXXX", dir.path().display()),
             );
         for (tool, body) in [
             (
@@ -35,10 +35,10 @@ fn the_dispatcher_removes_first_login_copies_on_success_and_failure() {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
             script = script.replace(tool, path.to_str().unwrap());
         }
-        let output = atlas_core::spawn::output(
+        let output = backstage_core::spawn::output(
             Command::new("/bin/zsh")
                 .args(["-f", "-c", &script, "zsh", "7001", "helper", guid, "plain"])
-                .arg(source.join("atlas"))
+                .arg(source.join("backstage"))
                 .args([
                     r#"{"action":"first-login","uid":7001,"opener":true}"#,
                     "{}",
@@ -60,13 +60,13 @@ fn the_dispatcher_removes_first_login_copies_on_success_and_failure() {
                     .unwrap()
                     .file_name()
                     .to_string_lossy()
-                    .starts_with("atlas-approved.")
+                    .starts_with("backstage-approved.")
             }),
             "{failure}"
         );
         if failure != "identity" {
             let worker = fs::read_to_string(dir.path().join("worker-path")).unwrap();
-            assert!(worker.contains("/atlas-approved."));
+            assert!(worker.contains("/backstage-approved."));
             assert!(!Path::new(worker.trim()).exists());
         }
     }
@@ -75,27 +75,27 @@ fn the_dispatcher_removes_first_login_copies_on_success_and_failure() {
 #[test]
 fn the_privileged_dispatcher_checks_identity_before_entering_a_session() {
     use std::os::unix::fs::PermissionsExt;
-    let identity = atlas_daemon::identity::Identity {
+    let identity = backstage_daemon::identity::Identity {
         uid: 7001,
         name: "helper".into(),
         generated_uid: "6DB4B7AF-BE3C-486C-BD46-1B4558946919".into(),
     };
     let requests = [
-        atlas_daemon::user::setup::Request::FirstLogin {
+        backstage_daemon::user::setup::Request::FirstLogin {
             uid: 7001,
             opener: false,
         },
-        atlas_daemon::user::setup::Request::Prepare {
+        backstage_daemon::user::setup::Request::Prepare {
             uid: 7001,
             controller: "person".into(),
         },
-        atlas_daemon::user::setup::Request::Install {
-            agent: atlas_daemon::user::setup::Agent {
-                label: atlas_daemon::user::setup::LABEL.into(),
+        backstage_daemon::user::setup::Request::Install {
+            agent: backstage_daemon::user::setup::Agent {
+                label: backstage_daemon::user::setup::LABEL.into(),
                 uid: 7001,
                 controller_uid: 501,
-                program: "/Applications/Atlas.app/Contents/MacOS/atlas".into(),
-                socket: "/Users/helper/.atlas/helper/7001.sock".into(),
+                program: "/Applications/Backstage.app/Contents/MacOS/backstage".into(),
+                socket: "/Users/helper/.backstage/helper/7001.sock".into(),
             },
         },
     ];
@@ -109,7 +109,7 @@ fn the_privileged_dispatcher_checks_identity_before_entering_a_session() {
                 fs::write(dir.path().join("replace-during-copy"), "").unwrap();
             }
             let mut script = [
-                "stage_executable() { executable=/protected-atlas; if [[ -e replace-during-copy ]]; then touch replaced; fi; }\n",
+                "stage_executable() { executable=/protected-backstage; if [[ -e replace-during-copy ]]; then touch replaced; fi; }\n",
                 DISPATCH,
             ]
             .concat();
@@ -134,7 +134,7 @@ fn the_privileged_dispatcher_checks_identity_before_entering_a_session() {
                 script = script.replace(tool, path.to_str().unwrap());
             }
             let encoded = serde_json::to_string(&identity).unwrap();
-            let output = atlas_core::spawn::output(
+            let output = backstage_core::spawn::output(
                 Command::new("/bin/zsh")
                     .args([
                         "-f",
@@ -145,7 +145,7 @@ fn the_privileged_dispatcher_checks_identity_before_entering_a_session() {
                         "helper",
                         &identity.generated_uid,
                         "login",
-                        "/unused-atlas",
+                        "/unused-backstage",
                         &serde_json::to_string(&request).unwrap(),
                         &encoded,
                         "--",
@@ -168,8 +168,8 @@ fn the_privileged_dispatcher_checks_identity_before_entering_a_session() {
                     dispatched.contains(&encoded),
                     "the worker receives the same expected identity"
                 );
-                assert!(dispatched.contains("/protected-atlas"));
-                assert!(!dispatched.contains("/unused-atlas"));
+                assert!(dispatched.contains("/protected-backstage"));
+                assert!(!dispatched.contains("/unused-backstage"));
             }
         }
     }
@@ -207,22 +207,22 @@ fn endpoint_privacy_reflects_owner_mode_and_acl() {
 
 #[test]
 fn launchd_rows_and_paths_parse_exactly() {
-    let list = "PID\tStatus\tLabel\n-\t0\tcom.apple.x\n68151\t0\tdev.atlas.live-sessiond\n\
+    let list = "PID\tStatus\tLabel\n-\t0\tcom.apple.x\n68151\t0\tdev.backstage.live-sessiond\n\
                     6815\t0\tother\n";
     assert_eq!(
         job_label(list, 68151).as_deref(),
-        Some("dev.atlas.live-sessiond")
+        Some("dev.backstage.live-sessiond")
     );
     assert_eq!(job_label(list, 6815).as_deref(), Some("other"));
     assert_eq!(job_label(list, 1), None);
     assert_eq!(job_label("68151\t0\ta\tb\n", 68151), None);
 
-    let print = "gui/502/dev.atlas.live-sessiond = {\n\tactive count = 1\n\t\
-                     path = /Users/atlastest/Library/LaunchAgents/dev.atlas.live-sessiond.plist\n}";
+    let print = "gui/502/dev.backstage.live-sessiond = {\n\tactive count = 1\n\t\
+                     path = /Users/backstagetest/Library/LaunchAgents/dev.backstage.live-sessiond.plist\n}";
     assert_eq!(
         job_path(print),
         Some(PathBuf::from(
-            "/Users/atlastest/Library/LaunchAgents/dev.atlas.live-sessiond.plist"
+            "/Users/backstagetest/Library/LaunchAgents/dev.backstage.live-sessiond.plist"
         ))
     );
     assert_eq!(job_path("\tpath = relative.plist\n"), None);
@@ -247,7 +247,7 @@ fn only_helper_and_controller_grants_keep_a_directory_private() {
 #[test]
 fn preview_names_its_helper_or_says_how() {
     let dir = tempfile::tempdir().unwrap();
-    let missing = dir.path().join("atlas.toml");
+    let missing = dir.path().join("backstage.toml");
     assert_eq!(read_config(&missing), (None, "missing", None));
 
     fs::write(&missing, "not = [toml").unwrap();
@@ -255,7 +255,7 @@ fn preview_names_its_helper_or_says_how() {
     assert!(config.is_none() && state == "invalid" && error.is_some());
 
     assert_eq!(preview_account(None, None).unwrap_err().code, "usage");
-    let unknown = preview_account(Some("no-such-atlas-account"), None).unwrap_err();
+    let unknown = preview_account(Some("no-such-backstage-account"), None).unwrap_err();
     assert_eq!(unknown.code, "setup");
 }
 
@@ -269,7 +269,7 @@ fn login_is_advised_only_for_a_confirmed_logout() {
             assert!(steps[0].contains("Log in"));
         } else {
             assert!(!steps[0].contains("Log in"), "{absence:?}");
-            assert!(steps[0].contains("atlas init"), "{absence:?}");
+            assert!(steps[0].contains("backstage init"), "{absence:?}");
         }
     }
 }
@@ -282,26 +282,26 @@ async fn observing_a_blocked_transport_preserves_its_code_and_advice() {
     };
 
     let dir = tempfile::Builder::new()
-        .prefix("atlas-")
+        .prefix("backstage-")
         .tempdir_in("/tmp")
         .unwrap();
     let uid = 60001;
     let mut client = Client::new(Config {
         helper_uid: uid,
         socket_path: dir.path().join("helper.sock"),
-        identity_probe: dir.path().join("atlas"),
+        identity_probe: dir.path().join("backstage"),
         input_socket: dir.path().join("input.sock"),
         output_dir: dir.path().join("runs"),
         activity: Default::default(),
     })
     .unwrap();
-    client.controller = atlas_control::Controller::at(uid, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(uid, &dir.path().join("state"));
     client.transport.peer_uid = nix::unistd::getuid().as_raw();
     let listener = UnixListener::bind(&client.transport.path).unwrap();
     let status = json!({
         "ok": false,
         "code": "blocked",
-        "error": "This shell may not connect to the helper; run atlas outside a sandbox.",
+        "error": "This shell may not connect to the helper; run backstage outside a sandbox.",
     });
     let serving = async {
         let (stream, _) = listener.accept().await.unwrap();
@@ -318,7 +318,7 @@ async fn observing_a_blocked_transport_preserves_its_code_and_advice() {
     tokio::join!(observe(&client, uid, &mut report), serving);
 
     let steps = next_steps(&report);
-    let doctor = atlas_core::session::diagnosis(status, uid).value;
+    let doctor = backstage_core::session::diagnosis(status, uid).value;
     assert_eq!(steps, vec![doctor["nextSteps"][0].as_str().unwrap()]);
     assert!(!steps.join(" ").contains("Log in"));
     assert_eq!(report["session"]["code"], "blocked");
@@ -327,7 +327,7 @@ async fn observing_a_blocked_transport_preserves_its_code_and_advice() {
 #[test]
 fn a_blocked_transport_advises_running_outside_the_sandbox() {
     for error in [
-        json!("This shell may not connect to the helper; run atlas outside a sandbox."),
+        json!("This shell may not connect to the helper; run backstage outside a sandbox."),
         Value::Null,
     ] {
         let steps = next_steps(&json!({
@@ -335,7 +335,7 @@ fn a_blocked_transport_advises_running_outside_the_sandbox() {
         }));
         assert_eq!(
             steps,
-            ["This shell may not connect to the helper; run atlas outside a sandbox."]
+            ["This shell may not connect to the helper; run backstage outside a sandbox."]
         );
     }
 }

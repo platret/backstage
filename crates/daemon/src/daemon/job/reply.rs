@@ -1,8 +1,8 @@
 //! The replies the daemon gives about one job that a request could not act
 //! on as asked: one it could not confirm, one no record names, one that is
-//! no longer the process Atlas started, and one that has already ended.
+//! no longer the process Backstage started, and one that has already ended.
 use super::{record::Record, verdict::Verdict};
-use atlas_core::protocol::{JobFailure, JobId, JobRefusal, JobReply, StopCameTo, Stopped};
+use backstage_core::protocol::{JobFailure, JobId, JobRefusal, JobReply, StopCameTo, Stopped};
 use serde_json::Value;
 
 /// The reply for a job that may run but could not be confirmed: of unknown

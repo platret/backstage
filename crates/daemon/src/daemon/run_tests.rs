@@ -6,16 +6,16 @@ use tokio::sync::mpsc;
 async fn an_exited_leader_remains_unreaped_through_the_last_group_cleanup_signal() {
     let mut command = tokio::process::Command::new("/bin/sh");
     command.args(["-c", "exit 7"]).process_group(0);
-    let mut child = atlas_core::spawn::spawn_async(&mut command).unwrap();
+    let mut child = backstage_core::spawn::spawn_async(&mut command).unwrap();
     let pid = child.id().unwrap();
     tokio::time::timeout(Duration::from_secs(5), child_exited(&child))
         .await
         .unwrap()
         .unwrap();
-    assert!(atlas_core::process::child_exited(pid).unwrap());
+    assert!(backstage_core::process::child_exited(pid).unwrap());
     end_group(Pid::from_raw(i32::try_from(pid).unwrap())).await;
     assert!(
-        atlas_core::process::child_exited(pid).unwrap(),
+        backstage_core::process::child_exited(pid).unwrap(),
         "cleanup retains the original leader reservation"
     );
     assert_eq!(child.wait().await.unwrap().code(), Some(7));
@@ -115,13 +115,13 @@ async fn poll_pending(mut command: std::pin::Pin<&mut impl Future<Output = Value
 // Observe reaping independently of pipe collection and final delivery.
 async fn observe_exit(
     mut command: std::pin::Pin<&mut impl Future<Output = Value>>,
-    leader: atlas_core::process::Instance,
+    leader: backstage_core::process::Instance,
 ) {
     let until = Instant::now() + Duration::from_secs(20);
     std::future::poll_fn(|context| {
         assert!(Instant::now() < until, "leader was not reaped");
         assert!(command.as_mut().poll(context).is_pending());
-        if atlas_core::process::info(leader.pid)
+        if backstage_core::process::info(leader.pid)
             .unwrap()
             .is_none_or(|info| info.instance != leader)
         {
@@ -141,7 +141,10 @@ async fn descendant_ready(
     command: std::pin::Pin<&mut impl Future<Output = Value>>,
     receiver: &mut mpsc::Receiver<Value>,
     observer: mpsc::Sender<Value>,
-) -> (atlas_core::process::Instance, atlas_core::process::Instance) {
+) -> (
+    backstage_core::process::Instance,
+    backstage_core::process::Instance,
+) {
     let ready = async {
         let leader = child.started(receiver, observer).await;
         child.message("ready").await;
@@ -206,7 +209,7 @@ async fn each_stop_cause_preserves_its_reply_and_escalation() {
             .await;
         }
         for process in [leader, descendant] {
-            let info = atlas_core::process::info(process.pid).unwrap().unwrap();
+            let info = backstage_core::process::info(process.pid).unwrap().unwrap();
             assert_eq!(info.instance, process);
             assert!(
                 !info.zombie,
@@ -247,7 +250,7 @@ async fn each_stop_cause_preserves_its_reply_and_escalation() {
         }
         assert!(!group_alive(i64::from(leader.pid)));
         assert!(
-            atlas_core::process::info(leader.pid).unwrap().is_none(),
+            backstage_core::process::info(leader.pid).unwrap().is_none(),
             "leader reaped"
         );
         assert_eq!(
@@ -289,7 +292,7 @@ async fn a_full_output_queue_is_not_a_cancelled_command() {
     poll_pending(command.as_mut()).await;
     tokio::time::resume();
     assert!(
-        atlas_core::process::info(leader.pid)
+        backstage_core::process::info(leader.pid)
             .unwrap()
             .is_some_and(|info| !info.zombie)
     );
@@ -306,7 +309,7 @@ async fn a_full_output_queue_is_not_a_cancelled_command() {
     assert_eq!(reply["exitCode"], 0);
     assert_eq!(reply["timedOut"], false);
     assert_eq!(reply["outputTruncated"], true);
-    assert!(atlas_core::process::info(leader.pid).unwrap().is_none());
+    assert!(backstage_core::process::info(leader.pid).unwrap().is_none());
     assert_eq!(receiver.recv().await.unwrap()["event"], "started");
     assert!(receiver.try_recv().is_err());
 }
@@ -433,7 +436,9 @@ async fn a_child_exit_does_not_imply_its_pipe_closed() {
         reply["outputUnfinished"], true,
         "the descendant still holds the output pipe"
     );
-    let info = atlas_core::process::info(descendant.pid).unwrap().unwrap();
+    let info = backstage_core::process::info(descendant.pid)
+        .unwrap()
+        .unwrap();
     assert_eq!(info.instance, descendant);
     assert!(!info.zombie, "a background process outlives the run");
     let mut events = Vec::new();
@@ -444,7 +449,7 @@ async fn a_child_exit_does_not_imply_its_pipe_closed() {
     child.permit_descendant("close");
     child.message("closed").await;
     assert!(
-        atlas_core::process::info(descendant.pid)
+        backstage_core::process::info(descendant.pid)
             .unwrap()
             .is_some_and(|info| !info.zombie),
         "closing the output pipe and exiting have separate permits"
@@ -488,7 +493,9 @@ async fn cancellation_after_exit_leaves_the_descendant_running() {
             ),
         };
         assert_eq!(reply, expected);
-        let info = atlas_core::process::info(descendant.pid).unwrap().unwrap();
+        let info = backstage_core::process::info(descendant.pid)
+            .unwrap()
+            .unwrap();
         assert_eq!(info.instance, descendant);
         assert!(!info.zombie);
         // A signal handler would report `term` before accepting `close`.
@@ -544,7 +551,9 @@ async fn a_wait_failure_keeps_the_outcome_uncertain_and_the_descendant_alive() {
             "The command's exit status could not be read"
         )
     );
-    let info = atlas_core::process::info(descendant.pid).unwrap().unwrap();
+    let info = backstage_core::process::info(descendant.pid)
+        .unwrap()
+        .unwrap();
     assert_eq!(info.instance, descendant);
     assert!(!info.zombie);
     child.permit_descendant("close");
@@ -632,7 +641,7 @@ async fn a_readiness_timeout_leaves_no_foreground_child_running() {
         .unwrap()
     };
     drop(child);
-    assert!(atlas_core::process::info(leader.pid).unwrap().is_none());
+    assert!(backstage_core::process::info(leader.pid).unwrap().is_none());
 }
 
 /// Cancelling ends a command that prints nothing, and its descendants.
@@ -856,7 +865,7 @@ async fn missing_commands_and_huge_output_are_reported() {
         )
     );
 
-    let (_, reply, _processes) = execute(&["no-such-command-atlas"], 3000).await;
+    let (_, reply, _processes) = execute(&["no-such-command-backstage"], 3000).await;
     assert_eq!(reply["code"], "spawn-failed");
 
     let (events, reply, _processes) = execute(&[], 3000).await;

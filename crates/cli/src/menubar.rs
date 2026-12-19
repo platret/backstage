@@ -1,10 +1,10 @@
-//! The macOS app: the Swift package in app/, whose AtlasApp executable
-//! draws the menu bar, the viewer and the setup window. Atlas.app ships it
+//! The macOS app: the Swift package in app/, whose BackstageApp executable
+//! draws the menu bar, the viewer and the setup window. Backstage.app ships it
 //! signed beside this executable; a development checkout builds the package
 //! with SwiftPM. It renders the local viewer's status and frame and
-//! runs `atlas` commands; it reaches nothing else. The capability URL
+//! runs `backstage` commands; it reaches nothing else. The capability URL
 //! travels on its stdin, never in argv, and closing stdin makes it quit.
-use atlas_core::{
+use backstage_core::{
     app_bundle::{APP_EXECUTABLE, INSTALL_COMMAND, LOGIN_JOB, checkout, shipped_app},
     error::{Code, Error, Result},
     name::first_line,
@@ -37,8 +37,8 @@ pub fn started_at_login() -> bool {
 ///
 /// Returns a menu bar error naming the one that serves already, or the
 /// failure to open or lock its lock file.
-pub(crate) fn alone(output: &Path) -> Result<atlas_core::files::LockFile> {
-    let lock = atlas_core::files::open_lock(&output.join("menubar-serve.lock"))?;
+pub(crate) fn alone(output: &Path) -> Result<backstage_core::files::LockFile> {
+    let lock = backstage_core::files::open_lock(&output.join("menubar-serve.lock"))?;
     match fs2::FileExt::try_lock_exclusive(&lock.0) {
         Ok(()) => return Ok(lock),
         Err(error) if error.kind() != std::io::ErrorKind::WouldBlock => return Err(error.into()),
@@ -61,7 +61,7 @@ pub(crate) fn alone(output: &Path) -> Result<atlas_core::files::LockFile> {
     )
     .with(
         "next",
-        serde_json::json!(atlas_core::error::advice::MENUBAR_RUNNING),
+        serde_json::json!(backstage_core::error::advice::MENUBAR_RUNNING),
     ))
 }
 
@@ -122,7 +122,7 @@ struct Startup {
     config: PathBuf,
     output: PathBuf,
     port: u16,
-    lock: Option<atlas_core::files::LockFile>,
+    lock: Option<backstage_core::files::LockFile>,
     child: Option<std::process::Child>,
     child_identity_lost: bool,
     #[cfg(test)]
@@ -194,7 +194,7 @@ impl Startup {
         if let Some(test) = &mut self.test {
             command = test.command.take().unwrap();
         }
-        self.child = Some(atlas_core::spawn::spawn(
+        self.child = Some(backstage_core::spawn::spawn(
             command
                 .arg("menubar")
                 .arg("--serve")
@@ -202,7 +202,7 @@ impl Startup {
                 .arg(self.port.to_string())
                 .arg("--config")
                 .arg(fs::canonicalize(&self.config)?)
-                .env("ATLAS_JSON", "1")
+                .env("BACKSTAGE_JSON", "1")
                 .stdin(Stdio::null())
                 .stdout(log.try_clone()?)
                 .stderr(log),
@@ -371,7 +371,7 @@ impl Startup {
     }
 
     /// Hold the menu bar's start lock, waiting up to 30 seconds for another start.
-    fn starting(&mut self, ready: &Ready) -> Result<atlas_core::files::LockFile> {
+    fn starting(&mut self, ready: &Ready) -> Result<backstage_core::files::LockFile> {
         use fs2::FileExt;
         use std::os::unix::fs::OpenOptionsExt;
 
@@ -387,7 +387,7 @@ impl Startup {
         for _ in 0..300 {
             self.check(ready, "waiting for lock")?;
             match lock.try_lock_exclusive() {
-                Ok(()) => return Ok(atlas_core::files::LockFile(lock)),
+                Ok(()) => return Ok(backstage_core::files::LockFile(lock)),
                 Err(error) => last = Some(error),
             }
             self.operation("lock contention")?;
@@ -474,8 +474,8 @@ fn last_reply(log: &Path) -> Option<serde_json::Value> {
 /// Stop every running menu bar (as `uninstall` and `update` must): the
 /// port it was serving, so it can be started again there. The one its
 /// record names is signalled only when its viewer answers as it and it is
-/// Atlas; a stale record naming anything else is not. Any other process of
-/// this account that runs `atlas menubar` to serve it is a menu bar too,
+/// Backstage; a stale record naming anything else is not. Any other process of
+/// this account that runs `backstage menubar` to serve it is a menu bar too,
 /// one whose record was lost or replaced. None only when no menu bar runs.
 ///
 /// # Errors
@@ -487,17 +487,21 @@ fn last_reply(log: &Path) -> Option<serde_json::Value> {
 pub fn stop(output: &Path) -> Result<Option<u16>> {
     // A start under way finishes first, so the menu bar it starts is found,
     // and no other starts while they are found and stopped.
-    let starting = atlas_core::files::open_lock(&output.join(START_LOCK))?;
-    atlas_core::files::lock_within(&starting, atlas_core::files::Lock::Exclusive, START_WAIT)
-        .map_err(|held| start_refused().with_source(held.0))?;
+    let starting = backstage_core::files::open_lock(&output.join(START_LOCK))?;
+    backstage_core::files::lock_within(
+        &starting,
+        backstage_core::files::Lock::Exclusive,
+        START_WAIT,
+    )
+    .map_err(|held| start_refused().with_source(held.0))?;
 
     let record = output.join(crate::viewer::MENUBAR_RECORD);
     let recorded = serving(
         &record,
         |record| fs::read(record),
-        atlas_core::process::info,
+        backstage_core::process::info,
         crate::viewer::answering,
-        atlas_executable,
+        backstage_executable,
     )?;
     let exe = std::env::current_exe()?;
     let me = i32::try_from(std::process::id()).unwrap_or(-1);
@@ -505,7 +509,7 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
         listed(),
         me,
         exe.file_name().unwrap_or_default(),
-        |process| match atlas_core::process::arguments(process.instance.pid) {
+        |process| match backstage_core::process::arguments(process.instance.pid) {
             Ok(arguments) => Ok(Some(arguments)),
             Err(_) if process.instance.ended() => Ok(None),
             Err(error) => Err(error),
@@ -539,12 +543,12 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
 
 /// [`stop`] the menu bar whose records `output` holds. When where they are
 /// can't be told (`output` says why), a menu bar is known not to run only
-/// when no other process of this account runs Atlas.
+/// when no other process of this account runs Backstage.
 ///
 /// # Errors
 ///
 /// Returns what [`stop`] returns, or a menu bar error when `output` failed
-/// and this account's processes can't be listed or another runs Atlas.
+/// and this account's processes can't be listed or another runs Backstage.
 pub fn stop_located(output: Result<PathBuf>) -> Result<Option<u16>> {
     match output {
         Ok(output) => stop(&output),
@@ -560,17 +564,17 @@ pub fn stop_located(output: Result<PathBuf>) -> Result<Option<u16>> {
 #[cfg(test)]
 thread_local! {
     /// The processes [`listed`] gives on this thread, when a test says.
-    pub(crate) static LISTED: std::cell::RefCell<Option<Vec<atlas_core::process::Info>>> =
+    pub(crate) static LISTED: std::cell::RefCell<Option<Vec<backstage_core::process::Info>>> =
         const { std::cell::RefCell::new(None) };
 }
 
 /// This account's processes.
-fn listed() -> Result<Vec<atlas_core::process::Info>> {
+fn listed() -> Result<Vec<backstage_core::process::Info>> {
     #[cfg(test)]
     if let Some(listed) = LISTED.with(|listed| listed.borrow().clone()) {
         return Ok(listed);
     }
-    atlas_core::process::of_user(nix::unistd::getuid().as_raw())
+    backstage_core::process::of_user(nix::unistd::getuid().as_raw())
 }
 
 /// With the menu bar's records not found (`unlocated` says why), whether
@@ -578,7 +582,7 @@ fn listed() -> Result<Vec<atlas_core::process::Info>> {
 /// other than `me` and its ancestors and processes that have exited.
 fn elsewhere(
     unlocated: Error,
-    processes: Result<Vec<atlas_core::process::Info>>,
+    processes: Result<Vec<backstage_core::process::Info>>,
     me: i32,
     name: &std::ffi::OsStr,
 ) -> Result<Option<u16>> {
@@ -603,7 +607,7 @@ fn elsewhere(
         Some(process) => Err(Error::new(
             Code::Menubar,
             format!(
-                "Atlas can't find the menu bar's record while Atlas runs as process {}",
+                "Backstage can't find the menu bar's record while Backstage runs as process {}",
                 process.instance.pid
             ),
         )
@@ -613,7 +617,7 @@ fn elsewhere(
 
 /// Whether `process` runs a command named `name`, as the kernel keeps it:
 /// at most its first 16 bytes.
-fn named(process: &atlas_core::process::Info, name: &std::ffi::OsStr) -> bool {
+fn named(process: &backstage_core::process::Info, name: &std::ffi::OsStr) -> bool {
     use std::os::unix::ffi::OsStrExt;
     let name = name.as_bytes();
     process.name.as_bytes() == name.get(..16).unwrap_or(name)
@@ -621,14 +625,14 @@ fn named(process: &atlas_core::process::Info, name: &std::ffi::OsStr) -> bool {
 
 /// The menu bars among `processes`, and the port each serves: live ones
 /// other than `me`, named `name`, whose command line as `arguments` reads
-/// it (None once gone) runs `atlas menubar` to serve it. An ancestor of
+/// it (None once gone) runs `backstage menubar` to serve it. An ancestor of
 /// `me` counts: the menu bar's app starts updates of its own.
 fn menu_bars(
-    processes: Result<Vec<atlas_core::process::Info>>,
+    processes: Result<Vec<backstage_core::process::Info>>,
     me: i32,
     name: &std::ffi::OsStr,
-    mut arguments: impl FnMut(&atlas_core::process::Info) -> Result<Option<Vec<String>>>,
-) -> Result<Vec<(u16, atlas_core::process::Instance)>> {
+    mut arguments: impl FnMut(&backstage_core::process::Info) -> Result<Option<Vec<String>>>,
+) -> Result<Vec<(u16, backstage_core::process::Instance)>> {
     let processes = processes.map_err(|error| undecided().with_source(error))?;
     let mut found = Vec::new();
     for process in processes
@@ -644,7 +648,7 @@ fn menu_bars(
     Ok(found)
 }
 
-/// The port served by the `atlas menubar` whose arguments are `arguments`
+/// The port served by the `backstage menubar` whose arguments are `arguments`
 /// and whose parent is `parent`: one asked to `--serve`, or started at
 /// login, as launchd's child. None for any other command, and for one that
 /// renders or changes its login item.
@@ -674,7 +678,7 @@ fn menu_bar_port(arguments: &[String], parent: i32) -> Option<u16> {
 fn undecided() -> Error {
     Error::new(
         Code::Menubar,
-        "Atlas could not tell whether the menu bar runs",
+        "Backstage could not tell whether the menu bar runs",
     )
 }
 
@@ -682,20 +686,20 @@ fn undecided() -> Error {
 /// its viewer answers as it; None when it is known not to run. It reads the
 /// record with `read`, the process with `info`, asks the viewer at the
 /// record's address which process it is with `answering`, and whether a
-/// process runs Atlas with `atlas`.
+/// process runs Backstage with `backstage`.
 fn serving(
     record: &Path,
     read: impl FnOnce(&Path) -> std::io::Result<Vec<u8>>,
-    info: impl FnOnce(i32) -> Result<Option<atlas_core::process::Info>>,
+    info: impl FnOnce(i32) -> Result<Option<backstage_core::process::Info>>,
     answering: impl FnOnce(&str) -> Option<u32>,
-    atlas: impl FnOnce(i32) -> std::io::Result<bool>,
-) -> Result<Option<(u16, atlas_core::process::Instance)>> {
+    backstage: impl FnOnce(i32) -> std::io::Result<bool>,
+) -> Result<Option<(u16, backstage_core::process::Instance)>> {
     let unreadable = || {
         Error::new(
             Code::Menubar,
             format!(
                 "The menu bar's record, {}, can't be read",
-                atlas_core::config::tilde(record)
+                backstage_core::config::tilde(record)
             ),
         )
     };
@@ -725,11 +729,11 @@ fn serving(
     }
 
     let answers = answering(address).is_some_and(|answered| u32::try_from(pid) == Ok(answered));
-    match (answers, atlas(pid)) {
+    match (answers, backstage(pid)) {
         (true, Ok(true)) => Ok(Some((port, process.instance))),
         (true, Ok(false)) => Err(Error::new(
             Code::Menubar,
-            "The process serving the menu bar is not Atlas",
+            "The process serving the menu bar is not Backstage",
         )),
         // Its PID is another program's now.
         (false, Ok(false)) => Ok(None),
@@ -747,11 +751,11 @@ fn serving(
 /// running to be stopped.
 fn stopped(
     port: u16,
-    mut look: impl FnMut() -> atlas_core::process::State,
+    mut look: impl FnMut() -> backstage_core::process::State,
     signal: impl FnOnce() -> nix::Result<()>,
     mut wait: impl FnMut() -> bool,
 ) -> Result<Option<u16>> {
-    use atlas_core::process::State;
+    use backstage_core::process::State;
     if look() == State::Gone {
         return Ok(None);
     }
@@ -759,7 +763,8 @@ fn stopped(
         Ok(()) | Err(nix::errno::Errno::ESRCH) => {}
         Err(errno) => {
             return Err(
-                Error::new(Code::Menubar, "Atlas could not stop the menu bar").with_source(errno),
+                Error::new(Code::Menubar, "Backstage could not stop the menu bar")
+                    .with_source(errno),
             );
         }
     }
@@ -780,21 +785,21 @@ fn stopped(
 /// Recover's worst case of about 50, which it lets finish.
 const STOP_WAIT: Duration = Duration::from_secs(60);
 
-/// Whether process `pid` runs an executable named like this one (`atlas`).
+/// Whether process `pid` runs an executable named like this one (`backstage`).
 /// One that can't be read is not.
-pub(crate) fn is_atlas(pid: i32) -> bool {
-    atlas_executable(pid).unwrap_or(false)
+pub(crate) fn is_backstage(pid: i32) -> bool {
+    backstage_executable(pid).unwrap_or(false)
 }
 
-/// Whether process `pid` runs an executable named like this one (`atlas`),
+/// Whether process `pid` runs an executable named like this one (`backstage`),
 /// or the failure to tell, a process that has gone among them.
-fn atlas_executable(pid: i32) -> std::io::Result<bool> {
+fn backstage_executable(pid: i32) -> std::io::Result<bool> {
     let exe = std::env::current_exe()?;
     let name = exe
         .file_name()
         .ok_or_else(|| std::io::Error::other("this executable has no name"))?;
 
-    let output = atlas_core::spawn::spawn(
+    let output = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/ps")
             .args(["-o", "comm=", "-p", &pid.to_string()])
             .stdin(Stdio::null())
@@ -845,20 +850,20 @@ impl Login {
 ///
 /// # Errors
 ///
-/// Rejects an unsupported login state or returns failures inspecting or changing Atlas's
+/// Rejects an unsupported login state or returns failures inspecting or changing Backstage's
 /// login item.
 pub fn login(state: &str) -> Result<serde_json::Value> {
     set_login(Login::parse(state)?)
 }
 
-/// Apply `login`; only the app (as part of Atlas.app) can register its
+/// Apply `login`; only the app (as part of Backstage.app) can register its
 /// login agent.
 ///
 /// # Errors
 ///
-/// Returns failures inspecting or changing Atlas's login item.
+/// Returns failures inspecting or changing Backstage's login item.
 pub fn set_login(login: Login) -> Result<serde_json::Value> {
-    let output = atlas_core::spawn::spawn(
+    let output = backstage_core::spawn::spawn(
         std::process::Command::new(app_program()?)
             .args(["--login", login.as_str()])
             .stdin(Stdio::null())
@@ -879,9 +884,9 @@ pub fn set_login(login: Login) -> Result<serde_json::Value> {
 
 /// Where the decision about opening at login is remembered.
 fn login_record() -> Option<PathBuf> {
-    atlas_core::config::home()
+    backstage_core::config::home()
         .ok()
-        .map(|home| home.join("Library/Application Support/Atlas/menubar-login"))
+        .map(|home| home.join("Library/Application Support/Backstage/menubar-login"))
 }
 
 /// Whether opening the menu bar at login was decided (by init or the person).
@@ -899,7 +904,7 @@ pub fn decide_login() {
     }
 }
 
-/// Forget that opening at login was decided, so setting Atlas up again
+/// Forget that opening at login was decided, so setting Backstage up again
 /// decides it afresh.
 pub(crate) fn forget_login() {
     if let Some(path) = login_record() {
@@ -928,12 +933,12 @@ impl Program {
     }
 }
 
-/// The app's executable: the signed one shipped in Atlas.app, or in a
+/// The app's executable: the signed one shipped in Backstage.app, or in a
 /// development checkout the package built here.
 ///
 /// # Errors
 ///
-/// Returns an error when the supported Atlas app executable cannot be located or validated.
+/// Returns an error when the supported Backstage app executable cannot be located or validated.
 pub fn app_program() -> Result<PathBuf> {
     shipped_app()?.map_or_else(development, Ok)
 }
@@ -944,12 +949,12 @@ fn development() -> Result<PathBuf> {
     if !package.join("Package.swift").is_file() {
         return Err(Error::new(
             Code::Menubar,
-            format!("Run the menu bar from Atlas.app; install it with: {INSTALL_COMMAND}"),
+            format!("Run the menu bar from Backstage.app; install it with: {INSTALL_COMMAND}"),
         ));
     }
 
     let swift = |args: &[&str]| {
-        atlas_core::spawn::output(
+        backstage_core::spawn::output(
             std::process::Command::new("/usr/bin/swift")
                 .args(args)
                 .arg("--package-path")
@@ -981,9 +986,9 @@ fn development() -> Result<PathBuf> {
 }
 
 /// Start the app with `args` and hand it the URL on stdin. Its commands
-/// run this very `atlas` with this configuration. Closing stdin asks the
+/// run this very `backstage` with this configuration. Closing stdin asks the
 /// app to quit by itself; dropping the returned child kills it outright
-/// (`kill_on_drop`). The login job's name stays here: an `atlas` the app
+/// (`kill_on_drop`). The login job's name stays here: a `backstage` the app
 /// runs is never the login agent ([`started_at_login`]).
 async fn spawn(
     program: &Program,
@@ -992,12 +997,12 @@ async fn spawn(
     args: &[&str],
 ) -> Result<(Child, ChildStdin)> {
     let cli = std::env::current_exe().and_then(fs::canonicalize)?;
-    let mut child = atlas_core::spawn::spawn_async(
+    let mut child = backstage_core::spawn::spawn_async(
         Command::new(&program.executable)
             .args(args)
             .env_remove("XPC_SERVICE_NAME")
-            .env("ATLAS_CLI", cli)
-            .env("ATLAS_CONFIG", &program.config)
+            .env("BACKSTAGE_CLI", cli)
+            .env("BACKSTAGE_CONFIG", &program.config)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .kill_on_drop(true),
@@ -1068,10 +1073,10 @@ impl App {
     }
 
     /// The app's process, as macOS names it, while it runs.
-    pub(crate) fn process(&self) -> Option<atlas_core::process::Instance> {
+    pub(crate) fn process(&self) -> Option<backstage_core::process::Instance> {
         let pid = i32::try_from(self.child.id()?).ok()?;
-        let start = atlas_core::process::start(pid).ok()?;
-        Some(atlas_core::process::Instance::new(pid, start))
+        let start = backstage_core::process::start(pid).ok()?;
+        Some(backstage_core::process::Instance::new(pid, start))
     }
 
     /// Resolves when the person quits the app.

@@ -69,10 +69,10 @@ impl Acquire for Scripted {
                 Measure::new(1.0).unwrap(),
             ],
             backend: Source::Cg,
-            epoch: atlas_core::session::Epoch {
+            epoch: backstage_core::session::Epoch {
                 uid: 501,
                 capture_pid: 1,
-                display: atlas_core::session::Display {
+                display: backstage_core::session::Display {
                     width: 2.0,
                     height: 1.0,
                     scale: 1.0,
@@ -349,7 +349,7 @@ async fn any_other_failure_is_the_answer_without_reading_again() {
 #[tokio::test]
 async fn a_picture_is_marked_with_the_privacy_it_was_read_under() {
     let directory = tempfile::tempdir().unwrap();
-    let controller = atlas_control::Controller::at(505, directory.path());
+    let controller = backstage_control::Controller::at(505, directory.path());
     let seen = controller.clone();
     let (source, _, _) = scripted();
     let mut handle = spawn(
@@ -362,11 +362,11 @@ async fn a_picture_is_marked_with_the_privacy_it_was_read_under() {
     let (shown, _) = next(&mut handle).await;
     assert_eq!(shown.visible, Some(before));
 
-    let mut lease = atlas_control::Lease::new(Duration::from_secs(10));
+    let mut lease = backstage_control::Lease::new(Duration::from_secs(10));
     let token = lease.acquire(&controller).unwrap();
-    let hold = atlas_control::PrivateHold {
+    let hold = backstage_control::PrivateHold {
         site: "github.com".to_owned(),
-        kind: atlas_control::HoldKind::SignIn,
+        kind: backstage_control::HoldKind::SignIn,
     };
     lease.hide_screen(&controller, &token, &hold).unwrap();
     let (hidden, _) = next(&mut handle).await;

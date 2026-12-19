@@ -1,0 +1,4 @@
+#!/bin/sh
+# Backstage's status as it changes, with the helper's screen kept in a private
+# folder of this run's own, for the Claude Code pane.
+exec "$(dirname "$0")/backstage" watch --frames "${TMPDIR:-/tmp}/backstage-frames-$$"

@@ -209,7 +209,7 @@ impl Footer {
         }
         let phase = Phase::of(&info);
         let (state_column, state_label) = if usize::from(width) > 9 + text_width(phase.label()) {
-            footer.span(0, 1, "Atlas", TEXT, BACKGROUND, true);
+            footer.span(0, 1, "Backstage", TEXT, BACKGROUND, true);
             (9, phase.label())
         } else {
             // Ownership remains legible before branding when a split is narrow.

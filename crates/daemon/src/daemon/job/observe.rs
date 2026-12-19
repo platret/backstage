@@ -1,7 +1,7 @@
 //! What the daemon reads of processes, through the kernel, and what it
 //! notes of a job's descendants to say which left its group. Nothing noted
 //! here ever decides a signal.
-use atlas_core::{
+use backstage_core::{
     error::Result,
     process::{self, Info, Instance},
     protocol::Left,

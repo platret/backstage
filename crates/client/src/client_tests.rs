@@ -7,8 +7,8 @@ use crate::{
     activity_log::{self, Failure, Op},
     test_support::client_in,
 };
-use atlas_control::{Ownership, SharedLease, interrupt::Interrupt};
-use atlas_core::{
+use backstage_control::{Ownership, SharedLease, interrupt::Interrupt};
+use backstage_core::{
     actions::{self, Expect},
     error::Holder,
     protocol::{Crop, Region, SessionPin},
@@ -30,7 +30,8 @@ use tokio::{
 pub(super) fn native_client() -> (tempfile::TempDir, Client, UnixListener, Session) {
     let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
     let mut client = client_in(dir.path());
-    client.controller = Controller::at(atlas_core::test_support::UID, &dir.path().join("state"));
+    client.controller =
+        Controller::at(backstage_core::test_support::UID, &dir.path().join("state"));
     client.config.helper_uid = nix::unistd::getuid().as_raw();
     client.transport = client.input_transport();
     let listener = UnixListener::bind(&client.config.input_socket).unwrap();
@@ -154,7 +155,7 @@ async fn named_typing_pins_the_resolved_instance_across_every_native_batch() {
         agent::{Expected, Target, type_text},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let pid = i64::from(i32::MAX);
     let start = [123, 456];
@@ -230,7 +231,7 @@ async fn named_clicks_carry_the_helper_identity_even_when_the_controller_cannot_
         agent::{Target, click_element},
         test_support::{Helper, completed},
     };
-    use atlas_core::{actions::Button, screen::select::ElementFilter, test_support::UID};
+    use backstage_core::{actions::Button, screen::select::ElementFilter, test_support::UID};
     let pid = i64::from(i32::MAX);
     let start = [123, 456];
     for target in [Target::Name("Editor".into()), Target::Pid(pid)] {
@@ -451,7 +452,7 @@ async fn an_older_input_service_is_refused_before_anything_is_sent() {
     assert_eq!(refused.code, "startup");
     assert!(!refused.uncertain);
     assert!(
-        refused.error.contains("atlas start-input"),
+        refused.error.contains("backstage start-input"),
         "{}",
         refused.error
     );
@@ -476,9 +477,13 @@ async fn an_input_service_without_the_dock_check_receives_no_checked_input() {
     let refused = outcome.unwrap_err();
     assert_eq!(refused.code, "startup");
     assert!(!refused.uncertain);
-    assert!(refused.error.contains("older Atlas"), "{}", refused.error);
     assert!(
-        refused.error.contains("atlas start-input"),
+        refused.error.contains("older Backstage"),
+        "{}",
+        refused.error
+    );
+    assert!(
+        refused.error.contains("backstage start-input"),
         "{}",
         refused.error
     );
@@ -494,7 +499,7 @@ async fn an_input_service_without_the_dock_check_receives_no_checked_input() {
 fn once_free(acquire: impl Fn() -> Result<Ownership>) -> Result<Ownership> {
     let held = |error: &Error| {
         error.code == Code::Busy
-            && error.holder == Some(atlas_core::error::Holder::Agent)
+            && error.holder == Some(backstage_core::error::Holder::Agent)
             && !error.details.contains_key("running")
     };
     for _ in 0..50 {
@@ -562,7 +567,7 @@ async fn a_successful_release_settles_the_standalone_input_claim() {
 async fn standalone_input_with_an_uncertain_outcome_stays_pending_until_recovery() {
     // Recovery takes the controller lock, which a spawn on another test
     // thread can hold in its child until exec.
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::standalone_input_with_an_uncertain_outcome_stays_pending_until_recovery",
     ) {
         return;
@@ -618,7 +623,7 @@ pub(super) fn stoppable(client: &mut Client) -> Interrupt {
 /// agent's command has.
 pub(super) fn another(client: &Client, dir: &Path) -> Client {
     let mut other = client.clone();
-    other.controller = Controller::at(atlas_core::test_support::UID, &dir.join("state"));
+    other.controller = Controller::at(backstage_core::test_support::UID, &dir.join("state"));
     other
 }
 
@@ -641,7 +646,7 @@ async fn a_stop_while_acquisition_is_unanswered_waits_for_it_then_posts_nothing(
 
 #[tokio::test]
 async fn a_signalled_input_settles_only_after_its_batch_and_release_are_known() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::a_signalled_input_settles_only_after_its_batch_and_release_are_known",
     ) {
         return;
@@ -773,7 +778,7 @@ async fn a_stop_while_release_is_unanswered_waits_for_it() {
 
 #[tokio::test]
 async fn an_acquisition_still_unanswered_after_the_grace_stays_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::an_acquisition_still_unanswered_after_the_grace_stays_pending",
     ) {
         return;
@@ -809,7 +814,7 @@ async fn a_stop_while_a_request_waits_to_be_sent_sends_nothing_and_leaves_nothin
     let (dir, client, input, _session) = native_client();
     drop(input);
     let (acting, helper, interrupt) = running(dir.path(), client);
-    let lease: SharedLease = Arc::new(tokio::sync::Mutex::new(atlas_control::Lease::new(
+    let lease: SharedLease = Arc::new(tokio::sync::Mutex::new(backstage_control::Lease::new(
         Duration::from_secs(10),
     )));
     let token = lease.lock().await.acquire(&acting.controller).unwrap();
@@ -1075,8 +1080,9 @@ async fn stop_with_job_reply(reply: Value) -> (tempfile::TempDir, Client, Value)
 async fn an_unconfirmed_stop_all_reply_never_fabricates_an_empty_job_summary() {
     let wrong_variant = json!({"ok": true, "action": "show", "jobs": []});
     assert!(matches!(
-        serde_json::from_value::<atlas_core::protocol::JobReply>(wrong_variant.clone()).unwrap(),
-        atlas_core::protocol::JobReply::Show(_)
+        serde_json::from_value::<backstage_core::protocol::JobReply>(wrong_variant.clone())
+            .unwrap(),
+        backstage_core::protocol::JobReply::Show(_)
     ));
     for mut reply in [
         wrong_variant,
@@ -1092,7 +1098,7 @@ async fn an_unconfirmed_stop_all_reply_never_fabricates_an_empty_job_summary() {
         assert!(result.get("jobs").is_none(), "{result}");
         assert_eq!(
             result["warnings"],
-            json!(["Atlas could not confirm that every background job was stopped"])
+            json!(["Backstage could not confirm that every background job was stopped"])
         );
         assert!(!result.to_string().contains("private-stop-all-reply-canary"));
     }
@@ -1102,7 +1108,7 @@ async fn an_unconfirmed_stop_all_reply_never_fabricates_an_empty_job_summary() {
 async fn a_stop_all_the_helper_could_not_complete_says_so_rather_than_unreachable() {
     for reply in [
         json!({"ok": false, "code": "job", "reason": "unobserved", "uncertain": true,
-            "error": "Atlas could not read every background job record; a job may still be running."}),
+            "error": "Backstage could not read every background job record; a job may still be running."}),
         json!({"ok": false, "code": "job", "uncertain": false,
             "error": "The helper could not answer about its jobs; restart the daemon to recover"}),
     ] {
@@ -1110,7 +1116,7 @@ async fn a_stop_all_the_helper_could_not_complete_says_so_rather_than_unreachabl
         assert!(result.get("jobs").is_none(), "{result}");
         assert_eq!(
             result["warnings"],
-            json!(["Atlas could not confirm that every background job was stopped"]),
+            json!(["Backstage could not confirm that every background job was stopped"]),
             "{reply}"
         );
     }
@@ -1141,7 +1147,7 @@ async fn confirmed_stop_all_replies_keep_legacy_defaults_and_partial_job_warning
                 "refused": [{"id": "000000000001", "reason": "identity"}],
                 "unknown": [{"id": "000000000002"}], "unresolved": [{"id": "000000000003"}]})),
             Some(
-                "The helper did not stop 3 background jobs, as it could not tell they are still Atlas's; atlas job list --all shows them",
+                "The helper did not stop 3 background jobs, as it could not tell they are still Backstage's; backstage job list --all shows them",
             ),
         ),
         (
@@ -1152,7 +1158,7 @@ async fn confirmed_stop_all_replies_keep_legacy_defaults_and_partial_job_warning
         (
             json!({"ok": false, "code": "bad-request", "error": "private-stop-all-reply-canary", "uncertain": true}),
             None,
-            Some("Atlas could not reach the helper to end its background jobs"),
+            Some("Backstage could not reach the helper to end its background jobs"),
         ),
     ] {
         let (_dir, _client, result) = stop_with_job_reply(reply).await;
@@ -1264,10 +1270,10 @@ fn a_screenshot_row_names_its_capture_file_and_nothing_else() {
 async fn a_stop_holds_on_the_persons_side_while_the_helpers_input_is_down() {
     let dir = tempfile::tempdir().unwrap();
     let mut person = client_in(dir.path());
-    person.controller = atlas_control::Controller::at(60001, &dir.path().join("state"));
+    person.controller = backstage_control::Controller::at(60001, &dir.path().join("state"));
     person.actor = Actor::Viewer;
     let mut agent = client_in(dir.path());
-    agent.controller = atlas_control::Controller::at(60001, &dir.path().join("state"));
+    agent.controller = backstage_control::Controller::at(60001, &dir.path().join("state"));
 
     let stopped = person.hold(true).await.unwrap();
     assert_eq!(stopped["held"], true);
@@ -1389,7 +1395,7 @@ pub(super) fn run_of(argv: &[&str], millis: u64) -> Mutation<'static> {
 
 #[tokio::test]
 async fn a_run_refused_before_it_is_sent_settles_under_control() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::a_run_refused_before_it_is_sent_settles_under_control",
     ) {
         return;
@@ -1400,7 +1406,7 @@ async fn a_run_refused_before_it_is_sent_settles_under_control() {
     let other = another(&acting, dir.path());
     // A lease of a helper of its own holds the request back before it
     // is sent, while the run keeps its control.
-    let lease: SharedLease = Arc::new(tokio::sync::Mutex::new(atlas_control::Lease::new(
+    let lease: SharedLease = Arc::new(tokio::sync::Mutex::new(backstage_control::Lease::new(
         Duration::from_secs(10),
     )));
     let elsewhere = Controller::at(60001, &dir.path().join("elsewhere"));
@@ -1434,7 +1440,7 @@ async fn a_run_refused_before_it_is_sent_settles_under_control() {
 
 #[tokio::test]
 async fn a_stopped_run_stays_pending_beside_other_agents() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::a_stopped_run_stays_pending_beside_other_agents",
     ) {
         return;
@@ -1475,7 +1481,7 @@ async fn a_stopped_run_stays_pending_beside_other_agents() {
 
 #[tokio::test]
 async fn a_lost_or_uncertain_run_reply_is_unknown_before_its_row_is_written() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::tests::a_lost_or_uncertain_run_reply_is_unknown_before_its_row_is_written",
     ) {
         return;
@@ -1727,7 +1733,7 @@ async fn a_screenshot_is_recorded_as_the_agent_looking_and_a_failed_one_as_faile
 async fn a_status_read_without_a_viewer_says_no_viewer_has_control() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = client_in(dir.path());
-    client.controller = atlas_control::Controller::at(60001, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(60001, &dir.path().join("state"));
 
     let status = crate::overview::read(&client).await.value;
     assert_eq!(status["controlActive"], false);
@@ -1746,7 +1752,7 @@ async fn a_status_read_without_a_viewer_says_no_viewer_has_control() {
 #[tokio::test]
 async fn an_app_capture_records_its_identity_but_never_caches_window_titles() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     use base64::{Engine, engine::general_purpose::STANDARD};
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -2010,7 +2016,7 @@ async fn independent_proofs_use_fresh_challenges_and_older_helpers_keep_the_orig
             let reply = if round < 2 {
                 assert_eq!(request["op"], "session-proof");
                 let nonce = request["challenge"].as_str().unwrap().to_owned();
-                assert!(atlas_core::protocol::valid_challenge(&nonce));
+                assert!(backstage_core::protocol::valid_challenge(&nonce));
                 nonces.push(nonce.clone());
                 json!({"ok":true,"challenge":nonce,"proof":proof})
             } else {
@@ -2029,7 +2035,7 @@ async fn independent_proofs_use_fresh_challenges_and_older_helpers_keep_the_orig
             "each proof needs its own unpredictable challenge"
         );
     });
-    let capability = json!({"capabilities":[atlas_core::protocol::SESSION_PROOF]});
+    let capability = json!({"capabilities":[backstage_core::protocol::SESSION_PROOF]});
     for daemon in [&capability, &capability, &json!({"capabilities":[]})] {
         assert_eq!(client.session_proof(daemon).await.unwrap(), source);
     }
@@ -2047,7 +2053,7 @@ async fn identity_reads_input_and_challenged_proof_together_but_waits_for_both()
         let daemon = UnixListener::bind(&client.transport.path).unwrap();
         let input = UnixListener::bind(&client.config.input_socket).unwrap();
         let mut status = verified_status(&[]);
-        status["daemon"]["capabilities"] = json!([atlas_core::protocol::SESSION_PROOF]);
+        status["daemon"]["capabilities"] = json!([backstage_core::protocol::SESSION_PROOF]);
         let mut caller = Box::pin(client.identity());
         let mut hello = dispatched(&mut caller, &daemon, "hello").await;
         answer(&mut hello, status.clone()).await;
@@ -2099,7 +2105,7 @@ async fn an_unverified_daemon_never_starts_either_independent_read() {
         let mut status = verified_status(&[]);
         status["user"]["uid"] = json!(uid);
         status["session"]["onConsole"] = json!(on_console);
-        status["daemon"]["capabilities"] = json!([atlas_core::protocol::SESSION_PROOF]);
+        status["daemon"]["capabilities"] = json!([backstage_core::protocol::SESSION_PROOF]);
         let mut caller = Box::pin(client.identity());
         let mut hello = dispatched(&mut caller, &daemon, "hello").await;
         answer(&mut hello, status).await;
@@ -2122,7 +2128,7 @@ fn refusal_to_ask(canary: &str) -> Value {
     json!({
         "ok": false,
         "code": "waiting-for-person",
-        "error": "slack.com is signed in; Atlas asked the person before sending and they haven't answered.",
+        "error": "slack.com is signed in; Backstage asked the person before sending and they haven't answered.",
         "ask": {
             "account": "slack.com",
             "accountKey": key,
@@ -2191,7 +2197,7 @@ async fn a_refusal_to_ask_through_the_real_input_path_waits_and_tells_the_agent_
         // can end and take its preview down, even if the deadline passed.
         ask_shown: Some(Arc::new(move |id| {
             let ask = asks
-                .open(atlas_core::time::now_ms())
+                .open(backstage_core::time::now_ms())
                 .into_iter()
                 .find(|ask| ask.id == id)
                 .expect("the published question is shown");
@@ -2236,7 +2242,10 @@ async fn a_refusal_to_ask_through_the_real_input_path_waits_and_tells_the_agent_
         CANARY,
         "the person sees the message while the command waits"
     );
-    let asks = client.controller.asks().open(atlas_core::time::now_ms());
+    let asks = client
+        .controller
+        .asks()
+        .open(backstage_core::time::now_ms());
     assert_eq!(asks.len(), 1, "the question stays up for a rerun");
     assert!(
         asks[0].question["message"]["preview"].is_null(),
@@ -2249,7 +2258,7 @@ async fn a_refusal_to_ask_through_the_real_input_path_waits_and_tells_the_agent_
 /// is asked with `answer`.
 async fn stopped_partway(
     reply: Value,
-    answer: Option<atlas_control::asks::Answer>,
+    answer: Option<backstage_control::asks::Answer>,
 ) -> (Result<Value>, usize, Client, tempfile::TempDir) {
     let (dir, client, listener, session) = native_client();
     let client = Client {
@@ -2263,8 +2272,8 @@ async fn stopped_partway(
             return;
         };
         for _ in 0..500 {
-            if let Some(ask) = asks.open(atlas_core::time::now_ms()).into_iter().next() {
-                asks.answer(&ask.id, answer, atlas_core::time::now_ms())
+            if let Some(ask) = asks.open(backstage_core::time::now_ms()).into_iter().next() {
+                asks.answer(&ask.id, answer, backstage_core::time::now_ms())
                     .unwrap();
                 return;
             }
@@ -2306,7 +2315,7 @@ async fn a_request_stopped_before_a_later_action_asks_about_it_alone_and_never_r
     stopped["partial"] = json!(false);
     stopped["uncertain"] = json!(false);
     let (outcome, attempts, client, _dir) =
-        stopped_partway(stopped, Some(atlas_control::asks::Answer::Once)).await;
+        stopped_partway(stopped, Some(backstage_control::asks::Answer::Once)).await;
     assert_eq!(attempts, 1, "never resubmitted");
     let shown = shown(&outcome);
     assert!(shown.contains("\"performed\":1"), "{shown}");
@@ -2316,7 +2325,7 @@ async fn a_request_stopped_before_a_later_action_asks_about_it_alone_and_never_r
     );
     assert!(!shown.contains("the stopped message"), "{shown}");
     let asks = client.controller.asks();
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     assert!(asks.open(now).is_empty(), "the question came down");
     let taken = asks
         .take_permits("terminal", None, &["a1".to_owned()], now)
@@ -2336,7 +2345,7 @@ async fn a_stop_inside_an_action_that_sent_part_of_itself_asks_nothing_and_says_
     let shown = shown(&outcome);
     assert!(shown.contains("Look at the field"), "{shown}");
     let asks = client.controller.asks();
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     assert!(asks.open(now).is_empty(), "no question");
     assert!(
         asks.take_permits("terminal", None, &["a1".to_owned()], now)
@@ -2360,7 +2369,7 @@ async fn an_allow_after_the_observation_freshness_limit_still_runs_through_a_fre
     let person = std::thread::spawn(move || {
         let first = first_rx.recv().unwrap();
         let ask = loop {
-            if let Some(ask) = asks.open(atlas_core::time::now_ms()).into_iter().next() {
+            if let Some(ask) = asks.open(backstage_core::time::now_ms()).into_iter().next() {
                 break ask;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -2370,8 +2379,8 @@ async fn an_allow_after_the_observation_freshness_limit_still_runs_through_a_fre
         );
         asks.answer(
             &ask.id,
-            atlas_control::asks::Answer::Task,
-            atlas_core::time::now_ms(),
+            backstage_control::asks::Answer::Task,
+            backstage_core::time::now_ms(),
         )
         .unwrap();
     });

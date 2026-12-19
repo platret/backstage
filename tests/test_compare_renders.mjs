@@ -12,7 +12,7 @@ const script = path.join(root, 'scripts/compare-renders.mjs');
 
 // Two render folders holding the named fixtures, and a folder for diffs.
 function folders(t, a, b) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-compare-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-compare-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const make = (name, contents) => {
     const folder = path.join(base, name);

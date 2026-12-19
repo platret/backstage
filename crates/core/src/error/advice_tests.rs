@@ -14,7 +14,7 @@ fn every_code_has_a_next_step_for_an_agent() {
 }
 
 /// Steps only the person may take (resuming agents, logging the helper
-/// in, setting Atlas up, choosing to lose work) are never an agent's.
+/// in, setting Backstage up, choosing to lose work) are never an agent's.
 #[test]
 fn an_agent_is_never_told_to_do_what_only_the_person_may() {
     let stopped = next(Code::Stopped, None);
@@ -28,13 +28,13 @@ fn an_agent_is_never_told_to_do_what_only_the_person_may() {
 
     for code in Code::ALL {
         let step = next(code, None);
-        assert!(!step.starts_with("Run atlas init"), "{code}: {step}");
+        assert!(!step.starts_with("Run backstage init"), "{code}: {step}");
         assert!(!step.contains("in the viewer"), "{code}: {step}");
         assert!(!step.contains("Resume"), "{code}: {step}");
     }
 
     // Even when it may or may not have happened, an agent waiting for
-    // the person is never told to act (atlas restart is not refused
+    // the person is never told to act (backstage restart is not refused
     // while agents are stopped).
     for (code, holder) in [
         (Code::Stopped, None),
@@ -44,7 +44,7 @@ fn an_agent_is_never_told_to_do_what_only_the_person_may() {
     ] {
         let said = step(Some(code), holder, true);
         assert_eq!(said, next(code, holder), "{code}");
-        assert!(!said.contains("atlas restart"), "{code}: {said}");
+        assert!(!said.contains("backstage restart"), "{code}: {said}");
         assert!(
             said.contains("person") || said.contains("ask"),
             "{code}: {said}"
@@ -62,7 +62,7 @@ fn an_agent_is_never_told_to_do_what_only_the_person_may() {
 fn busy_says_who_to_wait_for() {
     assert!(next(Code::Busy, Some(Holder::Person)).contains("the person gives control back"));
     let agent = next(Code::Busy, Some(Holder::Agent));
-    assert!(agent.contains("Another Atlas command"), "{agent}");
+    assert!(agent.contains("Another Backstage command"), "{agent}");
     assert!(agent.contains("waited"), "{agent}");
     let unknown = next(Code::Busy, None);
     assert!(unknown.contains("Never take control"), "{unknown}");
@@ -74,7 +74,7 @@ fn busy_says_who_to_wait_for() {
 }
 
 #[test]
-fn busy_after_waiting_says_atlas_already_waited() {
+fn busy_after_waiting_says_backstage_already_waited() {
     assert!(WAITED.ends_with('.'), "{WAITED}");
     assert!(WAITED.contains("already waited"), "{WAITED}");
     assert!(!WAITED.contains("Resume"), "{WAITED}");
@@ -113,7 +113,7 @@ fn a_focus_refusal_never_sends_an_agent_to_open_the_app() {
     for sent in [false, true] {
         for (reason, unread) in EVERY_WAY {
             let said = focus_changed(sent, reason, unread);
-            assert!(!said.contains("atlas open"), "{said}");
+            assert!(!said.contains("backstage open"), "{said}");
         }
         for reason in ["app", "unreadable"] {
             let said = focus_changed(sent, Some(reason), None);
@@ -151,7 +151,7 @@ const EVERY_WAY: [(Option<&str>, Option<&str>); 13] = [
     (Some("unreadable"), Some("untold")),
 ];
 
-/// A refusal for the window, a sheet or the field, or one Atlas could
+/// A refusal for the window, a sheet or the field, or one Backstage could
 /// not tell, says what was in the way in its own words.
 #[test]
 fn a_focus_refusal_says_what_was_in_the_way() {
@@ -165,12 +165,12 @@ fn a_focus_refusal_says_what_was_in_the_way() {
         (
             Some("unreadable"),
             None,
-            "Atlas couldn't tell what was in front",
+            "Backstage couldn't tell what was in front",
         ),
         (
             Some("unreadable"),
             Some("failed"),
-            "Atlas couldn't tell what",
+            "Backstage couldn't tell what",
         ),
         (Some("unreadable"), Some("alike"), "look the same"),
         (Some("unreadable"), Some("unlisted"), "not listed yet"),
@@ -244,11 +244,11 @@ fn an_unreadable_focus_result_does_not_promise_that_repeating_the_command_will_w
 /// A step that couldn't be asked about may stay that way, so the agent
 /// tries once more and then tells the person instead of repeating it.
 #[test]
-fn a_step_atlas_could_not_ask_about_is_tried_once_more_then_told_to_the_person() {
+fn a_step_backstage_could_not_ask_about_is_tried_once_more_then_told_to_the_person() {
     let said = focus_changed(false, Some("unreadable"), Some("untold"));
     assert_eq!(
         said,
-        "Atlas couldn't tell where this goes well enough to ask the person, and nothing was sent. Take a screenshot and try once more; if it refuses again, tell the person instead of repeating the command."
+        "Backstage couldn't tell where this goes well enough to ask the person, and nothing was sent. Take a screenshot and try once more; if it refuses again, tell the person instead of repeating the command."
     );
     let sent = focus_changed(true, Some("unreadable"), Some("untold"));
     assert!(sent.contains("Earlier actions were sent"), "{sent}");
@@ -261,7 +261,7 @@ fn an_unreadable_front_asks_for_the_app_to_be_clicked_or_opened_first() {
     for sent in [false, true] {
         let said = focus_changed(sent, Some("unreadable"), None);
         assert!(
-            said.starts_with("Atlas couldn't tell what was in front"),
+            said.starts_with("Backstage couldn't tell what was in front"),
             "{said}"
         );
         assert!(said.contains("open the app if none of it shows"), "{said}");
@@ -308,7 +308,7 @@ fn an_interrupted_command_that_was_cut_is_told_to_recover_it() {
     let said = step(Some(Code::Interrupted), None, false);
     assert_eq!(said, next(Code::Interrupted, None));
     assert!(said.contains("nothing it did is left unknown"), "{said}");
-    assert!(!said.contains("atlas restart"), "{said}");
+    assert!(!said.contains("backstage restart"), "{said}");
 }
 
 /// Every code an agent can meet has a step for a person too.

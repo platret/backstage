@@ -4,7 +4,7 @@ use super::{
     Rendered, advised_card, card, element_name, failed, items, numbered, printable_strings,
     strings, style, text, with_sessions,
 };
-use atlas_core::error::Code;
+use backstage_core::error::Code;
 use serde_json::Value;
 
 /// An input action, said as done; a failure says how far it got.
@@ -140,7 +140,7 @@ pub(super) fn opened(what: &str, value: &Value) -> Rendered {
             "\n  {}",
             style::dim(format!(
                 "copied first to {}, where the helper can read it",
-                atlas_client::user::copies::ROOT
+                backstage_client::user::copies::ROOT
             ))
         )
     } else {
@@ -224,7 +224,7 @@ pub(super) fn logout(_: &Value) -> String {
     format!(
         "{} The helper is logged out  {}",
         style::ok(),
-        style::dim("atlas switch to log in to it again")
+        style::dim("backstage switch to log in to it again")
     )
 }
 
@@ -376,7 +376,7 @@ pub(super) fn environment(value: &Value) -> Rendered {
         lines.extend(files.iter().map(listed));
         lines.push(environment_next(
             "To undo",
-            format!("atlas environment rollback {id} --apply"),
+            format!("backstage environment rollback {id} --apply"),
         ));
     } else {
         let conflicts: Vec<String> = files
@@ -387,7 +387,7 @@ pub(super) fn environment(value: &Value) -> Rendered {
         if !conflicts.is_empty() {
             let mut err = vec![card(
                 &format!(
-                    "Nothing was copied: {} in the helper already {} or changed there since Atlas copied {}.",
+                    "Nothing was copied: {} in the helper already {} or changed there since Backstage copied {}.",
                     count(conflicts.len()),
                     if conflicts.len() == 1 {
                         "exists"
@@ -417,7 +417,7 @@ pub(super) fn environment(value: &Value) -> Rendered {
             lines.extend(files.iter().map(listed));
             lines.push(environment_next(
                 "To copy",
-                format!("atlas environment apply {id}"),
+                format!("backstage environment apply {id}"),
             ));
         }
     }
@@ -446,17 +446,17 @@ fn environment_interrupted(value: &Value, id: &str) -> Option<Rendered> {
         let (what, command) = if undoing {
             (
                 "Undoing stopped part way",
-                format!("atlas environment rollback {id} --apply"),
+                format!("backstage environment rollback {id} --apply"),
             )
         } else if value["rollbackRequired"] == true {
             (
                 "Copying stopped part way",
-                format!("atlas environment rollback {id} --apply"),
+                format!("backstage environment rollback {id} --apply"),
             )
         } else {
             (
                 "Copying stopped part way",
-                format!("atlas environment apply {id}"),
+                format!("backstage environment apply {id}"),
             )
         };
 
@@ -519,7 +519,7 @@ fn environment_rollback(value: &Value, id: &str) -> Vec<String> {
 
         lines.push(environment_next(
             "To undo",
-            format!("atlas environment rollback {id} --apply"),
+            format!("backstage environment rollback {id} --apply"),
         ));
     }
     lines
@@ -544,7 +544,7 @@ pub(super) fn close(value: &Value) -> String {
             .as_array()
             .is_some_and(|removed| !removed.is_empty())
         {
-            line.push_str(&style::dim(" · removed Atlas's copies"));
+            line.push_str(&style::dim(" · removed Backstage's copies"));
         }
 
         if value["skipped"]
@@ -575,14 +575,14 @@ pub(super) fn close(value: &Value) -> String {
         .as_array()
         .is_some_and(|removed| !removed.is_empty())
     {
-        line.push_str(&style::dim(" · removed Atlas's copy of it"));
+        line.push_str(&style::dim(" · removed Backstage's copy of it"));
     }
 
     line.push_str(&copies_left(value));
     line
 }
 
-/// What a close left of Atlas's copies: those another session made, and
+/// What a close left of Backstage's copies: those another session made, and
 /// those that could not be removed.
 fn copies_left(value: &Value) -> String {
     let copies = |count: u64| text::amount(count, "copy", "copies");

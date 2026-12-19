@@ -4,7 +4,7 @@ use crate::{
     host_session::{Host, HostSession},
     task::Task,
 };
-use atlas_core::protocol::{self, Request};
+use backstage_core::protocol::{self, Request};
 use std::{
     os::unix::fs::PermissionsExt,
     sync::{Arc, Mutex},
@@ -76,7 +76,7 @@ impl Place {
                     };
                     let mut lines = Vec::new();
                     let now = SystemTime::now() + *ahead.lock().unwrap();
-                    let reply = atlas_daemon::test_support::read_at(
+                    let reply = backstage_daemon::test_support::read_at(
                         &request,
                         home,
                         nix::unistd::getuid().as_raw(),
@@ -159,7 +159,7 @@ fn random(bytes: usize) -> Vec<u8> {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    atlas_core::name::hex(&Sha256::digest(bytes))
+    backstage_core::name::hex(&Sha256::digest(bytes))
 }
 
 #[tokio::test]
@@ -167,9 +167,9 @@ async fn a_binary_file_comes_back_byte_for_byte() {
     let place = Place::new();
     place.serve();
     let bytes = random(20 * 1024 * 1024 + 123);
-    place.file("atlas-work/blob.bin", &bytes);
+    place.file("backstage-work/blob.bin", &bytes);
     place.settle();
-    let reply = place.collect(&["atlas-work/blob.bin"], 64 << 20).await;
+    let reply = place.collect(&["backstage-work/blob.bin"], 64 << 20).await;
     assert_eq!(reply["ok"], true, "{reply}");
     let kept = &reply["collected"][0];
     assert_eq!(kept["size"], bytes.len());
@@ -178,9 +178,9 @@ async fn a_binary_file_comes_back_byte_for_byte() {
     assert_eq!(fs::read(&copy).unwrap(), bytes);
     assert_eq!(
         kept["source"],
-        json!(place.home.join("atlas-work/blob.bin"))
+        json!(place.home.join("backstage-work/blob.bin"))
     );
-    assert_eq!(kept["inHome"], "atlas-work/blob.bin");
+    assert_eq!(kept["inHome"], "backstage-work/blob.bin");
 }
 
 #[tokio::test]
@@ -327,7 +327,7 @@ async fn a_digest_that_does_not_match_keeps_nothing() {
 async fn a_path_in_your_own_home_is_refused_before_it_is_sent() {
     let place = Place::new();
     let asked = place.serve();
-    let home = atlas_core::config::home().unwrap();
+    let home = backstage_core::config::home().unwrap();
     let mine = home.join("Desktop/x.txt").to_string_lossy().into_owned();
     for path in [mine.as_str(), "../x", "a/../../b"] {
         let error = collect(&place.client, &[path.to_owned()], 1024)
@@ -448,7 +448,7 @@ async fn abandoned_parts_are_removed_and_nothing_through_a_link_or_misnamed_is()
     aged(&left.join("files"));
     aged(&left);
 
-    // Neither a folder Atlas does not name so, nor one reached by a link.
+    // Neither a folder Backstage does not name so, nor one reached by a link.
     let misnamed = stale_partial(&root.join(&key).join("not-a-receipt"));
     let elsewhere = output.parent().unwrap().join("elsewhere");
     let outside = stale_partial(&elsewhere.join("3-cccccc"));
@@ -462,7 +462,10 @@ async fn abandoned_parts_are_removed_and_nothing_through_a_link_or_misnamed_is()
     assert!(fresh.exists(), "a fresh one stays");
     assert!(kept.join("receipt.json").exists());
     assert!(!left.exists(), "an unreported collection goes");
-    assert!(misnamed.exists(), "a folder Atlas does not name is left");
+    assert!(
+        misnamed.exists(),
+        "a folder Backstage does not name is left"
+    );
     assert!(outside.exists(), "a link is never followed");
 }
 
@@ -470,7 +473,7 @@ async fn abandoned_parts_are_removed_and_nothing_through_a_link_or_misnamed_is()
 async fn an_older_daemon_is_refused_before_anything_is_read() {
     let dir = tempfile::tempdir().unwrap();
     let (client, helper) =
-        crate::test_support::Helper::client(dir.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(dir.path(), backstage_core::test_support::UID);
     let error = helper
         .serve(collect(&client, &["a.bin".to_owned()], 1024), |request| {
             panic!("only the helper's identity is asked for: {request}")
@@ -478,7 +481,7 @@ async fn an_older_daemon_is_refused_before_anything_is_read() {
         .await
         .unwrap_err();
     assert_eq!(error.code, "daemon", "{error:?}");
-    assert!(error.error.contains("run atlas restart"));
+    assert!(error.error.contains("run backstage restart"));
 }
 
 #[tokio::test]

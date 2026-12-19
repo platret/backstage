@@ -2,7 +2,7 @@
 //! each one waiting for it. A note is a label: control is the lock alone.
 //! Each names its process with its start time, so a note a killed command
 //! left behind is told apart from a live one.
-use atlas_core::{
+use backstage_core::{
     error::Result,
     files::{Durability, write_private_with},
     host::{Host, HostId, Key, Label},
@@ -58,7 +58,7 @@ impl Note {
     /// The note at `path`, when it is a plain file of this account that
     /// parses.
     pub(super) fn read(path: &Path) -> Option<Self> {
-        serde_json::from_slice(&atlas_core::files::read_own(path, LIMIT)?).ok()
+        serde_json::from_slice(&backstage_core::files::read_own(path, LIMIT)?).ok()
     }
 
     /// Write this note at `path`, private to this account.

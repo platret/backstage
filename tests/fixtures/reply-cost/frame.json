@@ -1,10 +1,10 @@
 {
   "id": "answer-private-tiles",
   "newline": true,
-  "rowsPointer": "/result/_meta/atlas~1status/activity",
+  "rowsPointer": "/result/_meta/backstage~1status/activity",
   "rows": 0,
-  "bytes": 859,
-  "serialized": "{\"id\":7,\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"atlas/status\":{\"activity\":[],\"commands\":0,\"display\":{\"height\":1440,\"scale\":1,\"width\":2560},\"headline\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"helper\":\"Helper 東京\",\"holder\":null,\"label\":\"Idle\",\"pending\":0,\"reason\":null,\"self\":null,\"sessions\":[],\"sessionsShown\":false,\"state\":\"idle\"},\"atlas/tiles\":{\"height\":360,\"id\":\"466d68012fc47d0f\",\"mimeType\":\"image/jpeg\",\"more\":false,\"tiles\":[],\"width\":640}},\"content\":[{\"text\":\"Atlas: Idle. Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline.\",\"type\":\"text\"}],\"structuredContent\":{\"canControl\":true,\"canResume\":true,\"control\":false,\"screen\":true,\"status\":{\"commands\":0,\"headline\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"holder\":null,\"label\":\"Idle\",\"pending\":0,\"reason\":null,\"self\":null,\"state\":\"idle\"},\"streaming\":false,\"unchanged\":true}}}\n",
+  "bytes": 871,
+  "serialized": "{\"id\":7,\"jsonrpc\":\"2.0\",\"result\":{\"_meta\":{\"backstage/status\":{\"activity\":[],\"commands\":0,\"display\":{\"height\":1440,\"scale\":1,\"width\":2560},\"headline\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"helper\":\"Helper 東京\",\"holder\":null,\"label\":\"Idle\",\"pending\":0,\"reason\":null,\"self\":null,\"sessions\":[],\"sessionsShown\":false,\"state\":\"idle\"},\"backstage/tiles\":{\"height\":360,\"id\":\"466d68012fc47d0f\",\"mimeType\":\"image/jpeg\",\"more\":false,\"tiles\":[],\"width\":640}},\"content\":[{\"text\":\"Backstage: Idle. Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline.\",\"type\":\"text\"}],\"structuredContent\":{\"canControl\":true,\"canResume\":true,\"control\":false,\"screen\":true,\"status\":{\"commands\":0,\"headline\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"holder\":null,\"label\":\"Idle\",\"pending\":0,\"reason\":null,\"self\":null,\"state\":\"idle\"},\"streaming\":false,\"unchanged\":true}}}\n",
   "status": {
     "activity": [],
     "commands": 0,

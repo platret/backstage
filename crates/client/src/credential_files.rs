@@ -1,4 +1,4 @@
-//! What Atlas never copies into the helper: the person's sign-ins and
+//! What Backstage never copies into the helper: the person's sign-ins and
 //! secrets. A selection is refused by where it is, never by what it holds:
 //! its path, with symlinks resolved, names a store by its folder under the
 //! home folder or by its file name anywhere, and a folder that holds such a
@@ -6,7 +6,7 @@
 //! a store is not recognized, and a folder is not searched for files named
 //! like one. Nothing is refused while the person lets agents copy sign-ins
 //! in ([`crate::sign_in_copies`]).
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use std::{
     collections::VecDeque,
     fs,
@@ -118,7 +118,7 @@ const ENV_EXAMPLES: &[&str] = &[".env.example", ".env.sample", ".env.template"];
 /// Returns a `credentials` refusal naming the store and the selection's file
 /// name, never its full path.
 pub(crate) fn refuse<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Result<()> {
-    let home = atlas_core::config::home().ok();
+    let home = backstage_core::config::home().ok();
     // Tests prove the refusals whatever the person chose on the Mac running them; the choice has a test of its own.
     if cfg!(test) {
         return refuse_in(paths, home.as_deref());
@@ -532,19 +532,19 @@ fn refusal(path: &Path, found: &Store) -> Error {
     );
     let message = match (found.holds, found.within) {
         (Holds::Secrets, _) => format!(
-            "Atlas won't copy {} into the helper: it often holds passwords and tokens",
+            "Backstage won't copy {} into the helper: it often holds passwords and tokens",
             found.what
         ),
         (Holds::SignIns, true) => format!(
-            "Atlas won't copy {name} into the helper: it holds {}, with your sign-ins",
+            "Backstage won't copy {name} into the helper: it holds {}, with your sign-ins",
             found.what
         ),
         (Holds::SignIns, false) if found.what.ends_with(&name) => format!(
-            "Atlas won't copy {} into the helper: it holds your sign-ins",
+            "Backstage won't copy {} into the helper: it holds your sign-ins",
             found.what
         ),
         (Holds::SignIns, false) => format!(
-            "Atlas won't copy {name} into the helper: it is part of {}, which holds your sign-ins",
+            "Backstage won't copy {name} into the helper: it is part of {}, which holds your sign-ins",
             found.what
         ),
     };

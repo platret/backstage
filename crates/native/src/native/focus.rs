@@ -6,7 +6,7 @@
 //! the final verifier independently proves where input would land.
 use super::ax::{self, Asked, Focused, Judged, Keyboard, Status, Unread, Within};
 use crate::native::windows as native_windows;
-use atlas_core::{
+use backstage_core::{
     actions::{Button, Expect},
     error::{Code, Error, Result},
     process::Start,
@@ -78,7 +78,7 @@ const CONTAINERS: [&str; 9] = [
 const NOT_SENT: &str = "this action and the rest were not sent";
 
 /// The neutral action destination, used here for focus admission.
-pub(super) use atlas_core::actions::Target as Need;
+pub(super) use backstage_core::actions::Target as Need;
 
 /// Where on its way a pointer action is checked.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -130,7 +130,7 @@ impl Reason {
             Self::Sheet => "A sheet or dialog is over the target window",
             Self::Field => "The named field does not have keyboard focus or cannot be told apart",
             Self::Disabled => "That field is disabled",
-            Self::Unreadable => "Atlas could not tell what is in front",
+            Self::Unreadable => "Backstage could not tell what is in front",
         }
     }
 
@@ -162,7 +162,7 @@ impl Reason {
 }
 
 /// The focused element found where the expected field should have been:
-/// its role and the name `atlas elements` shows for it, unless it is a
+/// its role and the name `backstage elements` shows for it, unless it is a
 /// container whose name is a title. Never its value, which may be what
 /// someone typed.
 #[derive(Debug, Serialize)]
@@ -856,7 +856,7 @@ fn in_window(wanted: i64, pid: i64, keyboard: &Keyboard, listed: &[Window]) -> V
 
 /// Whether the field named `name` has keyboard focus in app `pid`: the
 /// focused element is the app's own, is a control that takes text itself
-/// (see [`FIELDS`]), says it is focused, matches the name as `atlas
+/// (see [`FIELDS`]), says it is focused, matches the name as `backstage
 /// elements --name` would, and is enabled.
 fn in_field(name: &str, pid: i64, keyboard: &Keyboard) -> Verdict {
     let Some(Focused {
@@ -1058,9 +1058,9 @@ fn readable(top: &Window, screen: &Screen) -> Result<()> {
         return Ok(());
     }
     let fact = if top.is_dock() {
-        "Atlas could not read where the Dock takes clicks"
+        "Backstage could not read where the Dock takes clicks"
     } else {
-        "Atlas could not prove that Notification Center shows the window there"
+        "Backstage could not prove that Notification Center shows the window there"
     };
     Err(refused_because(Reason::Unreadable, fact))
 }

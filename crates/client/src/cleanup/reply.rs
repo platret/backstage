@@ -89,7 +89,7 @@ pub(super) fn said_state(value: &mut Value, entry: &Entry) {
 /// What a cleanup leaves to the agent: the apps the scope's tasks opened
 /// by name that still run by the helper's app list `running`, and the apps
 /// the receipt's quit steps found running from a copy macOS moved them to
-/// that Atlas cannot trace.
+/// that Backstage cannot trace.
 pub(super) fn left(
     loaded: &Loaded,
     receipt: Option<&Receipt>,
@@ -179,9 +179,9 @@ fn unfinished(receipt: &Receipt) -> String {
         .filter(|entry| entry.state == StepState::Failed)
         .count();
     match receipt.state {
-        CleanupState::Uncertain => "Cleanup stopped: Atlas does not know whether its last step \
-             finished. Recover first (look, then atlas restart if the action was yours), then \
-             run atlas cleanup --apply again."
+        CleanupState::Uncertain => "Cleanup stopped: Backstage does not know whether its last step \
+             finished. Recover first (look, then backstage restart if the action was yours), then \
+             run backstage cleanup --apply again."
             .to_owned(),
         CleanupState::Blocked
             if receipt.steps.iter().any(|entry| {
@@ -190,7 +190,7 @@ fn unfinished(receipt: &Receipt) -> String {
             }) =>
         {
             "Cleanup is not finished: a collected copy is missing or changed, so the files it \
-             came from were kept. Collect them again with atlas collect, then run atlas cleanup \
+             came from were kept. Collect them again with backstage collect, then run backstage cleanup \
              --apply again."
                 .to_owned()
         }
@@ -201,20 +201,20 @@ fn unfinished(receipt: &Receipt) -> String {
             }) =>
         {
             "Cleanup is not finished: an earlier action's outcome is unknown, so only background \
-             jobs were stopped and collected copies checked. Recover first (look, then atlas \
-             restart if the action was yours), then run atlas cleanup --apply again."
+             jobs were stopped and collected copies checked. Recover first (look, then backstage \
+             restart if the action was yours), then run backstage cleanup --apply again."
                 .to_owned()
         }
         CleanupState::Blocked => "Cleanup stopped: the person stopped agents, or the helper \
-             could not be reached to stop a background job. Ask the person before running atlas \
+             could not be reached to stop a background job. Ask the person before running backstage \
              cleanup --apply again."
             .to_owned(),
         CleanupState::Complete | CleanupState::Incomplete if failed == 0 => {
-            "Cleanup is not finished. Run atlas cleanup --apply again, or tell the person."
+            "Cleanup is not finished. Run backstage cleanup --apply again, or tell the person."
                 .to_owned()
         }
         CleanupState::Complete | CleanupState::Incomplete => format!(
-            "Cleanup is not finished: {failed} step{} failed. Run atlas cleanup --apply again, \
+            "Cleanup is not finished: {failed} step{} failed. Run backstage cleanup --apply again, \
              or tell the person.",
             if failed == 1 { "" } else { "s" }
         ),

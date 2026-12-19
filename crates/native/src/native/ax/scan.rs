@@ -8,7 +8,7 @@ use super::{
     ffi,
     text::{bounded_string, getter_failed, prefix_range, prefix_text},
 };
-use atlas_core::screen::{elements::Stop, geometry::Bounds};
+use backstage_core::screen::{elements::Stop, geometry::Bounds};
 use objc2_application_services::{AXError, AXUIElement, AXValue};
 use objc2_core_foundation::{CFArray, CFBoolean, CFIndex, CFNumber, CFRetained, CFString, CFType};
 use std::{

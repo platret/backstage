@@ -298,14 +298,14 @@ fn nested_rollbacks_restore_predecessor_provenance_with_the_new_inode() {
 }
 
 #[test]
-fn selected_files_under_config_atlas_share_ancestors_with_private_state() {
+fn selected_files_under_config_backstage_share_ancestors_with_private_state() {
     let sandbox = Sandbox::new();
     let plan = sandbox.plan(vec![
         sandbox.payload(
-            ".config/atlas/environment.json",
+            ".config/backstage/environment.json",
             b"{\"version\":1,\"variables\":{}}",
         ),
-        sandbox.payload(".config/atlas/proof/subfolder/input", b"selected"),
+        sandbox.payload(".config/backstage/proof/subfolder/input", b"selected"),
     ]);
 
     assert!(!sandbox.home.join(".config").exists());
@@ -316,8 +316,13 @@ fn selected_files_under_config_atlas_share_ancestors_with_private_state() {
 
     let result = sandbox.rollback(&plan, true);
     assert_eq!(result["ok"], true, "{result}");
-    assert!(!sandbox.home.join(".config/atlas/environment.json").exists());
-    assert!(!sandbox.home.join(".config/atlas/proof").exists());
+    assert!(
+        !sandbox
+            .home
+            .join(".config/backstage/environment.json")
+            .exists()
+    );
+    assert!(!sandbox.home.join(".config/backstage/proof").exists());
     assert!(sandbox.home.join(STATE).is_dir());
 }
 
@@ -331,7 +336,9 @@ fn rollback_keeps_a_helper_edit_to_a_file_the_plan_never_installed() {
             sandbox.payload("first", b"one"),
             sandbox.payload("second", b"two"),
         ]);
-        let waiting = sandbox.home.join(format!(".atlas-{}-1-install", plan.id));
+        let waiting = sandbox
+            .home
+            .join(format!(".backstage-{}-1-install", plan.id));
 
         let stopped = Cell::new(false);
         let result = worker::apply_plan(&sandbox.home, &plan, &|| {
@@ -357,7 +364,7 @@ fn rollback_keeps_a_helper_edit_to_a_file_the_plan_never_installed() {
             resumed["error"]
                 .as_str()
                 .unwrap()
-                .contains("atlas environment rollback"),
+                .contains("backstage environment rollback"),
             "{resumed}"
         );
 
@@ -387,7 +394,7 @@ fn a_target_inside_or_around_a_copied_file_is_refused_before_it_wedges_the_ledge
     let result = worker::preview(
         &sandbox.home,
         nix::unistd::getuid().as_raw(),
-        &atlas_core::files::token(),
+        &backstage_core::files::token(),
         vec![sandbox.payload("x", b"file")],
         &|| Ok(()),
     );
@@ -425,7 +432,7 @@ fn copies_of_a_preparation_that_stopped_part_way_are_removed() {
     let orphan = sandbox
         .home
         .join(STATE)
-        .join(format!("transaction-{}", atlas_core::files::token()));
+        .join(format!("transaction-{}", backstage_core::files::token()));
     fs::create_dir(&orphan).unwrap();
     fs::write(orphan.join("before-0"), b"secret").unwrap();
 
@@ -546,7 +553,7 @@ fn a_shared_folder_is_refused_before_anything_starts() {
     let refused = worker::preview(
         &sandbox.home,
         nix::unistd::getuid().as_raw(),
-        &atlas_core::files::token(),
+        &backstage_core::files::token(),
         vec![sandbox.payload("shared/inner/file", b"x")],
         &|| Ok(()),
     )

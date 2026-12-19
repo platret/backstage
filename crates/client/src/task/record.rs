@@ -1,11 +1,11 @@
-//! What a task's record says it made in the helper. A record keeps Atlas's
+//! What a task's record says it made in the helper. A record keeps Backstage's
 //! own names only (tokens, plan IDs, app names), never a file's name or
 //! path. What a newer build writes that this one does not know is kept as
 //! it was on every rewrite, so a record never loses a claim to an older
 //! build.
 use super::{Name, Task};
 use crate::collect::ReceiptId;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     host::Key,
@@ -34,7 +34,7 @@ pub struct Record {
     pub(crate) version: u32,
     pub key: Key,
     pub session: Key,
-    /// The ATLAS_TASK name; none for a session's default task.
+    /// The BACKSTAGE_TASK name; none for a session's default task.
     pub(crate) name: Option<Name>,
     /// When the task's first claim was written, in milliseconds since 1970.
     pub started: u64,
@@ -286,7 +286,7 @@ impl Owned {
                 matches!(other, Self::Install { id: other, .. } if id == other)
             }
             Self::Launch { app } => {
-                matches!(other, Self::Launch { app: other } if atlas_core::name::same_text(app, other))
+                matches!(other, Self::Launch { app: other } if backstage_core::name::same_text(app, other))
             }
         }
     }
@@ -484,7 +484,7 @@ pub(crate) struct OutputEntry {
 }
 
 /// Who took over a task's work after its session ended: the adopting
-/// session's key (none for the person, through Atlas.app), and when.
+/// session's key (none for the person, through Backstage.app), and when.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Adoption {
     pub(crate) key: Option<Key>,

@@ -1,6 +1,6 @@
 use super::*;
 use crate::activity_log::Op;
-use atlas_core::name::NAME_LIMIT;
+use backstage_core::name::NAME_LIMIT;
 use serde_json::{Value, json};
 
 fn row(doing: &Doing, ok: bool) -> Row {
@@ -258,7 +258,7 @@ fn names_are_bounded_and_rows_carry_nothing_else() {
 }
 
 #[test]
-fn rows_without_a_verb_read_by_their_operation_as_atlas_app_words_them() {
+fn rows_without_a_verb_read_by_their_operation_as_backstage_app_words_them() {
     let old = |operation: &str, count: Option<u64>, ok: bool| {
         says(&read(
             json!({"operation": operation, "ok": ok, "actionCount": count}),
@@ -318,7 +318,7 @@ fn a_focus_refusal_says_what_it_did_not_do() {
 
 #[test]
 fn a_bundle_id_is_kept_only_when_it_is_an_identifier() {
-    for kept in ["com.apple.TextEdit", "test.atlas.install-probe", "Opie"] {
+    for kept in ["com.apple.TextEdit", "test.backstage.install-probe", "Opie"] {
         assert_eq!(bundle_id(kept).as_deref(), Some(kept), "{kept}");
     }
     let long = format!("com.{}", "x".repeat(BUNDLE_ID_LIMIT));

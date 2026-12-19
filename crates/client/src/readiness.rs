@@ -15,7 +15,7 @@ use crate::{
         run as environment_run,
     },
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     transport::run_output,
 };
@@ -47,7 +47,7 @@ impl ItemState {
 /// The PATH tools resolve from inside the helper when no environment is
 /// selected: the same places, in the same order, as the runner.
 fn helper_path(home: &str) -> String {
-    std::env::join_paths(atlas_core::account::helper_search_path(
+    std::env::join_paths(backstage_core::account::helper_search_path(
         std::path::Path::new(home),
     ))
     .map(|path| path.to_string_lossy().into_owned())
@@ -55,7 +55,7 @@ fn helper_path(home: &str) -> String {
 }
 
 fn first_line(output: &[u8]) -> String {
-    atlas_core::name::first_line(output, 200).unwrap_or_default()
+    backstage_core::name::first_line(output, 200).unwrap_or_default()
 }
 
 /// Classify a present tool from its `--version` invocation. Completion is
@@ -300,7 +300,7 @@ pub async fn readiness(client: &Client, tools: &[String], apps: &[String]) -> Re
                     "kind": kind,
                     "name": name,
                     "status": ItemState::Missing,
-                    "detail": "Not found where the helper looks; copy it in with atlas environment, or install it for every account",
+                    "detail": "Not found where the helper looks; copy it in with backstage environment, or install it for every account",
                 }),
             ),
         };

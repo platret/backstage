@@ -1,4 +1,4 @@
-//! Copies of chosen files from the helper, kept in Atlas's private output
+//! Copies of chosen files from the helper, kept in Backstage's private output
 //! folder with their size and digest, and the receipts that the task's
 //! record and cleanup read. The files in the helper are never changed.
 //!
@@ -16,7 +16,7 @@ use crate::{
     client::Client,
     task::{Task, record::OutputEntry, store::Store},
 };
-use atlas_core::{
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
     files::write_private,
@@ -48,7 +48,7 @@ pub(crate) const MAX_FILES: usize = 16;
 /// The most bytes one call collects, every file together.
 pub(crate) const MAX_TOTAL: u64 = 1 << 30;
 /// What an older helper daemon is told it cannot do.
-const OLDER: &str = "The helper is running an older Atlas that cannot collect files; run atlas restart, then try again";
+const OLDER: &str = "The helper is running an older Backstage that cannot collect files; run backstage restart, then try again";
 /// Room left free beside a copy, so collecting never fills the disk.
 const ROOM: u64 = 64 << 20;
 /// The folder in the output folder that keeps collected copies.
@@ -365,7 +365,7 @@ fn note_output(
     });
     noted
         .is_err()
-        .then_some("Atlas could not note this collection in the task's record")
+        .then_some("Backstage could not note this collection in the task's record")
 }
 
 /// The reply to a call that asked for `asked` files: its receipt, the
@@ -419,7 +419,7 @@ fn given(source: &str, person: Option<&Path>) -> Option<Failure> {
         return Some(Failure {
             reason: ReadRefusal::Outside,
             error: "Give a path in the helper's home, relative to it, such as \
-                    atlas-work/report.pdf: your shell turns ~ into your own home"
+                    backstage-work/report.pdf: your shell turns ~ into your own home"
                 .into(),
         });
     }
@@ -510,7 +510,7 @@ impl One<'_> {
                 real,
                 in_home,
             } = self.receive(&mut partial, &mut hasher)?;
-            let sha256 = atlas_core::name::hex(&hasher.finalize());
+            let sha256 = backstage_core::name::hex(&hasher.finalize());
             self.confirm(identity, &mut partial, &sha256)?;
             self.sync(&partial)
                 .map_err(|_| self.fail(ReadRefusal::Space))?;

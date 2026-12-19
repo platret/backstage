@@ -7,8 +7,8 @@
 //! fresh one for the next capture, and Screen Recording stays allowed.
 //! Once after an update, one already past [`AFTER_UPDATE`] is restarted the
 //! same way.
-use atlas_core::process::Instance;
-use atlas_native::native::{
+use backstage_core::process::Instance;
+use backstage_native::native::{
     activity,
     capture::{self, source::Source},
     resources::{self, Process, Usage},
@@ -59,7 +59,7 @@ const RETRY: Duration = Duration::from_secs(1);
 /// How long an ended recorder is given to exit, and how often that is
 /// checked meanwhile. A recorder sent SIGKILL exits within milliseconds;
 /// input waits for a restart longer than this (see
-/// [`activity`](atlas_native::native::activity)).
+/// [`activity`](backstage_native::native::activity)).
 const EXIT: Duration = Duration::from_secs(1);
 const EXIT_CHECK: Duration = Duration::from_millis(20);
 
@@ -229,7 +229,7 @@ impl Recorder {
             .after_update_due
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get_or_insert_with(|| matches!(atlas_core::files::try_open_plain(path), Ok(None)))
+            .get_or_insert_with(|| matches!(backstage_core::files::try_open_plain(path), Ok(None)))
     }
 
     /// Record that the restart once after an update is taken care of, before
@@ -239,10 +239,10 @@ impl Recorder {
         let Some(path) = &self.after_update else {
             return false;
         };
-        if matches!(atlas_core::files::try_open_plain(path), Ok(Some(_))) {
+        if matches!(backstage_core::files::try_open_plain(path), Ok(Some(_))) {
             return true;
         }
-        match atlas_core::files::write_private(path, env!("CARGO_PKG_VERSION").as_bytes()) {
+        match backstage_core::files::write_private(path, env!("CARGO_PKG_VERSION").as_bytes()) {
             Ok(()) => true,
             Err(error) => {
                 eprintln!(
@@ -277,7 +277,7 @@ impl Recorder {
         if due && !self.reading.swap(true, Ordering::AcqRel) {
             let (recorder, source) = (self.clone(), source.clone());
             let started = std::thread::Builder::new()
-                .name("atlas-screen-recorder".into())
+                .name("backstage-screen-recorder".into())
                 .spawn(move || {
                     let report = recorder.report_at(&source, Instant::now());
                     *recorder
@@ -362,7 +362,7 @@ impl Recorder {
         match restarted {
             Some(Restart::Done) => {
                 report.resets += 1;
-                report.last_reset_at = Some(atlas_core::time::now_ms());
+                report.last_reset_at = Some(backstage_core::time::now_ms());
                 report.reset_failures = 0;
                 report.usage = (self.system.find)().map(|(_, usage)| usage);
                 if after_update {

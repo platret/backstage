@@ -52,11 +52,11 @@ fn reaping_a_tool_retires_its_group_before_the_tool_object_is_dropped() {
 
 #[test]
 fn pis_writer_uses_the_same_absolute_config_home_as_its_reader() {
-    let home = Path::new("/private/tmp/atlas-pi-config");
+    let home = Path::new("/private/tmp/backstage-pi-config");
     for verb in ["install", "remove"] {
         let command = command(
             Agent::Pi,
-            &[verb, "/bundle/atlas", "--no-approve"],
+            &[verb, "/bundle/backstage", "--no-approve"],
             Some(home),
         );
         assert_eq!(command.get_current_dir(), Some(home));
@@ -139,7 +139,8 @@ fn the_places_tools_install_to_are_searched() {
 
 #[test]
 fn the_shells_path_is_read_between_its_markers() {
-    let noisy = "Last login: today\n<atlas-path>/opt/homebrew/bin:/usr/bin</atlas-path>\nbye\n";
+    let noisy =
+        "Last login: today\n<backstage-path>/opt/homebrew/bin:/usr/bin</backstage-path>\nbye\n";
     assert_eq!(
         marked_path(noisy),
         vec![
@@ -153,7 +154,7 @@ fn the_shells_path_is_read_between_its_markers() {
 /// Once stopping, no tool starts, and every tool started before is in
 /// the groups the stop reaches.
 #[test]
-fn no_tool_starts_once_atlas_is_stopping() {
+fn no_tool_starts_once_backstage_is_stopping() {
     use std::os::unix::process::CommandExt;
 
     static TOOLS: Registry = Registry::new();
@@ -165,7 +166,7 @@ fn no_tool_starts_once_atlas_is_stopping() {
 
     assert_eq!(halt(&TOOLS), vec![group]);
     let refused = start(&TOOLS, &mut command).err().unwrap();
-    assert_eq!(refused.error, "Atlas is stopping");
+    assert_eq!(refused.error, "Backstage is stopping");
 
     tool.stop().unwrap();
     assert!(
@@ -295,7 +296,7 @@ fn an_exited_tool_returns_while_its_descendant_holds_both_pipes() {
 }
 
 #[test]
-fn stopping_atlas_kills_a_resistant_descendant_after_its_leader_exits_on_term() {
+fn stopping_backstage_kills_a_resistant_descendant_after_its_leader_exits_on_term() {
     use std::{os::unix::net::UnixListener, os::unix::process::CommandExt};
 
     let tools = fresh_tools();
@@ -373,7 +374,7 @@ while (1) { sleep 30 }
         }
     }
     let descendant = std::str::from_utf8(&said).unwrap().trim().parse().unwrap();
-    let descendant = atlas_core::process::info(descendant)
+    let descendant = backstage_core::process::info(descendant)
         .unwrap()
         .expect("the ready descendant is running");
     assert_eq!(descendant.pgid, fixture.group.as_raw());
@@ -536,7 +537,7 @@ fn a_child_wait_error_retains_supervision_until_cleanup_is_confirmed() {
     assert_eq!(error.code, "agents");
     assert_eq!(
         error.error,
-        "Atlas lost track of Claude Code and stopped it"
+        "Backstage lost track of Claude Code and stopped it"
     );
     assert!(error.uncertain, "whether its change happened is unknown");
     assert!(locked(tools).groups.is_empty());
@@ -573,7 +574,7 @@ fn a_tool_whose_cleanup_fails_stays_listed_and_held() {
                     .try_wait_fails(Errno::EINVAL)
                     .signal_fails(Errno::EPERM)
             },
-            "Atlas lost track of Claude Code; whether it stopped is unknown",
+            "Backstage lost track of Claude Code; whether it stopped is unknown",
         ),
     ];
 
@@ -611,7 +612,7 @@ fn a_leader_whose_identity_is_lost_is_never_signalled_again() {
     let error = fixture.answer().unwrap_err();
     assert_eq!(
         error.error,
-        "Atlas lost track of Claude Code; whether it stopped is unknown"
+        "Backstage lost track of Claude Code; whether it stopped is unknown"
     );
     assert!(error.uncertain);
     assert_eq!(
@@ -692,7 +693,7 @@ impl Strayed {
         // A group of the test's own for the tool to move into.
         let mut anchor = Command::new("/bin/sleep");
         anchor.arg("30").process_group(0);
-        let anchor = atlas_core::spawn::spawn(&mut anchor).unwrap();
+        let anchor = backstage_core::spawn::spawn(&mut anchor).unwrap();
         let elsewhere = nix::unistd::Pid::from_raw(i32::try_from(anchor.id()).unwrap());
 
         let mut command = Command::new("/usr/bin/perl");
@@ -787,7 +788,7 @@ fn a_tool_that_leaves_its_process_group_is_still_stopped_at_its_deadline() {
 }
 
 #[test]
-fn stopping_atlas_stops_and_reaps_a_tool_that_left_its_process_group() {
+fn stopping_backstage_stops_and_reaps_a_tool_that_left_its_process_group() {
     let tools = fresh_tools();
     let (mut strayed, tool) = Strayed::start(tools);
     let pid = strayed.pid;
@@ -812,7 +813,7 @@ fn stopping_atlas_stops_and_reaps_a_tool_that_left_its_process_group() {
     );
     assert!(!alive, "the tool does not outlive the stop");
     let error = answer.unwrap().unwrap_err();
-    assert_eq!(error.error, "Atlas is stopping");
+    assert_eq!(error.error, "Backstage is stopping");
     assert!(!error.uncertain, "the tool was stopped and reaped");
     assert_eq!(
         nix::sys::wait::waitpid(pid, Some(nix::sys::wait::WaitPidFlag::WNOHANG)),
@@ -822,7 +823,7 @@ fn stopping_atlas_stops_and_reaps_a_tool_that_left_its_process_group() {
 }
 
 #[test]
-fn stopping_atlas_kills_and_reaps_a_held_tool_that_left_its_process_group() {
+fn stopping_backstage_kills_and_reaps_a_held_tool_that_left_its_process_group() {
     let tools = fresh_tools();
     let (mut strayed, mut tool) = Strayed::start(tools);
     let pid = strayed.pid;

@@ -7,7 +7,7 @@ use crate::{
     },
     test_support::{Helper, completed},
 };
-use atlas_core::{files::Token, test_support::UID};
+use backstage_core::{files::Token, test_support::UID};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::os::unix::fs::symlink;
 use tokio::sync::Notify;
@@ -15,7 +15,7 @@ use tokio::sync::Notify;
 #[tokio::test]
 async fn a_worker_killed_after_replacing_a_file_stays_pending_until_recovery() {
     const TEST: &str = "user::environment::tests::a_worker_killed_after_replacing_a_file_stays_pending_until_recovery";
-    if let Some(path) = std::env::var_os("ATLAS_ENVIRONMENT_TEST_PACKET") {
+    if let Some(path) = std::env::var_os("BACKSTAGE_ENVIRONMENT_TEST_PACKET") {
         let packet: Packet = decode(&fs::read(path).unwrap()).unwrap();
         let Request::Apply { plan } = packet.request else {
             panic!("expected an apply request");
@@ -29,7 +29,7 @@ async fn a_worker_killed_after_replacing_a_file_stays_pending_until_recovery() {
         });
         panic!("the worker must be killed after replacement");
     }
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
 
@@ -65,11 +65,11 @@ async fn a_worker_killed_after_replacing_a_file_stays_pending_until_recovery() {
             } else if worker {
                 assert_eq!(client.controller.acquire(true).unwrap_err().code, "busy");
                 assert!(!client.controller.pending().unwrap().is_empty());
-                let output = atlas_core::spawn::output_async(
-                    Command::from(atlas_core::test_support::rerun(TEST))
+                let output = backstage_core::spawn::output_async(
+                    Command::from(backstage_core::test_support::rerun(TEST))
                         .arg("--nocapture")
                         .env(
-                            "ATLAS_ENVIRONMENT_TEST_PACKET",
+                            "BACKSTAGE_ENVIRONMENT_TEST_PACKET",
                             request["argv"][2].as_str().unwrap(),
                         ),
                 )
@@ -128,7 +128,7 @@ async fn a_worker_killed_after_replacing_a_file_stays_pending_until_recovery() {
 #[test]
 fn a_discarded_stage_goes_at_once_and_its_leftovers_are_cleared() {
     let sandbox = Sandbox::new();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     fs::write(stage.join("payload-0"), b"copy").unwrap();
     discard(&stage);
     assert!(!stage.exists());
@@ -158,7 +158,7 @@ async fn a_week_old_preview_cut_short_is_pruned() {
     let sandbox = Sandbox::new();
     let client = crate::test_support::client(&sandbox.root);
     let stage = |inside: &[&str]| {
-        let id = atlas_core::files::token();
+        let id = backstage_core::files::token();
         let stage = stage_in(&sandbox.root, &id);
         fs::write(stage.join("payload-0"), b"copy").unwrap();
         for folder in inside {
@@ -195,7 +195,7 @@ async fn a_week_old_preview_cut_short_is_pruned() {
 async fn a_preview_cut_short_is_swept_once_no_preview_can_still_be_making_it() {
     let sandbox = Sandbox::new();
     let stage = |inside: &[&str]| {
-        let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+        let stage = stage_in(&sandbox.root, &backstage_core::files::token());
         fs::write(stage.join("payload-0"), b"copy").unwrap();
         for folder in inside {
             fs::create_dir(stage.join(folder)).unwrap();
@@ -239,7 +239,7 @@ async fn a_preview_cut_short_is_swept_once_no_preview_can_still_be_making_it() {
     let mut client = crate::test_support::client(&sandbox.root);
     // An account that resolves to a name, as the helper's does.
     client.config.helper_uid = nix::unistd::getuid().as_raw();
-    let missing = apply(&client, &atlas_core::files::token())
+    let missing = apply(&client, &backstage_core::files::token())
         .await
         .unwrap_err();
     assert!(missing.error.contains("There is no plan"), "{missing}");
@@ -254,9 +254,9 @@ async fn a_request_that_was_never_sent_leaves_nothing() {
     let sandbox = Sandbox::new();
     let client = crate::test_support::client_in(&sandbox.root);
 
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     let request = Request::Rollback {
-        id: atlas_core::files::token(),
+        id: backstage_core::files::token(),
         apply: true,
     };
     assert!(dispatch(&client, "nobody", &stage, request).await.is_err());
@@ -264,7 +264,7 @@ async fn a_request_that_was_never_sent_leaves_nothing() {
 
     // A folder the helper cannot be given goes too.
     let refused = sandbox.root.join("refused");
-    assert!(create_stage(&refused, "atlas-no-such-user-zz").is_err());
+    assert!(create_stage(&refused, "backstage-no-such-user-zz").is_err());
     assert!(!refused.exists());
 }
 
@@ -278,9 +278,9 @@ async fn an_environment_request_reads_the_helper_only_once_it_has_control() {
     let daemon = tokio::net::UnixListener::bind(&client.transport.path).unwrap();
     let _held = client.controller.acquire(false).unwrap();
 
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     let request = Request::Rollback {
-        id: atlas_core::files::token(),
+        id: backstage_core::files::token(),
         apply: true,
     };
     let refused = dispatch_as(
@@ -345,7 +345,7 @@ async fn a_preview_works_while_another_controller_holds_the_lock_and_leaves_no_m
     let (client, helper) = Helper::client(&sandbox.root, UID);
     let account = account();
     let _held = client.controller.acquire(false).unwrap();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
     let request = Request::Preview {
         id: id.clone(),
@@ -378,7 +378,7 @@ async fn a_lost_preview_reply_leaves_no_marker() {
     let sandbox = Sandbox::new();
     let (client, helper) = Helper::client(&sandbox.root, UID);
     let account = account();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
     let request = Request::Preview {
         id,
@@ -402,7 +402,7 @@ async fn an_undo_preview_takes_no_control() {
     let (client, helper) = Helper::client(&sandbox.root, UID);
     let account = account();
     let _held = client.controller.acquire(false).unwrap();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     let request = Request::Rollback {
         id: plan.id.clone(),
         apply: false,
@@ -712,7 +712,7 @@ async fn an_unfinished_rollback_retains_its_request_across_restart() {
 #[tokio::test]
 async fn an_apply_still_takes_control_and_stays_pending_when_its_reply_is_lost() {
     const TEST: &str = "user::environment::tests::an_apply_still_takes_control_and_stays_pending_when_its_reply_is_lost";
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
 
@@ -747,17 +747,17 @@ async fn an_apply_still_takes_control_and_stays_pending_when_its_reply_is_lost()
 fn a_frozen_plan_the_helper_never_started_is_listed_as_previewed() {
     let sandbox = Sandbox::new();
     let uid = nix::unistd::getuid().as_raw();
-    let previewed = atlas_core::files::token();
+    let previewed = backstage_core::files::token();
     write_plan(&stage_in(&sandbox.root, &previewed), &previewed, uid);
-    let unknown = atlas_core::files::token();
+    let unknown = backstage_core::files::token();
     fs::create_dir(stage_in(&sandbox.root, &unknown).join("request-ab12")).unwrap();
-    let running = atlas_core::files::token();
+    let running = backstage_core::files::token();
     let locked = stage_in(&sandbox.root, &running);
     write_plan(&locked, &running, uid);
     let _held = lock_stage(&locked).unwrap();
-    let elsewhere = atlas_core::files::token();
+    let elsewhere = backstage_core::files::token();
     write_plan(&stage_in(&sandbox.root, &elsewhere), &elsewhere, uid + 1);
-    stage_in(&sandbox.root, &atlas_core::files::token());
+    stage_in(&sandbox.root, &backstage_core::files::token());
 
     let here = frozen(&sandbox.root, uid);
     let nothing = json!({"ok": true, "transactions": [], "more": 0, "unreadable": 0});
@@ -808,13 +808,13 @@ fn a_plan_the_asker_holds_is_listed_whatever_its_phase_or_age() {
 
 #[test]
 fn a_plans_lock_looked_at_for_an_instant_is_waited_out() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::environment::tests::a_plans_lock_looked_at_for_an_instant_is_waited_out",
     ) {
         return;
     }
     let sandbox = Sandbox::new();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     atomic_write(&stage.join("controller.lock"), b"", 0o600).unwrap();
     let looking = fs::File::open(stage.join("controller.lock")).unwrap();
     FileExt::try_lock_shared(&looking).unwrap();
@@ -822,7 +822,7 @@ fn a_plans_lock_looked_at_for_an_instant_is_waited_out() {
     let locked = std::thread::scope(|scope| {
         let (notice, contended) = std::sync::mpsc::channel();
         let waiting = scope.spawn(|| {
-            atlas_core::files::on_next_lock_contention(notice);
+            backstage_core::files::on_next_lock_contention(notice);
             lock_stage(&stage).map(|_| ())
         });
         let contention = contended.recv_timeout(Duration::from_secs(5));
@@ -858,7 +858,7 @@ async fn a_listed_plan_names_the_session_and_task_that_made_it() {
     Claims::in_store(Tasks::at(client.output_dir().unwrap()), task)
         .claim(
             &Owned::Plan {
-                id: atlas_core::files::Token::parse(&plan.id).unwrap(),
+                id: backstage_core::files::Token::parse(&plan.id).unwrap(),
             },
             State::Made,
         )
@@ -906,7 +906,7 @@ async fn a_plan_pruned_because_the_helper_never_started_it_is_settled_gone() {
 
     let sandbox = Sandbox::new();
     let (mut client, helper) = Helper::client(&sandbox.root, UID);
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
     write_plan(&stage, &id, UID);
     atomic_write(&stage.join("controller.lock"), b"", 0o600).unwrap();
@@ -916,7 +916,7 @@ async fn a_plan_pruned_because_the_helper_never_started_it_is_settled_gone() {
     let task = Task::of(&session, None).unwrap();
     client.task = Some(task.clone());
     let plan = Owned::Plan {
-        id: atlas_core::files::Token::parse(&id).unwrap(),
+        id: backstage_core::files::Token::parse(&id).unwrap(),
     };
     let output = client.output_dir().unwrap().to_owned();
     Claims::in_store(Tasks::at(&output), task.clone())
@@ -979,7 +979,7 @@ async fn a_preview_claims_its_plan_for_the_task_once_the_plan_is_written() {
         .await
         .unwrap();
 
-    let id = atlas_core::files::Token::parse(previewed["planId"].as_str().unwrap()).unwrap();
+    let id = backstage_core::files::Token::parse(previewed["planId"].as_str().unwrap()).unwrap();
     assert_eq!(
         task_claims(&client, &task),
         [(Owned::Plan { id }, State::Made)]
@@ -1033,7 +1033,7 @@ async fn a_manifest_source_that_is_a_link_named_like_a_secret_is_refused_though_
 
 /// The refusal that reading `sandbox`'s `settings.toml` as a selection comes
 /// to, once the helper is verified and before it is asked anything.
-async fn refused_as_read(sandbox: &Sandbox) -> atlas_core::error::Error {
+async fn refused_as_read(sandbox: &Sandbox) -> backstage_core::error::Error {
     let (client, helper, _task) = tasked(&sandbox.root);
     let selections = vec![Selection {
         source: sandbox.root.join("settings.toml"),

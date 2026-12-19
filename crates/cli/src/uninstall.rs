@@ -1,4 +1,4 @@
-//! `atlas uninstall`: undo what install.sh and init did on this Mac.
+//! `backstage uninstall`: undo what install.sh and init did on this Mac.
 //! It asks first, logs the helper out before anything of it goes, keeps the
 //! helper account unless asked to delete it (and says how, once it is
 //! logged out), and moves the app to the Trash rather than deleting it.
@@ -7,14 +7,14 @@ pub(crate) mod inspection;
 mod stand_in;
 use inspection::{Found, survey};
 
-use atlas_client::client::Client;
-use atlas_control::{Controller, Ownership};
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_control::{Controller, Ownership};
+use backstage_core::{
     config::{self, Config},
     desktop::Kind,
     error::{Code, Error, Result},
 };
-use atlas_daemon::identity::Standing;
+use backstage_daemon::identity::Standing;
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -74,7 +74,7 @@ struct Facts {
     /// The helper's account exists, and is not known to be another's.
     account: bool,
     /// The account with the helper's user ID is not verified as the helper
-    /// Atlas recorded: it is left alone.
+    /// Backstage recorded: it is left alone.
     other: bool,
     logged_in: bool,
     on_screen: bool,
@@ -110,7 +110,7 @@ enum Step {
 fn plan(facts: &Facts) -> Result<Vec<Step>> {
     if facts.settings && facts.on_screen && !facts.other {
         return Err(problem(
-            "Switch back to your own account first, then run atlas uninstall again.",
+            "Switch back to your own account first, then run backstage uninstall again.",
         ));
     }
 
@@ -226,8 +226,9 @@ pub async fn run(
         settings: uid.is_some(),
         account: found.helper.is_some(),
         other,
-        logged_in: uid.is_some_and(|uid| atlas_core::user::logins::logged_out(uid) != Some(true)),
-        on_screen: uid.is_some() && atlas_core::user::logins::console_owner() == uid,
+        logged_in: uid
+            .is_some_and(|uid| backstage_core::user::logins::logged_out(uid) != Some(true)),
+        on_screen: uid.is_some() && backstage_core::user::logins::console_owner() == uid,
         remove_helper,
     };
     let steps = plan(&facts)?;
@@ -238,7 +239,7 @@ pub async fn run(
     if let Some(name) = &found.helper {
         for line in crate::user::uninstall::home_note(
             name,
-            atlas_client::user::home_privacy::entry_index(name),
+            backstage_client::user::home_privacy::entry_index(name),
             remove_helper,
         ) {
             progress(Progress::Say(&line));
@@ -277,7 +278,7 @@ pub async fn run(
             "left alone: another account has its user ID now",
         ));
         live.warnings.push(
-            "The account with the helper's user ID is not the helper Atlas set up, so it was \
+            "The account with the helper's user ID is not the helper Backstage set up, so it was \
              left alone"
                 .to_owned(),
         );
@@ -340,10 +341,13 @@ impl Teardown for Live<'_> {
         }
         self.exclusion = Some(settle(client, &mut self.warnings, self.progress).await?);
 
-        // Background jobs are stopped first, so none outlives Atlas in the
+        // Background jobs are stopped first, so none outlives Backstage in the
         // helper. One that could not be stopped is said, never a failure.
-        let jobs =
-            atlas_client::jobs::stop_every(client, atlas_core::protocol::StopReason::Stopped).await;
+        let jobs = backstage_client::jobs::stop_every(
+            client,
+            backstage_core::protocol::StopReason::Stopped,
+        )
+        .await;
         if jobs.asked > 0 {
             (self.progress)(Progress::Done(
                 "Background jobs",
@@ -385,8 +389,8 @@ impl Teardown for Live<'_> {
         self.stop_menubar()?;
         self.disconnect()?;
         // Stopped while the agents were changed: the app and settings stay.
-        if atlas_agents::stopping() {
-            return Err(problem("Stopped before Atlas.app was removed"));
+        if backstage_agents::stopping() {
+            return Err(problem("Stopped before Backstage.app was removed"));
         }
         self.trash()?;
         self.remove_settings()
@@ -430,14 +434,14 @@ impl Teardown for Live<'_> {
         if self.keep_config || self.found.unloaded.is_some() {
             return;
         }
-        let Ok(caches) = atlas_client::update::caches() else {
+        let Ok(caches) = backstage_client::update::caches() else {
             return;
         };
 
         match remove_caches(&caches, &mut self.removed, self.progress) {
             Ok(false) => {}
             Ok(true) => self.warnings.push(format!(
-                "The last action's outcome is unknown, so its record stays in {} until Atlas \
+                "The last action's outcome is unknown, so its record stays in {} until Backstage \
                  recovers it",
                 config::tilde(&caches)
             )),
@@ -457,7 +461,7 @@ impl Teardown for Live<'_> {
 impl Live<'_> {
     /// Stop a running menu bar, then its opening at login. Turning it off
     /// here is not the person's choice: unless they had turned it off
-    /// themselves, the record of a choice goes, so setting Atlas up again
+    /// themselves, the record of a choice goes, so setting Backstage up again
     /// turns it on again (settings kept with --keep-config keep that record
     /// otherwise). A menu bar not seen to stop or known not to run changes
     /// nothing, and is an error.
@@ -469,14 +473,14 @@ impl Live<'_> {
                 self.found
                     .unloaded
                     .clone()
-                    .unwrap_or_else(|| "Atlas has no settings".to_owned()),
+                    .unwrap_or_else(|| "Backstage has no settings".to_owned()),
             )),
         };
         let stopped = crate::menubar::stop_located(output)
             .map_err(|error| {
                 problem(format!(
-                    "{}, so Atlas.app and its settings were kept. Quit the menu bar, then run \
-                     atlas uninstall again.",
+                    "{}, so Backstage.app and its settings were kept. Quit the menu bar, then run \
+                     backstage uninstall again.",
                     error.error
                 ))
                 .with_source(error)
@@ -509,15 +513,15 @@ impl Live<'_> {
         Ok(())
     }
 
-    /// Agents forget the plugin (only those using a marketplace of Atlas's
-    /// own change), and `atlas` leaves the terminal.
+    /// Agents forget the plugin (only those using a marketplace of Backstage's
+    /// own change), and `backstage` leaves the terminal.
     fn disconnect(&mut self) -> Result<()> {
         #[cfg(test)]
         if stand_in::reached("agents") {
             return Ok(());
         }
         // An error here means no agent is installed, so there is nothing to remove.
-        if let Ok(reply) = atlas_agents::change(&[], atlas_agents::Change::Disconnect) {
+        if let Ok(reply) = backstage_agents::change(&[], backstage_agents::Change::Disconnect) {
             let changed = agents_in(&reply).any(|agent| agent["changed"] == true);
 
             if reply["ok"] == true {
@@ -529,25 +533,25 @@ impl Live<'_> {
                 let failed = failed_agents(&reply);
                 (self.progress)(Progress::Skipped(
                     "Agent plugins",
-                    &format!("not removed from {failed}; run atlas agents remove"),
+                    &format!("not removed from {failed}; run backstage agents remove"),
                 ));
                 self.warnings.push(format!(
-                    "The plugin was not removed from {failed}; run atlas agents remove"
+                    "The plugin was not removed from {failed}; run backstage agents remove"
                 ));
             }
 
             for (agent, place) in kept_agents(&reply) {
                 (self.progress)(Progress::Skipped(
                     "Agent plugins",
-                    &format!("left in {agent}: its atlas marketplace is from {place}"),
+                    &format!("left in {agent}: its backstage marketplace is from {place}"),
                 ));
                 self.warnings.push(format!(
-                    "{agent}'s marketplace named atlas is from {place}, not Atlas, so it was left alone"
+                    "{agent}'s marketplace named backstage is from {place}, not Backstage, so it was left alone"
                 ));
             }
         }
 
-        let command = config::home()?.join(".local/bin/atlas");
+        let command = config::home()?.join(".local/bin/backstage");
         if remove_link_to(&command, &self.found.executable)? {
             self.removed.push(json!(command));
         }
@@ -557,7 +561,7 @@ impl Live<'_> {
 
     /// Take away the one-time start the window left in an account this
     /// account asked for but whose setup it never finished (not the helper
-    /// its settings name, whose start goes with its job): with Atlas.app gone
+    /// its settings name, whose start goes with its job): with Backstage.app gone
     /// it could never run, and would stay among that account's login items.
     /// sudo may ask the person for their password.
     fn forget_requested_opener(&mut self) {
@@ -582,7 +586,7 @@ impl Live<'_> {
         let app = &self.found.app;
         let trash = config::home()?
             .join(".Trash")
-            .join(format!("Atlas-{}.app", atlas_core::files::token()));
+            .join(format!("Backstage-{}.app", backstage_core::files::token()));
 
         fs::rename(app, &trash).map_err(|error| {
             problem(format!(
@@ -593,11 +597,11 @@ impl Live<'_> {
         })?;
 
         self.removed.push(json!(app));
-        (self.progress)(Progress::Done("Atlas.app", "moved to the Trash"));
+        (self.progress)(Progress::Done("Backstage.app", "moved to the Trash"));
 
         // Copies an unfinished update or install.sh staged beside it, by their
         // reserved names only.
-        for staged in atlas_client::update::atlas_copies(app) {
+        for staged in backstage_client::update::backstage_copies(app) {
             if fs::remove_dir_all(&staged).is_ok() {
                 self.removed.push(json!(staged));
             }
@@ -679,7 +683,7 @@ fn confirm(
     ];
 
     if !leftovers.is_empty() {
-        parts.push("apps and files Atlas copied for the helper to open".to_owned());
+        parts.push("apps and files Backstage copied for the helper to open".to_owned());
     }
 
     if !keep_config {
@@ -731,7 +735,7 @@ fn confirm(
 
 /// Why the helper cannot settle an action whose outcome is unknown: its
 /// account is gone, or it is logged out. None while it could: a helper
-/// that is logged in but not answering may answer again after atlas
+/// that is logged in but not answering may answer again after backstage
 /// restart, and whether it is logged in at all may be unknown.
 fn cannot_settle(account_exists: bool, logged_in: Option<bool>) -> Option<&'static str> {
     if !account_exists {
@@ -745,7 +749,7 @@ fn cannot_settle(account_exists: bool, logged_in: Option<bool>) -> Option<&'stat
 
 /// Take control of the helper, so nothing controls it while it goes away,
 /// and stop its input. An action whose outcome is unknown must be settled
-/// first (atlas restart), unless the helper cannot settle it: retiring its
+/// first (backstage restart), unless the helper cannot settle it: retiring its
 /// job then replays nothing, and the report says so. The control taken,
 /// held until the job is retired.
 async fn settle(
@@ -844,7 +848,7 @@ fn failed_agents(reply: &Value) -> String {
 }
 
 /// The agents a plugin removal left alone, as their names and where their
-/// marketplace named atlas comes from.
+/// marketplace named backstage comes from.
 fn kept_agents(reply: &Value) -> Vec<(String, String)> {
     agents_in(reply)
         .filter_map(|agent| {
@@ -857,7 +861,7 @@ fn kept_agents(reply: &Value) -> Vec<(String, String)> {
 }
 
 fn shown(name: &str) -> &str {
-    atlas_agents::Agent::named(name).map_or(name, |agent| agent.display_name())
+    backstage_agents::Agent::named(name).map_or(name, |agent| agent.display_name())
 }
 
 /// Remove `folder` only if it is a real folder this account owns holding
@@ -893,7 +897,7 @@ pub(crate) fn remove_own_empty_folder(folder: &Path) -> bool {
     finder.iter().all(|file| fs::remove_file(file).is_ok()) && fs::remove_dir(folder).is_ok()
 }
 
-/// Whether a file in Atlas's caches keeps control of a helper: a lock,
+/// Whether a file in Backstage's caches keeps control of a helper: a lock,
 /// whose path must stay the same file while anyone may hold it (a lock made
 /// anew in its place would let a second controller in), or the record of an
 /// action whose outcome is unknown, with its claims, kept until recovery
@@ -902,7 +906,7 @@ fn keeps_control(name: &str) -> bool {
     name.ends_with(".lock") || name.ends_with(".uncertain.json") || name.ends_with(".live")
 }
 
-/// Atlas's caches, but what keeps control of a helper ([`keeps_control`]):
+/// Backstage's caches, but what keeps control of a helper ([`keeps_control`]):
 /// update's scratch and the like. A linked folder is refused before cleanup.
 /// Whether the record of an action whose outcome is unknown stays.
 fn remove_caches(
@@ -916,7 +920,7 @@ fn remove_caches(
 
     if metadata.file_type().is_symlink() {
         return Err(problem(
-            "Atlas's cache directory is a symbolic link. Remove the link before uninstalling.",
+            "Backstage's cache directory is a symbolic link. Remove the link before uninstalling.",
         ));
     }
 
@@ -947,7 +951,7 @@ fn remove_caches(
     }
 
     if kept {
-        progress(Progress::Done("Caches", "removed; Atlas's locks stay"));
+        progress(Progress::Done("Caches", "removed; Backstage's locks stay"));
     } else {
         fs::remove_dir(caches)?;
         progress(Progress::Done("Caches", "removed"));
@@ -963,7 +967,7 @@ mod tests;
 
 fn unrecorded_message(name: &str) -> String {
     format!(
-        "The account {name} and its background job are left alone because Atlas has no recorded \
+        "The account {name} and its background job are left alone because Backstage has no recorded \
          identity for it. To remove the account and its files, log it out yourself, then delete \
          {name} in System Settings > Users & Groups."
     )
@@ -972,7 +976,7 @@ fn unrecorded_message(name: &str) -> String {
 pub(crate) fn still_logged_in() -> Error {
     Error::new(
         Code::Logout,
-        "The helper is still logged in, so Atlas stopped before removing anything. Log it out \
-         (atlas logout), then run atlas uninstall again.",
+        "The helper is still logged in, so Backstage stopped before removing anything. Log it out \
+         (backstage logout), then run backstage uninstall again.",
     )
 }

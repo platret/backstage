@@ -1,7 +1,7 @@
 //! Each host session's record: one file in the private output folder's
 //! `sessions` folder, saying when the session was seen, how many of each
 //! action it did, and the screenshots, copies and environment plans it
-//! left, by Atlas's own names only. Losing a record loses only labels: the
+//! left, by Backstage's own names only. Losing a record loses only labels: the
 //! copies, plans and pending changes themselves stay and keep their own
 //! cleanup. Recording is best effort and never holds a command up: when
 //! another command is writing the records, this one's goes unrecorded.
@@ -13,8 +13,8 @@ use crate::{
     client::Client, doing::Doing, environment::Phase, handoff::Copies, helper_info::Capture,
     task::State,
 };
-use atlas_control::{Cause, Controller};
-use atlas_core::{
+use backstage_control::{Cause, Controller};
+use backstage_core::{
     error::{Code, Error, Result},
     files::{Durability, Token},
     record_folder::{Cached, LISTED, RecordFolder, Records},
@@ -91,7 +91,7 @@ enum Left {
 }
 
 impl ReplyFacts {
-    /// Decode only Atlas names and settlement facts, never private reply text.
+    /// Decode only Backstage names and settlement facts, never private reply text.
     /// Copies are known by `copies`, those of the desktop the reply came from.
     pub fn new(kind: Kind, result: &Result<Value>, copies: &Copies) -> Self {
         let refused_code = |code: &str| matches!(code, "busy" | "stopped" | "uncertain");
@@ -183,7 +183,7 @@ impl Read {
 fn preserved_record() -> Error {
     Error::new(
         Code::State,
-        "This session's record cannot be read by this version of Atlas, so it was left as it is",
+        "This session's record cannot be read by this version of Backstage, so it was left as it is",
     )
 }
 
@@ -480,7 +480,7 @@ impl Store {
     }
 
     fn prune_at(&self, keep: &Key, causes: &[Cause], now: u64) {
-        let idle = atlas_core::time::ms(IDLE_FOR);
+        let idle = backstage_core::time::ms(IDLE_FOR);
         // A session whose tasks still hold something, an unfinished cleanup
         // among them, has something left too.
         let held = self
@@ -655,7 +655,7 @@ pub fn forget_rolled_back_facts(client: &Client, facts: &ReplyFacts) -> Result<(
     }
 }
 
-/// The capture at `path`, when it is one of Atlas's own.
+/// The capture at `path`, when it is one of Backstage's own.
 fn capture_named(path: &Value) -> Option<Capture> {
     Path::new(path.as_str()?)
         .file_name()?

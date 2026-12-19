@@ -153,7 +153,7 @@ fn a_key_that_names_no_record_is_said_and_no_session_is_a_usage_error() {
     let mut client = crate::test_support::client(directory.path());
     let error = Scope::of(&client, None, None).unwrap_err();
     assert_eq!(error.code, "usage");
-    assert!(error.error.contains("ATLAS_SESSION"), "{error}");
+    assert!(error.error.contains("BACKSTAGE_SESSION"), "{error}");
 
     let host = HostSession::new(Host::Codex, "named").unwrap();
     client.task = Task::resolve(Some(&host), Some(std::ffi::OsStr::new("probe"))).unwrap();
@@ -166,7 +166,7 @@ fn a_key_that_names_no_record_is_said_and_no_session_is_a_usage_error() {
 }
 
 #[test]
-fn a_task_atlas_task_names_before_it_has_a_record_has_nothing_to_clean_up() {
+fn a_task_backstage_task_names_before_it_has_a_record_has_nothing_to_clean_up() {
     let place = Place::new();
     let key = session("fresh");
     let scope = Scope {

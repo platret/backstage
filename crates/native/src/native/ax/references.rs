@@ -13,7 +13,7 @@ use super::{
     tree::{Observed, Retraced, observe, retrace},
 };
 use crate::native;
-use atlas_core::{
+use backstage_core::{
     actions::{Expect, RESOLVE},
     error::{Code, Error, Result, advice::DISABLED_CONTROL},
     process::Instance,
@@ -279,7 +279,7 @@ impl Looks {
         let name = shelf.next.ok_or_else(|| {
             Error::new(
                 Code::Elements,
-                "The input service has named every look it can; run atlas start-input",
+                "The input service has named every look it can; run backstage start-input",
             )
         })?;
         shelf.expire(now);
@@ -392,7 +392,7 @@ impl Looks {
     }
 }
 
-/// Read the elements of the app `expect` names, as `atlas elements` lists
+/// Read the elements of the app `expect` names, as `backstage elements` lists
 /// them, with the object each one is. Refused when that process is gone,
 /// or was replaced while it was read: the look would be of another.
 ///

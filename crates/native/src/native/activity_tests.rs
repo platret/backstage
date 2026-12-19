@@ -20,8 +20,8 @@ fn stamped(ago: Duration) -> (tempfile::TempDir, PathBuf) {
 #[test]
 fn the_file_sits_beside_the_input_socket() {
     assert_eq!(
-        beside(Path::new("/h/Atlas/input/input.sock")),
-        Path::new("/h/Atlas/input/input.activity")
+        beside(Path::new("/h/Backstage/input/input.sock")),
+        Path::new("/h/Backstage/input/input.activity")
     );
 }
 

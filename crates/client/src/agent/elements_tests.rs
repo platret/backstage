@@ -1,6 +1,6 @@
 use super::*;
 use crate::agent::tests::{asked_for, element, named, shown, textedit_reads, window};
-use atlas_core::{
+use backstage_core::{
     screen::select::NameMatch,
     session::{FOCUS_APP, LOOKS},
 };
@@ -138,7 +138,7 @@ fn a_page_is_refused_where_the_scan_found_none() {
 #[test]
 fn a_listing_of_values_names_each_element_without_its_place() {
     let mut elements = browser();
-    elements[4].value = Some("Atlas".into());
+    elements[4].value = Some("Backstage".into());
     elements[6].enabled = Some(false);
     let scan = scanned(elements);
     let asked = Asked {
@@ -151,7 +151,7 @@ fn a_listing_of_values_names_each_element_without_its_place() {
     assert_eq!(
         listed["elements"],
         json!([
-            {"index": 4, "role": "AXTextField", "name": "Project name", "value": "Atlas"},
+            {"index": 4, "role": "AXTextField", "name": "Project name", "value": "Backstage"},
             {"index": 5, "role": "AXStaticText", "name": "Project name"},
             {"index": 6, "role": "AXButton", "name": "Submit", "disabled": true},
         ])
@@ -178,7 +178,7 @@ fn a_page_of_an_app_that_withheld_its_windows_says_to_unlock_the_screen() {
 #[tokio::test]
 async fn finding_an_app_verifies_the_helper_once() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -203,7 +203,7 @@ async fn finding_an_app_verifies_the_helper_once() {
 #[tokio::test]
 async fn a_look_is_asked_of_an_input_service_that_keeps_looks() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -219,7 +219,7 @@ async fn a_look_is_asked_of_an_input_service_that_keeps_looks() {
         .await
         .unwrap_err();
     assert_eq!(error.code, Code::Startup);
-    assert!(error.error.contains("atlas start-input"), "{error}");
+    assert!(error.error.contains("backstage start-input"), "{error}");
 
     for (reply, code) in [
         (
@@ -232,7 +232,7 @@ async fn a_look_is_asked_of_an_input_service_that_keeps_looks() {
         ),
         (
             json!({"ok": false, "code": "session-changed", "uncertain": true,
-                "error": "The helper changed since Atlas checked it; look again"}),
+                "error": "The helper changed since Backstage checked it; look again"}),
             "session-changed",
         ),
         (
@@ -270,7 +270,7 @@ async fn a_look_is_asked_of_an_input_service_that_keeps_looks() {
 #[tokio::test]
 async fn a_daemon_that_cannot_pin_a_read_is_refused() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -283,7 +283,7 @@ async fn a_daemon_that_cannot_pin_a_read_is_refused() {
         .await
         .unwrap_err();
     assert_eq!(error.code, Code::Daemon);
-    assert!(error.error.contains("run atlas restart"), "{error}");
+    assert!(error.error.contains("run backstage restart"), "{error}");
 }
 
 /// An app found in one helper session is never captured in another:
@@ -291,7 +291,7 @@ async fn a_daemon_that_cannot_pin_a_read_is_refused() {
 #[tokio::test]
 async fn an_app_is_captured_only_in_the_session_it_was_found_in() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -470,7 +470,7 @@ fn disabled_controls_refuse_without_guessing_native_panel_identity() {
             json!({
                 "ok":false,"code":"input","uncertain":false,
                 "error":"The selected control is disabled; no click was sent",
-                "next":"Choose an enabled control. If this is Save/Open, cancel with Escape and use atlas run to create files or atlas open to open them; do not retry an inert confirmation."
+                "next":"Choose an enabled control. If this is Save/Open, cancel with Escape and use backstage run to create files or backstage open to open them; do not retry an inert confirmation."
             })
         );
     }
@@ -506,7 +506,7 @@ fn a_disabled_match_does_not_hide_ambiguity_or_unreadable_names() {
 #[tokio::test]
 async fn a_disabled_named_control_refuses_before_any_input_or_native_preparation() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -547,7 +547,7 @@ async fn a_disabled_named_control_refuses_before_any_input_or_native_preparation
         json!({
             "ok":false,"code":"input","uncertain":false,
             "error":"The selected control is disabled; no click was sent",
-            "next":"Choose an enabled control. If this is Save/Open, cancel with Escape and use atlas run to create files or atlas open to open them; do not retry an inert confirmation."
+            "next":"Choose an enabled control. If this is Save/Open, cancel with Escape and use backstage run to create files or backstage open to open them; do not retry an inert confirmation."
         })
     );
     assert_eq!(reads, 1);
@@ -662,8 +662,8 @@ async fn a_malformed_reference_is_refused_before_anything_is_asked() {
         assert_eq!(
             json!(error),
             json!({"ok": false, "code": "elements", "uncertain": false,
-                "error": "That is not a ref from atlas elements",
-                "next": "Run atlas elements again.", "performed": 0}),
+                "error": "That is not a ref from backstage elements",
+                "next": "Run backstage elements again.", "performed": 0}),
             "{reference:?}"
         );
     }
@@ -676,7 +676,7 @@ async fn a_malformed_reference_is_refused_before_anything_is_asked() {
 #[tokio::test]
 async fn a_referenced_click_asks_the_input_service_to_find_its_element_again() {
     use crate::test_support::Helper;
-    use atlas_core::{
+    use backstage_core::{
         session::{FOCUS_DOCK, FOCUS_FIELD, FOCUS_WINDOW},
         test_support::UID,
     };
@@ -698,7 +698,7 @@ async fn a_referenced_click_asks_the_input_service_to_find_its_element_again() {
                         sent.push(request.clone());
                         let refused = json!({"ok": false, "code": "elements",
                             "error": "That look is no longer kept", "uncertain": false,
-                            "next": "Run atlas elements again.", "performed": 0,
+                            "next": "Run backstage elements again.", "performed": 0,
                             "partial": false});
                         Some(refused)
                     }
@@ -708,7 +708,7 @@ async fn a_referenced_click_asks_the_input_service_to_find_its_element_again() {
             .await
             .unwrap();
         assert_eq!(reply["code"], "elements");
-        assert_eq!(reply["next"], "Run atlas elements again.");
+        assert_eq!(reply["next"], "Run backstage elements again.");
         assert_eq!(reply["performed"], 0);
         let [request] = sent.as_slice() else {
             panic!("one input request: {sent:?}");
@@ -735,7 +735,7 @@ async fn a_referenced_click_asks_the_input_service_to_find_its_element_again() {
 #[tokio::test]
 async fn an_element_action_is_sent_whole_and_answered_briefly() {
     use crate::test_support::Helper;
-    use atlas_core::{session::ELEMENT_ACTIONS, test_support::UID};
+    use backstage_core::{session::ELEMENT_ACTIONS, test_support::UID};
 
     let action = json!({"type": "set-value", "ref": "8123abc.12", "value": "draft"});
     let directory = tempfile::tempdir().unwrap();
@@ -1426,7 +1426,7 @@ fn with_a_menu_open_only_its_items_are_chosen() {
 #[tokio::test]
 async fn incomplete_or_ambiguous_element_scans_never_dispatch_input() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     for incomplete in [true, false] {
         let directory = tempfile::tempdir().unwrap();
         let (client, helper) = Helper::client(directory.path(), UID);
@@ -1476,7 +1476,7 @@ fn element_rows(rows: usize) -> Value {
                 "index": index,
                 "depth": 1,
                 "role": "AXButton",
-                "title": atlas_core::test_support::reply_cost_text(index),
+                "title": backstage_core::test_support::reply_cost_text(index),
                 "enabled": true,
                 "frame": {"x": 10 + index, "y": 20, "width": 100, "height": 30},
                 "window": {"x": 0, "y": 0, "width": 640, "height": 480},
@@ -1487,7 +1487,7 @@ fn element_rows(rows: usize) -> Value {
 }
 
 fn element_fixtures() -> Vec<Value> {
-    atlas_core::test_support::reply_cost_fixtures(
+    backstage_core::test_support::reply_cost_fixtures(
         include_str!("../../../../tests/fixtures/reply-cost/elements.json"),
         element_rows,
     )
@@ -1504,7 +1504,7 @@ fn element_reply_cost_preserves_listing_and_refusal_words() {
             fixture["max"].as_u64().unwrap() as usize,
             fixture["full"] == true,
         );
-        atlas_core::test_support::reply_cost(&listed, &fixture);
+        backstage_core::test_support::reply_cost(&listed, &fixture);
     }
     let fixtures: Vec<Value> = serde_json::from_str(include_str!(
         "../../../../tests/fixtures/reply-cost/choose.json"
@@ -1513,14 +1513,14 @@ fn element_reply_cost_preserves_listing_and_refusal_words() {
     for fixture in fixtures {
         let elements: Vec<Element> = serde_json::from_value(fixture["input"].clone()).unwrap();
         let error = choose(&elements, &named(fixture["name"].as_str().unwrap())).unwrap_err();
-        atlas_core::test_support::reply_cost(&serde_json::to_value(error).unwrap(), &fixture);
+        backstage_core::test_support::reply_cost(&serde_json::to_value(error).unwrap(), &fixture);
     }
 }
 
 #[tokio::test]
 async fn representative_element_reads_keep_their_helper_request_counts() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for fixture in element_fixtures() {
         let dir = tempfile::tempdir().unwrap();
@@ -1552,7 +1552,7 @@ async fn representative_element_reads_keep_their_helper_request_counts() {
             )
             .await
             .unwrap();
-        atlas_core::test_support::reply_cost(&listed, &fixture);
+        backstage_core::test_support::reply_cost(&listed, &fixture);
         assert_eq!(json!(operations), fixture["helperOperations"]);
         assert_eq!(json!(helper.proofs()), fixture["helperProofs"]);
         assert_eq!(json!(helper.requests()), fixture["helperRequests"]);
@@ -1574,7 +1574,7 @@ fn captured_asking(asked: &mut Vec<Value>) -> impl FnMut(&Value) -> Option<Value
 #[tokio::test]
 async fn an_apps_part_of_a_region_is_asked_of_the_helper_and_one_showing_none_is_refused() {
     use crate::test_support::Helper;
-    use atlas_core::{protocol::Region, test_support::UID};
+    use backstage_core::{protocol::Region, test_support::UID};
 
     let asked = Region::from_points(50.0, 50.0, 200.0, 200.0).unwrap();
     for shows in [true, false] {
@@ -1627,7 +1627,7 @@ async fn an_apps_part_of_a_region_is_asked_of_the_helper_and_one_showing_none_is
 #[tokio::test]
 async fn one_window_is_asked_of_the_helper_by_its_number_and_its_owner() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for target in [Some(Target::Name("TextEdit".into())), None] {
         let directory = tempfile::tempdir().unwrap();
@@ -1673,7 +1673,7 @@ async fn one_window_is_asked_of_the_helper_by_its_number_and_its_owner() {
         .await
         .unwrap_err();
     assert_eq!(error.code, Code::NoWindow);
-    assert!(error.error.contains("atlas windows"), "{error}");
+    assert!(error.error.contains("backstage windows"), "{error}");
     assert!(requests.is_empty());
 }
 
@@ -1697,7 +1697,7 @@ async fn a_listing_names_its_windows_by_number_and_lists_only_the_window_asked_f
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for window in [None, Some(5), Some(9)] {
         let directory = tempfile::tempdir().unwrap();
@@ -1759,7 +1759,7 @@ async fn a_window_lists_only_its_own_elements_and_one_sharing_its_frame_is_refus
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for (second, apart) in [((300.0, 0.0), true), ((0.0, 0.0), false)] {
         let directory = tempfile::tempdir().unwrap();
@@ -1798,7 +1798,7 @@ async fn windows_that_move_during_a_scan_or_share_a_frame_on_another_layer_are_n
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     // The two windows swap places between the reads either side of the
     // scan; or a panel of the app's sits on window 5's frame.
@@ -1851,7 +1851,7 @@ async fn windows_that_move_during_a_scan_or_share_a_frame_on_another_layer_are_n
 #[tokio::test]
 async fn an_older_helper_is_never_asked_for_a_part_it_cannot_crop() {
     use crate::test_support::Helper;
-    use atlas_core::{protocol::Region, test_support::UID};
+    use backstage_core::{protocol::Region, test_support::UID};
 
     for (region, window) in [
         (Region::from_points(0.0, 0.0, 50.0, 50.0), None),

@@ -3,7 +3,7 @@
 //! known from here, writing nothing and starting nothing; a fact we cannot
 //! observe is `null`, never `false`. [`migrate`] records and verifies the
 //! first setup of the managed private layout through the actions
-//! [`atlas_daemon::user::setup`] runs inside the helper login.
+//! [`backstage_daemon::user::setup`] runs inside the helper login.
 pub mod configuration;
 pub mod job;
 pub mod migrate;
@@ -18,7 +18,7 @@ pub enum Progress<'a> {
 }
 
 use crate::client::Client;
-use atlas_core::{
+use backstage_core::{
     account::{Account, account_named, account_with_uid},
     acl::Acl,
     app_bundle::{executable_of, signature},
@@ -41,7 +41,7 @@ use std::{
 /// immediately before entering its launchd session. The worker repeats the
 /// check as the account itself before every mutation.
 const DISPATCH: &str = r##"uid=$1 name=$2 guid=$3 mode=$4 executable=$5 request=$6 identity=$7 last=$8
-refuse() { print -r -- '{"ok":false,"error":"Atlas could not verify the helper account or protect its executable; nothing was changed"}'; exit 1 }
+refuse() { print -r -- '{"ok":false,"error":"Backstage could not verify the helper account or protect its executable; nothing was changed"}'; exit 1 }
 [[ $uid == <501-60000> && $name =~ '^[A-Za-z0-9_][A-Za-z0-9._-]*$' && $name != <-> ]] || refuse
 [[ $guid =~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$' ]] || refuse
 chosen() {
@@ -80,10 +80,10 @@ pub enum Invocation {
 pub fn request_as_helper(
     executable: &Path,
     helper: &Account,
-    request: &atlas_daemon::user::setup::Request,
+    request: &backstage_daemon::user::setup::Request,
     invocation: Invocation,
-    expected: &atlas_daemon::identity::Identity,
-) -> Result<std::result::Result<Value, atlas_daemon::user::setup::Unfinished>> {
+    expected: &backstage_daemon::identity::Identity,
+) -> Result<std::result::Result<Value, backstage_daemon::user::setup::Unfinished>> {
     let (cached_rights, mode, last) = match invocation {
         Invocation::CachedLogin => (true, "login", "--"),
         Invocation::Login => (false, "login", "--"),
@@ -91,8 +91,8 @@ pub fn request_as_helper(
         Invocation::LoggedOut => (false, "plain", "--logged-out"),
     };
     if expected.uid != helper.uid || expected.name != helper.name {
-        return Err(atlas_daemon::user::setup::problem(
-            "The helper is not the account Atlas chose",
+        return Err(backstage_daemon::user::setup::problem(
+            "The helper is not the account Backstage chose",
         ));
     }
     let mut command = Command::new("/usr/bin/sudo");
@@ -129,7 +129,7 @@ pub fn request_as_helper(
         .arg(last)
         .stderr(std::process::Stdio::piped());
     let output = crate::setup::executor::tracked_output(&mut command).map_err(|refusal| {
-        atlas_daemon::user::setup::problem(format!(
+        backstage_daemon::user::setup::problem(format!(
             "The setup executor did not finish: {refusal:?}"
         ))
         .uncertain()
@@ -142,16 +142,16 @@ pub fn request_as_helper(
 /// on standard error. Acknowledged only when the run succeeded too.
 fn worker_reply(
     output: &std::process::Output,
-) -> std::result::Result<Value, atlas_daemon::user::setup::Unfinished> {
+) -> std::result::Result<Value, backstage_daemon::user::setup::Unfinished> {
     let reply: Value = serde_json::from_slice(&output.stdout)
         .or_else(|_| serde_json::from_slice(&output.stderr))
-        .map_err(|cause| atlas_daemon::user::setup::Unfinished::Silent(Some(cause)))?;
+        .map_err(|cause| backstage_daemon::user::setup::Unfinished::Silent(Some(cause)))?;
     if output.status.success() {
-        return atlas_daemon::user::setup::acknowledged(reply);
+        return backstage_daemon::user::setup::acknowledged(reply);
     }
 
-    atlas_daemon::user::setup::acknowledged(reply).and_then(|reply| {
-        Err(atlas_daemon::user::setup::Unfinished::Uncertain(
+    backstage_daemon::user::setup::acknowledged(reply).and_then(|reply| {
+        Err(backstage_daemon::user::setup::Unfinished::Uncertain(
             reply["error"].as_str().map(str::to_owned),
         ))
     })
@@ -174,7 +174,7 @@ fn parse_disabled(text: &str, service: &str) -> Option<bool> {
 }
 
 fn screen_sharing() -> Value {
-    let disabled = atlas_core::spawn::output(
+    let disabled = backstage_core::spawn::output(
         Command::new("/bin/launchctl").args(["print-disabled", "system"]),
     )
     .ok()
@@ -193,7 +193,7 @@ fn screen_sharing() -> Value {
             None => "unknown",
         },
         // Service state never proves an authenticated session; only a fresh
-        // native capability check can (atlas verify-native).
+        // native capability check can (backstage verify-native).
         "authenticatedConnection": Value::Null,
     })
 }
@@ -370,12 +370,12 @@ fn read_config(config_path: &Path) -> (Option<Config>, &'static str, Option<Stri
 fn preview_account(helper: Option<&str>, config: Option<&Config>) -> Result<Account> {
     match (helper, config) {
         (Some(name), _) => account_named(name)?.ok_or_else(|| {
-            atlas_daemon::user::setup::problem(format!(
+            backstage_daemon::user::setup::problem(format!(
                 "No account named {name} exists on this Mac"
             ))
         }),
         (None, Some(config)) => account_with_uid(config.desktop().user().uid)?.ok_or_else(|| {
-            atlas_daemon::user::setup::problem(format!(
+            backstage_daemon::user::setup::problem(format!(
                 "Configured helper UID {} has no account",
                 config.desktop().user().uid
             ))
@@ -404,7 +404,7 @@ pub async fn preview(config_path: &Path, helper: Option<&str>) -> Result<Value> 
         .as_ref()
         .is_some_and(|config| config.desktop().user().uid != account.uid);
 
-    // Otherwise the configuration atlas init would write; shown, never
+    // Otherwise the configuration backstage init would write; shown, never
     // written, by preview.
     let effective = match &config {
         Some(config) if !conflict => config.clone(),
@@ -415,7 +415,7 @@ pub async fn preview(config_path: &Path, helper: Option<&str>) -> Result<Value> 
         .and_then(fs::canonicalize)
         .ok()
         .and_then(|path| file_sha256(&path));
-    let installed = atlas_core::digest::probe_executable(&effective.identity_probe)
+    let installed = backstage_core::digest::probe_executable(&effective.identity_probe)
         .and_then(|path| file_sha256(&path));
 
     let mut report = json!({
@@ -424,7 +424,7 @@ pub async fn preview(config_path: &Path, helper: Option<&str>) -> Result<Value> 
         "controller": controller,
         "helper": {
             "account": account,
-            "admin": atlas_core::user::account::administrator(&account.name),
+            "admin": backstage_core::user::account::administrator(&account.name),
         },
         "config": {
             "path": config_path,
@@ -460,8 +460,8 @@ async fn observe(client: &Client, uid: u32, report: &mut Value) {
     let status = client.status().await;
     let reachable = status["ok"] == true;
     let session = require_hidden(&status, uid).ok();
-    let absence = if atlas_core::session::silent(&status) {
-        tokio::task::spawn_blocking(move || atlas_core::user::logins::absence(uid))
+    let absence = if backstage_core::session::silent(&status) {
+        tokio::task::spawn_blocking(move || backstage_core::user::logins::absence(uid))
             .await
             .ok()
             .flatten()
@@ -472,7 +472,7 @@ async fn observe(client: &Client, uid: u32, report: &mut Value) {
     report["session"] = json!({
         "reachable": reachable,
         "code": status["code"],
-        "absence": absence.as_ref().map(atlas_core::session::Absence::as_str),
+        "absence": absence.as_ref().map(backstage_core::session::Absence::as_str),
         "graphical": status["session"]["managerName"],
         "onConsole": status["session"]["onConsole"],
         "hidden": reachable.then_some(session.is_some()),
@@ -492,7 +492,7 @@ async fn observe(client: &Client, uid: u32, report: &mut Value) {
             "pid": status["inputService"]["pid"],
             "version": status["inputService"]["version"],
             "build": status["inputService"]["build"],
-            "current": atlas_core::session::input_build_current(&status),
+            "current": backstage_core::session::input_build_current(&status),
             "accessibility": status["inputService"]["accessibility"],
             "ready": status["inputService"]["ready"],
             "error": status["inputService"]["error"],
@@ -526,16 +526,18 @@ fn next_steps(report: &Value) -> Vec<String> {
         steps.push(
             report["session"]["error"]
                 .as_str()
-                .unwrap_or("This shell may not connect to the helper; run atlas outside a sandbox.")
+                .unwrap_or(
+                    "This shell may not connect to the helper; run backstage outside a sandbox.",
+                )
                 .to_owned(),
         );
     } else if report["session"]["reachable"] != true {
         let step = match report["session"]["absence"].as_str() {
-            Some("loggedOut") => atlas_core::session::LOGGED_OUT,
+            Some("loggedOut") => backstage_core::session::LOGGED_OUT,
             Some("missing") => {
-                "The helper account no longer exists. Run atlas init to set up a new one."
+                "The helper account no longer exists. Run backstage init to set up a new one."
             }
-            _ => "Start the helper: run atlas init (safe to run again).",
+            _ => "Start the helper: run backstage init (safe to run again).",
         };
         steps.push(step.to_owned());
     } else if report["session"]["hidden"] != true {
@@ -553,7 +555,7 @@ fn next_steps(report: &Value) -> Vec<String> {
     if report["capture"]["daemon"]["screenRecording"] == false {
         steps.push(
             "In the helper's System Settings › Privacy & Security › Screen & System Audio Recording, \
-             turn Atlas on."
+             turn Backstage on."
                 .to_owned(),
         );
     }
@@ -566,14 +568,14 @@ fn next_steps(report: &Value) -> Vec<String> {
     if report["input"]["service"]["current"] == false {
         steps.push(
             "The input service runs a different build than the installed executable; run \
-             atlas start-input to replace it."
+             backstage start-input to replace it."
                 .to_owned(),
         );
     }
 
     if report["rustExecutable"]["matchesThisBuild"] == false {
         steps.push(
-            "The shared Rust executable differs from this build; run atlas install.".to_owned(),
+            "The shared Rust executable differs from this build; run backstage install.".to_owned(),
         );
     }
 

@@ -1,4 +1,4 @@
-//! The user desktop's part of `atlas uninstall`: its account steps.
+//! The user desktop's part of `backstage uninstall`: its account steps.
 //! Uninstall's order, control and report are `crate::uninstall`'s; it calls
 //! each step here where it is done, with what the step needs.
 mod log_out;
@@ -7,11 +7,11 @@ use crate::uninstall::{
     Progress, Question, inspection::Found, problem, remove_link_to, remove_own_empty_folder,
     remove_own_file,
 };
-use atlas_client::{client::Client, setup};
-use atlas_control::{Controller, Ownership};
-use atlas_core::{account, config::Config, desktop::Desktop, error::Result};
-use atlas_daemon::identity::{Identity, Standing};
-use atlas_native::approval::Refusal;
+use backstage_client::{client::Client, setup};
+use backstage_control::{Controller, Ownership};
+use backstage_core::{account, config::Config, desktop::Desktop, error::Result};
+use backstage_daemon::identity::{Identity, Standing};
+use backstage_native::approval::Refusal;
 use log_out::{log_out_helper, logged_out_twice, retiring};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 /// Stop the helper's job as the helper (`helper`, as recorded), outside the
 /// daemon it would stop:
 /// inspected first and retired as it is, as installing it does, whichever
-/// Atlas wrote its definition. A one-time opener still waiting there goes
-/// too, since it could never run again once Atlas.app is gone. None when
+/// Backstage wrote its definition. A one-time opener still waiting there goes
+/// too, since it could never run again once Backstage.app is gone. None when
 /// the helper account is gone, and its job with it. sudo may ask the person
 /// for their password.
 /// Some with what taking the opener away came to: whether one was there and
@@ -38,20 +38,20 @@ fn retire_helper_job(
     // and reaching into its login would start one again. Each request is
     // checked again by the helper itself once sudo let it run: still the
     // account recorded, and still logged out.
-    let ask = |request: &atlas_daemon::user::setup::Request, failed: &str| -> Result<Value> {
+    let ask = |request: &backstage_daemon::user::setup::Request, failed: &str| -> Result<Value> {
         retirement_request(controller, request, || {
-            atlas_client::user::setup::request_as_helper(
+            backstage_client::user::setup::request_as_helper(
                 executable,
                 &account,
                 request,
-                atlas_client::user::setup::Invocation::LoggedOut,
+                backstage_client::user::setup::Invocation::LoggedOut,
                 helper,
             )?
             .map_err(|unfinished| {
                 let said = match &unfinished {
-                    atlas_daemon::user::setup::Unfinished::Silent(_) => failed.to_owned(),
-                    atlas_daemon::user::setup::Unfinished::Unchanged(why)
-                    | atlas_daemon::user::setup::Unfinished::Uncertain(why) => {
+                    backstage_daemon::user::setup::Unfinished::Silent(_) => failed.to_owned(),
+                    backstage_daemon::user::setup::Unfinished::Unchanged(why)
+                    | backstage_daemon::user::setup::Unfinished::Uncertain(why) => {
                         format!("{failed}: {}", why.as_deref().unwrap_or("unknown"))
                     }
                 };
@@ -62,37 +62,37 @@ fn retire_helper_job(
     let stopping = "The helper job could not be stopped";
 
     let inspected = ask(
-        &atlas_daemon::user::setup::Request::Inspect {
+        &backstage_daemon::user::setup::Request::Inspect {
             uid: helper.uid,
-            labels: vec![atlas_daemon::user::setup::LABEL.to_owned()],
+            labels: vec![backstage_daemon::user::setup::LABEL.to_owned()],
         },
         stopping,
     )?;
 
-    // The definition there now, else (none there) the one this Atlas
+    // The definition there now, else (none there) the one this Backstage
     // would write, whose backup a retired job leaves.
-    let sha256 = atlas_daemon::user::setup::launchd::JobReport::from(
-        &inspected["jobs"][atlas_daemon::user::setup::LABEL],
+    let sha256 = backstage_daemon::user::setup::launchd::JobReport::from(
+        &inspected["jobs"][backstage_daemon::user::setup::LABEL],
     )
     .sha256
     .unwrap_or_else(|| {
-        let layout = atlas_daemon::user::setup::Layout::new(helper.uid, account.home.clone());
+        let layout = backstage_daemon::user::setup::Layout::new(helper.uid, account.home.clone());
         let controller = nix::unistd::getuid().as_raw();
-        atlas_daemon::user::setup::Agent::managed(&layout, executable.to_owned(), controller)
+        backstage_daemon::user::setup::Agent::managed(&layout, executable.to_owned(), controller)
             .plist_sha256(&layout.paths().logs())
     });
 
     let opener = ask(
-        &atlas_daemon::user::setup::Request::ForgetOpener { uid: helper.uid },
-        "Atlas's one-time start in the helper was not removed",
+        &backstage_daemon::user::setup::Request::ForgetOpener { uid: helper.uid },
+        "Backstage's one-time start in the helper was not removed",
     )
     .map(|reply| reply["removed"] == true)
     .map_err(|error| error.error);
 
     ask(
-        &atlas_daemon::user::setup::Request::Retire {
+        &backstage_daemon::user::setup::Request::Retire {
             uid: helper.uid,
-            label: atlas_daemon::user::setup::LABEL.to_owned(),
+            label: backstage_daemon::user::setup::LABEL.to_owned(),
             sha256,
             missing_ok: true,
         },
@@ -105,7 +105,7 @@ fn retire_helper_job(
 /// nothing. A failed or lost reply keeps its own generation pending.
 fn retirement_request(
     controller: &Controller,
-    request: &atlas_daemon::user::setup::Request,
+    request: &backstage_daemon::user::setup::Request,
     ask: impl FnOnce() -> Result<Value>,
 ) -> Result<Value> {
     if request.requires_claim() {
@@ -135,7 +135,7 @@ pub(crate) async fn log_out(
     progress: &dyn Fn(Progress<'_>),
 ) -> Result<()> {
     let (Some(client), Some(ownership)) = (&found.client, exclusion) else {
-        return Err(problem("Atlas lost control of the helper"));
+        return Err(problem("Backstage lost control of the helper"));
     };
     let target = match (&found.helper, retiring(found.known.as_ref())) {
         (None, _) => Some(crate::user::onboarding::as_root::Target::Orphan(
@@ -164,7 +164,7 @@ pub(crate) fn retire(
         return Ok(());
     };
     let job = retiring(found.known.as_ref());
-    let _ownership = exclusion.ok_or_else(|| problem("Atlas lost control of the helper"))?;
+    let _ownership = exclusion.ok_or_else(|| problem("Backstage lost control of the helper"))?;
 
     let config = &client.config;
     if let Some(helper) = job {
@@ -175,7 +175,7 @@ pub(crate) fn retire(
             removed.push(json!("helper job"));
             progress(Progress::Done("Helper job", "stopped"));
             match opener {
-                Ok(true) => removed.push(json!("Atlas's one-time start in the helper")),
+                Ok(true) => removed.push(json!("Backstage's one-time start in the helper")),
                 Ok(false) => {}
                 Err(why) => warnings.push(why),
             }
@@ -192,7 +192,7 @@ pub(crate) fn retire(
     }
     // Archive evidence only after the job is gone; it must stop counting as setup.
     if let Err(error) =
-        atlas_client::user::setup::migrate::archive_uninstalled(config.desktop().user().uid)
+        backstage_client::user::setup::migrate::archive_uninstalled(config.desktop().user().uid)
     {
         warnings.push(format!(
             "The setup record was not set aside: {}",
@@ -223,18 +223,18 @@ pub(crate) fn remove_account(
             found,
             warnings,
             progress,
-            "Atlas can't tell it is still the helper",
+            "Backstage can't tell it is still the helper",
         );
         return;
     };
 
     let (Some(client), Some(_ownership)) = (&found.client, exclusion) else {
-        warnings.push("The helper account was kept: Atlas lost control of it".into());
+        warnings.push("The helper account was kept: Backstage lost control of it".into());
         return;
     };
     let uid = identity.uid;
     if uid == nix::unistd::getuid().as_raw()
-        || atlas_core::user::logins::console_owner() == Some(uid)
+        || backstage_core::user::logins::console_owner() == Some(uid)
     {
         kept_account(found, warnings, progress, "it is still logged in");
         return;
@@ -271,7 +271,7 @@ pub(crate) fn remove_account(
             ));
             warnings.push(format!(
                 "Deletion of the helper account {name} was not confirmed: {why}. Its outcome \
-                 stays pending until Atlas recovers it."
+                 stays pending until Backstage recovers it."
             ));
         }
     }
@@ -300,7 +300,7 @@ pub(crate) fn forget_requested_opener(
 ) {
     let me = nix::unistd::getuid().as_raw();
     let client = found.client.as_ref();
-    let Some(pairing) = atlas_daemon::user::setup::pairing::request().filter(|pairing| {
+    let Some(pairing) = backstage_daemon::user::setup::pairing::request().filter(|pairing| {
         pairing.controller_uid == me
             && client.is_none_or(|client| client.desktop().user().uid != pairing.helper_uid)
     }) else {
@@ -310,19 +310,19 @@ pub(crate) fn forget_requested_opener(
         return;
     };
 
-    let request = atlas_daemon::user::setup::Request::ForgetOpener { uid: account.uid };
-    let Some(expected) = atlas_daemon::user::setup::identity::verified(account.uid) else {
-        warnings.push("Atlas's one-time start was left in place: choose the helper account explicitly before removing it".into());
+    let request = backstage_daemon::user::setup::Request::ForgetOpener { uid: account.uid };
+    let Some(expected) = backstage_daemon::user::setup::identity::verified(account.uid) else {
+        warnings.push("Backstage's one-time start was left in place: choose the helper account explicitly before removing it".into());
         return;
     };
-    let desktop = Desktop::from(atlas_core::user::User { uid: account.uid });
+    let desktop = Desktop::from(backstage_core::user::User { uid: account.uid });
     let outcome = Controller::new(&desktop).and_then(|controller| {
         setup::executor::setup_transaction(&controller, || {
-            atlas_client::user::setup::request_as_helper(
+            backstage_client::user::setup::request_as_helper(
                 &found.executable,
                 &account,
                 &request,
-                atlas_client::user::setup::Invocation::Login,
+                backstage_client::user::setup::Invocation::Login,
                 &expected,
             )?
             .map_err(|unfinished| {
@@ -334,11 +334,14 @@ pub(crate) fn forget_requested_opener(
     match outcome {
         Ok(reply) => {
             if reply["removed"] == true {
-                removed.push(json!(format!("Atlas's one-time start in {}", account.name)));
+                removed.push(json!(format!(
+                    "Backstage's one-time start in {}",
+                    account.name
+                )));
             }
         }
         Err(error) => warnings.push(format!(
-            "Atlas's one-time start in {} was not removed: {}",
+            "Backstage's one-time start in {} was not removed: {}",
             account.name, error.error
         )),
     }
@@ -346,15 +349,15 @@ pub(crate) fn forget_requested_opener(
 
 /// What setting the helper up left in the shared folder, named in `removed`
 /// as it goes: the request naming the helper, when this account made it,
-/// and the shared folder itself, once nothing but Atlas's is left in it
-/// (another account could not set Atlas up while it is there).
+/// and the shared folder itself, once nothing but Backstage's is left in it
+/// (another account could not set Backstage up while it is there).
 pub(crate) fn remove_pairing_leftovers(removed: &mut Vec<Value>) {
-    let request = Path::new(atlas_daemon::user::setup::pairing::REQUEST);
+    let request = Path::new(backstage_daemon::user::setup::pairing::REQUEST);
     if remove_own_file(request).unwrap_or(false) {
         removed.push(json!(request));
     }
 
-    if let Some(shared) = Path::new(atlas_client::user::copies::ROOT).parent()
+    if let Some(shared) = Path::new(backstage_client::user::copies::ROOT).parent()
         && remove_own_empty_folder(shared)
     {
         removed.push(json!(shared));
@@ -366,13 +369,13 @@ pub(crate) fn remove_pairing_leftovers(removed: &mut Vec<Value>) {
 /// process, as its status reports it.
 pub(crate) async fn observed(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
 ) -> Result<(bool, Option<bool>, Option<u32>)> {
     let uid = login.uid;
     let exists = account::account_with_uid(uid)?.is_some();
     let status = client.status().await;
-    let pid = atlas_client::user::setup::reported_pid(&status["inputService"]["pid"]);
-    Ok((exists, atlas_core::user::logins::logged_in(uid), pid))
+    let pid = backstage_client::user::setup::reported_pid(&status["inputService"]["pid"]);
+    Ok((exists, backstage_core::user::logins::logged_in(uid), pid))
 }
 
 /// What uninstall says while the home folder is private from the helper
@@ -384,7 +387,7 @@ pub(crate) fn home_note(
     index: Result<Option<usize>>,
     remove_helper: bool,
 ) -> Vec<String> {
-    let undo = atlas_client::user::home_privacy::undo_line(name);
+    let undo = backstage_client::user::home_privacy::undo_line(name);
     let index = match index {
         Ok(None) => return Vec::new(),
         Ok(Some(index)) => index,
@@ -407,16 +410,18 @@ pub(crate) fn home_note(
     lines
 }
 
-/// What Atlas left for the helper: the copies `open` made, and environment
+/// What Backstage left for the helper: the copies `open` made, and environment
 /// plans and requests beside the shared command. Only folders that are
-/// provably Atlas's own are listed.
+/// provably Backstage's own are listed.
 pub(crate) fn handed_over(shared_command: &Path) -> Vec<PathBuf> {
-    let mut leftovers: Vec<PathBuf> = atlas_client::user::copies::root_if_owned()
+    let mut leftovers: Vec<PathBuf> = backstage_client::user::copies::root_if_owned()
         .into_iter()
         .collect();
 
     if let Some(shared) = shared_command.parent() {
-        leftovers.extend(atlas_client::user::environment::stage::leftovers(shared));
+        leftovers.extend(backstage_client::user::environment::stage::leftovers(
+            shared,
+        ));
     }
 
     leftovers
@@ -431,7 +436,7 @@ pub(crate) fn helper_account(config: &Config) -> (Option<String>, Option<Standin
         .flatten();
     let known = account
         .as_ref()
-        .map(atlas_daemon::user::setup::identity::standing_of);
+        .map(backstage_daemon::user::setup::identity::standing_of);
     let helper = account
         .filter(|_| !matches!(known, Some(Standing::Replaced | Standing::Unknown)))
         .map(|account| account.name);

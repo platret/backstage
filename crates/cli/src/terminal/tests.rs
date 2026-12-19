@@ -318,7 +318,7 @@ fn typing_keeps_unicode_and_shortcuts_keep_their_modifiers() {
         KeyCode::BackTab,
     ] {
         let action = input::key(KeyEvent::new(code, KeyModifiers::CONTROL)).unwrap();
-        assert!(atlas_core::actions::valid_key(
+        assert!(backstage_core::actions::valid_key(
             action["key"].as_str().unwrap()
         ));
     }
@@ -352,9 +352,10 @@ fn mouse_phases_and_scroll_directions_match_native_input() {
         };
         let action = input::mouse(event, (12.0, 30.0)).unwrap();
         assert_eq!(action[field], expected);
-        atlas_core::actions::check(
-            &serde_json::from_value::<Vec<atlas_core::actions::Action>>(json!([action])).unwrap(),
-            &atlas_core::session::Display {
+        backstage_core::actions::check(
+            &serde_json::from_value::<Vec<backstage_core::actions::Action>>(json!([action]))
+                .unwrap(),
+            &backstage_core::session::Display {
                 width: 1600.0,
                 height: 900.0,
                 scale: 2.0,
@@ -646,7 +647,7 @@ fn terminal_tiles_preserve_capture_resolution_for_the_terminals_final_fit() {
 #[ignore = "Run explicitly in release mode to measure terminal encoding on a saved helper frame"]
 fn terminal_rendering_benchmark() {
     use std::time::Instant;
-    let png = std::env::var_os("ATLAS_TERMINAL_BENCH_IMAGE")
+    let png = std::env::var_os("BACKSTAGE_TERMINAL_BENCH_IMAGE")
         .map(|path| std::fs::read(path).unwrap())
         .unwrap_or_else(|| {
             encoded_picture(&image::RgbImage::from_fn(1600, 1040, |x, y| {

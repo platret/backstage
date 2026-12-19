@@ -1,8 +1,8 @@
-//! A native observer of the frame service, as the terminal and `atlas mcp`
+//! A native observer of the frame service, as the terminal and `backstage mcp`
 //! run it: both lanes checked to be served by the descriptor's process and
 //! this account, one picture per credit, and each committed before input
 //! may name it.
-use atlas_core::{
+use backstage_core::{
     buffer::Buffer,
     error::{Code, Error, Result},
     frame_pipe::{
@@ -97,7 +97,7 @@ impl Side {
                     }
                     Item::Packet(head, metadata) => {
                         let length = usize::try_from(head.payload).map_err(|_| {
-                            refused(atlas_core::frame_pipe::wire::Refusal::Oversized)
+                            refused(backstage_core::frame_pipe::wire::Refusal::Oversized)
                         })?;
                         self.partial = Some((head, metadata, Buffer::zeroed(length)?, 0));
                     }
@@ -308,7 +308,7 @@ impl PipeClient {
                         let error: ErrorMetadata = read(&received.metadata)?;
                         if self.generations.is_none()
                             && error.disposition
-                                == atlas_core::frame_pipe::model::Disposition::CreditRetired
+                                == backstage_core::frame_pipe::model::Disposition::CreditRetired
                         {
                             self.subscribe(SubscribeReason::Reconfigure).await?;
                             break;
@@ -409,7 +409,7 @@ impl PipeClient {
                 Kind::Error => {
                     let error: ErrorMetadata = read(&received.metadata)?;
                     if error.disposition
-                        == atlas_core::frame_pipe::model::Disposition::CreditRetired
+                        == backstage_core::frame_pipe::model::Disposition::CreditRetired
                         && error.credit_id == Some(settle.credit_id)
                     {
                         return Ok(false);
@@ -478,7 +478,7 @@ fn read<T: Metadata>(metadata: &[u8]) -> Result<T> {
     decode(metadata).map_err(refused)
 }
 
-fn refused(refusal: atlas_core::frame_pipe::wire::Refusal) -> Error {
+fn refused(refusal: backstage_core::frame_pipe::wire::Refusal) -> Error {
     Error::new(
         Code::Protocol,
         format!(

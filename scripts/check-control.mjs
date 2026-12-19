@@ -48,7 +48,7 @@ async function ready() {
   }
 }
 function cli(args) {
-  return spawnSync(path.join(root, 'target/debug/atlas'), ['--json', ...args], {
+  return spawnSync(path.join(root, 'target/debug/backstage'), ['--json', ...args], {
     cwd: root,
     encoding: 'utf8',
   });
@@ -113,7 +113,7 @@ try {
   await viewer.click(200, 740);
   await wait(350);
   await viewer.key('cmd+a');
-  const unicode = 'Atlas — ქართული 日本語 🧑🏽‍💻 é';
+  const unicode = 'Backstage — ქართული 日本語 🧑🏽‍💻 é';
   await viewer.type(unicode);
   await verify('committedUnicode', (state) => state.text === unicode);
   await viewer.key('cmd+a');

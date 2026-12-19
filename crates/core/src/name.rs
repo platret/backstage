@@ -1,4 +1,4 @@
-//! What Atlas knows things by: types that hold only text their own rule
+//! What Backstage knows things by: types that hold only text their own rule
 //! accepts, the plain labels hosts and agents give, web hosts as accounts
 //! are matched by, and the lowercase hexadecimal digits digests and random
 //! names are written in.
@@ -105,7 +105,7 @@ pub fn capitalized(text: &str) -> String {
 }
 
 /// Whether `text` is exactly `digits` lowercase hexadecimal digits, as
-/// Atlas writes digests and random names.
+/// Backstage writes digests and random names.
 pub fn lower_hex(text: &str, digits: usize) -> bool {
     text.len() == digits
         && text

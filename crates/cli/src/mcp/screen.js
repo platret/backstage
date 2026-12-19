@@ -1,17 +1,17 @@
-// Atlas's screen view: an MCP Apps view (JSON-RPC 2.0 over postMessage with
+// Backstage's screen view: an MCP Apps view (JSON-RPC 2.0 over postMessage with
 // the agent app that shows it). It shows the helper's screen and status
-// through Atlas's own tools, and offers what Atlas.app's viewer offers: the
+// through Backstage's own tools, and offers what Backstage.app's viewer offers: the
 // screen first, Stop and Resume, taking control, the sessions and their
-// activity with its pictures, Recover, Open in Atlas, Switch and Log Out.
+// activity with its pictures, Recover, Open in Backstage, Switch and Log Out.
 // The decisions are plain functions at the top, tested by
 // tests/test_screen_view.mjs; the page wiring below runs only in a page.
 'use strict';
 
 /** Where a tool result carries a picture: a screenshot; and where
  * `screen_frame` carries the tiles of the screen. */
-const FRAME_META = 'atlas/frame';
-const TILES_META = 'atlas/tiles';
-const STATUS_META = 'atlas/status';
+const FRAME_META = 'backstage/frame';
+const TILES_META = 'backstage/tiles';
+const STATUS_META = 'backstage/status';
 /** How often the person's control is kept, in milliseconds: well inside
  * the ten seconds it lasts, so a closed view lets go soon. */
 const KEEP_EVERY = 3000;
@@ -21,11 +21,11 @@ const PICTURE_FRESH = 6500;
 /** How long recent actions stay as captions over the screen, in seconds. */
 const CAPTION_SECONDS = 60;
 /** The longest pause inside a run of the activity, in milliseconds, as
- * Atlas.app forms them, and the most runs it draws. */
+ * Backstage.app forms them, and the most runs it draws. */
 const MOMENT_GAP = 120000;
 const MOST_RUNS = 60;
 /** What the view says where the app showing it refuses its calls. */
-const UNAVAILABLE = "This app can't show the live screen here. Use Atlas to watch it.";
+const UNAVAILABLE = "This app can't show the live screen here. Use Backstage to watch it.";
 /** The fewest repeats that read as one line. */
 const FOLDS_FROM = 3;
 /** The most reads one picture opened large takes, tiles that did not fit
@@ -83,7 +83,7 @@ const KEYS = {
   PageDown: 'pagedown',
   ' ': 'space',
 };
-/** The hosts' own logos as data URIs, which Atlas puts in the page before
+/** The hosts' own logos as data URIs, which Backstage puts in the page before
  * this script; none where it did not. */
 const HOST_LOGOS = typeof LOGOS === 'undefined' || !LOGOS ? {} : LOGOS;
 /** The hosts drawn from a bundled logo, and those drawn from a mark in the page. */
@@ -146,7 +146,7 @@ function action(state, { canResume = true, canControl = true, ours = false } = {
     case 'needsYou':
       return { tool: 'recover', title: 'Recover…', primary: true };
     case 'notReady':
-      return { tool: 'open_viewer', title: 'Open Atlas', primary: false };
+      return { tool: 'open_viewer', title: 'Open Backstage', primary: false };
     default:
       return null;
   }
@@ -163,12 +163,12 @@ function take(model) {
   return { shown: true, enabled, title: 'Take Control' };
 }
 
-/** Whether the view speaks of sessions: Atlas says two or more are live. */
+/** Whether the view speaks of sessions: Backstage says two or more are live. */
 function sessionsShown(status) {
   return Boolean(status && status.sessionsShown === true);
 }
 
-/** Whether Atlas said which session this chat is. */
+/** Whether Backstage said which session this chat is. */
 function known(self) {
   return typeof self === 'string' && self !== '';
 }
@@ -190,9 +190,9 @@ function fromSession(row, session) {
 }
 
 /** The session that has the helper, and whether it is this chat (only
- * when Atlas knows which chat this is: null otherwise). */
+ * when Backstage knows which chat this is: null otherwise). */
 function holder(status, self) {
-  // Atlas names the holder by its key, or says nobody has it; a status
+  // Backstage names the holder by its key, or says nobody has it; a status
   // without the field says it on the session instead.
   if (!sessionsShown(status) || status.holder === null) return null;
   const named = typeof status.holder === 'string';
@@ -218,11 +218,11 @@ function chatWaits(status, self) {
 
 /** The state's word, with this chat named: "This chat" while it acts,
  * "Waiting" while another session has the helper; otherwise as before,
- * and "Connecting" before Atlas has said. */
+ * and "Connecting" before Backstage has said. */
 function label(status, ours = false, self = null) {
   if (ours) return 'You have control';
-  // Control held elsewhere (Atlas's own window) is not the person's here.
-  if (status && status.state === 'control') return 'In use in Atlas';
+  // Control held elsewhere (Backstage's own window) is not the person's here.
+  if (status && status.state === 'control') return 'In use in Backstage';
   const held = acting(status, self);
   if (held && held.thisChat === true) return 'This chat';
   if (held && held.thisChat === false) return 'Waiting';
@@ -230,8 +230,8 @@ function label(status, ours = false, self = null) {
 }
 
 /** The words beside it: this chat's own action plain; "Codex ·
- * atlas-landing has the helper" while another has it, or "… is acting"
- * when Atlas doesn't know which chat this is; whose action may not have
+ * backstage-landing has the helper" while another has it, or "… is acting"
+ * when Backstage doesn't know which chat this is; whose action may not have
  * finished while the helper needs the person; otherwise as before. */
 function hint(model) {
   const status = model.status;
@@ -243,12 +243,12 @@ function hint(model) {
       : 'Your clicks and typing go to the helper. The agent waits.';
   }
   if (!status) return '';
-  if (state === 'control') return 'Someone has control in Atlas';
-  if (state === 'stopped' && model.canResume === false) return 'Resume from the Atlas menu bar';
+  if (state === 'control') return 'Someone has control in Backstage';
+  if (state === 'stopped' && model.canResume === false) return 'Resume from the Backstage menu bar';
   const shared = sessionHint(status, model.self);
   if (shared) return shared;
   if (state === 'working')
-    return model.picture === 'paused' ? 'Atlas · Picture paused' : 'Atlas · Live';
+    return model.picture === 'paused' ? 'Backstage · Picture paused' : 'Backstage · Live';
   const row = newest(status);
   const headline = status.headline || '';
   return state === 'idle' && row && headline ? `${headline} · ${ago(row.ageSeconds)}` : headline;
@@ -276,7 +276,7 @@ function sessionHint(status, self) {
 }
 
 /** The session another session's row came from, while sessions show (any
- * agent's row when Atlas doesn't know which chat this is); null for this
+ * agent's row when Backstage doesn't know which chat this is); null for this
  * chat's own rows and the person's. */
 function whose(row, status, self) {
   if (!row || row.actor === 'viewer' || !sessionsShown(status)) return null;
@@ -323,7 +323,7 @@ function newest(status) {
 }
 
 /** The view's next model from a tool result: its status and which session
- * this chat is (when Atlas knows), whether this app may resume and take
+ * this chat is (when Backstage knows), whether this app may resume and take
  * control, whether the control shown is the view's own, where clicks land,
  * and the screen's tiles from `_meta` (kept while the picture is paused).
  * A frame names the picture it was drawn on (`after`): its tiles are only
@@ -441,7 +441,7 @@ function grouped(rows, bySession = false) {
 
 /** The captions over the screen: the newest few lines of the last minute,
  * oldest first, the newest marked; while sessions show, another session's
- * carry its icon (every agent's when Atlas doesn't know which chat this is). */
+ * carry its icon (every agent's when Backstage doesn't know which chat this is). */
 function captions(status, count, self = null) {
   const rows = ((status && status.activity) || []).filter(
     (row) => typeof row.ageSeconds === 'number' && row.ageSeconds <= CAPTION_SECONDS,
@@ -473,7 +473,7 @@ function appOf(row) {
   return name || bundleId ? { name, bundleId } : null;
 }
 
-/** Whether two apps are one, as Atlas.app tells: by bundle when both say
+/** Whether two apps are one, as Backstage.app tells: by bundle when both say
  * it, else by name. */
 function sameApp(one, other) {
   if (one.bundleId && other.bundleId) return one.bundleId === other.bundleId;
@@ -505,7 +505,7 @@ function outcomeOf(row) {
 }
 
 /** Whether an older row is the same action as the line just above it, as
- * Atlas.app reads repeats: by the same actor in the same session, saying
+ * Backstage.app reads repeats: by the same actor in the same session, saying
  * the same, with the same outcome, operation, reason and app, on the same
  * day and at most two minutes apart. A line under way and screenshots
  * always stand alone. */
@@ -589,7 +589,7 @@ function dayOf(at) {
   return typeof at === 'number' ? new Date(at).toDateString() : null;
 }
 
-/** Whether an older line joins a run, as Atlas.app forms them: on the same
+/** Whether an older line joins a run, as Backstage.app forms them: on the same
  * day, at most two minutes before the run's oldest line, and in the same
  * app, in none, or the run is in none yet. Lines in no app join a run in
  * none however far apart, so neighbouring commands read as one run. */
@@ -745,7 +745,7 @@ function hostLabel(host) {
   return HOST_LABELS[host] || 'Terminal';
 }
 
-/** The sessions beside the screen, as Atlas.app's sidebar groups them:
+/** The sessions beside the screen, as Backstage.app's sidebar groups them:
  * those at work (acting, waiting or needing the person), those idle, and
  * those ended that the activity still names. `known` holds every session
  * the activity named, by its key. */
@@ -1005,7 +1005,7 @@ if (typeof document !== 'undefined') {
   const call = (name, args) => {
     const calling = request('tools/call', {
       name,
-      arguments: viewCredential ? { ...(args || {}), _atlasView: viewCredential } : args || {},
+      arguments: viewCredential ? { ...(args || {}), _backstageView: viewCredential } : args || {},
     });
     if (!viewCredential) return calling;
     return calling.catch((error) => {
@@ -1022,7 +1022,7 @@ if (typeof document !== 'undefined') {
   // The app showing the view refuses its calls: it shows what a tool's
   // own result brings, never the live screen.
   const refusedHere = (error) => error.message === 'IPC not available for MCP tool call';
-  const callError = (error, otherwise = "Atlas isn't answering") =>
+  const callError = (error, otherwise = "Backstage isn't answering") =>
     error.code === -32602 && viewCredential
       ? error.message
       : refusedHere(error)
@@ -1051,9 +1051,9 @@ if (typeof document !== 'undefined') {
       try {
         const result = await request('tools/call', {
           name: 'show_screen',
-          arguments: { _atlasOpen: true },
+          arguments: { _backstageOpen: true },
         });
-        const credential = result?._meta?.['com.insanearts.atlas/view'];
+        const credential = result?._meta?.['com.platret.backstage/view'];
         if (typeof credential !== 'string' || !/^[a-f0-9]{48}$/.test(credential))
           throw new Error('No view authority');
         viewCredential = credential;
@@ -1225,7 +1225,7 @@ if (typeof document !== 'undefined') {
     } else if (model.refused) {
       one('[data-empty-words]').textContent = UNAVAILABLE;
     } else if (model.status && model.status.state === 'notReady') {
-      one('[data-empty-words]').textContent = 'Open Atlas to see why';
+      one('[data-empty-words]').textContent = 'Open Backstage to see why';
     }
 
     const screen = one('[data-screen]');
@@ -1298,7 +1298,7 @@ if (typeof document !== 'undefined') {
     keys.disabled = !inputFrame(model);
     keys.hidden = !model.canControl;
     one('[data-recover]').hidden = !model.canControl;
-    one('[data-open-atlas]').hidden = !model.canControl;
+    one('[data-open-backstage]').hidden = !model.canControl;
 
     const paused = model.picture === 'paused';
     one('[data-pause-glyph]').hidden = paused;
@@ -1341,7 +1341,7 @@ if (typeof document !== 'undefined') {
     one('[data-all-count]').textContent = live ? String(live) : '';
     const status = model.status || {};
     one('[data-helper-dot]').className = `dot ${(status && status.state) || ''}`;
-    one('[data-helper-label]').textContent = status.label || 'Atlas';
+    one('[data-helper-label]').textContent = status.label || 'Backstage';
     const display = status.display;
     one('[data-helper-facts]').textContent = [
       status.helper ? `Helper ${status.helper}` : '',
@@ -1457,7 +1457,7 @@ if (typeof document !== 'undefined') {
       } else if (result && result.isError) {
         // A read that failed is not asked again at once.
         model.more = false;
-        note(said(result, "Atlas couldn't read the helper"));
+        note(said(result, "Backstage couldn't read the helper"));
       } else {
         const wasOurs = model.ours;
         model = merge(model, result);
@@ -1504,7 +1504,10 @@ if (typeof document !== 'undefined') {
     } catch (error) {
       if (!superseded)
         note(
-          callError(error, tool === 'resume_agent' ? 'Resume from the Atlas menu bar' : undefined),
+          callError(
+            error,
+            tool === 'resume_agent' ? 'Resume from the Backstage menu bar' : undefined,
+          ),
         );
     }
     busy = false;
@@ -1625,7 +1628,7 @@ if (typeof document !== 'undefined') {
     const mine = ++taking;
     let result = null;
     for (let attempt = 0; attempt < 6 && mine === taking; attempt += 1) {
-      result = await act('take_control', {}, "Atlas couldn't take control");
+      result = await act('take_control', {}, "Backstage couldn't take control");
       if (mine !== taking || !result || !result.isError) break;
       if (code(result) !== 'busy') return;
       note('Waiting for the helper to finish a step…');
@@ -1657,7 +1660,7 @@ if (typeof document !== 'undefined') {
     try {
       const result = await call('give_back', {});
       if (!superseded) {
-        if (result && result.isError) note(said(result, "Atlas couldn't give control back"));
+        if (result && result.isError) note(said(result, "Backstage couldn't give control back"));
         else {
           note('');
           model = merge(model, result);
@@ -1887,12 +1890,12 @@ if (typeof document !== 'undefined') {
       const result = await call('activity', session === null ? {} : { session });
       if (superseded || session !== model.session) return;
       if (result && result.isError)
-        model.activityError = said(result, "Atlas couldn't load activity");
+        model.activityError = said(result, "Backstage couldn't load activity");
       else {
         const read = (result && result.structuredContent) || {};
         if (!Array.isArray(read.activity)) {
           // A reply that holds no activity keeps what was read, and says so.
-          model.activityError = "Atlas couldn't load activity";
+          model.activityError = "Backstage couldn't load activity";
         } else {
           model.activity = read.activity;
           model.known = { ...model.known, ...(read.sessions || {}) };
@@ -1901,7 +1904,7 @@ if (typeof document !== 'undefined') {
       }
     } catch (error) {
       if (superseded || session !== model.session) return;
-      model.activityError = callError(error, "Atlas couldn't load activity");
+      model.activityError = callError(error, "Backstage couldn't load activity");
     }
     if (!superseded) {
       showActivity();
@@ -2191,7 +2194,7 @@ if (typeof document !== 'undefined') {
   const ALERTS = {
     switch: {
       title: 'Switch to the helper?',
-      body: 'Your screen locks. Choose the helper there to use it yourself. Atlas never sees a password.',
+      body: 'Your screen locks. Choose the helper there to use it yourself. Backstage never sees a password.',
       confirm: 'Lock Screen',
       tool: 'switch_helper',
     },
@@ -2347,14 +2350,14 @@ if (typeof document !== 'undefined') {
   one('[data-recover]').addEventListener('click', () => {
     closeMenus();
     if (!model.canControl) return;
-    act('recover', {}, "Atlas couldn't recover the helper");
+    act('recover', {}, "Backstage couldn't recover the helper");
   });
-  one('[data-open-atlas]').addEventListener('click', async () => {
+  one('[data-open-backstage]').addEventListener('click', async () => {
     closeMenus();
     if (!model.canControl) return;
     try {
       const result = await call('open_viewer', {});
-      if (result && result.isError) note(said(result, "Atlas couldn't open its viewer"));
+      if (result && result.isError) note(said(result, "Backstage couldn't open its viewer"));
     } catch (error) {
       note(callError(error));
     }
@@ -2394,7 +2397,7 @@ if (typeof document !== 'undefined') {
       const result = await request('ui/request-display-mode', { mode: 'fullscreen' });
       applyContext({ displayMode: (result && result.mode) || context.displayMode });
     } catch (error) {
-      note("This app can't show Atlas fullscreen");
+      note("This app can't show Backstage fullscreen");
     }
   });
 
@@ -2409,7 +2412,7 @@ if (typeof document !== 'undefined') {
   }
 
   request('ui/initialize', {
-    appInfo: { name: 'atlas-screen', version: '2' },
+    appInfo: { name: 'backstage-screen', version: '2' },
     appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
     protocolVersion: '2026-01-26',
   })
@@ -2421,7 +2424,7 @@ if (typeof document !== 'undefined') {
       poll();
       reportSize();
     })
-    .catch(() => note("This app didn't start Atlas's view"));
+    .catch(() => note("This app didn't start Backstage's view"));
 
   // Every call of show_screen mounts a new view: only the newest keeps
   // asking for the screen. A view says so once it has been shown its tool's
@@ -2430,7 +2433,7 @@ if (typeof document !== 'undefined') {
   // keeps asking.
   let channel = null;
   try {
-    channel = new BroadcastChannel('atlas-screen');
+    channel = new BroadcastChannel('backstage-screen');
     channel.onmessage = (event) => {
       // A card the person is controlling the helper from stays theirs.
       if (model.ours || pressed) return;

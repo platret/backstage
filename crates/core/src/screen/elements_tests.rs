@@ -151,6 +151,6 @@ fn a_stale_reference_is_refused_with_nothing_sent_and_a_fresh_look_advised() {
     assert_eq!(
         refused,
         serde_json::json!({"ok": false, "code": "elements", "uncertain": false,
-            "error": "That look is no longer kept", "next": "Run atlas elements again."})
+            "error": "That look is no longer kept", "next": "Run backstage elements again."})
     );
 }

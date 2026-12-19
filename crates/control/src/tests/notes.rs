@@ -3,7 +3,7 @@
 //! the order waiters take control in.
 use super::{acquiring, told, watched};
 use crate::*;
-use atlas_core::{
+use backstage_core::{
     error::Holder,
     files::token,
     host::{Host, HostSession},
@@ -131,25 +131,25 @@ fn a_cause_that_cannot_be_written_never_fails_the_claim() {
 /// Stand in for another agent's command, as the test `test` run again in a
 /// process of its own: it claims a change for session `right` in the state
 /// kept in `directory`, reports readiness, and waits to be killed.
-fn claimer(test: &str, directory: &Path) -> atlas_core::test_support::TestChild {
-    atlas_core::test_support::TestChild::spawn(
-        atlas_core::test_support::rerun(test)
+fn claimer(test: &str, directory: &Path) -> backstage_core::test_support::TestChild {
+    backstage_core::test_support::TestChild::spawn(
+        backstage_core::test_support::rerun(test)
             .arg("--nocapture")
-            .env("ATLAS_CONTROL_TEST_CLAIMER", directory),
+            .env("BACKSTAGE_CONTROL_TEST_CLAIMER", directory),
     )
 }
 
 /// The command [`claimer`] starts, when this process is it.
 fn claim_if_claimer() {
-    let Some(directory) = std::env::var_os("ATLAS_CONTROL_TEST_CLAIMER") else {
+    let Some(directory) = std::env::var_os("BACKSTAGE_CONTROL_TEST_CLAIMER") else {
         return;
     };
     let directory = PathBuf::from(directory);
     let controller = labelled(&directory.join("state"), "right");
     let _ownership = controller.acquire(false).unwrap();
     let _claim = controller.quarantine().unwrap();
-    atlas_core::test_support::message("ready");
-    atlas_core::test_support::permitted("exit");
+    backstage_core::test_support::message("ready");
+    backstage_core::test_support::permitted("exit");
     std::process::exit(0);
 }
 
@@ -157,7 +157,7 @@ fn claim_if_claimer() {
 fn a_killed_holders_cause_survives_it() {
     const TEST: &str = "tests::notes::a_killed_holders_cause_survives_it";
     claim_if_claimer();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -305,7 +305,7 @@ fn waiting_notes(controller: &Controller) -> Vec<Note> {
 
 #[test]
 fn six_waiters_take_the_lock_in_the_order_they_began() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::notes::six_waiters_take_the_lock_in_the_order_they_began",
     ) {
         return;
@@ -313,7 +313,7 @@ fn six_waiters_take_the_lock_in_the_order_they_began() {
     let directory = tempfile::tempdir().unwrap();
     let controller = Controller::at(505, directory.path());
     let held = controller.acquire(false).unwrap();
-    let since = atlas_core::time::now_ms();
+    let since = backstage_core::time::now_ms();
     let (send, acquired) = std::sync::mpsc::channel();
     let waiters: Vec<_> = (0..6)
         .map(|index| {
@@ -324,7 +324,7 @@ fn six_waiters_take_the_lock_in_the_order_they_began() {
             let (release, permit) = std::sync::mpsc::channel();
             let send = send.clone();
             let waiting = std::thread::spawn(move || {
-                let lock = atlas_core::files::open_lock(&waiter.lock).unwrap();
+                let lock = backstage_core::files::open_lock(&waiter.lock).unwrap();
                 waiter
                     .wait_for_lock(&lock, Instant::now(), || {
                         turns::Turn::join_at(
@@ -381,14 +381,15 @@ fn six_waiters_take_the_lock_in_the_order_they_began() {
 
 #[test]
 fn a_dead_or_stale_waiters_note_is_skipped() {
-    if !atlas_core::test_support::isolated("tests::notes::a_dead_or_stale_waiters_note_is_skipped")
-    {
+    if !backstage_core::test_support::isolated(
+        "tests::notes::a_dead_or_stale_waiters_note_is_skipped",
+    ) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
     let controller = Controller::at(505, directory.path());
     let this = Instance::current().unwrap();
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let dead = waiter_note(
         &controller,
         Instance::new(i32::MAX, [1, 0]),
@@ -417,7 +418,7 @@ fn a_dead_or_stale_waiters_note_is_skipped() {
 
 #[test]
 fn a_waiter_with_no_note_still_gets_the_lock() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::notes::a_waiter_with_no_note_still_gets_the_lock",
     ) {
         return;
@@ -438,7 +439,7 @@ fn a_waiter_with_no_note_still_gets_the_lock() {
 
 #[test]
 fn a_newcomer_waits_its_turn_but_the_person_and_a_stop_end_every_wait() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::notes::a_newcomer_waits_its_turn_but_the_person_and_a_stop_end_every_wait",
     ) {
         return;
@@ -449,7 +450,7 @@ fn a_newcomer_waits_its_turn_but_the_person_and_a_stop_end_every_wait() {
     let ahead = waiter_note(
         &controller,
         this,
-        atlas_core::time::now_ms() - 1000,
+        backstage_core::time::now_ms() - 1000,
         Duration::ZERO,
     );
     for stop in [false, true] {
@@ -481,7 +482,7 @@ fn a_newcomer_waits_its_turn_but_the_person_and_a_stop_end_every_wait() {
 #[test]
 fn a_bounded_pending_read_returns_when_the_marker_lock_is_held() {
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(atlas_core::test_support::UID, directory.path());
+    let controller = Controller::at(backstage_core::test_support::UID, directory.path());
     drop(controller.quarantine().unwrap());
     let held = controller.lock_marker().unwrap();
     let (send, result) = std::sync::mpsc::channel();
@@ -497,7 +498,7 @@ fn a_bounded_pending_read_returns_when_the_marker_lock_is_held() {
     assert_eq!(refused.code, "busy");
     assert_eq!(
         refused.error,
-        "Atlas could not check pending activity in time."
+        "Backstage could not check pending activity in time."
     );
     reading.join().unwrap();
     drop(held);
@@ -514,7 +515,7 @@ fn a_bounded_pending_read_returns_when_the_marker_lock_is_held() {
 fn a_missing_marker_read_creates_nothing() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("absent");
-    let controller = Controller::at(atlas_core::test_support::UID, &path);
+    let controller = Controller::at(backstage_core::test_support::UID, &path);
     assert!(
         controller
             .pending_causes_within(Duration::ZERO)
@@ -527,7 +528,7 @@ fn a_missing_marker_read_creates_nothing() {
 #[test]
 fn a_bounded_pending_read_preserves_claim_classification() {
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(atlas_core::test_support::UID, directory.path())
+    let controller = Controller::at(backstage_core::test_support::UID, directory.path())
         .labelled(Some(&session("own")));
     let claim = controller.quarantine_command().unwrap();
     let causes = controller.pending_causes_within(Duration::ZERO).unwrap();
@@ -540,11 +541,11 @@ fn a_bounded_pending_read_preserves_claim_classification() {
 #[test]
 fn display_note_candidates_never_sample_processes() {
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(atlas_core::test_support::UID, directory.path())
+    let controller = Controller::at(backstage_core::test_support::UID, directory.path())
         .labelled(Some(&session("own")));
     let hold = controller.acquire(true).unwrap();
     let command = controller.quarantine_command().unwrap();
-    let ((holder, waiting, running), count) = atlas_core::process::measure_states(|| {
+    let ((holder, waiting, running), count) = backstage_core::process::measure_states(|| {
         (
             controller.holder_note(),
             controller.waiting_candidates(),
@@ -564,7 +565,7 @@ fn waiting_display_candidates_keep_their_file_and_count_bounds() {
     use std::time::SystemTime;
 
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(atlas_core::test_support::UID, directory.path());
+    let controller = Controller::at(backstage_core::test_support::UID, directory.path());
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -585,7 +586,7 @@ fn waiting_display_candidates_keep_their_file_and_count_bounds() {
     }
     fs::write(controller.waiting.join("not-a-note.json"), b"{}").unwrap();
     let (candidates, count) =
-        atlas_core::process::measure_states(|| turns::candidates_at(&controller.waiting, now));
+        backstage_core::process::measure_states(|| turns::candidates_at(&controller.waiting, now));
     assert_eq!(count, 0);
     assert_eq!(candidates.len(), NOTES_READ);
 }

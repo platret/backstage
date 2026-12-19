@@ -9,7 +9,7 @@ use super::{
     selected,
 };
 use crate::host_session::{record::Record, store::ENVIRONMENT_VERB};
-use atlas_core::host::Key;
+use backstage_core::host::Key;
 use memchr::memmem;
 use serde_json::Value;
 use std::{
@@ -32,7 +32,7 @@ const TRIES: usize = 3;
 /// The most of the log's files one read goes through, from the newest.
 const READ_LIMIT: u64 = KEEP_BYTES + 4 * ROTATE_AT;
 
-// Atlas reads one configured output folder, and the person looks at one
+// Backstage reads one configured output folder, and the person looks at one
 // session at a time. Holding the lock through a read also coalesces
 // concurrent cold reads.
 static CACHE: Mutex<Cache> = Mutex::new(Cache { kept: Vec::new() });
@@ -261,7 +261,7 @@ impl Kept {
             let scan = match kept {
                 Some(index) => earlier.swap_remove(index),
                 None => {
-                    let Some(file) = atlas_core::files::try_open_plain(&path)? else {
+                    let Some(file) = backstage_core::files::try_open_plain(&path)? else {
                         continue;
                     };
                     let revision = Revision::of(&file)?;
@@ -382,14 +382,14 @@ impl Kept {
 ///
 /// For a host session, only a line holding its key in quotes is parsed:
 /// keys are hex digits, so a row naming the session always holds them so.
-/// For Terminal, a line naming a session as text is passed over: Atlas
+/// For Terminal, a line naming a session as text is passed over: Backstage
 /// writes a row's session only as its key, and rows are flat. Every parsed
 /// row is then checked whole, and an unfinished last line is passed over,
 /// as no writer acknowledged it.
 fn scan(file: File, path: PathBuf, revision: Revision, whose: &Whose) -> io::Result<Scan> {
     #[cfg(test)]
     tests::scanned(&path);
-    let bytes = atlas_core::files::read_up_to(file, revision.length)?;
+    let bytes = backstage_core::files::read_up_to(file, revision.length)?;
     let finished = memchr::memrchr(b'\n', &bytes).map_or(0, |newline| newline + 1);
     let bytes = &bytes[..finished];
     let first_at = bytes

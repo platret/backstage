@@ -7,7 +7,7 @@ use crate::native::{
     events::tap::{Posted, Seen, Tap},
     focus::Need,
 };
-use atlas_core::{
+use backstage_core::{
     actions::{ElementAction, Verification},
     error::Code,
     process::Instance,
@@ -45,7 +45,7 @@ async fn run(
 }
 
 fn service(marker: &std::path::Path) -> super::Service {
-    let epoch = atlas_core::session::InputEpoch {
+    let epoch = backstage_core::session::InputEpoch {
         uid: 0,
         security_session_id: 0,
         display_id: 0,
@@ -325,7 +325,8 @@ fn input_refusals_stay_on_their_own_field_and_refuse_the_whole_batch() {
         else {
             panic!("expected typed input for {body}");
         };
-        let actions = actions.and_then(|actions| atlas_core::actions::check(&actions, &DISPLAY));
+        let actions =
+            actions.and_then(|actions| backstage_core::actions::check(&actions, &DISPLAY));
         let refusals: Vec<_> = [
             ("epoch", epoch.err()),
             ("actions", actions.err()),
@@ -412,7 +413,7 @@ async fn unknown_operations_keep_availability_and_epoch_refusals()
         let Request::Unknown { epoch: actual } = Request::decode(body.as_bytes())? else {
             panic!("expected unknown operation");
         };
-        let expected = atlas_core::session::InputEpoch::deserialize(&epoch)
+        let expected = backstage_core::session::InputEpoch::deserialize(&epoch)
             .err()
             .ok_or("expected refusal")?;
         assert_eq!(
@@ -489,7 +490,7 @@ fn an_absent_person_flag_remains_an_agent() -> std::result::Result<(), Box<dyn s
             assert!(!gate.active()?);
         } else {
             assert!(grant?.authorize().is_ok());
-            assert_eq!(gate.holder()?, Some(atlas_core::error::Holder::Person));
+            assert_eq!(gate.holder()?, Some(backstage_core::error::Holder::Person));
         }
     }
     Ok(())
@@ -531,7 +532,9 @@ fn acquire_and_reset_ignore_only_unrelated_extensions()
         };
         assert_eq!(
             actual?,
-            atlas_core::session::InputEpoch::deserialize(serde_json::from_str::<Value>(epoch)?)?
+            backstage_core::session::InputEpoch::deserialize(serde_json::from_str::<Value>(
+                epoch
+            )?)?
         );
     }
     Ok(())
@@ -565,7 +568,7 @@ fn epoch_refusals_keep_their_existing_words_and_order() {
     for op in ["acquire", "reset"] {
         for (epoch, message) in fixtures {
             let value = serde_json::from_str::<Value>(epoch).unwrap();
-            let legacy = atlas_core::session::InputEpoch::deserialize(&value).unwrap_err();
+            let legacy = backstage_core::session::InputEpoch::deserialize(&value).unwrap_err();
             assert_eq!(legacy.to_string(), message);
             let body = format!(r#"{{"op":"{op}","epoch":{epoch}}}"#);
             let error = match Request::decode(body.as_bytes()) {
@@ -614,7 +617,7 @@ async fn typed_acquire_and_reset_still_require_fresh_authority() {
         ] {
             let mut stale = json!(epoch);
             stale[member] = json!(2);
-            let stale = atlas_core::session::InputEpoch::deserialize(stale).unwrap();
+            let stale = backstage_core::session::InputEpoch::deserialize(stale).unwrap();
             assert_ne!(stale, epoch);
             for request in [
                 Request::Acquire {
@@ -842,7 +845,7 @@ async fn malformed_acquire_and_reset_fields_leave_ownership_and_recovery_unchang
                         if wire["op"] == "acquire" {
                             assert_eq!(json!(error), json!(service.check().unwrap_err()), "{body}");
                         } else if let Err(expected) =
-                            atlas_core::session::InputEpoch::deserialize(&wire["epoch"])
+                            backstage_core::session::InputEpoch::deserialize(&wire["epoch"])
                         {
                             assert_eq!(json!(error), json!(Error::from(expected)), "{body}");
                         }
@@ -1988,7 +1991,7 @@ impl Perform for Stand {
     fn recheck(
         &mut self,
         _: &Action,
-        _: Option<&atlas_core::screen::geometry::Bounds>,
+        _: Option<&backstage_core::screen::geometry::Bounds>,
     ) -> Result<()> {
         self.assert_locked();
         let index = self.logged("post");
@@ -2148,7 +2151,7 @@ async fn an_unreadable_first_check_posts_nothing_and_is_not_uncertain() {
         let stand = Stand::locked(&[Step::Unreadable]);
         let gate = Arc::new(Gate::default());
         let grant = gate
-            .acquire_lasting(&atlas_core::files::token(), super::Who::Agent, LASTING)
+            .acquire_lasting(&backstage_core::files::token(), super::Who::Agent, LASTING)
             .unwrap();
         assert!(gate.active().unwrap());
 
@@ -2177,7 +2180,7 @@ async fn an_unreadable_later_check_does_not_repeat_earlier_input() {
     let stand = Stand::locked(&[Step::Post, Step::Unreadable]);
     let gate = Arc::new(Gate::default());
     let grant = gate
-        .acquire_lasting(&atlas_core::files::token(), super::Who::Agent, LASTING)
+        .acquire_lasting(&backstage_core::files::token(), super::Who::Agent, LASTING)
         .unwrap();
     assert!(gate.active().unwrap());
 
@@ -2600,19 +2603,19 @@ async fn a_reference_found_outside_the_window_named_is_refused() {
 
 #[test]
 fn the_input_service_offers_looks_a_click_can_name() {
-    assert!(CAPABILITIES.contains(&atlas_core::session::LOOKS));
-    assert_eq!(atlas_core::session::LOOKS, "looks");
+    assert!(CAPABILITIES.contains(&backstage_core::session::LOOKS));
+    assert_eq!(backstage_core::session::LOOKS, "looks");
 }
 
 #[test]
 fn the_input_service_offers_actions_on_the_elements_of_a_look() {
-    assert!(CAPABILITIES.contains(&atlas_core::session::ELEMENT_ACTIONS));
-    assert_eq!(atlas_core::session::ELEMENT_ACTIONS, "element-actions");
+    assert!(CAPABILITIES.contains(&backstage_core::session::ELEMENT_ACTIONS));
+    assert_eq!(backstage_core::session::ELEMENT_ACTIONS, "element-actions");
 }
 
 #[test]
 fn the_input_service_says_it_names_a_password_field_by_its_subrole() {
-    assert!(CAPABILITIES.contains(&atlas_core::session::TYPED_FIELDS));
+    assert!(CAPABILITIES.contains(&backstage_core::session::TYPED_FIELDS));
 }
 
 fn pressed() -> Action {
@@ -2778,7 +2781,7 @@ async fn a_look_for_another_epoch_is_refused_before_anything_is_read() {
     let mut stale = json!(service.epoch().unwrap());
     stale["displayId"] = json!(9);
     let request = Request::Elements {
-        epoch: Ok(atlas_core::session::InputEpoch::deserialize(stale).unwrap()),
+        epoch: Ok(backstage_core::session::InputEpoch::deserialize(stale).unwrap()),
         expect: Ok(Some(Expect::new(812).unwrap())),
     };
     let error = service.dispatch(request, &phase).await.unwrap_err();
@@ -2798,18 +2801,18 @@ async fn a_look_for_another_epoch_is_refused_before_anything_is_read() {
 
 #[test]
 fn the_input_service_offers_the_target_check() {
-    assert!(CAPABILITIES.contains(&atlas_core::session::FOCUS_APP));
-    assert!(CAPABILITIES.contains(&atlas_core::session::FOCUS_DOCK));
-    assert_eq!(atlas_core::session::FOCUS_APP, "focus-app");
-    assert_eq!(atlas_core::session::FOCUS_DOCK, "focus-dock");
+    assert!(CAPABILITIES.contains(&backstage_core::session::FOCUS_APP));
+    assert!(CAPABILITIES.contains(&backstage_core::session::FOCUS_DOCK));
+    assert_eq!(backstage_core::session::FOCUS_APP, "focus-app");
+    assert_eq!(backstage_core::session::FOCUS_DOCK, "focus-dock");
 }
 
 #[test]
 fn the_input_service_offers_the_window_and_field_checks() {
-    assert!(CAPABILITIES.contains(&atlas_core::session::FOCUS_WINDOW));
-    assert!(CAPABILITIES.contains(&atlas_core::session::FOCUS_FIELD));
-    assert_eq!(atlas_core::session::FOCUS_WINDOW, "focus-window");
-    assert_eq!(atlas_core::session::FOCUS_FIELD, "focus-field");
+    assert!(CAPABILITIES.contains(&backstage_core::session::FOCUS_WINDOW));
+    assert!(CAPABILITIES.contains(&backstage_core::session::FOCUS_FIELD));
+    assert_eq!(backstage_core::session::FOCUS_WINDOW, "focus-window");
+    assert_eq!(backstage_core::session::FOCUS_FIELD, "focus-field");
 }
 
 /// Only the controller is answered: a process in the helper's own
@@ -3035,7 +3038,7 @@ impl Perform for Blocked {
     fn recheck(
         &mut self,
         _: &Action,
-        _: Option<&atlas_core::screen::geometry::Bounds>,
+        _: Option<&backstage_core::screen::geometry::Bounds>,
     ) -> Result<()> {
         Ok(())
     }
@@ -3362,7 +3365,7 @@ fn successful_cleanup_and_single_failures_keep_their_original_shapes() {
     super::combine_cleanup(Ok(()), Ok(())).unwrap();
     for primary in [false, true] {
         let error = Error::new(Code::Busy, "Original failure")
-            .held_by(atlas_core::error::Holder::Agent)
+            .held_by(backstage_core::error::Holder::Agent)
             .with("detail", json!({"count": 3}))
             .uncertain()
             .with_source(std::io::Error::from_raw_os_error(13));
@@ -3394,7 +3397,7 @@ fn primary_and_cleanup_failures_are_both_retained() {
     for primary_unknown in [false, true] {
         for cleanup_unknown in [false, true] {
             let mut primary = Error::new(Code::Busy, "Original failure")
-                .held_by(atlas_core::error::Holder::Agent)
+                .held_by(backstage_core::error::Holder::Agent)
                 .with("count", json!(3))
                 .with_source(std::io::Error::from_raw_os_error(13));
             primary.uncertain = primary_unknown;
@@ -3918,8 +3921,8 @@ async fn failed_focus_checks_spend_budget_and_untargeted_actions_spend_none() {
     assert_eq!(engine.budgets, [Duration::from_millis(2)]);
 }
 
-fn display_epoch() -> atlas_core::session::InputEpoch {
-    atlas_core::session::InputEpoch {
+fn display_epoch() -> backstage_core::session::InputEpoch {
+    backstage_core::session::InputEpoch {
         uid: 501,
         security_session_id: 1,
         display_id: 2,
@@ -4079,7 +4082,7 @@ async fn named_move(service: &super::Service, owner: &str) -> Result<Value> {
         &phase,
     );
     service
-        .remembered(Ok(atlas_core::files::Token::parse(CHANGE)), input)
+        .remembered(Ok(backstage_core::files::Token::parse(CHANGE)), input)
         .await
 }
 
@@ -4107,7 +4110,7 @@ async fn input_that_named_itself_is_remembered_and_never_sent_twice() {
 
     let sent = posts(&seen).len();
     let repeated = service
-        .remembering(Ok(atlas_core::files::Token::parse(CHANGE)))
+        .remembering(Ok(backstage_core::files::Token::parse(CHANGE)))
         .map(drop)
         .unwrap_err();
     assert_eq!(repeated.code, Code::Input);
@@ -4126,7 +4129,7 @@ async fn the_services_own_refusal_precedes_one_for_the_name_input_gave_itself() 
     let directory = tempfile::tempdir().unwrap();
     let (tap, seen) = Tap::new();
     let service = tapped_service(directory.path(), tap, Arc::default());
-    let named = || Ok(atlas_core::files::Token::parse(CHANGE));
+    let named = || Ok(backstage_core::files::Token::parse(CHANGE));
     drop(service.remembering(named()).unwrap());
     let remembered = service.remembering(named()).unwrap();
     service.operations.set_failed(true);
@@ -4322,7 +4325,7 @@ async fn an_event_is_posted_only_after_its_conservative_held_state_is_durable() 
         if event.kind == objc2_core_graphics::CGEventType::KeyUp.0 {
             assert_eq!(event.key, 55);
             assert_ne!(
-                flags & atlas_core::actions::COMMAND,
+                flags & backstage_core::actions::COMMAND,
                 0,
                 "command held until it is up"
             );
@@ -4435,7 +4438,7 @@ fn input_that_comes_while_quiet_work_runs_waits_for_it_and_is_then_posted() {
     // The batch takes the activity lock on a blocking thread of this runtime.
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
-        .on_thread_start(move || atlas_core::files::on_next_lock_contention(notice.clone()))
+        .on_thread_start(move || backstage_core::files::on_next_lock_contention(notice.clone()))
         .build()
         .unwrap();
     let owner = "a".repeat(48);
@@ -4815,7 +4818,7 @@ async fn a_request_the_person_could_only_deny_is_refused_at_once_and_sends_nothi
         reply["error"]
             .as_str()
             .unwrap()
-            .starts_with("Atlas could not tell where this goes well enough to ask the person"),
+            .starts_with("Backstage could not tell where this goes well enough to ask the person"),
         "{reply}"
     );
     assert!(reply.get("ask").is_none(), "no question for the person");

@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::{Helper, completed};
-use atlas_core::test_support::UID;
+use backstage_core::test_support::UID;
 use std::{
     ffi::OsStr,
     os::unix::{ffi::OsStrExt, fs::PermissionsExt},
@@ -196,17 +196,20 @@ async fn discovery_preserves_complete_reports_with_empty_selection_groups() {
         let directory = tempfile::tempdir().unwrap();
         let (client, helper) = Helper::client(directory.path(), UID);
         let tools = if groups.0 {
-            vec!["atlas-discovery-absent-tool-fixture".into()]
+            vec!["backstage-discovery-absent-tool-fixture".into()]
         } else {
             vec![]
         };
         let apps = if groups.1 {
-            vec!["Atlas Discovery Absent App Fixture.app".into()]
+            vec!["Backstage Discovery Absent App Fixture.app".into()]
         } else {
             vec![]
         };
         let environment = if groups.2 {
-            vec!["HOME".into(), "ATLAS_DISCOVERY_UNDEFINED_FIXTURE".into()]
+            vec![
+                "HOME".into(),
+                "BACKSTAGE_DISCOVERY_UNDEFINED_FIXTURE".into(),
+            ]
         } else {
             vec![]
         };

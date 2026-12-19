@@ -1,6 +1,6 @@
 //! A real Perl child steered through named pipes, and cleanup that ends every
 //! process it made by its exact identity.
-use atlas_core::process::{self, Instance};
+use backstage_core::process::{self, Instance};
 use nix::{
     sys::{
         signal::{Signal, kill, killpg},

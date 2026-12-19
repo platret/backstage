@@ -1,5 +1,5 @@
 [package]
-name = "atlas-cli"
+name = "backstage-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,16 +11,16 @@ repository.workspace = true
 path = "src/lib.rs"
 
 [[bin]]
-name = "atlas"
-path = "src/bin/atlas/main.rs"
+name = "backstage"
+path = "src/bin/backstage/main.rs"
 
 [dependencies]
-atlas-agents.workspace = true
-atlas-client.workspace = true
-atlas-control.workspace = true
-atlas-core.workspace = true
-atlas-daemon.workspace = true
-atlas-native.workspace = true
+backstage-agents.workspace = true
+backstage-client.workspace = true
+backstage-control.workspace = true
+backstage-core.workspace = true
+backstage-daemon.workspace = true
+backstage-native.workspace = true
 axum.workspace = true
 base64.workspace = true
 clap = { workspace = true, features = ["derive", "env"] }
@@ -44,12 +44,12 @@ unicode-width.workspace = true
 
 [dev-dependencies]
 axum = { workspace = true, features = ["http1", "json", "tokio"] }
-atlas-agents = { workspace = true, features = ["test-support"] }
-atlas-client = { workspace = true, features = ["test-support"] }
-atlas-control = { workspace = true, features = ["test-support"] }
-atlas-core = { workspace = true, features = ["test-support"] }
-atlas-daemon = { workspace = true, features = ["test-support"] }
-atlas-native = { workspace = true, features = ["test-support"] }
+backstage-agents = { workspace = true, features = ["test-support"] }
+backstage-client = { workspace = true, features = ["test-support"] }
+backstage-control = { workspace = true, features = ["test-support"] }
+backstage-core = { workspace = true, features = ["test-support"] }
+backstage-daemon = { workspace = true, features = ["test-support"] }
+backstage-native = { workspace = true, features = ["test-support"] }
 nix = { workspace = true, features = ["fs", "poll"] }
 proc-macro2.workspace = true
 quote.workspace = true

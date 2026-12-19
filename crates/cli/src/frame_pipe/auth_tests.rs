@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::frame_pipe::model::{ClientKind, Role};
+use backstage_core::frame_pipe::model::{ClientKind, Role};
 
 fn me() -> Peer {
     Peer {

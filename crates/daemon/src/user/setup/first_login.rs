@@ -1,11 +1,11 @@
 //! Getting a helper account ready for its first login, run as that account
 //! (`setup-helper`): macOS's per-user setup questions marked as answered, so
-//! the login lands on the desktop, and a one-time job that opens Atlas
+//! the login lands on the desktop, and a one-time job that opens Backstage
 //! there once the desktop is up. Nothing here replaces a file the account
 //! already has, follows a link, or writes preferences while the account runs
 //! anything (cfprefsd would hold the old ones).
 use super::{File, Layout, document, escape, file, pairing, problem, text_sha256};
-use atlas_core::error::{Error, Result};
+use backstage_core::error::{Error, Result};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -16,8 +16,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Label of the one-time job that opens Atlas at the helper's next login.
-const OPENER: &str = "com.insanearts.atlas.first-login";
+/// Label of the one-time job that opens Backstage at the helper's next login.
+const OPENER: &str = "com.platret.backstage.first-login";
 const SETUP_ASSISTANT: &str = "Library/Preferences/com.apple.SetupAssistant.plist";
 const PRIVACY: &str = "Library/Preferences/com.apple.setupassistant.privacypane.plist";
 /// The file whose presence tells MiniLauncher not to start Setup Assistant.
@@ -129,8 +129,8 @@ fn privacy_plist() -> String {
     )
 }
 
-/// The one-time job that runs Atlas's `program` at the next login, as if
-/// the person had opened Atlas; Atlas, seeing its label, waits for the
+/// The one-time job that runs Backstage's `program` at the next login, as if
+/// the person had opened Backstage; Backstage, seeing its label, waits for the
 /// desktop, opens itself and removes the job.
 fn opener_plist(program: &Path) -> String {
     document(
@@ -141,10 +141,10 @@ fn opener_plist(program: &Path) -> String {
             boolean("KeepAlive", false),
             string("LimitLoadToSessionType", "Aqua"),
             string("ProcessType", "Interactive"),
-            // Named so Background Items lists the job as Atlas.
+            // Named so Background Items lists the job as Backstage.
             array(
                 "AssociatedBundleIdentifiers",
-                &[atlas_core::app_bundle::IDENTIFIER],
+                &[backstage_core::app_bundle::IDENTIFIER],
             ),
             string("StandardOutPath", "/dev/null"),
             string("StandardErrorPath", "/dev/null"),
@@ -156,7 +156,7 @@ fn opener_plist(program: &Path) -> String {
 /// macOS's version and build, as Setup Assistant records them.
 fn macos() -> Result<(String, String)> {
     let read = |flag: &str| -> Result<String> {
-        let output = atlas_core::spawn::output(Command::new("/usr/bin/sw_vers").arg(flag))?;
+        let output = backstage_core::spawn::output(Command::new("/usr/bin/sw_vers").arg(flag))?;
         let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
         if !output.status.success() || text.is_empty() {
             return Err(problem(format!("sw_vers {flag} gave no answer")));
@@ -174,7 +174,7 @@ fn private_enough(path: &Path, uid: u32) -> Result<bool> {
     Ok(metadata.is_dir()
         && metadata.uid() == uid
         && metadata.mode() & 0o022 == 0
-        && !atlas_core::acl::allows_write(path)?)
+        && !backstage_core::acl::allows_write(path)?)
 }
 
 /// The folder `relative` in the home, a real directory the account owns
@@ -216,7 +216,7 @@ fn write_if_absent(path: &Path, bytes: &[u8]) -> Result<bool> {
     }
 
     let mut written = true;
-    atlas_core::files::write_beside(
+    backstage_core::files::write_beside(
         path,
         0o600,
         |file| {
@@ -253,7 +253,7 @@ struct Readied {
 /// it. A new account may already run macOS's own background services
 /// (distnoted, cfprefsd), which say nothing of a person using it;
 /// and, given `program`, the opener in place. Run as the account itself;
-/// `version` and `build` are macOS's. An account with Atlas settings of its
+/// `version` and `build` are macOS's. An account with Backstage settings of its
 /// own is no helper, so it gets no opener, and a home others may write to
 /// gets nothing.
 fn ready_with(
@@ -264,10 +264,10 @@ fn ready_with(
     mut write: impl FnMut(&Path, &[u8]) -> Result<bool>,
 ) -> Result<Readied> {
     if program.is_some()
-        && fs::symlink_metadata(layout.home.join(atlas_core::config::SETTINGS)).is_ok()
+        && fs::symlink_metadata(layout.home.join(backstage_core::config::SETTINGS)).is_ok()
     {
         return Err(problem(
-            "This account has Atlas settings of its own, so it cannot be a helper",
+            "This account has Backstage settings of its own, so it cannot be a helper",
         ));
     }
 
@@ -309,7 +309,7 @@ fn ready_with(
                 File::Regular(sha256) if sha256 == text_sha256(&text) => false,
                 File::Absent | File::Regular(_) => {
                     layout.check()?;
-                    atlas_core::files::write_atomic(&path, text.as_bytes(), 0o644)?;
+                    backstage_core::files::write_atomic(&path, text.as_bytes(), 0o644)?;
                     true
                 }
                 File::Other => return Err(not_a_file(&path)),
@@ -330,9 +330,9 @@ fn ready_with(
 /// loaded its LaunchAgents when it began. Run through `launchctl asuser`
 /// for that, so launchctl reaches the login.
 pub(super) fn first_login(layout: &Layout, opener: bool) -> Result<Value> {
-    let logged_in = atlas_core::user::logins::login(layout.uid).is_some();
+    let logged_in = backstage_core::user::logins::login(layout.uid).is_some();
     let program = if opener {
-        Some(atlas_core::app_bundle::signed_executable()?)
+        Some(backstage_core::app_bundle::signed_executable()?)
     } else {
         None
     };
@@ -345,7 +345,7 @@ pub(super) fn first_login(layout: &Layout, opener: bool) -> Result<Value> {
         write_if_absent,
     )?;
 
-    // Without an opener asked for (atlas init sets the account up itself),
+    // Without an opener asked for (backstage init sets the account up itself),
     // one a window left would only race it.
     if !opener {
         forget_opener(layout)?;
@@ -395,14 +395,14 @@ pub(super) fn forget_opener(layout: &Layout) -> Result<Value> {
 /// for as long as the person takes; after this it tries at the next login.
 const DESKTOP_PATIENCE: Duration = Duration::from_secs(60 * 60);
 /// How long the opener waits for the request to name this account: when
-/// Atlas readies a helper that is logged in, the opener starts at once, a
+/// Backstage readies a helper that is logged in, the opener starts at once, a
 /// moment before the asking account writes its request.
 const REQUEST_PATIENCE: Duration = Duration::from_secs(120);
-/// How long the opener waits for Atlas's window once it asked for it: a
+/// How long the opener waits for Backstage's window once it asked for it: a
 /// first login is busy, and waiting longer costs nothing.
 const WINDOW_PATIENCE: Duration = Duration::from_secs(120);
 
-/// Whether this account's opener still waits to open Atlas's setup window:
+/// Whether this account's opener still waits to open Backstage's setup window:
 /// until it has, the window is on its way to guide the person. An opener
 /// that gave up (its job no longer running) leaves its plist for the next
 /// login, and does not count.
@@ -418,8 +418,8 @@ pub fn started_as_opener() -> bool {
     std::env::var("XPC_SERVICE_NAME").as_deref() == Ok(OPENER)
 }
 
-/// Whether the opener should open Atlas: the account is the helper another
-/// account asked for (`requested`) and has no Atlas settings of its own.
+/// Whether the opener should open Backstage: the account is the helper another
+/// account asked for (`requested`) and has no Backstage settings of its own.
 fn wanted(requested: bool, own_settings: bool) -> bool {
     requested && !own_settings
 }
@@ -428,13 +428,13 @@ fn wanted_here(layout: &Layout) -> bool {
     let requested = pairing::request().is_some_and(|pairing| pairing.helper_uid == layout.uid);
     wanted(
         requested,
-        fs::symlink_metadata(layout.home.join(atlas_core::config::SETTINGS)).is_ok(),
+        fs::symlink_metadata(layout.home.join(backstage_core::config::SETTINGS)).is_ok(),
     )
 }
 
 /// The opener, run by launchd at login: once the desktop is up, open a new
-/// Atlas as the person would (through LaunchServices, so the app is not
-/// this job's process, and a new one, so an Atlas notice already up is not
+/// Backstage as the person would (through LaunchServices, so the app is not
+/// this job's process, and a new one, so a Backstage notice already up is not
 /// just brought forward), and once its window is open, take the opener
 /// away, which ends this process. An account that is no longer the helper
 /// asked for loses the opener without anything opening; a desktop or window
@@ -442,11 +442,11 @@ fn wanted_here(layout: &Layout) -> bool {
 ///
 /// # Errors
 ///
-/// Returns failures locating or opening Atlas in the current account's login session.
+/// Returns failures locating or opening Backstage in the current account's login session.
 pub fn open_at_login() -> Result<()> {
     let uid = nix::unistd::getuid().as_raw();
-    let layout = Layout::new(uid, atlas_core::config::home()?);
-    atlas_core::user::login_log::mark(&format!("opener.start uid={uid}"));
+    let layout = Layout::new(uid, backstage_core::config::home()?);
+    backstage_core::user::login_log::mark(&format!("opener.start uid={uid}"));
 
     let deadline = Instant::now() + REQUEST_PATIENCE;
     while !wanted_here(&layout) {
@@ -460,18 +460,18 @@ pub fn open_at_login() -> Result<()> {
     let waiting = Instant::now();
     let deadline = waiting + DESKTOP_PATIENCE;
     let mut assistant = false;
-    while wanted_here(&layout) && atlas_core::user::logins::desktop_up(uid) != Some(true) {
-        assistant |= atlas_core::user::logins::setup_assistant(uid) == Some(true);
+    while wanted_here(&layout) && backstage_core::user::logins::desktop_up(uid) != Some(true) {
+        assistant |= backstage_core::user::logins::setup_assistant(uid) == Some(true);
         if Instant::now() >= deadline {
             return Err(problem(
-                "The desktop never came up; Atlas opens at the next login",
+                "The desktop never came up; Backstage opens at the next login",
             ));
         }
         std::thread::sleep(Duration::from_secs(2));
     }
-    atlas_core::user::login_log::mark(&format!(
+    backstage_core::user::login_log::mark(&format!(
         "opener.desktop waited={} setupAssistant={assistant}",
-        atlas_core::user::login_log::seconds(waiting.elapsed())
+        backstage_core::user::login_log::seconds(waiting.elapsed())
     ));
 
     // Asked again once the desktop is up: the choice may have changed while
@@ -483,10 +483,10 @@ pub fn open_at_login() -> Result<()> {
 
     // The Dock and the Finder are up; give the login a moment to settle.
     std::thread::sleep(Duration::from_secs(2));
-    let app = atlas_core::app_bundle::installed_app()?;
-    atlas_core::user::login_log::mark("opener.open");
+    let app = backstage_core::app_bundle::installed_app()?;
+    backstage_core::user::login_log::mark("opener.open");
     let status =
-        atlas_core::spawn::status(Command::new("/usr/bin/open").args(["-n", "-a"]).arg(&app))?;
+        backstage_core::spawn::status(Command::new("/usr/bin/open").args(["-n", "-a"]).arg(&app))?;
     if !status.success() {
         return Err(problem(format!("{} could not be opened", app.display())));
     }
@@ -496,14 +496,14 @@ pub fn open_at_login() -> Result<()> {
     while !pairing::window_open(&layout.home) {
         if Instant::now() >= deadline {
             return Err(problem(
-                "Atlas's window did not open; Atlas opens at the next login",
+                "Backstage's window did not open; Backstage opens at the next login",
             ));
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    atlas_core::user::login_log::mark(&format!(
+    backstage_core::user::login_log::mark(&format!(
         "opener.window waited={}",
-        atlas_core::user::login_log::seconds(opening.elapsed())
+        backstage_core::user::login_log::seconds(opening.elapsed())
     ));
 
     forget_opener(&layout)?;

@@ -594,7 +594,7 @@ fn unknown_job_actions_are_bad_requests() {
 #[test]
 fn read_requests_parse_within_their_bounds() {
     let Ok(Request::Read(read)) = parse(
-        br#"{"op":"read","path":"atlas-work/a.bin","offset":8,"length":8388608,"maxSize":67108864}"#,
+        br#"{"op":"read","path":"backstage-work/a.bin","offset":8,"length":8388608,"maxSize":67108864}"#,
     ) else {
         panic!("a read");
     };

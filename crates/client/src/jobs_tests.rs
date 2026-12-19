@@ -353,7 +353,7 @@ async fn a_job_is_stopped_only_as_its_tasks_record_says() {
     let heard = stand_in(&client.config.socket_path, |_| {
         Some(
             json!({"ok": false, "code": "job", "reason": "identity", "id": ID,
-            "error": "The job is no longer the process Atlas started, so nothing was signalled",
+            "error": "The job is no longer the process Backstage started, so nothing was signalled",
             "uncertain": false}),
         )
     });
@@ -484,7 +484,8 @@ async fn the_persons_stop_asks_the_helper_to_end_every_job() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|warning| warning == "Atlas could not reach the helper to end its background jobs"),
+            .any(|warning| warning
+                == "Backstage could not reach the helper to end its background jobs"),
         "{reply}"
     );
 }
@@ -508,7 +509,7 @@ fn the_stop_reply_says_what_was_left() {
     assert_eq!(reply["left"][0]["pid"], 4377);
     assert_eq!(
         reply["next"],
-        "These processes are still running; Atlas did not stop them."
+        "These processes are still running; Backstage did not stop them."
     );
 
     let mut stopping = job_view(ID, "stopping");
@@ -518,8 +519,8 @@ fn the_stop_reply_says_what_was_left() {
         reply,
         json!({"ok": false, "code": "job", "reason": "still-stopping", "id": ID,
             "state": "stopping", "remaining": 2, "waitedMs": 10000, "uncertain": false,
-            "error": "The job has not ended yet; Atlas keeps stopping it",
-            "next": "atlas job list shows when it has ended."})
+            "error": "The job has not ended yet; Backstage keeps stopping it",
+            "next": "backstage job list shows when it has ended."})
     );
 }
 
@@ -539,7 +540,7 @@ fn stopping_every_job_says_how_many_and_which_are_left() {
     assert_eq!(reply["jobsStopped"], 2);
     assert_eq!(
         reply["warnings"],
-        json!(["1 background job still ran when Atlas stopped waiting"])
+        json!(["1 background job still ran when Backstage stopped waiting"])
     );
 
     let mut reply = json!({"ok": true});
@@ -557,7 +558,7 @@ fn stopping_every_job_says_how_many_and_which_are_left() {
         reply["warnings"][0]
             .as_str()
             .unwrap()
-            .starts_with("Atlas could not stop the helper's background jobs")
+            .starts_with("Backstage could not stop the helper's background jobs")
     );
 }
 
@@ -722,7 +723,7 @@ async fn another_tasks_log_is_read_only_with_its_key() {
     assert!(
         error
             .error
-            .contains("atlas job log 7c2e91a04b3f --task 3f9a1c07b2e4")
+            .contains("backstage job log 7c2e91a04b3f --task 3f9a1c07b2e4")
     );
     assert_eq!(
         log(&client, &id(), 8, Some(&theirs)).await.unwrap()["ok"],
@@ -833,7 +834,7 @@ async fn a_malformed_stop_acknowledgement_never_becomes_an_empty_successful_resu
 
 fn unreadable_row(id: &str) -> Shown {
     shown(&json!({"id": id, "state": "unknown",
-        "error": "Atlas cannot tell whether this job's process is running"}))
+        "error": "Backstage cannot tell whether this job's process is running"}))
 }
 
 fn ended_row(id: &str) -> Shown {
@@ -879,7 +880,7 @@ async fn a_job_told_to_stop_whose_record_can_no_longer_be_read_is_never_counted_
     assert_eq!(reply["jobsStopped"], 0, "{reply}");
     assert_eq!(
         reply["warnings"],
-        json!(["Atlas could not read the record of 1 background job; it may still be running"])
+        json!(["Backstage could not read the record of 1 background job; it may still be running"])
     );
 }
 
@@ -919,7 +920,7 @@ async fn unreadable_job_records_remain_visible_during_logout_cleanup() {
     assert_eq!(reply["jobsStopped"], 1);
     assert_eq!(
         reply["warnings"],
-        json!(["Atlas could not read the record of 1 background job; it may still be running"])
+        json!(["Backstage could not read the record of 1 background job; it may still be running"])
     );
 
     let everyone = stopping_every_job_with(json!({"ok": true, "op": "job", "action": "stop-all",
@@ -928,7 +929,7 @@ async fn unreadable_job_records_remain_visible_during_logout_cleanup() {
     assert_eq!(everyone.stopped(), 0);
     assert_eq!(
         everyone.warnings(),
-        ["Atlas could not read the records of 2 background jobs; they may still be running"]
+        ["Backstage could not read the records of 2 background jobs; they may still be running"]
     );
 }
 
@@ -969,8 +970,8 @@ async fn removing_the_socket_after_a_stop_was_sent_does_not_acknowledge_its_outc
 
 #[tokio::test]
 async fn an_incomplete_stop_of_every_job_is_said_at_logout() {
-    use atlas_core::record_folder::CLEANUP_ENTRIES;
-    use atlas_daemon::daemon::job::Jobs;
+    use backstage_core::record_folder::CLEANUP_ENTRIES;
+    use backstage_daemon::daemon::job::Jobs;
 
     let dir = tempfile::tempdir().unwrap();
     let client = client_in(dir.path());
@@ -1038,7 +1039,7 @@ fn a_stop_says_what_still_runs_after_the_jobs_leader_went_whatever_group_it_is_i
     assert_eq!(reply["left"], gone["left"]);
     assert_eq!(
         reply["next"],
-        "The job's first process ended, so Atlas did not stop these processes. They are still running."
+        "The job's first process ended, so Backstage did not stop these processes. They are still running."
     );
 }
 
@@ -1053,7 +1054,7 @@ fn every_view_the_helper_sends_reads_back_as_it_was_sent() {
         r#"{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endedAt":7,"endsAt":18446744073709551615,"exitCode":3,"exitSignal":"SIGKILL","how":"leader-gone","id":"7c2e91a04b3f","left":[{"name":"sleep","pid":4313}],"logResets":0,"name":"nc","pgid":4312,"pid":4312,"remaining":1,"session":null,"signal":"SIGTERM","start":[1761650000,123456],"startedAt":1,"state":"ended","task":"0123456789ab","uid":502}"#,
         r#"{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endedAt":7,"endsAt":18446744073709551615,"exitCode":3,"exitSignal":"SIGKILL","how":"leader-gone","id":"7c2e91a04b3f","left":[{"name":"sleep","pid":4313}],"logResets":0,"name":"nc","pgid":4312,"pid":4312,"remaining":1,"session":null,"signal":"SIGTERM","start":[1761650000,123456],"startedAt":1,"state":"ended","task":"0123456789ab","uid":502}"#,
         r#"{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":0,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"refused":"unobserved","session":null,"signal":null,"start":[1761650000,123456],"startedAt":1,"state":"stopping","task":null,"uid":502}"#,
-        r#"{"error":"Atlas cannot tell whether this job's process is running","id":"0123456789ab","state":"unknown"}"#,
+        r#"{"error":"Backstage cannot tell whether this job's process is running","id":"0123456789ab","state":"unknown"}"#,
         r#"{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":18446744073709551615,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"session":null,"start":[1761650000,123456],"startedAt":1,"state":"running","task":null,"uid":502}"#,
         r#"{"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":18446744073709551615,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"refused":"other-account","remaining":2,"session":null,"signal":null,"start":[1761650000,123456],"startedAt":1,"state":"stopping","task":null,"uid":502}"#,
         r#"{"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":18446744073709551615,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"session":null,"start":[1761650000,123456],"startedAt":1,"state":"running","task":null,"uid":502}"#,
@@ -1111,7 +1112,7 @@ async fn a_sign_in_is_refused_while_a_job_may_still_run() {
             refused.error,
             "An agent's background job is still running. Stop it, or try again when it ends."
         );
-        assert_eq!(refused.holder, Some(atlas_core::error::Holder::Agent));
+        assert_eq!(refused.holder, Some(backstage_core::error::Holder::Agent));
         assert_eq!(refused.details["running"], "job");
     }
 }
@@ -1119,7 +1120,7 @@ async fn a_sign_in_is_refused_while_a_job_may_still_run() {
 #[tokio::test]
 async fn a_sign_in_waits_for_what_an_ended_job_left_running() {
     let mut survivor =
-        atlas_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let left = json!([{"pid": survivor.id(), "name": "sleep"}]);
 
     let refused = sign_in_admits(vec![ended(left.clone())]).await.unwrap_err();
@@ -1133,7 +1134,7 @@ async fn a_sign_in_waits_for_what_an_ended_job_left_running() {
 #[tokio::test]
 async fn a_sign_in_waits_for_work_a_survivor_handed_to_a_child_before_it_exited() {
     use std::os::unix::process::CommandExt;
-    let mut survivor = atlas_core::spawn::spawn(
+    let mut survivor = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/sh")
             .args(["-c", "/bin/sleep 30 >/dev/null 2>&1 & echo $!"])
             .stdout(std::process::Stdio::piped())
@@ -1156,7 +1157,7 @@ async fn a_sign_in_waits_for_work_a_survivor_handed_to_a_child_before_it_exited(
     )
     .unwrap();
     for _ in 0..100 {
-        if atlas_core::process::info(child)
+        if backstage_core::process::info(child)
             .unwrap()
             .is_none_or(|info| info.zombie)
         {
@@ -1176,7 +1177,7 @@ async fn a_sign_in_is_refused_when_the_helpers_job_list_cant_be_read() {
     assert_eq!(refused.code, Code::Job);
     assert_eq!(
         refused.error,
-        "Atlas couldn't read the helper's background jobs. Try again."
+        "Backstage couldn't read the helper's background jobs. Try again."
     );
 
     stand_in(&client.config.socket_path, |_| {

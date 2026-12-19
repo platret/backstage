@@ -10,7 +10,7 @@ fn again<T: Serialize + serde::de::DeserializeOwned>(text: &str) -> String {
 #[test]
 fn each_reply_reads_back_as_it_was_sent() {
     let installs = [
-        r#"{"app":"Probe","bundleId":"test.atlas.install-probe","installId":"ID","path":"/h/Applications/Probe.app","phase":"installed","present":true,"processes":[{"executable":"/h/Applications/Probe.app/Contents/MacOS/Probe","pid":812}],"root":{"device":1,"inode":2},"unchanged":null,"unproven":[],"verified":true}"#,
+        r#"{"app":"Probe","bundleId":"test.backstage.install-probe","installId":"ID","path":"/h/Applications/Probe.app","phase":"installed","present":true,"processes":[{"executable":"/h/Applications/Probe.app/Contents/MacOS/Probe","pid":812}],"root":{"device":1,"inode":2},"unchanged":null,"unproven":[],"verified":true}"#,
         r#"{"app":"Probe","bundleId":null,"installId":"ID","phase":"held","verified":false}"#,
         r#"{"installId":"ID","phase":"unreadable","verified":false}"#,
         r#"{"installId":"ID","phase":"missing"}"#,

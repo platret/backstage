@@ -1,6 +1,6 @@
 //! Views of background jobs and collected files: what was started or
 //! stopped, the jobs of a task, the end of a job's output, and the copies
-//! a collection kept. Processes Atlas left running and files it did not
+//! a collection kept. Processes Backstage left running and files it did not
 //! collect are always said.
 use super::{Rendered, beside_failure, failed, items, observe::warnings, style, text};
 use serde_json::Value;
@@ -112,7 +112,7 @@ fn how_said(how: &str) -> &str {
         "on-console" => "the helper came on screen",
         "gone" => "found gone",
         "restarted" => "the Mac restarted",
-        "leader-gone" => "its first process is gone, so Atlas signalled nothing",
+        "leader-gone" => "its first process is gone, so Backstage signalled nothing",
         other => other,
     }
 }

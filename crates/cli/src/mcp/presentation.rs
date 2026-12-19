@@ -1,6 +1,6 @@
 //! The model's status wording and the view's privacy projections.
-use atlas_client::host_session::record;
-use atlas_core::host::{Host, HostSession, Key};
+use backstage_client::host_session::record;
+use backstage_core::host::{Host, HostSession, Key};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,9 +21,9 @@ pub(super) fn add_points(result: &mut Value, (width, height): (f64, f64)) {
     result["structuredContent"]["points"] = json!({"width": width, "height": height});
 }
 
-/// This chat's host session, only where Atlas is certain of it: a Claude
+/// This chat's host session, only where Backstage is certain of it: a Claude
 /// Code session whose host process started this server (`parent`) and
-/// which Atlas has recorded, moved on to the newest session that process
+/// which Backstage has recorded, moved on to the newest session that process
 /// recorded, as after `/clear`. While a session on its first command has
 /// no record yet (`unrecorded`), it may be this chat's newest, so none is
 /// named. Hosts that share one server among their chats name none.
@@ -123,7 +123,9 @@ pub(super) fn summary(status: &Value, named: &BTreeMap<Key, String>, own: Option
     // The view is the person's: a step that names a command reads as where
     // to look instead.
     let headline = match overview["headline"].as_str() {
-        Some(text) if text.contains("atlas ") => "The helper isn't ready. Open Atlas to see why",
+        Some(text) if text.contains("backstage ") => {
+            "The helper isn't ready. Open Backstage to see why"
+        }
         Some(text) => text,
         None => "",
     };
@@ -150,7 +152,7 @@ pub(super) fn summary(status: &Value, named: &BTreeMap<Key, String>, own: Option
 pub(super) fn said(status: &Value) -> Value {
     let label = status["label"].as_str().unwrap_or("Not ready");
     let headline = status["headline"].as_str().unwrap_or_default();
-    let mut text = format!("Atlas: {}", sentence(label));
+    let mut text = format!("Backstage: {}", sentence(label));
     if !headline.is_empty() {
         text.push_str(&format!(" {}", sentence(headline)));
     }

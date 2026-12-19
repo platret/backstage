@@ -1,7 +1,7 @@
 //! One lossless image canvas. Optional root-frame patches update dirty source
 //! rectangles without creating independently scaled image placements or frames.
 use super::graphics::{IMAGE, Layout, Painter};
-use atlas_core::buffer::Buffer;
+use backstage_core::buffer::Buffer;
 use image::RgbImage;
 use sha2::{Digest, Sha256};
 use std::io::{self, Write};

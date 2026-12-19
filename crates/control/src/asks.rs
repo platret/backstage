@@ -1,4 +1,4 @@
-//! The questions Atlas asks the person before an agent sends from an account
+//! The questions Backstage asks the person before an agent sends from an account
 //! they listed, and what they allowed: kept beside the Stop and the person's
 //! control notes, private to this account.
 //!
@@ -19,9 +19,9 @@
 //! The session key a task grant names becomes an authority here: it is
 //! verified by the host's process ancestry, but an agent with the person's
 //! own rights can still fake it, as it can write these files. Like Stop,
-//! this holds against agents using Atlas's commands, not a shell that
-//! edits Atlas's files.
-use atlas_core::error::{Code, Error, Result};
+//! this holds against agents using Backstage's commands, not a shell that
+//! edits Backstage's files.
+use backstage_core::error::{Code, Error, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
@@ -53,7 +53,7 @@ pub struct Ask {
     pub session: String,
     /// The host process that session runs in, when it is known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub process: Option<atlas_core::process::Instance>,
+    pub process: Option<backstage_core::process::Instance>,
     /// Who asks, as the person reads it, such as "Claude Code · release".
     pub who: String,
     /// The task, when the agent named one.
@@ -93,7 +93,7 @@ pub struct Allowed {
     /// grant is that process's alone, so a session key resumed in another
     /// gets none of it.
     #[serde(default)]
-    pub process: Option<atlas_core::process::Instance>,
+    pub process: Option<backstage_core::process::Instance>,
     /// The account, as the input service names it: its kind, id and
     /// browser.
     pub account: Value,
@@ -112,7 +112,7 @@ pub struct Allowed {
 pub struct Permit {
     pub session: String,
     #[serde(default)]
-    pub process: Option<atlas_core::process::Instance>,
+    pub process: Option<backstage_core::process::Instance>,
     pub account: Value,
     pub action: String,
     pub target: Value,
@@ -172,12 +172,12 @@ impl Asks {
             }
             return Ok(open.id);
         }
-        ask.id = atlas_core::files::token();
+        ask.id = backstage_core::files::token();
         ask.asked = now;
         ask.ends = now + millis(LIFE);
         self.make_folder()?;
         let path = self.folder.join(format!("{}.json", ask.id));
-        atlas_core::files::save_private(&path, &serde_json::to_vec(&ask)?)?;
+        backstage_core::files::save_private(&path, &serde_json::to_vec(&ask)?)?;
         Ok(ask.id)
     }
 
@@ -205,7 +205,7 @@ impl Asks {
     }
 
     /// The person's answer to ask `id`, given through their viewer, which
-    /// serves it to the Atlas app alone. An ask that is gone can't be
+    /// serves it to the Backstage app alone. An ask that is gone can't be
     /// answered.
     ///
     /// # Errors
@@ -235,11 +235,11 @@ impl Asks {
         // command still waits.
         let _locked = self.lock()?;
         let path = self.folder.join(format!("{id}.answer"));
-        atlas_core::files::save_private(&path, serde_json::to_string(&answer)?.as_bytes())?;
+        backstage_core::files::save_private(&path, serde_json::to_string(&answer)?.as_bytes())?;
         if let Some(mut answered) = self.read(id)
             && answered.picture.take().is_some()
         {
-            atlas_core::files::save_private(
+            backstage_core::files::save_private(
                 &self.folder.join(format!("{id}.json")),
                 &serde_json::to_vec(&answered)?,
             )?;
@@ -297,7 +297,7 @@ impl Asks {
         };
         change(&mut ask);
         let path = self.folder.join(format!("{id}.json"));
-        atlas_core::files::save_private(&path, &serde_json::to_vec(&ask)?)
+        backstage_core::files::save_private(&path, &serde_json::to_vec(&ask)?)
     }
 
     /// Ask `id` as it is on disk.
@@ -308,8 +308,8 @@ impl Asks {
 
     /// The asks' lock, held across a change that reads an ask and writes or
     /// removes it, so none undoes another.
-    fn lock(&self) -> Result<atlas_core::files::LockFile> {
-        atlas_core::files::locked(&self.folder.join("asks.lock"))
+    fn lock(&self) -> Result<backstage_core::files::LockFile> {
+        backstage_core::files::locked(&self.folder.join("asks.lock"))
     }
 
     /// Keep `permit` for the one request that sends its action, for two
@@ -336,7 +336,7 @@ impl Asks {
     pub fn take_permits(
         &self,
         session: &str,
-        process: Option<atlas_core::process::Instance>,
+        process: Option<backstage_core::process::Instance>,
         actions: &[String],
         now: u64,
     ) -> Result<Vec<Permit>> {
@@ -374,7 +374,7 @@ impl Asks {
     pub fn permits_of(
         &self,
         session: &str,
-        process: Option<atlas_core::process::Instance>,
+        process: Option<backstage_core::process::Instance>,
         now: u64,
     ) -> Vec<Permit> {
         self.permits(now)
@@ -396,7 +396,10 @@ impl Asks {
 
     fn save_permits(&self, permits: &[Permit]) -> Result<()> {
         self.make_folder()?;
-        atlas_core::files::save_private(&self.folder.join("permits"), &serde_json::to_vec(permits)?)
+        backstage_core::files::save_private(
+            &self.folder.join("permits"),
+            &serde_json::to_vec(permits)?,
+        )
     }
 
     /// Keep `jpeg` as ask `id`'s picture, private, with `frame`, where its
@@ -417,7 +420,7 @@ impl Asks {
     ) -> Result<()> {
         let _locked = self.lock()?;
         // Read once the lock is held: a wait for it may outlast the ask.
-        let now = atlas_core::time::now_ms();
+        let now = backstage_core::time::now_ms();
         let Some(mut ask) = self.read(id) else {
             return Ok(());
         };
@@ -433,13 +436,13 @@ impl Asks {
         // Each picture has a name of its own, never written over: a reader
         // of the question finds the picture and the frame it names together,
         // and the one before stays until nothing names it.
-        let name = format!("{id}-{}.jpg", atlas_core::files::token());
+        let name = format!("{id}-{}.jpg", backstage_core::files::token());
         let path = self.folder.join(&name);
-        atlas_core::files::save_private(&path, jpeg)?;
+        backstage_core::files::save_private(&path, jpeg)?;
         let before = ask.picture.replace(name.clone());
         ask.question["frame"] = frame.clone();
         ask.question["pictureSize"] = serde_json::json!({"width": width, "height": height});
-        let published = atlas_core::files::save_private(
+        let published = backstage_core::files::save_private(
             &self.folder.join(format!("{id}.json")),
             &serde_json::to_vec(&ask)?,
         );
@@ -593,12 +596,12 @@ impl Asks {
 
     /// The grants' lock, held across each read, change and write of them,
     /// so an End is never undone by another change at once.
-    fn lock_allowed(&self) -> Result<atlas_core::files::LockFile> {
-        atlas_core::files::locked(&self.allowed.with_extension("lock"))
+    fn lock_allowed(&self) -> Result<backstage_core::files::LockFile> {
+        backstage_core::files::locked(&self.allowed.with_extension("lock"))
     }
 
     /// End every task grant in `account`: End in the person's panel, which
-    /// their viewer serves to the Atlas app alone.
+    /// their viewer serves to the Backstage app alone.
     ///
     /// # Errors
     ///
@@ -611,7 +614,7 @@ impl Asks {
     }
 
     fn save_allowed(&self, allowed: &[Allowed]) -> Result<()> {
-        atlas_core::files::save_private(&self.allowed, &serde_json::to_vec(allowed)?)
+        backstage_core::files::save_private(&self.allowed, &serde_json::to_vec(allowed)?)
     }
 
     fn make_folder(&self) -> Result<()> {
@@ -661,7 +664,7 @@ impl Asks {
             .map_err(std::io::Error::from)?;
         loop {
             // What ran out meanwhile is taken down at each wake.
-            self.expire(atlas_core::time::now_ms());
+            self.expire(backstage_core::time::now_ms());
             if let Some(answer) = self.answered(id) {
                 return Ok(Waited::Answered(answer));
             }

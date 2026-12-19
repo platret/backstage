@@ -4,11 +4,11 @@ use super::{
     SharedFrame, Viewer,
     http::{self, CONNECTIONS},
 };
-use atlas_client::client::{
+use backstage_client::client::{
     Client,
     live::{LiveFrame, LiveStream},
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     frame_pipe::diagnostics::Ring,
     protocol::CaptureBackend,

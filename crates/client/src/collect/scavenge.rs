@@ -3,7 +3,7 @@
 //! receipt. Every level is opened from the one above it without following
 //! a link, and only private folders of this account are touched.
 use super::{ReceiptId, UNLABELLED};
-use atlas_core::host::Key;
+use backstage_core::host::Key;
 use nix::{
     dir::{Dir, Type},
     fcntl::{AtFlags, OFlag},
@@ -24,7 +24,7 @@ const ABANDONED: Duration = Duration::from_secs(60 * 60);
 /// folder, and the folder of a collection that never wrote its receipt,
 /// whose copies were never reported. Every level is opened from the one
 /// above it without following a link, and must be a private folder of
-/// this account named as Atlas names them: anything else is left alone.
+/// this account named as Backstage names them: anything else is left alone.
 pub(super) fn remove_abandoned(root: &Path) {
     let Some(mut root) = private_dir(Dir::open(root, directory_flags(), Mode::empty())) else {
         return;

@@ -48,7 +48,7 @@ fn uid_allocation_skips_directory_accounts_and_processes_and_refuses_lookup_erro
 
 #[test]
 fn new_account_names_are_short_and_plain() {
-    assert!(validate_account_name("atlas").is_ok());
+    assert!(validate_account_name("backstage").is_ok());
     assert!(validate_account_name("qa_helper-2").is_ok());
     assert!(validate_account_name("").is_err());
     assert!(validate_account_name("has space").is_err());

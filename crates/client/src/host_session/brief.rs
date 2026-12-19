@@ -8,7 +8,7 @@ use super::{
     store::Store,
 };
 use crate::client::Client;
-use atlas_core::name::listed;
+use backstage_core::name::listed;
 
 /// The sentence a session start adds when `session`, or the session before
 /// its `/clear` in the same host process, left something in the helper.
@@ -23,7 +23,7 @@ pub fn leftovers(client: &Client, session: &HostSession) -> Option<String> {
     let unfinished = crate::task::record::unfinished_cleanup_of(&tasks, session.key()).is_some();
     let installed = crate::task::record::installs_of(&tasks, session.key()).len();
     let cleanup = if unfinished {
-        " Its cleanup is unfinished: atlas cleanup shows what is left."
+        " Its cleanup is unfinished: backstage cleanup shows what is left."
     } else {
         ""
     };
@@ -32,14 +32,15 @@ pub fn leftovers(client: &Client, session: &HostSession) -> Option<String> {
         let left = store.leftovers(own, &causes);
         if !left.is_empty() || installed > 0 {
             return Some(format!(
-                "This session left {} in the helper; atlas activity lists {}.{cleanup}",
+                "This session left {} in the helper; backstage activity lists {}.{cleanup}",
                 said(&left, installed),
                 them(&left, installed)
             ));
         }
         if unfinished {
             return Some(
-                "This session's cleanup is unfinished: atlas cleanup shows what is left.".into(),
+                "This session's cleanup is unfinished: backstage cleanup shows what is left."
+                    .into(),
             );
         }
     }
@@ -48,7 +49,7 @@ pub fn leftovers(client: &Client, session: &HostSession) -> Option<String> {
     let left = store.leftovers(before, &causes);
     (!left.is_empty()).then(|| {
         format!(
-            "The session before /clear left {} in the helper; atlas activity --session {} lists {}.",
+            "The session before /clear left {} in the helper; backstage activity --session {} lists {}.",
             said(&left, 0),
             before.key,
             them(&left, 0)

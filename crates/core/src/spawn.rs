@@ -3,20 +3,20 @@
 //! On macOS a new pipe is made close-on-exec only after it exists, as there
 //! is no `pipe2`. A child that another thread starts in between inherits both
 //! ends and holds the pipe open while it runs, so a command that finished
-//! never reaches the end of its output. Every child and every pipe Atlas makes
+//! never reaches the end of its output. Every child and every pipe Backstage makes
 //! takes one lock here, held only while the process starts or the pipe is
 //! made: never while a child runs or is waited for, and never across an
 //! await. A spawn may still take as long as the system needs to start the
 //! program, and others wait their turn meanwhile.
 //!
-//! This guards pipes from Atlas's own spawns. Descriptors made elsewhere
+//! This guards pipes from Backstage's own spawns. Descriptors made elsewhere
 //! without atomic close-on-exec, such as sockets that std or tokio connect or
 //! accept and tokio's kqueue, can still be inherited by a child started at
 //! that moment. Callers may hold their own locks across these calls; nothing
 //! here takes another lock or calls back into the caller.
 #![allow(
     clippy::disallowed_methods,
-    reason = "the one place Atlas starts a process or makes a pipe"
+    reason = "the one place Backstage starts a process or makes a pipe"
 )]
 
 use std::{
@@ -34,7 +34,7 @@ fn alone() -> MutexGuard<'static, ()> {
     ALONE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Start `command`, as [`Command::spawn`] does, while no other Atlas spawn or
+/// Start `command`, as [`Command::spawn`] does, while no other Backstage spawn or
 /// pipe is being made.
 ///
 /// # Errors
@@ -70,7 +70,7 @@ pub fn output(command: &mut Command) -> io::Result<Output> {
     spawn(command)?.wait_with_output()
 }
 
-/// A pipe, as [`std::io::pipe`] makes one, made close-on-exec while no Atlas
+/// A pipe, as [`std::io::pipe`] makes one, made close-on-exec while no Backstage
 /// spawn is under way.
 ///
 /// # Errors
@@ -82,7 +82,7 @@ pub fn pipe() -> io::Result<(PipeReader, PipeWriter)> {
 }
 
 /// Start `command`, as [`tokio::process::Command::spawn`] does, while no
-/// other Atlas spawn or pipe is being made.
+/// other Backstage spawn or pipe is being made.
 ///
 /// # Errors
 ///
@@ -93,7 +93,7 @@ pub fn spawn_async(command: &mut tokio::process::Command) -> io::Result<tokio::p
 }
 
 /// [`tokio::process::Command::output`]: the program starts here, while no
-/// other Atlas spawn is under way, and the future only waits for it.
+/// other Backstage spawn is under way, and the future only waits for it.
 pub fn output_async(
     command: &mut tokio::process::Command,
 ) -> impl Future<Output = io::Result<Output>> + use<> {
@@ -102,7 +102,7 @@ pub fn output_async(
 }
 
 /// [`tokio::process::Command::status`]: the program starts here, while no
-/// other Atlas spawn is under way, and the future only waits for it.
+/// other Backstage spawn is under way, and the future only waits for it.
 pub fn status_async(
     command: &mut tokio::process::Command,
 ) -> impl Future<Output = io::Result<ExitStatus>> + use<> {

@@ -3,7 +3,7 @@
 //! shares both. Names are worked out when read, so one may gain its time
 //! later. No host title, transcript or host store is ever read.
 use super::{Host, HostId, HostSession, Key, record::Record};
-use atlas_control::Note;
+use backstage_control::Note;
 use std::collections::BTreeMap;
 
 /// What a session is named by: a record, or the note of a session on its
@@ -45,7 +45,7 @@ impl<'a> Naming<'a> {
             host: session.host(),
             named: (session.host() == Host::Named).then(|| session.id().as_str()),
             folder: session.folder(),
-            started: session.began().unwrap_or_else(atlas_core::time::now_ms),
+            started: session.began().unwrap_or_else(backstage_core::time::now_ms),
         }
     }
 
@@ -164,8 +164,8 @@ pub fn minute(ms: u64) -> Option<String> {
 /// when it has one.
 fn base(session: &Naming<'_>) -> String {
     let host = match (session.host, session.named) {
-        // An ATLAS_SESSION value is cut as an app's name is.
-        (Host::Named, Some(named)) => atlas_core::name::bounded(named),
+        // An BACKSTAGE_SESSION value is cut as an app's name is.
+        (Host::Named, Some(named)) => backstage_core::name::bounded(named),
         (Host::Named, None) => session.key.to_string(),
         (host, _) => host.label().to_owned(),
     };
@@ -183,7 +183,7 @@ fn second(ms: u64) -> Option<String> {
 
 /// The local hour, minute and second of `ms` since 1970.
 fn clock(ms: u64) -> Option<(u8, u8, u8)> {
-    atlas_core::time::local_clock(i64::try_from(ms / 1000).ok()?)
+    backstage_core::time::local_clock(i64::try_from(ms / 1000).ok()?)
 }
 
 /// The first characters of `key`.

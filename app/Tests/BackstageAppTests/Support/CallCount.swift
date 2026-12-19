@@ -1,0 +1,8 @@
+import Observation
+
+/// How many times a stand-in effect, such as quitting Backstage, was called, so no test performs the real one.
+@Observable
+final class CallCount {
+  /// The calls so far.
+  var count = 0
+}

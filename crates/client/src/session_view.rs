@@ -17,8 +17,8 @@ use crate::{
     },
     task::record::Record as TaskRecord,
 };
-use atlas_control::{Cause, Note};
-use atlas_core::error::Code;
+use backstage_control::{Cause, Note};
+use backstage_core::error::Code;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -202,7 +202,7 @@ impl Scene<'_> {
     /// When the agents' commands no host named first and last acted within
     /// [`LIVE_FOR`], in milliseconds since 1970, or now while they hold the
     /// helper: only then is [`Who::Terminal`] listed. Rows older than the
-    /// oldest one naming a session are left out, as written before Atlas
+    /// oldest one naming a session are left out, as written before Backstage
     /// named sessions at all.
     pub(crate) fn terminal(&self) -> Option<(u64, u64)> {
         if self
@@ -259,7 +259,7 @@ impl Scene<'_> {
     /// The note of a command of `who`'s that still waits for control.
     fn waiting_note(&self, who: &Who) -> Option<&Note> {
         self.waiting.iter().find(|note| {
-            self.processes.state(note.process) == atlas_core::process::State::Running
+            self.processes.state(note.process) == backstage_core::process::State::Running
                 && who.names(note.session.as_ref())
         })
     }
@@ -368,7 +368,7 @@ impl HistorySource<'_> {
     /// many of each action it did and `appCounts` how many of them named
     /// each app, so it can be named by its work once its rows are gone.
     pub fn history_with(&self, processes: &Snapshot, work: impl Fn(&Key) -> bool) -> Vec<Value> {
-        let kept = atlas_core::time::ms(IDLE_FOR);
+        let kept = backstage_core::time::ms(IDLE_FOR);
 
         let named = names(self.records);
 
@@ -428,7 +428,7 @@ impl HistorySource<'_> {
     }
 
     /// The apps `record`'s session opened, as its rows still say, newest
-    /// first and each once, and whether each came from a copy Atlas made
+    /// first and each once, and whether each came from a copy Backstage made
     /// for it.
     fn apps(&self, record: &Record, copies: &[Option<String>]) -> Vec<Value> {
         let mut opened: Vec<&str> = Vec::new();

@@ -1,13 +1,13 @@
 //! Whether the person's home folder is private from the helper: one access
 //! entry, first in the folder's list, that denies the helper listing and
 //! entering it (`user:<helper> deny list,search`). No one else's access
-//! changes, and nothing needs an administrator. Atlas adds it when the
+//! changes, and nothing needs an administrator. Backstage adds it when the
 //! person or an agent asks; only the person takes it away again.
 //!
 //! Every look runs `ls` under a time limit, so it happens only when the
-//! person asks (setup's last screen, Settings › Privacy, `atlas doctor` in a
+//! person asks (setup's last screen, Settings › Privacy, `backstage doctor` in a
 //! terminal) and never on a status read or a poll.
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde::Serialize;
 use std::{fs, path::Path, process::Command};
 
@@ -15,7 +15,7 @@ use std::{fs, path::Path, process::Command};
 const DENIED: &str = "deny list,search";
 
 /// Where the one-time offer is remembered, under the person's home folder.
-const OFFERED: &str = "Library/Application Support/Atlas/home-privacy";
+const OFFERED: &str = "Library/Application Support/Backstage/home-privacy";
 
 /// How the person's home folder stands for the helper.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -38,7 +38,7 @@ pub struct Files {
 /// listing can't be read in time.
 pub fn status(helper_uid: u32) -> Result<Files> {
     let helper = Helper::of(helper_uid)?;
-    let home = atlas_core::config::home()?;
+    let home = backstage_core::config::home()?;
     let entries = list(&["-lde"], &home)?;
     if private_in(&entries, &helper.name) {
         return Ok(Files {
@@ -70,7 +70,7 @@ pub fn status(helper_uid: u32) -> Result<Files> {
 /// fails, can't be checked or doesn't hold.
 pub fn make_private(helper_uid: u32) -> Result<Files> {
     let helper = Helper::of(helper_uid)?;
-    let home = atlas_core::config::home()?;
+    let home = backstage_core::config::home()?;
     let entry = format!("user:{} {DENIED}", helper.name);
     let failed = |cause: Option<Error>| {
         let error = by_hand("make your home folder private", "+a# 0", &entry);
@@ -92,7 +92,7 @@ pub fn make_private(helper_uid: u32) -> Result<Files> {
 }
 
 /// Let the helper `helper_uid` open the home folder again: the person only.
-/// Every entry Atlas added goes, wherever it is in the list.
+/// Every entry Backstage added goes, wherever it is in the list.
 ///
 /// # Errors
 ///
@@ -102,11 +102,11 @@ pub fn open(helper_uid: u32, by_person: bool) -> Result<Files> {
     if !by_person {
         return Err(Error::new(
             Code::Stopped,
-            "Only the person lets the helper open your home folder, from Atlas › Settings › Privacy",
+            "Only the person lets the helper open your home folder, from Backstage › Settings › Privacy",
         ));
     }
     let helper = Helper::of(helper_uid)?;
-    let home = atlas_core::config::home()?;
+    let home = backstage_core::config::home()?;
     let entry = format!("user:{} {DENIED}", helper.name);
     let failed = |cause: Option<Error>| {
         let error = by_hand("open your home folder again", "-a", &entry);
@@ -132,17 +132,17 @@ pub fn open(helper_uid: u32, by_person: bool) -> Result<Files> {
     Ok(files)
 }
 
-/// How many entries of Atlas's own [`open`] removes at most.
+/// How many entries of Backstage's own [`open`] removes at most.
 const LINKS: usize = 8;
 
-/// The Terminal line that removes the entry, for uninstall to show: Atlas
+/// The Terminal line that removes the entry, for uninstall to show: Backstage
 /// never removes it there, as only the person opens the home folder.
 #[must_use]
 pub fn undo_line(helper: &str) -> String {
     format!("chmod -a \"user:{helper} {DENIED}\" ~")
 }
 
-/// The place of Atlas's entry for `helper` in the person's home folder's
+/// The place of Backstage's entry for `helper` in the person's home folder's
 /// list, or `None` when it carries none.
 ///
 /// # Errors
@@ -150,21 +150,21 @@ pub fn undo_line(helper: &str) -> String {
 /// Returns `io` when the list can't be read in time.
 pub fn entry_index(helper: &str) -> Result<Option<usize>> {
     Ok(ours(
-        &list(&["-lde"], &atlas_core::config::home()?)?,
+        &list(&["-lde"], &backstage_core::config::home()?)?,
         helper,
     ))
 }
 
 /// Whether making the home folder private was offered for the helper
 /// `helper_uid`, as it is now: a replaced helper is offered it again. It
-/// reads only Atlas's own records, so a status poll may ask it; a helper
+/// reads only Backstage's own records, so a status poll may ask it; a helper
 /// with no record counts as not offered.
 #[must_use]
 pub fn offered(helper_uid: u32) -> bool {
     offered_as(recorded(helper_uid))
 }
 
-/// [`offered`], asking macOS for the helper's GeneratedUID when Atlas has no
+/// [`offered`], asking macOS for the helper's GeneratedUID when Backstage has no
 /// record of it, as setup's last screen, Settings and the one-time offer do.
 #[must_use]
 pub fn offered_now(helper_uid: u32) -> bool {
@@ -175,13 +175,13 @@ pub fn offered_now(helper_uid: u32) -> bool {
 /// `helper_uid`, whatever the person chose. Nothing is kept for a helper
 /// whose GeneratedUID can't be found, so it is offered again.
 pub fn mark_offered(helper_uid: u32) {
-    if let (Ok(home), Some(identity)) = (atlas_core::config::home(), identity_now(helper_uid)) {
+    if let (Ok(home), Some(identity)) = (backstage_core::config::home(), identity_now(helper_uid)) {
         mark_offered_in(&home, &identity);
     }
 }
 
 fn offered_as(identity: Option<String>) -> bool {
-    let (Ok(home), Some(identity)) = (atlas_core::config::home(), identity) else {
+    let (Ok(home), Some(identity)) = (backstage_core::config::home(), identity) else {
         return false;
     };
     offered_in(&home, &identity)
@@ -202,11 +202,11 @@ fn mark_offered_in(home: &Path, identity: &str) {
     let _ = fs::write(path, format!("offered {identity}\n"));
 }
 
-/// The helper's GeneratedUID as Atlas recorded it when it was chosen: no
+/// The helper's GeneratedUID as Backstage recorded it when it was chosen: no
 /// later account gets it.
 fn recorded(helper_uid: u32) -> Option<String> {
-    use atlas_daemon::identity::OnFile;
-    match atlas_daemon::user::setup::identity::on_file(helper_uid) {
+    use backstage_daemon::identity::OnFile;
+    match backstage_daemon::user::setup::identity::on_file(helper_uid) {
         OnFile::Recorded(identity) => Some(identity.generated_uid),
         OnFile::Nothing | OnFile::Unreadable => None,
     }
@@ -216,8 +216,8 @@ fn recorded(helper_uid: u32) -> Option<String> {
 /// account with that user ID now (a bounded `dscl` look).
 fn identity_now(helper_uid: u32) -> Option<String> {
     recorded(helper_uid).or_else(|| {
-        let account = atlas_core::account::account_with_uid(helper_uid).ok()??;
-        atlas_daemon::user::setup::identity::current(&account)
+        let account = backstage_core::account::account_with_uid(helper_uid).ok()??;
+        backstage_daemon::user::setup::identity::current(&account)
             .map(|identity| identity.generated_uid)
     })
 }
@@ -238,12 +238,12 @@ impl Helper {
 
     /// The group IDs the helper is in, as macOS answers for it.
     fn groups(&self) -> Result<Vec<u32>> {
-        let output = atlas_core::bounded::output(
+        let output = backstage_core::bounded::output(
             Command::new("/usr/bin/id").arg("-G").arg(&self.name),
-            atlas_core::bounded::FILE,
+            backstage_core::bounded::FILE,
         )?;
         if !output.status.success() {
-            return Err(problem("Atlas couldn't read the helper's groups"));
+            return Err(problem("Backstage couldn't read the helper's groups"));
         }
         Ok(String::from_utf8_lossy(&output.stdout)
             .split_whitespace()
@@ -254,10 +254,11 @@ impl Helper {
 
 /// `ls` with `flags` on `path`, under a time limit.
 fn list(flags: &[&str], path: &Path) -> Result<String> {
-    let output = atlas_core::bounded::output(&mut ls(flags, path), atlas_core::bounded::FILE)?;
+    let output =
+        backstage_core::bounded::output(&mut ls(flags, path), backstage_core::bounded::FILE)?;
     if !output.status.success() {
         return Err(problem(
-            "Atlas couldn't read your home folder's permissions",
+            "Backstage couldn't read your home folder's permissions",
         ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -280,15 +281,15 @@ fn ls(flags: &[&str], path: &Path) -> Command {
 
 /// `chmod` with `args` on `path`, under a time limit.
 fn change(args: &[&str], path: &Path) -> Result<()> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/bin/chmod").args(args).arg(path),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )?;
     if output.status.success() {
         Ok(())
     } else {
         Err(problem(
-            "Atlas couldn't change your home folder's permissions",
+            "Backstage couldn't change your home folder's permissions",
         ))
     }
 }
@@ -300,7 +301,7 @@ fn problem(message: impl Into<String>) -> Error {
 /// A failure that says the Terminal line doing `what` by hand.
 fn by_hand(what: &str, flag: &str, entry: &str) -> Error {
     problem(format!(
-        "Atlas couldn't {what}. In Terminal, run: chmod {flag} \"{entry}\" ~"
+        "Backstage couldn't {what}. In Terminal, run: chmod {flag} \"{entry}\" ~"
     ))
 }
 
@@ -332,7 +333,7 @@ fn denies_search(listing: &str) -> bool {
     entries(listing).any(|entry| entry.kind == "deny" && entry.applies() && entry.grants("search"))
 }
 
-/// The place of the first entry Atlas adds for `helper`, wherever it is and
+/// The place of the first entry Backstage adds for `helper`, wherever it is and
 /// whether or not it decides anything.
 fn ours(listing: &str, helper: &str) -> Option<usize> {
     let subject = format!("user:{helper}");

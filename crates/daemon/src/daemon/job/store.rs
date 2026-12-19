@@ -2,7 +2,7 @@
 //! log a job, beside its socket. A record that cannot be written is kept in
 //! memory instead, so what the daemon decided is never lost with it.
 use super::record::Record;
-use atlas_core::{
+use backstage_core::{
     error::Result,
     files::Durability,
     protocol::{JobId, JobState},
@@ -200,7 +200,7 @@ impl Store {
         if !scan.complete {
             return false;
         }
-        let week = atlas_core::time::ms(KEEP);
+        let week = backstage_core::time::ms(KEEP);
         let total = scan.found.len();
         let mut ended: Vec<(u64, JobId)> = scan
             .found
@@ -238,7 +238,7 @@ impl Store {
 /// may still run as the account the job ran as.
 fn left_may_run(record: &Record) -> bool {
     record.ended.as_ref().is_some_and(|ended| {
-        atlas_core::protocol::left_may_run(&ended.left, record.pgid, record.uid)
+        backstage_core::protocol::left_may_run(&ended.left, record.pgid, record.uid)
     })
 }
 

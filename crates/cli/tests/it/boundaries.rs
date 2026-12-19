@@ -1,7 +1,7 @@
-use atlas_client::client::Client;
-use atlas_control::Controller;
-use atlas_core::screen::{frame::Size, png::png_dimensions};
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_control::Controller;
+use backstage_core::screen::{frame::Size, png::png_dimensions};
+use backstage_core::{
     actions,
     config::Config,
     desktop::Desktop,
@@ -26,7 +26,7 @@ fn status() -> Value {
 }
 
 /// Validates a whole input batch on `display` without sending any of it.
-fn validate(batch: &Value, display: &Display) -> atlas_core::error::Result<()> {
+fn validate(batch: &Value, display: &Display) -> backstage_core::error::Result<()> {
     actions::Batch::decode(batch)?.check(display)
 }
 
@@ -222,7 +222,7 @@ fn proof_refusals_keep_their_precedence_and_words() {
     state["sessionProof"]["onConsole"] = json!(true);
     assert_eq!(
         require_hidden(&state, 502).unwrap_err().error,
-        "A different account answered than the configured helper. Run atlas doctor."
+        "A different account answered than the configured helper. Run backstage doctor."
     );
     state["user"]["uid"] = Value::Null;
     assert_eq!(
@@ -404,7 +404,7 @@ fn config_paths_are_relative_and_unknown_fields_fail() {
 
 #[test]
 fn shipped_example_configuration_parses_and_round_trips() {
-    let example = atlas_core::app_bundle::checkout().join("examples/config.toml");
+    let example = backstage_core::app_bundle::checkout().join("examples/config.toml");
     let config = Config::load(&example).unwrap();
     assert_eq!(config.helper_uid, 502);
 
@@ -521,7 +521,7 @@ fn cleanup_completion_cannot_clear_unknown_input_delivery() {
 #[test]
 fn async_transport_futures_do_not_embed_large_receive_buffers() {
     let transport = Transport {
-        path: "/tmp/unused-atlas-test".into(),
+        path: "/tmp/unused-backstage-test".into(),
         timeout: Duration::from_secs(1),
         peer_uid: 502,
     };
@@ -537,7 +537,7 @@ async fn exchange(
     chunks: Vec<Vec<u8>>,
     timeout: Duration,
     pause: Duration,
-) -> atlas_core::error::Result<Value> {
+) -> backstage_core::error::Result<Value> {
     let dir = tempfile::Builder::new()
         .prefix("ust-")
         .tempdir_in("/tmp")
@@ -685,7 +685,7 @@ async fn a_drip_feed_cannot_extend_the_wall_clock_deadline() {
     let Poll::Ready(Err(error)) = result else {
         panic!("drips extended the total deadline: {result:?}");
     };
-    assert_eq!(error.code, atlas_core::error::Code::Transport);
+    assert_eq!(error.code, backstage_core::error::Code::Transport);
     assert_eq!(error.error, "Helper exceeded the request deadline");
     assert!(error.uncertain, "the complete request was dispatched");
     // The peer was still held open: no EOF or server timeout supplied the failure.
@@ -761,7 +761,7 @@ async fn a_session_changed_screenshot_refusal_reaches_the_caller_with_that_code(
 
 #[tokio::test]
 async fn an_older_helper_that_sends_the_whole_display_for_a_crop_is_refused_before_saving() {
-    use atlas_core::protocol::{Crop, Region};
+    use backstage_core::protocol::{Crop, Region};
     use base64::{Engine, engine::general_purpose::STANDARD};
     use tokio::io::{AsyncBufReadExt, BufReader};
 
@@ -816,7 +816,7 @@ async fn an_older_helper_that_sends_the_whole_display_for_a_crop_is_refused_befo
         .await
         .unwrap_err();
     assert_eq!(error.code, "daemon");
-    assert!(error.error.contains("atlas restart"), "{}", error.error);
+    assert!(error.error.contains("backstage restart"), "{}", error.error);
     assert_eq!(
         server.await.unwrap()["region"],
         json!({"x": 0, "y": 0, "width": 400, "height": 300})
@@ -1000,7 +1000,7 @@ fn doctor_distinguishes_on_console_from_wrong_account() {
     let mut unproven = ready_status();
     unproven["sessionProof"]["ok"] = json!(false);
     let advice = guidance(unproven);
-    assert!(advice.contains("atlas restart"), "{advice}");
+    assert!(advice.contains("backstage restart"), "{advice}");
     assert!(!advice.contains("Switch back"), "{advice}");
 }
 
@@ -1050,7 +1050,7 @@ fn doctor_warns_when_the_input_service_build_is_not_the_installed_one() {
 /// Whether `status` shows input service `pid` current in the hidden login
 /// of user ID 502.
 fn input_current(status: &Value, pid: u32) -> bool {
-    Desktop::from(atlas_core::user::User { uid: 502 })
+    Desktop::from(backstage_core::user::User { uid: 502 })
         .input_current(&Observation::decode(status), pid)
 }
 
@@ -1204,7 +1204,7 @@ fn only_generations_nothing_will_settle_are_unresolved() {
     drop(working);
 
     // A crashed writer leaves its claim file behind, unlocked.
-    let crashed = atlas_core::files::token();
+    let crashed = backstage_core::files::token();
     let claim = controller.quarantine_as(&crashed).unwrap();
     let find = |suffix: &str| {
         std::fs::read_dir(dir.path())
@@ -1247,7 +1247,7 @@ fn only_generations_nothing_will_settle_are_unresolved() {
         .replace(".uncertain.json", "");
     let orphan = dir
         .path()
-        .join(format!("{name}.{}.live", atlas_core::files::token()));
+        .join(format!("{name}.{}.live", backstage_core::files::token()));
     std::fs::write(&orphan, b"").unwrap();
 
     let held = controller.quarantine().unwrap();

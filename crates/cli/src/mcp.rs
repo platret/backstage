@@ -1,4 +1,4 @@
-//! `atlas mcp`: a Model Context Protocol server on standard input and
+//! `backstage mcp`: a Model Context Protocol server on standard input and
 //! output, so agent apps can show what an agent does in the helper. It
 //! offers the status and, in apps that draw MCP Apps views (the Claude app,
 //! the Codex app), a live view of the helper's screen with Stop.
@@ -8,15 +8,15 @@
 //! tools only the view may call, as the person's: the frames, Stop and
 //! Resume, taking control and the input the person sends with it, the
 //! activity, the helper's apps and the agent's screenshots, Recover, Open in
-//! Atlas, Switch and Log Out. Control goes through the menu bar's viewer,
+//! Backstage, Switch and Log Out. Control goes through the menu bar's viewer,
 //! as its own window's does, so one controller at a time holds it.
-use atlas_client::{
+use backstage_client::{
     client::{Actor, Client},
     screen_tiles::Tiles,
 };
-use atlas_core::desktop::Kind;
-use atlas_core::error::{Code, Error, Result};
-use atlas_core::host::HostSession;
+use backstage_core::desktop::Kind;
+use backstage_core::error::{Code, Error, Result};
+use backstage_core::host::HostSession;
 use serde_json::{Value, json};
 use std::{
     path::PathBuf,
@@ -56,7 +56,7 @@ const RESOURCE_NOT_FOUND: i64 = -32002;
 type RequestLine = std::result::Result<String, Value>;
 
 /// What the server needs to answer: the helper's client, and where to open
-/// Atlas's viewer from.
+/// Backstage's viewer from.
 struct Server {
     client: Client,
     config: PathBuf,
@@ -479,7 +479,7 @@ impl Server {
         }
     }
 
-    /// Log the helper out, as Log Out in Atlas does: its apps quit as at
+    /// Log the helper out, as Log Out in Backstage does: its apps quit as at
     /// any log-out.
     async fn log_out_helper(&self) -> Result<Value> {
         let reply = self.person().logout(false).await?;
@@ -495,12 +495,12 @@ impl Server {
         self.status_result().await
     }
 
-    /// Open Atlas's own viewer window on the person's desktop.
+    /// Open Backstage's own viewer window on the person's desktop.
     async fn open_viewer(&self) -> Result<Value> {
         let output = self.client.output_dir()?.to_path_buf();
         crate::viewer::open_viewer(&self.config, self.port, &output).await?;
         Ok(tool_result(
-            "Atlas's viewer is open.",
+            "Backstage's viewer is open.",
             json!({"viewer": "open"}),
         ))
     }

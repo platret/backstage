@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::{process, test_support::TestChild};
+use backstage_core::{process, test_support::TestChild};
 use std::{process::Command, time::Instant};
 
 /// A child that sleeps, killed and reaped when dropped, whatever its test

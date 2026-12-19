@@ -7,7 +7,7 @@ use super::{
     busy::{busy_agent, busy_person},
     turns,
 };
-use atlas_core::{
+use backstage_core::{
     error::{Error, Result},
     files::LockFile,
 };

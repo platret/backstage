@@ -1,4 +1,4 @@
-//! The helper account as Atlas knew it when it was chosen: its user ID, its
+//! The helper account as Backstage knew it when it was chosen: its user ID, its
 //! name and its GeneratedUID, which macOS never gives to another account. A
 //! user ID alone can pass to a new account once the helper is deleted, so
 //! nothing that ends a login of the helper's user ID, or deletes its account,
@@ -6,7 +6,7 @@
 //! same again itself.
 use super::problem;
 use crate::identity::{Identity, OnFile, Standing};
-use atlas_core::{
+use backstage_core::{
     account::{Account, account_with_uid},
     config,
     error::Result,
@@ -19,7 +19,7 @@ use std::{
 };
 
 fn path_in(home: &Path, uid: u32) -> PathBuf {
-    home.join("Library/Application Support/Atlas")
+    home.join("Library/Application Support/Backstage")
         .join(format!("helper-{uid}.identity.json"))
 }
 
@@ -39,14 +39,14 @@ fn parse_generated_uid(text: &str) -> Option<String> {
 /// The account `account` as directory services name it now; `None` when its
 /// GeneratedUID cannot be read.
 pub fn current(account: &Account) -> Option<Identity> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/usr/bin/dscl").args([
             ".",
             "-read",
             &format!("/Users/{}", account.name),
             "GeneratedUID",
         ]),
-        atlas_core::bounded::LOOKUP,
+        backstage_core::bounded::LOOKUP,
     )
     .ok()?;
     if !output.status.success() {
@@ -97,7 +97,7 @@ fn remember_in(home: &Path, identity: &Identity, chosen: bool) -> Result<()> {
             Standing::Unrecorded(_) => {}
             Standing::Replaced | Standing::Unknown => {
                 return Err(problem(format!(
-                    "The account with user ID {} is not the helper Atlas set up. Choose the \
+                    "The account with user ID {} is not the helper Backstage set up. Choose the \
                      helper again.",
                     identity.uid
                 )));

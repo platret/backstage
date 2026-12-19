@@ -1,4 +1,4 @@
-// render-app.mjs keeps its own table of ATLAS_RENDER_* settings and menu bar
+// render-app.mjs keeps its own table of BACKSTAGE_RENDER_* settings and menu bar
 // states; it must name exactly what PanelRender.swift and MenuBarRender.swift
 // draw.
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import {
 } from '../scripts/render-app.mjs';
 
 const swift = readFileSync(
-  new URL('../app/Sources/AtlasApp/Rendering/PanelRender.swift', import.meta.url),
+  new URL('../app/Sources/BackstageApp/Rendering/PanelRender.swift', import.meta.url),
   'utf8',
 );
 const literal = /"((?:[^"\\]|\\.)*)"/g;
@@ -91,7 +91,7 @@ test('the alert renders draw each phase: running, as Recover and as a destructiv
 });
 
 const menuBar = readFileSync(
-  new URL('../app/Sources/AtlasApp/Rendering/MenuBarRender.swift', import.meta.url),
+  new URL('../app/Sources/BackstageApp/Rendering/MenuBarRender.swift', import.meta.url),
   'utf8',
 );
 

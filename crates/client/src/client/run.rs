@@ -3,8 +3,8 @@
 //! inspection, each stopped after its timeout. [`Run`] says which, and
 //! [`Client::run`] runs it.
 use super::{Client, Mutation, Verified};
-use atlas_control::{Ownership, SharedLease};
-use atlas_core::{
+use backstage_control::{Ownership, SharedLease};
+use backstage_core::{
     error::{Code, Error, Result},
     transport::{OutputError, accepted, run_output},
 };

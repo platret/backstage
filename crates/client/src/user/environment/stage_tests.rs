@@ -6,7 +6,7 @@ use crate::{
     },
     user::environment::tests::account,
 };
-use atlas_core::test_support::UID;
+use backstage_core::test_support::UID;
 use serde_json::json;
 use std::{
     fs,
@@ -18,7 +18,7 @@ use std::{
 #[test]
 fn a_stage_keeps_requests_whose_outcome_is_unknown() {
     let sandbox = Sandbox::new();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     assert!(!requests(&stage));
 
     fs::write(stage.join("controller.lock"), b"").unwrap();
@@ -39,7 +39,7 @@ fn a_stage_keeps_requests_whose_outcome_is_unknown() {
 #[test]
 fn a_stage_that_cannot_be_read_counts_as_holding_a_plan_and_a_request() {
     let sandbox = Sandbox::new();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     assert!(!planned(&stage) && !requests(&stage));
     assert!(abandoned(&stage));
 
@@ -63,9 +63,10 @@ fn a_stage_that_cannot_be_read_counts_as_holding_a_plan_and_a_request() {
 fn a_stage_being_made_is_never_swept_before_it_is_locked() {
     let sandbox = Sandbox::new();
     let account = account();
-    let stage = sandbox
-        .root
-        .join(format!("environment-plan-{}", atlas_core::files::token()));
+    let stage = sandbox.root.join(format!(
+        "environment-plan-{}",
+        backstage_core::files::token()
+    ));
     let aged = |folder: &Path| {
         let then = std::time::SystemTime::now() - STARTING - Duration::from_secs(60);
         fs::File::open(folder).unwrap().set_modified(then).unwrap();
@@ -97,7 +98,7 @@ fn a_stage_being_made_is_never_swept_before_it_is_locked() {
 #[test]
 fn results_name_a_retained_plan_only_when_one_exists() {
     let sandbox = Sandbox::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
     write_plan(&stage, &id, 501);
     let kept = retained(Ok(json!({"ok": true})), &id, &stage).unwrap();
@@ -131,7 +132,7 @@ fn results_name_a_retained_plan_only_when_one_exists() {
 #[test]
 fn a_preview_without_a_plan_discards_its_copies() {
     let sandbox = Sandbox::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
     fs::write(stage.join("payload-0"), b"secret").unwrap();
     let refused = previewed(Ok(json!({"ok": false, "plan": null})), &id, &stage).unwrap();
@@ -152,18 +153,18 @@ fn a_preview_without_a_plan_discards_its_copies() {
 }
 
 #[test]
-fn leftovers_are_only_atlas_folders_with_valid_ids() {
+fn leftovers_are_only_backstage_folders_with_valid_ids() {
     let sandbox = Sandbox::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let plan = stage_in(&sandbox.root, &id);
     let run = sandbox.root.join(format!("environment-run-{id}"));
     fs::create_dir(&run).unwrap();
     fs::create_dir(sandbox.root.join("environment-plan-short")).unwrap();
     fs::create_dir(sandbox.root.join(format!("other-{id}"))).unwrap();
-    let file = atlas_core::files::token();
+    let file = backstage_core::files::token();
     fs::write(sandbox.root.join(format!("environment-plan-{file}")), b"").unwrap();
 
-    let linked = atlas_core::files::token();
+    let linked = backstage_core::files::token();
     symlink(
         &plan,
         sandbox.root.join(format!("environment-plan-{linked}")),
@@ -181,7 +182,7 @@ fn leftovers_are_only_atlas_folders_with_valid_ids() {
 #[test]
 fn only_old_readable_plans_without_unknown_requests_are_pruned() {
     let sandbox = Sandbox::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_in(&sandbox.root, &id);
 
     fs::create_dir(sandbox.root.join(format!("environment-run-{id}"))).unwrap();
@@ -205,7 +206,7 @@ fn only_old_readable_plans_without_unknown_requests_are_pruned() {
     write_plan(&stage, &id, 501);
     assert!(prunable(&stage, &id, 501));
     assert!(!prunable(&stage, &id, 502), "another helper's plan");
-    assert!(!prunable(&stage, &atlas_core::files::token(), 501));
+    assert!(!prunable(&stage, &backstage_core::files::token(), 501));
 
     fs::create_dir(stage.join("request-ab12")).unwrap();
     assert!(!prunable(&stage, &id, 501));
@@ -216,10 +217,10 @@ fn only_old_readable_plans_without_unknown_requests_are_pruned() {
 #[test]
 fn old_command_folders_are_pruned() {
     let sandbox = Sandbox::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let run = sandbox.root.join(format!("environment-run-{id}"));
     fs::create_dir(&run).unwrap();
-    stage_in(&sandbox.root, &atlas_core::files::token());
+    stage_in(&sandbox.root, &backstage_core::files::token());
     fs::File::open(&run)
         .unwrap()
         .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(1))
@@ -244,10 +245,10 @@ async fn an_apply_claims_its_plan_for_the_task_before_the_helper_is_asked() {
 
     let sandbox = Sandbox::new();
     let (client, helper, task) = tasked(&sandbox.root);
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     write_plan(&stage_in(&sandbox.root, &id), &id, UID);
     let plan = Owned::Plan {
-        id: atlas_core::files::Token::parse(&id).unwrap(),
+        id: backstage_core::files::Token::parse(&id).unwrap(),
     };
 
     let mut asked = Vec::new();
@@ -276,7 +277,7 @@ async fn an_apply_claims_its_plan_for_the_task_before_the_helper_is_asked() {
 #[test]
 fn rollback_removes_its_own_folder_unless_a_request_is_unconfirmed() {
     let sandbox = Sandbox::new();
-    let stage = stage_in(&sandbox.root, &atlas_core::files::token());
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
     fs::write(stage.join("controller.lock"), b"").unwrap();
     let refused: Result<Value> = Ok(json!({"ok": false, "error": worker::MISSING}));
     let finished: Result<Value> =

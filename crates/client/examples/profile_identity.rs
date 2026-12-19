@@ -1,6 +1,6 @@
 //! Repeated identity reads in one client. No capture, input, or ownership.
-use atlas_client::client::Client;
-use atlas_core::config::{self, Config};
+use backstage_client::client::Client;
+use backstage_core::config::{self, Config};
 use serde_json::json;
 use std::time::Instant;
 

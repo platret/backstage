@@ -256,14 +256,14 @@ fn refused_import(import: &ItemUse) -> Option<&'static str> {
             .find(|segment| !matches!(segment.as_str(), "crate" | "self" | "super"));
         let desktop_path = path.iter().any(|segment| segment == "desktop")
             || local.is_some_and(|first| matches!(first.as_str(), "Kind" | "Desktop" | "User"));
-        // From within Atlas rather than another crate (`nix::unistd::User`).
-        let from_atlas = path.first().is_none_or(|first| {
-            matches!(first.as_str(), "crate" | "self" | "super") || first.starts_with("atlas_")
+        // From within Backstage rather than another crate (`nix::unistd::User`).
+        let from_backstage = path.first().is_none_or(|first| {
+            matches!(first.as_str(), "crate" | "self" | "super") || first.starts_with("backstage_")
         });
         match &name {
             Imported::Renamed { .. }
                 if last.as_deref().is_some_and(|last| {
-                    GUARDED.contains(&last) && (desktop_path || from_atlas || last == "desktop")
+                    GUARDED.contains(&last) && (desktop_path || from_backstage || last == "desktop")
                 }) =>
             {
                 return Some("renames the desktop's names with `as`");
@@ -278,17 +278,18 @@ fn refused_import(import: &ItemUse) -> Option<&'static str> {
 }
 
 /// The paths by which `import` brings in the user desktop's type or
-/// `helper_uid`: a `User` from within Atlas (this crate, a module above, an
-/// Atlas crate) or through the desktop's kind or module, not one of another
+/// `helper_uid`: a `User` from within Backstage (this crate, a module above, a
+/// Backstage crate) or through the desktop's kind or module, not one of another
 /// crate's.
 fn user_imports(import: &ItemUse) -> Vec<String> {
-    let atlas =
-        |first: &str| matches!(first, "crate" | "self" | "super") || first.starts_with("atlas_");
+    let backstage = |first: &str| {
+        matches!(first, "crate" | "self" | "super") || first.starts_with("backstage_")
+    };
     imports(import)
         .iter()
         .filter_map(|name| match name {
             Imported::Name { path, name } | Imported::Renamed { path, name } => {
-                let own = path.first().is_none_or(|first| atlas(first))
+                let own = path.first().is_none_or(|first| backstage(first))
                     || path
                         .iter()
                         .any(|segment| OWN_PATHS.contains(&segment.as_str()));
@@ -312,7 +313,7 @@ fn imports_the_user(import: &ItemUse) -> bool {
 
 /// Whether a type alias, or an associated type, of `target` hides the
 /// desktop's names: its type, its module, or `Kind` or `Desktop` as imported
-/// or from within Atlas. Another module's `Kind` (`store::Kind`) may be
+/// or from within Backstage. Another module's `Kind` (`store::Kind`) may be
 /// aliased.
 fn hides_the_user(target: &syn::Type) -> bool {
     let target = tokens_of(target);
@@ -325,7 +326,7 @@ fn hides_the_user(target: &syn::Type) -> bool {
                 Some("Kind" | "Desktop") => match after_path(&target, at) {
                     Some(Some(before)) => {
                         matches!(before, "desktop" | "crate" | "self" | "super")
-                            || before.starts_with("atlas_")
+                            || before.starts_with("backstage_")
                     }
                     Some(None) | None => true,
                 },
@@ -1184,47 +1185,47 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
         "owner: the readiness an agent's brief reports",
     ),
     (
-        "crates/cli/src/bin/atlas/dispatch.rs",
+        "crates/cli/src/bin/backstage/dispatch.rs",
         &["switch"],
         "owner: showing the person this desktop",
     ),
     (
-        "crates/cli/src/bin/atlas/dispatch.rs",
+        "crates/cli/src/bin/backstage/dispatch.rs",
         &["carry_out"],
         "exception: the way in for the user's own setup: the commands that set it up and check it",
     ),
     (
-        "crates/cli/src/bin/atlas/dispatch.rs",
+        "crates/cli/src/bin/backstage/dispatch.rs",
         &["onboarding"],
         "exception: the way in for the user's own setup: the setup window's steps",
     ),
     (
-        "crates/cli/src/bin/atlas/doctor.rs",
+        "crates/cli/src/bin/backstage/doctor.rs",
         &["report"],
         "owner: what doctor reports",
     ),
     (
-        "crates/cli/src/bin/atlas/main.rs",
+        "crates/cli/src/bin/backstage/main.rs",
         &["or_logged_out"],
         "owner: why the desktop is silent",
     ),
     (
-        "crates/cli/src/bin/atlas/main.rs",
+        "crates/cli/src/bin/backstage/main.rs",
         &["open_app"],
-        "owner: whether Atlas is set up here, by the desktop it names",
+        "owner: whether Backstage is set up here, by the desktop it names",
     ),
     (
-        "crates/cli/src/bin/atlas/main.rs",
+        "crates/cli/src/bin/backstage/main.rs",
         &["main"],
         "exception: the way in for the user's own setup: the helper's one-time opener",
     ),
     (
-        "crates/cli/src/bin/atlas/main.rs",
+        "crates/cli/src/bin/backstage/main.rs",
         &["mod user"],
         "declares: the user desktop's module",
     ),
     (
-        "crates/cli/src/bin/atlas/update.rs",
+        "crates/cli/src/bin/backstage/update.rs",
         &["preflight", "update_finish_using"],
         "owner: what moving the desktop onto a new build takes",
     ),
@@ -1265,7 +1266,7 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     (
         "crates/cli/src/uninstall/inspection.rs",
         &["survey"],
-        "exception: the way in for the user's own removal: its account, and what Atlas left it",
+        "exception: the way in for the user's own removal: its account, and what Backstage left it",
     ),
     (
         "crates/cli/src/viewer/reads.rs",
@@ -1279,8 +1280,8 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     ),
     (
         "crates/client/src/app_selection.rs",
-        &["atlas_bundle_in", "installed"],
-        "owner: which apps the desktop has installed, and which is Atlas",
+        &["backstage_bundle_in", "installed"],
+        "owner: which apps the desktop has installed, and which is Backstage",
     ),
     (
         "crates/client/src/client.rs",
@@ -1304,7 +1305,7 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     (
         "crates/client/src/client/install.rs",
         &["Client::install_probe", "Client::installed_build"],
-        "owner: installing the shared Atlas command, and which build it is",
+        "owner: installing the shared Backstage command, and which build it is",
     ),
     (
         "crates/client/src/client/service.rs",
@@ -1976,7 +1977,7 @@ fn every_identifier_use_names_the_user_desktop() {
         "let account = (Desktop::r#user)(&desktop);",
         "let account = desktop.user::<>();",
         "let account = desktop.r#user::<>();",
-        "let made = atlas_core::desktop::User { uid };",
+        "let made = backstage_core::desktop::User { uid };",
         "let made = crate::user::User { uid };",
         "user::copies::run();",
     ] {
@@ -2022,40 +2023,40 @@ fn imports_are_judged_by_their_paths() {
             "imports a kind's module from outside it",
         ),
         (
-            "use atlas_core::desktop::User as Login;",
+            "use backstage_core::desktop::User as Login;",
             "renames the desktop's names with `as`",
         ),
         (
-            "use atlas_core::desktop::Kind::{self as K};",
+            "use backstage_core::desktop::Kind::{self as K};",
             "renames the desktop's names with `as`",
         ),
         (
-            "use atlas_core::{desktop as place};",
+            "use backstage_core::{desktop as place};",
             "renames the desktop's names with `as`",
         ),
         (
-            "use atlas_core::desktop::*;",
+            "use backstage_core::desktop::*;",
             "imports the desktop module's items with a glob",
         ),
         (
-            "use atlas_core::{desktop::{Desktop, Kind::*}, error::Result};",
+            "use backstage_core::{desktop::{Desktop, Kind::*}, error::Result};",
             "imports the desktop module's items with a glob",
         ),
     ] {
         assert_eq!(refused_import(&import(source)), Some(why), "{source}");
     }
     for source in [
-        "use atlas_core::desktop::{Desktop, Kind, User};",
+        "use backstage_core::desktop::{Desktop, Kind, User};",
         "use crate::handoff::Copies;",
         "use nix::unistd::{User};",
         "use nix::unistd::User as UnixUser;",
         "use crate::account::user_name;",
-        "use atlas_core::{desktop::Desktop, session::*};",
+        "use backstage_core::{desktop::Desktop, session::*};",
     ] {
         assert_eq!(refused_import(&import(source)), None, "{source}");
     }
     assert!(imports_the_user(&import(
-        "use atlas_core::desktop::{Desktop, User};"
+        "use backstage_core::desktop::{Desktop, User};"
     )));
     assert!(imports_the_user(&import("use super::{Kind, User};")));
     assert!(!imports_the_user(&import("use nix::unistd::{User};")));
@@ -2169,14 +2170,14 @@ fn a_kind_module_is_declared_only_where_listed() {
 fn a_kind_renamed_and_matched_elsewhere_is_refused() {
     let files = [(
         "src/lib.rs",
-        "use atlas_core::desktop::Kind as K;\n\
+        "use backstage_core::desktop::Kind as K;\n\
          fn which(desktop: &Desktop) -> u32 { match desktop.kind() { K::User(u) => u.uid } }",
     )];
     assert_eq!(
         check(&files, &[]),
         [
             "unlisted: crates/a/src/lib.rs: which",
-            "refused: crates/a/src/lib.rs: `useatlas_core::desktop::KindasK;` renames the desktop's names with `as`",
+            "refused: crates/a/src/lib.rs: `usebackstage_core::desktop::KindasK;` renames the desktop's names with `as`",
         ]
     );
 }
@@ -2442,7 +2443,7 @@ fn a_module_hidden_in_a_body_a_macro_or_a_conditional_path_is_refused() {
 fn an_import_inside_a_macro_that_reaches_the_desktop_is_refused() {
     let files = [(
         "src/lib.rs",
-        "macro_rules! bring { () => { use atlas_core::desktop::Kind as K; }; }",
+        "macro_rules! bring { () => { use backstage_core::desktop::Kind as K; }; }",
     )];
     assert_eq!(
         check(&files, &[]),
@@ -2456,7 +2457,7 @@ fn an_import_inside_a_macro_that_reaches_the_desktop_is_refused() {
 fn an_alias_inside_a_macro_that_reaches_the_desktop_is_refused() {
     let files = [(
         "src/lib.rs",
-        "macro_rules! alias { () => { type K = atlas_core::desktop::Kind; }; }\nalias!();",
+        "macro_rules! alias { () => { type K = backstage_core::desktop::Kind; }; }\nalias!();",
     )];
     assert_eq!(
         check(&files, &[]),
@@ -2470,7 +2471,7 @@ fn an_alias_inside_a_macro_that_reaches_the_desktop_is_refused() {
 fn an_alias_a_macro_makes_of_the_path_it_is_given_is_refused() {
     let files = [(
         "src/lib.rs",
-        "macro_rules! alias { ($t:ty) => { type K = $t; }; }\nalias!(atlas_core::desktop::Kind);",
+        "macro_rules! alias { ($t:ty) => { type K = $t; }; }\nalias!(backstage_core::desktop::Kind);",
     )];
     assert_eq!(
         check(&files, &[]),
@@ -2690,7 +2691,7 @@ fn an_import_through_the_kind_or_the_desktop_module_names_the_user_desktop() {
     }
     let files = [(
         "src/lib.rs",
-        "use atlas_core::desktop::Kind;\nuse Kind::User;\nfn shared() {}",
+        "use backstage_core::desktop::Kind;\nuse Kind::User;\nfn shared() {}",
     )];
     assert_eq!(
         check(&files, &[]),
@@ -2702,7 +2703,7 @@ fn an_import_through_the_kind_or_the_desktop_module_names_the_user_desktop() {
 fn an_alias_of_the_desktop_names_is_refused_and_of_another_kind_is_not() {
     let files = [(
         "src/lib.rs",
-        "use atlas_core::desktop::{Desktop, Kind};\n\
+        "use backstage_core::desktop::{Desktop, Kind};\n\
          type K = Kind;\n\
          type D = Desktop;\n\
          type Stored = crate::host_session::store::Kind;",
@@ -2747,13 +2748,13 @@ fn another_crates_user_imported_inside_a_body_names_nothing() {
 fn each_import_is_listed_by_what_it_brings_in() {
     let files = [(
         "src/lib.rs",
-        "use atlas_core::desktop::User;\n\
+        "use backstage_core::desktop::User;\n\
          use crate::config::helper_uid;\n\
          fn shared() { use crate::config::helper_uid as uid; consume(uid()); }",
     )];
     let allowed: &[(&str, &[&str], &str)] = &[(
         "crates/a/src/lib.rs",
-        &["use atlas_core::desktop::User"],
+        &["use backstage_core::desktop::User"],
         "exception: importing it",
     )];
     assert_eq!(
@@ -2770,8 +2771,8 @@ fn an_associated_type_is_an_alias_like_any_other() {
     let files = [(
         "src/lib.rs",
         "impl Provider for Local {\n\
-             type Place = atlas_core::desktop::Desktop;\n\
-             type Which = atlas_core::desktop::Kind;\n\
+             type Place = backstage_core::desktop::Desktop;\n\
+             type Which = backstage_core::desktop::Kind;\n\
              type Stored = crate::host_session::store::Kind;\n\
          }",
     )];

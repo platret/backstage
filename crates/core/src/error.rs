@@ -1,4 +1,4 @@
-//! The one failure shape Atlas reports, as JSON and as text: a short code
+//! The one failure shape Backstage reports, as JSON and as text: a short code
 //! agents act on, a plain sentence, and whether the action may have
 //! happened anyway.
 pub mod advice;
@@ -24,18 +24,18 @@ pub struct Error {
     pub source: Option<Box<dyn StdError + Send + Sync>>,
 }
 
-/// Who holds control when Atlas answers busy.
+/// Who holds control when Backstage answers busy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Holder {
     /// The person, through a viewer.
     Person,
-    /// Another Atlas command, usually another agent's.
+    /// Another Backstage command, usually another agent's.
     Agent,
 }
 
 impl Holder {
-    /// The holder another Atlas process named, if it is one of these.
+    /// The holder another Backstage process named, if it is one of these.
     pub fn parse(text: &str) -> Option<Self> {
         match text {
             "person" => Some(Self::Person),
@@ -61,7 +61,7 @@ impl Error {
     pub fn session_changed() -> Self {
         Self::new(
             Code::SessionChanged,
-            "The helper changed since Atlas checked it; look again",
+            "The helper changed since Backstage checked it; look again",
         )
     }
 
@@ -122,7 +122,7 @@ impl Error {
     /// silently turn a failed serialization into null.
     ///
     /// ```compile_fail,E0308
-    /// use atlas_core::error::{Code, Error};
+    /// use backstage_core::error::{Code, Error};
     /// use serde::{Serialize, Serializer};
     ///
     /// struct Failing;
@@ -145,16 +145,16 @@ impl Error {
         self
     }
 
-    /// A file Atlas keeps could not be written at `path`. The kernel answers
+    /// A file Backstage keeps could not be written at `path`. The kernel answers
     /// EPERM, not EACCES, when policy forbids the write: usually an agent's
-    /// sandbox, sometimes a locked file. Atlas itself may be fine, so say so.
+    /// sandbox, sometimes a locked file. Backstage itself may be fine, so say so.
     pub fn writing(path: &std::path::Path, error: std::io::Error) -> Self {
         if error.raw_os_error() == Some(libc::EPERM) {
             return Self::new(
                 Code::Blocked,
                 format!(
                     "This shell may not write {} (operation not permitted), usually because \
-                     an agent's sandbox blocks it: run atlas outside the sandbox. Outside one, \
+                     an agent's sandbox blocks it: run backstage outside the sandbox. Outside one, \
                      check the file's permissions and flags.",
                     path.display()
                 ),
@@ -183,7 +183,7 @@ const LOCAL: bool = false;
 /// in one declaration.
 macro_rules! codes {
     ($($code:ident => ($word:literal, $native:ident)),+ $(,)?) => {
-        /// Every failure code Atlas reports, written identically on every boundary.
+        /// Every failure code Backstage reports, written identically on every boundary.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Code { $($code),+ }
 
@@ -196,7 +196,7 @@ macro_rules! codes {
                 match self { $(Self::$code => $word),+ }
             }
 
-            /// The code another Atlas process reported, if it is one of ours.
+            /// The code another Backstage process reported, if it is one of ours.
             pub fn parse(name: &str) -> Option<Self> {
                 match name { $($word => Some(Self::$code),)+ _ => None }
             }
@@ -293,7 +293,7 @@ impl<'de> Deserialize<'de> for Code {
 }
 
 impl Code {
-    /// The code `reply` names when it is one of Atlas's, else `otherwise`.
+    /// The code `reply` names when it is one of Backstage's, else `otherwise`.
     pub fn of_reply(reply: &serde_json::Value, otherwise: Self) -> Self {
         reply["code"]
             .as_str()

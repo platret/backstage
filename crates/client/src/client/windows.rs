@@ -1,7 +1,7 @@
 //! Window lists read by the daemon in the verified helper session.
 use super::{Client, Verified};
 use crate::last_capture;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     screen::windows::{Bounds, Shown, Window, from_reply, hit_windows, same_routing},
     transport::refusal,
@@ -28,8 +28,8 @@ fn window_list(reply: Value) -> Result<Shown> {
         if reply["code"] == "bad-request" && reply["error"] == "unknown op 'windows'" {
             return Err(Error::new(
                 Code::Daemon,
-                "The helper is running an older Atlas that cannot list windows in its \
-                 daemon; run atlas restart, then try again",
+                "The helper is running an older Backstage that cannot list windows in its \
+                 daemon; run backstage restart, then try again",
             ));
         }
         return Err(refusal(&reply));

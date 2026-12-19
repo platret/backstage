@@ -11,16 +11,16 @@ impl Fixture {
     fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();
         let source = directory.path().join("agents");
-        let original = atlas_core::app_bundle::checkout().join("agents");
+        let original = backstage_core::app_bundle::checkout().join("agents");
         let record = payload(&original).unwrap();
-        let target = source.join("atlas");
+        let target = source.join("backstage");
         fs::create_dir_all(&target).unwrap();
         for (name, entry) in &record.entries {
             let path = target.join(name);
             if entry.digest.is_none() {
                 fs::create_dir(&path).unwrap();
             } else {
-                fs::copy(original.join("atlas").join(name), &path).unwrap();
+                fs::copy(original.join("backstage").join(name), &path).unwrap();
             }
             fs::set_permissions(path, fs::Permissions::from_mode(entry.mode)).unwrap();
         }
@@ -43,7 +43,7 @@ impl Fixture {
     }
 
     fn update_source(&self) {
-        let skill = self.source.join("atlas/skills/atlas/SKILL.md");
+        let skill = self.source.join("backstage/skills/backstage/SKILL.md");
         let mut text = fs::read_to_string(&skill).unwrap();
         text.push_str("\nA new version of the shared skill.\n");
         fs::write(skill, text).unwrap();
@@ -82,7 +82,7 @@ impl Fixture {
         );
         assert_eq!(
             names(&self.store().local),
-            if installed { vec!["atlas"] } else { vec![] }
+            if installed { vec!["backstage"] } else { vec![] }
         );
     }
 }
@@ -91,7 +91,7 @@ impl Fixture {
 fn cursor_installs_only_its_curated_payload_and_repeats_without_changes() {
     let fixture = Fixture::new();
     fs::write(
-        fixture.source.join("atlas/cursor/personal.txt"),
+        fixture.source.join("backstage/cursor/personal.txt"),
         "keep in source",
     )
     .unwrap();
@@ -104,7 +104,7 @@ fn cursor_installs_only_its_curated_payload_and_repeats_without_changes() {
         let installed = fixture
             .store()
             .target
-            .join("skills/atlas/references")
+            .join("skills/backstage/references")
             .join(file);
         assert!(installed.is_file(), "{file}");
     }
@@ -127,7 +127,7 @@ fn cursor_refreshes_an_owned_old_copy_and_removes_without_the_source() {
     );
     assert_eq!(fixture.install().unwrap(), Removal::Changed);
     assert!(
-        fs::read_to_string(fixture.store().target.join("skills/atlas/SKILL.md"))
+        fs::read_to_string(fixture.store().target.join("skills/backstage/SKILL.md"))
             .unwrap()
             .contains("new version")
     );
@@ -138,10 +138,10 @@ fn cursor_refreshes_an_owned_old_copy_and_removes_without_the_source() {
 
 #[test]
 fn cursors_payload_carries_every_reference_the_skill_lists() {
-    let source = atlas_core::app_bundle::checkout().join("agents");
+    let source = backstage_core::app_bundle::checkout().join("agents");
     let record = payload(&source).unwrap();
     for file in crate::guide::REFERENCES {
-        let path = format!("skills/atlas/references/{file}");
+        let path = format!("skills/backstage/references/{file}");
         let entry = record.entries.get(&path);
         assert!(entry.is_some_and(|entry| entry.digest.is_some()), "{path}");
     }
@@ -154,7 +154,7 @@ fn cursor_refreshes_an_owned_copy_that_had_fewer_references() {
     let store = fixture.store();
     let mut record = store.record().unwrap().unwrap();
     for file in ["testing.md", "environment.md", "limits.md"] {
-        let path = format!("skills/atlas/references/{file}");
+        let path = format!("skills/backstage/references/{file}");
         fs::remove_file(store.target.join(&path)).unwrap();
         record.entries.remove(&path).unwrap();
     }
@@ -166,7 +166,7 @@ fn cursor_refreshes_an_owned_copy_that_had_fewer_references() {
     assert!(
         store
             .target
-            .join("skills/atlas/references/limits.md")
+            .join("skills/backstage/references/limits.md")
             .is_file()
     );
     assert_eq!(fixture.install().unwrap(), Removal::Nothing);
@@ -174,7 +174,7 @@ fn cursor_refreshes_an_owned_copy_that_had_fewer_references() {
 
 #[test]
 fn cursor_refresh_and_default_removal_include_an_owned_copy_without_the_host() {
-    const CHILD: &str = "ATLAS_CURSOR_LIFECYCLE_TEST";
+    const CHILD: &str = "BACKSTAGE_CURSOR_LIFECYCLE_TEST";
     if std::env::var_os(CHILD).is_some() {
         let root = super::super::home().unwrap();
         let expected = payload(&crate::marketplace().unwrap()).unwrap();
@@ -221,7 +221,7 @@ fn cursor_refresh_and_default_removal_include_an_owned_copy_without_the_host() {
     }
     // Keep HOME and process-wide discovery isolated without changing this
     // parallel test runner's environment or invoking any installed host.
-    let result = atlas_core::spawn::output(atlas_core::test_support::rerun("cursor::store::tests::cursor_refresh_and_default_removal_include_an_owned_copy_without_the_host")
+    let result = backstage_core::spawn::output(backstage_core::test_support::rerun("cursor::store::tests::cursor_refresh_and_default_removal_include_an_owned_copy_without_the_host")
         .env_clear()
         .env(CHILD, "1")
         .env("HOME", fixture._directory.path())
@@ -249,7 +249,7 @@ fn cursor_preserves_foreign_and_personally_modified_destinations() {
             fixture.install().unwrap();
             match personal {
                 "modified" => fs::write(
-                    fixture.store().target.join("skills/atlas/SKILL.md"),
+                    fixture.store().target.join("skills/backstage/SKILL.md"),
                     "personal",
                 )
                 .unwrap(),
@@ -284,7 +284,7 @@ fn cursor_never_follows_a_destination_or_child_symlink() {
     );
     fs::remove_file(&fixture.store().target).unwrap();
     fixture.install().unwrap();
-    let managed = fixture.store().target.join("skills/atlas/SKILL.md");
+    let managed = fixture.store().target.join("skills/backstage/SKILL.md");
     fs::remove_file(&managed).unwrap();
     symlink(personal.join("mine"), &managed).unwrap();
     assert!(fixture.install().is_err());
@@ -470,10 +470,10 @@ fn cursor_can_remove_a_record_whose_payload_was_already_deleted() {
 #[test]
 fn cursor_rejects_linked_sources_and_missing_payload_files() {
     let fixture = Fixture::new();
-    let file = fixture.source.join("atlas/cursor/mcp.json");
+    let file = fixture.source.join("backstage/cursor/mcp.json");
     fs::remove_file(&file).unwrap();
     assert!(fixture.install().is_err());
-    symlink(fixture.source.join("atlas/cursor/hooks.json"), file).unwrap();
+    symlink(fixture.source.join("backstage/cursor/hooks.json"), file).unwrap();
     assert!(fixture.install().is_err());
     assert!(!fixture.store().target.exists());
 }

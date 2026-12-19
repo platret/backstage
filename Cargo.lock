@@ -59,171 +59,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "atlas-agents"
-version = "0.1.5"
-dependencies = [
- "atlas-client",
- "atlas-core",
- "fs2",
- "nix",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "toml",
-]
-
-[[package]]
-name = "atlas-cli"
-version = "0.1.5"
-dependencies = [
- "atlas-agents",
- "atlas-client",
- "atlas-control",
- "atlas-core",
- "atlas-daemon",
- "atlas-native",
- "axum",
- "base64",
- "clap",
- "console",
- "crossterm",
- "dialoguer",
- "flate2",
- "fs2",
- "hyper",
- "hyper-util",
- "image",
- "indicatif",
- "libc",
- "nix",
- "proc-macro2",
- "quote",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "syn 2.0.119",
- "tempfile",
- "tokio",
- "unicode-segmentation",
- "unicode-width",
-]
-
-[[package]]
-name = "atlas-client"
-version = "0.1.5"
-dependencies = [
- "atlas-control",
- "atlas-core",
- "atlas-daemon",
- "atlas-native",
- "base64",
- "fs2",
- "libc",
- "memchr",
- "nix",
- "psl",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "atlas-control"
-version = "0.1.5"
-dependencies = [
- "atlas-core",
- "fs2",
- "libc",
- "nix",
- "rand",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "atlas-core"
-version = "0.1.5"
-dependencies = [
- "base64",
- "fs2",
- "libc",
- "memmap2",
- "nix",
- "oslog",
- "rand",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "toml",
- "toml_edit",
-]
-
-[[package]]
-name = "atlas-daemon"
-version = "0.1.5"
-dependencies = [
- "atlas-core",
- "atlas-native",
- "base64",
- "libc",
- "nix",
- "objc2",
- "objc2-application-services",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "atlas-native"
-version = "0.1.5"
-dependencies = [
- "atlas-core",
- "block2",
- "dispatch2",
- "fs2",
- "image",
- "libc",
- "nix",
- "objc2",
- "objc2-app-kit",
- "objc2-application-services",
- "objc2-core-audio",
- "objc2-core-audio-types",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-media",
- "objc2-core-video",
- "objc2-foundation",
- "objc2-image-io",
- "objc2-io-kit",
- "objc2-screen-capture-kit",
- "objc2-security",
- "objc2-system-configuration",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "unicode-segmentation",
-]
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -281,6 +116,171 @@ dependencies = [
  "sync_wrapper",
  "tower-layer",
  "tower-service",
+]
+
+[[package]]
+name = "backstage-agents"
+version = "0.1.5"
+dependencies = [
+ "backstage-client",
+ "backstage-core",
+ "fs2",
+ "nix",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "toml",
+]
+
+[[package]]
+name = "backstage-cli"
+version = "0.1.5"
+dependencies = [
+ "axum",
+ "backstage-agents",
+ "backstage-client",
+ "backstage-control",
+ "backstage-core",
+ "backstage-daemon",
+ "backstage-native",
+ "base64",
+ "clap",
+ "console",
+ "crossterm",
+ "dialoguer",
+ "flate2",
+ "fs2",
+ "hyper",
+ "hyper-util",
+ "image",
+ "indicatif",
+ "libc",
+ "nix",
+ "proc-macro2",
+ "quote",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "syn 2.0.119",
+ "tempfile",
+ "tokio",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
+name = "backstage-client"
+version = "0.1.5"
+dependencies = [
+ "backstage-control",
+ "backstage-core",
+ "backstage-daemon",
+ "backstage-native",
+ "base64",
+ "fs2",
+ "libc",
+ "memchr",
+ "nix",
+ "psl",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "backstage-control"
+version = "0.1.5"
+dependencies = [
+ "backstage-core",
+ "fs2",
+ "libc",
+ "nix",
+ "rand",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "backstage-core"
+version = "0.1.5"
+dependencies = [
+ "base64",
+ "fs2",
+ "libc",
+ "memmap2",
+ "nix",
+ "oslog",
+ "rand",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "toml",
+ "toml_edit",
+]
+
+[[package]]
+name = "backstage-daemon"
+version = "0.1.5"
+dependencies = [
+ "backstage-core",
+ "backstage-native",
+ "base64",
+ "libc",
+ "nix",
+ "objc2",
+ "objc2-application-services",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "backstage-native"
+version = "0.1.5"
+dependencies = [
+ "backstage-core",
+ "block2",
+ "dispatch2",
+ "fs2",
+ "image",
+ "libc",
+ "nix",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-application-services",
+ "objc2-core-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-foundation",
+ "objc2-image-io",
+ "objc2-io-kit",
+ "objc2-screen-capture-kit",
+ "objc2-security",
+ "objc2-system-configuration",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1682,7 +1682,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
- "atlas-core",
+ "backstage-core",
  "sha2",
  "tempfile",
 ]

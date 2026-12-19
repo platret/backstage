@@ -1,14 +1,14 @@
-//! Background jobs with real processes: started through Atlas's own
+//! Background jobs with real processes: started through Backstage's own
 //! launcher, supervised, stopped by their identity and found again by a
 //! new supervisor. Each test keeps its jobs in a folder of its own and ends
 //! every process it made.
 #![cfg(target_os = "macos")]
 
-use atlas_core::{
+use backstage_core::{
     process,
     protocol::{Expected, How, JobId, JobStart, JobView, StopReason},
 };
-use atlas_daemon::{
+use backstage_daemon::{
     daemon::job::Jobs,
     test_support::child::{Child, JOBS, Processes},
 };
@@ -25,7 +25,7 @@ fn uid() -> u32 {
 }
 
 fn jobs_in(folder: &std::path::Path) -> Arc<Jobs> {
-    Arc::new(Jobs::open(folder, env!("CARGO_BIN_EXE_atlas").into(), uid()).unwrap())
+    Arc::new(Jobs::open(folder, env!("CARGO_BIN_EXE_backstage").into(), uid()).unwrap())
 }
 
 fn start(argv: &[&str]) -> JobStart {
@@ -315,7 +315,7 @@ async fn a_reopened_oversized_history_allows_a_new_job_before_supervision() {
     let folder = tempfile::tempdir().unwrap();
     let first = jobs_in(folder.path());
     let directory = first.folder().unwrap();
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let boot = process::boot().unwrap();
     for number in 0..129 {
         let id = format!("{number:012x}");
@@ -466,7 +466,7 @@ async fn a_job_log_past_its_limit_starts_again() {
     let jobs = Arc::new(
         Jobs::open_with(
             folder.path(),
-            env!("CARGO_BIN_EXE_atlas").into(),
+            env!("CARGO_BIN_EXE_backstage").into(),
             uid(),
             1000,
         )
@@ -488,7 +488,7 @@ async fn nothing_but_its_own_group_is_ever_signalled() {
     let folder = tempfile::tempdir().unwrap();
     let jobs = jobs_in(folder.path());
     let mut sibling =
-        atlas_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let _sibling = Processes::new(
         process::info(sibling.id() as i32)
             .unwrap()

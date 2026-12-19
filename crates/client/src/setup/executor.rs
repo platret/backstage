@@ -1,5 +1,5 @@
-use atlas_core::error::{Code, Error, Result as AtlasResult};
-use atlas_native::approval::Refusal;
+use backstage_core::error::{Code, Error, Result as BackstageResult};
+use backstage_native::approval::Refusal;
 use std::{
     io::{Read, Write},
     os::unix::net::UnixStream,
@@ -8,7 +8,7 @@ use std::{
 };
 
 /// What each line the script reports a step's outcome with starts with.
-pub const MARK: &str = "@atlas ";
+pub const MARK: &str = "@backstage ";
 
 /// The search path privileged scripts run with, as `env` takes it.
 pub const ROOT_PATH: &str = "PATH=/usr/bin:/bin:/usr/sbin:/sbin";
@@ -16,9 +16,9 @@ pub const ROOT_PATH: &str = "PATH=/usr/bin:/bin:/usr/sbin:/sbin";
 /// Identify the approved executor before it can act. If its caller cannot
 /// read the identity or goes away before acknowledging it, the script exits
 /// without reaching any privileged work.
-pub const EXECUTOR: &str = r##"print -r -- "@atlas executor $$"
+pub const EXECUTOR: &str = r##"print -r -- "@backstage executor $$"
 IFS= read -r acknowledgement || exit 1
-[[ $acknowledgement == "@atlas continue $$" ]] || exit 1
+[[ $acknowledgement == "@backstage continue $$" ]] || exit 1
 "##;
 
 /// Run a privileged command with the durable executor handshake. Its script
@@ -52,13 +52,15 @@ pub fn start_executor(
     command: &mut Command,
 ) -> Result<(std::process::Child, nix::unistd::Pid), Refusal> {
     let failed = |error: std::io::Error| Refusal::Failed(error.to_string());
-    let mut child = atlas_core::spawn::spawn(command.stdin(Stdio::piped()).stdout(Stdio::piped()))
-        .map_err(failed)?;
+    let mut child =
+        backstage_core::spawn::spawn(command.stdin(Stdio::piped()).stdout(Stdio::piped()))
+            .map_err(failed)?;
     let mut output = child.stdout.take().expect("piped executor output");
     let mut input = child.stdin.take().expect("piped executor input");
     let started = executor(&mut output).and_then(|pid| {
-        atlas_control::record_executor(pid).map_err(|error| Refusal::Failed(error.to_string()))?;
-        writeln!(input, "@atlas continue {}", pid.as_raw()).map_err(failed)?;
+        backstage_control::record_executor(pid)
+            .map_err(|error| Refusal::Failed(error.to_string()))?;
+        writeln!(input, "@backstage continue {}", pid.as_raw()).map_err(failed)?;
         Ok(pid)
     });
     child.stdin = Some(input);
@@ -91,11 +93,11 @@ pub fn finish_executor(
         Ok(executor) => executor,
         Err(refusal) => return (Err(refusal), false),
     };
-    if let Err(error) = atlas_control::record_executor(executor) {
+    if let Err(error) = backstage_control::record_executor(executor) {
         drop(stream);
         return (Err(Refusal::Failed(error.to_string())), reap(executor));
     }
-    if let Err(error) = writeln!(stream, "@atlas continue {}", executor.as_raw()) {
+    if let Err(error) = writeln!(stream, "@backstage continue {}", executor.as_raw()) {
         return (Err(Refusal::Failed(error.to_string())), reap(executor));
     }
     let (_, text) = converse_until(stream, secret, deadline);
@@ -104,7 +106,7 @@ pub fn finish_executor(
 
 /// Talk with the approved step over its channel until it ends: each
 /// password question answered with `secret`, and everything kept. Whether
-/// it ended (rather than Atlas giving up on it), and what it said. The step
+/// it ended (rather than Backstage giving up on it), and what it said. The step
 /// never writes the secret back; only what sysadminctl wrote before the
 /// first step's line could hold it, and it is cut out there.
 pub(crate) fn converse_until(
@@ -153,13 +155,13 @@ fn converse(
         Ok(()) => Ok(text),
         // What the step said may be cut short, whatever it said so far.
         Err(Unanswered::Unread(_)) => Err(Refusal::Failed(
-            "Atlas could not read the approved step's reply; the step may still finish".into(),
+            "Backstage could not read the approved step's reply; the step may still finish".into(),
         )),
         // A step that stopped early (refusing the account, say) closed its
         // channel before the password went in: its own line says why.
         Err(_) if text.contains(MARK) => Ok(text),
         Err(_) => Err(Refusal::Failed(
-            "Atlas stopped waiting for the approved step, which may still finish".into(),
+            "Backstage stopped waiting for the approved step, which may still finish".into(),
         )),
     };
     (finished, said)
@@ -195,7 +197,7 @@ fn executor(stream: &mut impl Read) -> Result<nix::unistd::Pid, Refusal> {
         if byte[0] == b'\n' {
             let pid = String::from_utf8_lossy(&line)
                 .trim_end_matches('\r')
-                .strip_prefix("@atlas executor ")
+                .strip_prefix("@backstage executor ")
                 .and_then(|pid| pid.parse::<i32>().ok())
                 .filter(|pid| *pid > 0);
             if let Some(pid) = pid {
@@ -206,7 +208,7 @@ fn executor(stream: &mut impl Read) -> Result<nix::unistd::Pid, Refusal> {
         line.push(byte[0]);
     }
     Err(Refusal::Failed(
-        "Atlas could not identify the approved executor; its work remains pending".into(),
+        "Backstage could not identify the approved executor; its work remains pending".into(),
     ))
 }
 
@@ -242,9 +244,9 @@ pub fn last_words(text: &str) -> Option<&str> {
 /// # Errors
 ///
 /// Returns an error for input that is not one such line.
-pub fn read_secret(input: impl Read) -> AtlasResult<Vec<u8>> {
+pub fn read_secret(input: impl Read) -> BackstageResult<Vec<u8>> {
     // To the end: the window closes its input after the password.
-    let mut secret = atlas_core::files::read_up_to(input, 258)?;
+    let mut secret = backstage_core::files::read_up_to(input, 258)?;
 
     if secret.last() == Some(&b'\n') {
         secret.pop();
@@ -275,7 +277,7 @@ pub fn answer_prompts(
     args: &[&str],
     secret: &[u8],
     patience: Duration,
-) -> AtlasResult<String> {
+) -> BackstageResult<String> {
     let script = [EXECUTOR, "exec \"$@\"\n"].concat();
     let (mut child, executor) = start_executor(
         Command::new("/usr/bin/script")
@@ -326,7 +328,7 @@ pub fn answer_prompts(
         seen.fill(0);
         return Err(match unanswered {
             Unanswered::Unread(error) => {
-                problem("Atlas could not read what the program said; it may have acted")
+                problem("Backstage could not read what the program said; it may have acted")
                     .uncertain()
                     .with_source(error)
             }
@@ -593,7 +595,7 @@ pub fn forward(mut stream: impl Read + std::os::fd::AsFd + Send + 'static) -> Fo
 /// # Errors
 ///
 /// Returns an error when the command fails or can't be watched.
-pub fn quietly_attended(mut child: std::process::Child, why: &str) -> AtlasResult<()> {
+pub fn quietly_attended(mut child: std::process::Child, why: &str) -> BackstageResult<()> {
     let output = child.stdout.take().map(|mut stream| {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();
@@ -656,9 +658,11 @@ pub fn quietly_attended(mut child: std::process::Child, why: &str) -> AtlasResul
     if status.success() {
         // What the command said may have been cut short, a question included.
         return unread.map_or(Ok(()), |error| {
-            Err(super::problem("Atlas could not read what the command said")
-                .uncertain()
-                .with_source(error))
+            Err(
+                super::problem("Backstage could not read what the command said")
+                    .uncertain()
+                    .with_source(error),
+            )
         });
     }
 
@@ -677,9 +681,9 @@ pub fn quietly_attended(mut child: std::process::Child, why: &str) -> AtlasResul
 /// Returns the failure to take control or claim the work, or what the work
 /// returns.
 pub fn setup_transaction<T>(
-    controller: &atlas_control::Controller,
-    act: impl FnOnce() -> AtlasResult<T>,
-) -> AtlasResult<T> {
+    controller: &backstage_control::Controller,
+    act: impl FnOnce() -> BackstageResult<T>,
+) -> BackstageResult<T> {
     let _ownership = controller.acquire(true)?;
     setup_transaction_held(controller, act)
 }
@@ -688,11 +692,11 @@ pub fn setup_transaction<T>(
 ///
 /// Returns the failure to claim the work, or what the work returns.
 pub fn setup_transaction_held<T>(
-    controller: &atlas_control::Controller,
-    act: impl FnOnce() -> AtlasResult<T>,
-) -> AtlasResult<T> {
+    controller: &backstage_control::Controller,
+    act: impl FnOnce() -> BackstageResult<T>,
+) -> BackstageResult<T> {
     let pending = controller.quarantine()?;
-    let _executors = atlas_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
+    let _executors = backstage_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
     let outcome = act();
     if outcome.is_ok() {
         controller.clear_if(&pending)?;
@@ -704,11 +708,11 @@ pub fn setup_transaction_held<T>(
 /// `UID=0` when it may, and a refusal would end zsh itself, so it is tried
 /// in a subshell first. The account asking is noted first: sudo names it,
 /// and macOS's approval keeps it as the real user ID. Standard error goes
-/// nowhere (it is the asking Atlas's own), and nothing of the asking process
+/// nowhere (it is the asking Backstage's own), and nothing of the asking process
 /// carries over that could shape what root makes: its file mode mask or its
 /// limits.
 pub const BECOME_ROOT: &str = r##"asker=${SUDO_UID:-$UID}
-if ! ( UID=0 ) 2>/dev/null; then print -r -- "@atlas error macOS did not let Atlas act as an administrator"; exit 1; fi
+if ! ( UID=0 ) 2>/dev/null; then print -r -- "@backstage error macOS did not let Backstage act as an administrator"; exit 1; fi
 UID=0
 GID=0
 exec 2>/dev/null
@@ -727,33 +731,35 @@ trap '[[ -z $staged ]] || /bin/rm -rf -- "$staged"' EXIT
 trap 'exit 1' HUP INT TERM
 trap '' PIPE
 stage_executable() {
-  [[ $executable == /*/Contents/MacOS/atlas ]] || refuse "Atlas has no app bundle"
-  local source=${executable%/Contents/MacOS/atlas} bad
-  staged=$(/usr/bin/mktemp -d /private/var/tmp/atlas-approved.XXXXXXXX) || refuse "macOS could not protect a copy of Atlas"
+  [[ $executable == /*/Contents/MacOS/backstage ]] || refuse "Backstage has no app bundle"
+  local source=${executable%/Contents/MacOS/backstage} bad
+  staged=$(/usr/bin/mktemp -d /private/var/tmp/backstage-approved.XXXXXXXX) || refuse "macOS could not protect a copy of Backstage"
   # Remove any inherited ACL before copying anything into this directory.
   /bin/chmod -N $staged && /bin/chmod 700 $staged || refuse "macOS could not protect the copy's folder"
-  /usr/bin/ditto --noacl --noextattr --norsrc $source $staged/Atlas.app || refuse "Atlas could not be copied"
+  /usr/bin/ditto --noacl --noextattr --norsrc $source $staged/Backstage.app || refuse "Backstage could not be copied"
   # Links or special files could escape the protected bundle. Inspect them
   # before any recursive ownership or permission change.
-  bad=$(/usr/bin/find $staged ! -type d ! -type f -print) || refuse "Atlas's copy could not be inspected"
-  [[ -z $bad ]] || refuse "Atlas's copy contains links or special files"
-  /usr/sbin/chown -R 0:0 $staged && /bin/chmod -RN $staged && /bin/chmod -R u+rwX,go+rX,go-w,u-s,g-s $staged/Atlas.app || refuse "Atlas's copy could not be protected"
-  /usr/bin/codesign --verify --strict --deep -R '=ATLAS_WORKER_REQUIREMENT' $staged/Atlas.app &&
-    /usr/bin/codesign --verify --strict -R '=ATLAS_APP_REQUIREMENT' $staged/Atlas.app/Contents/MacOS/AtlasApp || refuse "Atlas's protected copy is not signed by Atlas's developer"
-  /bin/chmod 755 $staged || refuse "Atlas's verified copy could not be opened"
-  executable=$staged/Atlas.app/Contents/MacOS/atlas
+  bad=$(/usr/bin/find $staged ! -type d ! -type f -print) || refuse "Backstage's copy could not be inspected"
+  [[ -z $bad ]] || refuse "Backstage's copy contains links or special files"
+  /usr/sbin/chown -R 0:0 $staged && /bin/chmod -RN $staged && /bin/chmod -R u+rwX,go+rX,go-w,u-s,g-s $staged/Backstage.app || refuse "Backstage's copy could not be protected"
+  /usr/bin/codesign --verify --strict --deep -R '=BACKSTAGE_WORKER_REQUIREMENT' $staged/Backstage.app &&
+    /usr/bin/codesign --verify --strict -R '=BACKSTAGE_APP_REQUIREMENT' $staged/Backstage.app/Contents/MacOS/BackstageApp || refuse "Backstage's protected copy is not signed by Backstage's developer"
+  /bin/chmod 755 $staged || refuse "Backstage's verified copy could not be opened"
+  executable=$staged/Backstage.app/Contents/MacOS/backstage
 }
 "##;
 
 pub fn staging() -> String {
     STAGING
         .replace(
-            "ATLAS_WORKER_REQUIREMENT",
-            &atlas_core::app_bundle::requirement_for(atlas_core::app_bundle::IDENTIFIER),
+            "BACKSTAGE_WORKER_REQUIREMENT",
+            &backstage_core::app_bundle::requirement_for(backstage_core::app_bundle::IDENTIFIER),
         )
         .replace(
-            "ATLAS_APP_REQUIREMENT",
-            &atlas_core::app_bundle::requirement_for(atlas_core::app_bundle::APP_IDENTIFIER),
+            "BACKSTAGE_APP_REQUIREMENT",
+            &backstage_core::app_bundle::requirement_for(
+                backstage_core::app_bundle::APP_IDENTIFIER,
+            ),
         )
 }
 
@@ -786,12 +792,17 @@ impl AdministratorRights {
     ///
     /// Returns missing-terminal, cancelled-authorization or administrator-rights failures.
     /// Authorization uses the operating system's normal consent flow.
-    pub fn request(&mut self) -> AtlasResult<()> {
+    pub fn request(&mut self) -> BackstageResult<()> {
         self.request_with(
-            || Ok(atlas_core::spawn::status(Command::new("/usr/bin/sudo").arg("-v"))?.success()),
+            || {
+                Ok(
+                    backstage_core::spawn::status(Command::new("/usr/bin/sudo").arg("-v"))?
+                        .success(),
+                )
+            },
             || {
                 // A refresh that fails leaves sudo to ask again when it is next needed.
-                let _ = atlas_core::bounded::output(
+                let _ = backstage_core::bounded::output(
                     Command::new("/usr/bin/sudo").args(["-n", "-v"]),
                     RENEWAL,
                 );
@@ -813,7 +824,7 @@ impl AdministratorRights {
         consent: impl FnOnce() -> std::io::Result<bool>,
         mut renew: impl FnMut() + Send + 'static,
         mut wait: impl FnMut(&std::sync::mpsc::Receiver<()>) -> bool + Send + 'static,
-    ) -> AtlasResult<()> {
+    ) -> BackstageResult<()> {
         if !consent()? {
             return Err(super::problem("Administrator rights were not granted"));
         }
@@ -843,7 +854,7 @@ impl Drop for AdministratorRights {
 
 /// Check cached rights without prompting after a long first-login wait.
 pub fn administrator_rights_current() -> bool {
-    atlas_core::spawn::output(Command::new("/usr/bin/sudo").args(["-n", "-v"]))
+    backstage_core::spawn::output(Command::new("/usr/bin/sudo").args(["-n", "-v"]))
         .is_ok_and(|output| output.status.success())
 }
 

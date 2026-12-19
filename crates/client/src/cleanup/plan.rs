@@ -6,7 +6,7 @@
 //! remove its copy folders. Each step names the steps it waits for.
 use super::receipt::{Entry, StepState};
 use crate::{collect::ReceiptId, handoff::Copies, host_session::Key, task::Owned};
-use atlas_core::{files::Token, protocol::JobId};
+use backstage_core::{files::Token, protocol::JobId};
 use serde::{Deserialize, Serialize};
 
 /// One step of a cleanup: what it does, and to which recorded thing.

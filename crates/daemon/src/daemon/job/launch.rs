@@ -10,7 +10,7 @@ use super::{
     verdict::Verdict,
 };
 use crate::daemon::run;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     host::Key,
     protocol::{
@@ -93,7 +93,7 @@ impl Jobs {
                 .unwrap_or_else(|| "job".to_owned())
         });
         let now = now_ms();
-        let lifetime = atlas_core::time::ms(start.lifetime);
+        let lifetime = backstage_core::time::ms(start.lifetime);
         let mut record = Record {
             version: VERSION,
             id: JobId::new(),
@@ -160,7 +160,7 @@ impl Jobs {
         let program = &start.argv[0];
         let mut command = self.command(start, &prepared);
         let (record, lifetime) = (prepared.record, prepared.lifetime);
-        let mut child = match atlas_core::spawn::spawn_async(&mut command) {
+        let mut child = match backstage_core::spawn::spawn_async(&mut command) {
             Ok(child) => child,
             Err(error) => {
                 if let Err(error) = self.forget(&record.id).await {
@@ -250,8 +250,8 @@ impl Jobs {
                 )
             };
             let pid = pid.ok_or_else(refused)?;
-            let started =
-                atlas_core::process::start(pid).map_err(|error| refused().with_source(error))?;
+            let started = backstage_core::process::start(pid)
+                .map_err(|error| refused().with_source(error))?;
             launched_record.pid = Some(pid);
             launched_record.start = Some(started);
             launched_record.pgid = Some(pid);
@@ -354,7 +354,7 @@ impl Jobs {
         mut record: Record,
         child: Child,
         lifetime: u64,
-        identity: atlas_core::process::Instance,
+        identity: backstage_core::process::Instance,
     ) -> Value {
         let mut state = match self.holding(&record.id, child) {
             Ok(state) => state,
@@ -370,7 +370,7 @@ impl Jobs {
             return keep_running(
                 &mut state,
                 record,
-                "The job started, but Atlas could not confirm it runs as the helper in a process group of its own",
+                "The job started, but Backstage could not confirm it runs as the helper in a process group of its own",
             );
         }
         record.state = JobState::Running;
@@ -529,7 +529,7 @@ fn within_limits(state: &State, scan: &Scan, task: Option<&Key>) -> std::result:
     if !scan.complete {
         return Err(JobFailure::new(
             JobRefusal::Unobserved,
-            "Atlas could not read every background job record, so it started no job; try again",
+            "Backstage could not read every background job record, so it started no job; try again",
         )
         .into_value());
     }

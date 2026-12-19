@@ -5,7 +5,7 @@ use serde_json::json;
 #[tokio::test]
 async fn shutdown_revokes_ownership_before_input_finishes_and_keeps_unconfirmed_cleanup_pending() {
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client_in(directory.path());
+    let client = backstage_client::test_support::client_in(directory.path());
     let controller = client.controller.clone();
     let (listener, viewer) = http::bind(client, 0, None).await.unwrap();
     let token = viewer.lease.lock().await.acquire(&controller).unwrap();
@@ -36,8 +36,10 @@ async fn shutdown_revokes_ownership_before_input_finishes_and_keeps_unconfirmed_
 #[tokio::test]
 async fn each_terminal_frame_is_captured_at_the_requested_size_with_fresh_session_proofs() {
     let directory = tempfile::tempdir().unwrap();
-    let (client, helper) =
-        atlas_client::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+    let (client, helper) = backstage_client::test_support::Helper::client(
+        directory.path(),
+        backstage_core::test_support::UID,
+    );
     let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
     png.extend(100_u32.to_be_bytes());
     png.extend(100_u32.to_be_bytes());
@@ -80,8 +82,10 @@ async fn each_terminal_frame_is_captured_at_the_requested_size_with_fresh_sessio
 #[tokio::test]
 async fn a_helper_session_change_is_refused_by_the_terminal_capture_pipeline() {
     let directory = tempfile::tempdir().unwrap();
-    let (client, helper) =
-        atlas_client::test_support::Helper::client(directory.path(), atlas_core::test_support::UID);
+    let (client, helper) = backstage_client::test_support::Helper::client(
+        directory.path(),
+        backstage_core::test_support::UID,
+    );
     let helper = helper.moving_after(2);
     let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
     png.extend(100_u32.to_be_bytes());
@@ -121,7 +125,7 @@ async fn a_helper_session_change_is_refused_by_the_terminal_capture_pipeline() {
 #[tokio::test]
 async fn terminal_viewing_never_replaces_the_menu_bars_private_record() {
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client_in(directory.path());
+    let client = backstage_client::test_support::client_in(directory.path());
     let output = client.output_dir().unwrap().to_path_buf();
     let record = output.join(super::super::MENUBAR_RECORD);
     std::fs::write(&record, b"existing menu bar").unwrap();
@@ -143,7 +147,7 @@ async fn terminal_viewing_never_replaces_the_menu_bars_private_record() {
     .unwrap();
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&reply).unwrap()["service"],
-        "atlas-viewer"
+        "backstage-viewer"
     );
     service.shutdown().await.unwrap();
     assert_eq!(std::fs::read(record).unwrap(), b"existing menu bar");
@@ -153,7 +157,7 @@ async fn terminal_viewing_never_replaces_the_menu_bars_private_record() {
 async fn a_terminal_that_followed_the_settings_to_another_helper_heeds_that_helpers_sign_in() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client_in(first.path());
+    let client = backstage_client::test_support::client_in(first.path());
     let first_controller = client.controller.clone();
     let viewer = http::configured(client, "127.0.0.1:0".to_owned(), None);
     let mut frames = TerminalFrames {
@@ -168,14 +172,14 @@ async fn a_terminal_that_followed_the_settings_to_another_helper_heeds_that_help
         ring: Ring::default(),
     };
     // The settings now name another helper, whose person signs in to it.
-    let other = Arc::new(atlas_client::test_support::client_in(second.path()));
+    let other = Arc::new(backstage_client::test_support::client_in(second.path()));
     let other_controller = other.controller.clone();
     *crate::viewer::unpoisoned(&viewer.client) = other;
-    let mut lease = atlas_control::Lease::default();
+    let mut lease = backstage_control::Lease::default();
     let token = lease.acquire(&other_controller).unwrap();
-    let hold = atlas_control::PrivateHold {
+    let hold = backstage_control::PrivateHold {
         site: "github.com".to_owned(),
-        kind: atlas_control::HoldKind::SignIn,
+        kind: backstage_control::HoldKind::SignIn,
     };
     lease.hide_screen(&other_controller, &token, &hold).unwrap();
     assert!(first_controller.screen_visible().is_ok());
@@ -183,7 +187,7 @@ async fn a_terminal_that_followed_the_settings_to_another_helper_heeds_that_help
     let refused = frames.next().await.err().expect("refused");
 
     assert_eq!(refused.code, Code::Busy);
-    assert_eq!(refused.holder, Some(atlas_core::error::Holder::Person));
+    assert_eq!(refused.holder, Some(backstage_core::error::Holder::Person));
     other_controller.end_private().unwrap();
     lease.release();
 }

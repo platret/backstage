@@ -95,16 +95,16 @@ fn selection_preserves_validated_process_order() {
     );
 }
 
-/// `close --all` quits what sessions leave open, never macOS or Atlas.
+/// `close --all` quits what sessions leave open, never macOS or Backstage.
 #[test]
-fn closing_everything_spares_macos_and_atlas() {
+fn closing_everything_spares_macos_and_backstage() {
     let app = |name: &str, policy: &str, executable: &str| json!({"name": name, "pid": 10, "policy": policy, "executable": executable});
     let apps = json!({"apps": [
         app("Finder", "regular", "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"),
         app("loginwindow", "accessory", "/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow"),
         app("Siri AI", "accessory", "/System/Applications/Siri AI.app/Contents/MacOS/Siri AI"),
         app("universalaccessd", "prohibited", "/usr/sbin/universalaccessd"),
-        app("Atlas", "accessory", "/Applications/Atlas.app/Contents/MacOS/atlas"),
+        app("Backstage", "accessory", "/Applications/Backstage.app/Contents/MacOS/backstage"),
         app("Helper", "prohibited", "/Applications/Other.app/Contents/MacOS/Helper"),
         app("Calendar", "regular", "/System/Applications/Calendar.app/Contents/MacOS/Calendar"),
         app("Safari", "regular", "/Applications/Safari.app/Contents/MacOS/Safari"),
@@ -113,7 +113,7 @@ fn closing_everything_spares_macos_and_atlas() {
 
     let typed = app_list(apps.clone());
     let names = |closing| {
-        selected(&typed, closing, Some("/Applications/Atlas.app"))
+        selected(&typed, closing, Some("/Applications/Backstage.app"))
             .into_iter()
             .map(|process| process.name)
             .collect::<Vec<_>>()
@@ -124,7 +124,7 @@ fn closing_everything_spares_macos_and_atlas() {
     assert_eq!(
         left_open(
             &app_list(open),
-            &atlas_core::desktop::Desktop::from(atlas_core::user::User { uid: 502 })
+            &backstage_core::desktop::Desktop::from(backstage_core::user::User { uid: 502 })
         ),
         ["Safari", "Opie QA"],
         "a held log-out names what close --all would quit"
@@ -163,14 +163,14 @@ fn closing_everything_spares_macos_and_atlas() {
     assert!(selected(&typed, Closing::App("Finder"), None)[0].protected);
 
     // A development build, outside the app, still spares the installed
-    // Atlas by its identifier.
-    let installed = json!({"executable": "/Applications/Atlas.app/Contents/MacOS/atlas",
-        "bundleId": "com.insanearts.atlas"});
+    // Backstage by its identifier.
+    let installed = json!({"executable": "/Applications/Backstage.app/Contents/MacOS/backstage",
+        "bundleId": "com.platret.backstage"});
     assert!(protected(&app_row(installed), None));
-    let window = json!({"executable": "/Applications/Atlas.app/Contents/Helpers/Atlas.app/x",
-        "bundleId": "com.insanearts.atlas.window"});
+    let window = json!({"executable": "/Applications/Backstage.app/Contents/Helpers/Backstage.app/x",
+        "bundleId": "com.platret.backstage.window"});
     assert!(protected(&app_row(window), None));
     let other = json!({"executable": "/Applications/Other.app/x",
-        "bundleId": "com.insanearts.atlasish"});
+        "bundleId": "com.platret.backstageish"});
     assert!(!protected(&app_row(other), None));
 }

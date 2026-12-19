@@ -2,7 +2,7 @@
 //! event tap. It records each journal write, check and event in order; the
 //! journal itself stays real.
 use super::journal::Held;
-use atlas_core::{actions::Button, error::Result};
+use backstage_core::{actions::Button, error::Result};
 use objc2_core_graphics::{CGEvent, CGEventField};
 use std::sync::{Arc, Mutex};
 

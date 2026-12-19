@@ -6,7 +6,7 @@ use crate::{
     },
     test_support::client_in,
 };
-use atlas_core::session::{HOLD, SHUTDOWN};
+use backstage_core::session::{HOLD, SHUTDOWN};
 use nix::sys::signal::Signal;
 
 #[test]
@@ -126,7 +126,7 @@ async fn an_acquisition_settles_only_an_acknowledged_outcome() {
 #[tokio::test]
 async fn malformed_uncertainty_in_an_acquisition_keeps_its_original_claim() {
     for ok in [false, true] {
-        for flag in atlas_core::test_support::invalid_uncertainty_flags() {
+        for flag in backstage_core::test_support::invalid_uncertainty_flags() {
             let (_dir, client, listener, session) = native_client();
             let mut caller = Box::pin(client.acquire_input("owner", &session.epoch));
             let mut acquire = dispatched(&mut caller, &listener, "acquire").await;
@@ -307,7 +307,7 @@ fn an_expectation_is_sent_only_to_a_service_that_names_the_capability() {
 async fn an_input_change_stays_pending_only_while_its_outcome_is_unknown() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = client_in(dir.path());
-    client.controller = atlas_control::Controller::at(60001, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(60001, &dir.path().join("state"));
 
     assert_eq!(
         client.pending_until_known(async { Ok(1) }).await.unwrap(),
@@ -340,7 +340,7 @@ async fn an_input_change_stays_pending_only_while_its_outcome_is_unknown() {
 
 #[tokio::test]
 async fn input_goes_on_beside_a_running_command() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::input::tests::input_goes_on_beside_a_running_command",
     ) {
         return;
@@ -409,7 +409,7 @@ async fn a_named_click_sends_its_window_and_keeps_a_native_dock_refusal() {
 fn preparation_fits_before_the_client_reply_timeout() {
     let dir = tempfile::tempdir().unwrap();
     let client = crate::test_support::client_in(dir.path());
-    let budget = atlas_native::native::focus::prepare_budget();
+    let budget = backstage_native::native::focus::prepare_budget();
     assert_eq!(budget, std::time::Duration::from_millis(1250));
     assert!(budget < client.input_transport().timeout);
     assert_eq!(

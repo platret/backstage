@@ -14,8 +14,8 @@ use crate::{
     client::Client,
     console_user::Named,
 };
-use atlas_control::Controller;
-use atlas_core::{
+use backstage_control::Controller;
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error},
     single_flight::Shared,
@@ -110,7 +110,7 @@ pub async fn read(client: &Client) -> Reading {
         .map(|directory| activity_log::recent(directory, ROWS))
         .unwrap_or_default();
 
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let overview = overview(&doctor, false, pending, &activity, now);
     let mut reading = Reading::new(doctor, overview, false, now);
     if let Some(fields) = reading.value.as_object_mut() {
@@ -262,7 +262,7 @@ impl Reading {
     pub fn decode(value: Value) -> Self {
         let overview = &value["overview"];
         let state = State::decode(&overview["state"]);
-        let facts = SessionFacts::decode(&value, atlas_core::time::timestamp());
+        let facts = SessionFacts::decode(&value, backstage_core::time::timestamp());
         let sessions = overview["hostSessions"]
             .as_array()
             .into_iter()
@@ -297,7 +297,7 @@ pub fn overview(
     let recoverable = !diagnosis.ready
         && matches!(
             diagnosis.first_step,
-            atlas_core::session::Guidance::StartInput
+            backstage_core::session::Guidance::StartInput
         );
 
     // The person's own viewer input and explicit recovery are not an agent.
@@ -383,17 +383,17 @@ fn mode(
     let recoverable = !diagnosis.ready
         && matches!(
             diagnosis.first_step,
-            atlas_core::session::Guidance::StartInput
+            backstage_core::session::Guidance::StartInput
         );
     // A silent helper in the app's words: the panel and viewer offer buttons,
     // never commands.
     if !reachable {
         match &report.absence {
-            Some(atlas_core::session::Absence::LoggedOut(_)) => (
+            Some(backstage_core::session::Absence::LoggedOut(_)) => (
                 Mode::LoggedOut,
                 "The helper is logged out, so agents can't use it".to_owned(),
             ),
-            Some(atlas_core::session::Absence::Missing) => (
+            Some(backstage_core::session::Absence::Missing) => (
                 Mode::Unavailable,
                 "The helper account no longer exists. Open Getting Started to set up a new one."
                     .to_owned(),
@@ -405,7 +405,7 @@ fn mode(
             ),
             _ => (
                 Mode::Unavailable,
-                "Atlas isn't answering in the helper. Open Getting Started if this lasts."
+                "Backstage isn't answering in the helper. Open Getting Started if this lasts."
                     .to_owned(),
             ),
         }

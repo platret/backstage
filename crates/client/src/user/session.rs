@@ -1,8 +1,8 @@
 //! The user desktop's sessions as this Mac sees them: a fresh proof of
-//! its session from the shared Atlas command, and whether its login has
+//! its session from the shared Backstage command, and whether its login has
 //! gone.
 use crate::client::Client;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     transport::run_output,
 };
@@ -10,10 +10,10 @@ use serde_json::{Value, json};
 use std::time::Duration;
 
 /// A fresh proof of the second login `login`'s session from a new run of
-/// the shared Atlas command, which it runs from this disk.
+/// the shared Backstage command, which it runs from this disk.
 pub(crate) async fn session_proof_by_command(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
 ) -> Result<Value> {
     let command = &client.config.identity_probe;
     let request = json!({
@@ -26,7 +26,7 @@ pub(crate) async fn session_proof_by_command(
         return Err(Error::new(
             Code::Identity,
             format!(
-                "The helper cannot run the shared Atlas command at {}. Run atlas \
+                "The helper cannot run the shared Backstage command at {}. Run backstage \
                  install.",
                 command.display()
             ),
@@ -43,12 +43,12 @@ pub(crate) async fn session_proof_by_command(
 /// processes this Mac can see.
 pub(crate) async fn user_gone(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     seconds: u64,
 ) -> bool {
     let uid = login.uid;
     let looked = move || async move {
-        tokio::task::spawn_blocking(move || atlas_core::user::logins::logged_out(uid))
+        tokio::task::spawn_blocking(move || backstage_core::user::logins::logged_out(uid))
             .await
             .ok()
             .flatten()

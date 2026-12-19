@@ -1,8 +1,8 @@
 //! Element references through the public library: what a reference that
 //! names nothing gets back.
-use atlas_client::{agent, client::Client};
-use atlas_control::Controller;
-use atlas_core::{actions::Button, config::Config, screen::elements::LOOK_AGAIN};
+use backstage_client::{agent, client::Client};
+use backstage_control::Controller;
+use backstage_core::{actions::Button, config::Config, screen::elements::LOOK_AGAIN};
 use serde_json::json;
 
 #[tokio::test]

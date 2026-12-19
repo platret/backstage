@@ -7,7 +7,7 @@
 //! up each time a hold begins or ends and is never removed: a read of the
 //! screen admitted before either is never kept.
 use super::{Controller, busy::busy_private};
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::{read_own, write_atomic},
     process::Instance,
@@ -127,7 +127,10 @@ impl Controller {
     /// dropped, then the marker names this process and the lease.
     pub(crate) fn begin_private(&self, lease: &str, hold: &PrivateHold) -> Result<()> {
         let holder = Instance::current().ok_or_else(|| {
-            Error::new(Code::State, "macOS did not describe this process to Atlas")
+            Error::new(
+                Code::State,
+                "macOS did not describe this process to Backstage",
+            )
         })?;
         self.bump_generation()?;
         let marker = Marker {
@@ -197,7 +200,7 @@ impl Controller {
         read_generation(&self.private_generation)?.ok_or_else(|| {
             Error::new(
                 Code::State,
-                "Atlas couldn't read whether the helper's screen is private. Try again.",
+                "Backstage couldn't read whether the helper's screen is private. Try again.",
             )
         })
     }

@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test 'tests/test_*.mjs' && node scripts/check-source-references.mjs && node scripts/check-swift-rules.mjs",
-    "format": "prettier --write docs README.md CONTRIBUTING.md AGENTS.md crates/AGENTS.md scripts tests/*.mjs crates/cli/src/mcp/screen.js agents/atlas/hooks/register.js agents/atlas/tests/pane.test.ts agents/atlas/package.json agents/atlas/.cursor-plugin/plugin.json agents/atlas/cursor/*.json agents/atlas/pi agents/atlas/opencode",
-    "format:check": "prettier --check docs README.md CONTRIBUTING.md AGENTS.md crates/AGENTS.md scripts tests/*.mjs crates/cli/src/mcp/screen.js agents/atlas/hooks/register.js agents/atlas/tests/pane.test.ts agents/atlas/package.json agents/atlas/.cursor-plugin/plugin.json agents/atlas/cursor/*.json agents/atlas/pi agents/atlas/opencode"
+    "format": "prettier --write docs README.md CONTRIBUTING.md AGENTS.md crates/AGENTS.md scripts tests/*.mjs crates/cli/src/mcp/screen.js agents/backstage/hooks/register.js agents/backstage/tests/pane.test.ts agents/backstage/package.json agents/backstage/.cursor-plugin/plugin.json agents/backstage/cursor/*.json agents/backstage/pi agents/backstage/opencode",
+    "format:check": "prettier --check docs README.md CONTRIBUTING.md AGENTS.md crates/AGENTS.md scripts tests/*.mjs crates/cli/src/mcp/screen.js agents/backstage/hooks/register.js agents/backstage/tests/pane.test.ts agents/backstage/package.json agents/backstage/.cursor-plugin/plugin.json agents/backstage/cursor/*.json agents/backstage/pi agents/backstage/opencode"
   },
   "devDependencies": {
     "prettier": "3.6.2"

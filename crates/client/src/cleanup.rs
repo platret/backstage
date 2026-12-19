@@ -1,8 +1,8 @@
-//! `atlas cleanup`: undo what one session's tasks made in the helper, in an
+//! `backstage cleanup`: undo what one session's tasks made in the helper, in an
 //! order that keeps every step safe, with a receipt on disk that a later
 //! run finishes from. A session or task key only chooses which records are
 //! looked at: every removal checks the thing itself, its label, that
-//! nothing runs from it, and that it is still what Atlas made, and moves
+//! nothing runs from it, and that it is still what Backstage made, and moves
 //! it aside and checks it again there before it deletes it. Apps opened by
 //! name are listed, never quit.
 mod live;
@@ -24,7 +24,7 @@ use crate::{
     },
     task::{Owned, State, Task, record::Adoption, store::Store as Tasks},
 };
-use atlas_core::{error::Result, files::Token, protocol::Shown, time::now_ms};
+use backstage_core::{error::Result, files::Token, protocol::Shown, time::now_ms};
 use plan::{Bundle, Step, merge_with};
 use receipt::{Entry, Receipt, Receipts, StepState};
 use reply::{described, said_state};
@@ -64,7 +64,7 @@ pub async fn cleanup(
     }
 }
 
-/// The person's cleanup of `session`'s work through Atlas.app: the
+/// The person's cleanup of `session`'s work through Backstage.app: the
 /// preview, with whether that session may still be working, or the
 /// cleanup itself, which passes every proof an agent's does and is not
 /// held back by the session looking alive.
@@ -138,7 +138,7 @@ struct Preview {
     apps: Option<AppList>,
     plans: Vec<(Token, PlanState)>,
     installs: Vec<crate::environment::InstallState>,
-    jobs: Vec<(atlas_core::protocol::JobId, Value)>,
+    jobs: Vec<(backstage_core::protocol::JobId, Value)>,
 }
 
 async fn observe(hands: &impl Hands, steps: &[Entry]) -> Result<Preview> {
@@ -315,8 +315,8 @@ async fn apply(
         // Reconciliation can acknowledge finished steps in this receipt. Read
         // those writes back instead of saving the caller's stale snapshot.
         Some(previous) => receipts.load(&previous.id).ok_or_else(|| {
-            atlas_core::error::Error::new(
-                atlas_core::error::Code::State,
+            backstage_core::error::Error::new(
+                backstage_core::error::Code::State,
                 "The cleanup receipt could not be read after reconciliation",
             )
         })?,

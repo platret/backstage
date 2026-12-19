@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::client_in;
-use atlas_control::Controller;
+use backstage_control::Controller;
 
 #[test]
 fn a_successful_recovery_allows_the_next_normal_acquisition() {

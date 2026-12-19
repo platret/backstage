@@ -2,11 +2,11 @@
 //! for every request asking, and the recent frames kept for control
 //! requests to name.
 use super::{Viewer, unpoisoned};
-use atlas_client::client::live::LiveFrame;
-use atlas_client::overview::{READ_DEADLINE, late};
-use atlas_control::Visible;
-use atlas_core::screen::frame::Frame;
-use atlas_core::{
+use backstage_client::client::live::LiveFrame;
+use backstage_client::overview::{READ_DEADLINE, late};
+use backstage_control::Visible;
+use backstage_core::screen::frame::Frame;
+use backstage_core::{
     error::{Code, Error, Result},
     files,
     session::Epoch,
@@ -82,7 +82,7 @@ impl Frames {
 pub(super) struct Capture {
     pub(super) revision: u64,
     /// The helper it reads: only a request for the same one shares it.
-    pub(super) client: Arc<atlas_client::client::Client>,
+    pub(super) client: Arc<backstage_client::client::Client>,
     pub(super) outcome: watch::Receiver<Option<Captured>>,
 }
 
@@ -114,7 +114,7 @@ impl Viewer {
     /// is shown that helper's screen, never another's.
     pub(super) async fn frame_of(
         &self,
-        client: &Arc<atlas_client::client::Client>,
+        client: &Arc<backstage_client::client::Client>,
     ) -> Result<(String, Arc<Frame>)> {
         let until = tokio::time::Instant::now() + READ_DEADLINE;
 
@@ -196,7 +196,7 @@ impl Viewer {
                 Code::Busy,
                 "The helper's screen changed privacy since this picture was taken. Try again.",
             )
-            .held_by(atlas_core::error::Holder::Person));
+            .held_by(backstage_core::error::Holder::Person));
         }
         Ok((key, frame))
     }
@@ -205,7 +205,7 @@ impl Viewer {
     /// came since.
     async fn take_frame(
         &self,
-        client: &Arc<atlas_client::client::Client>,
+        client: &Arc<backstage_client::client::Client>,
     ) -> Result<(String, Arc<Frame>)> {
         let current = client.identity().await?.epoch;
         let revision = {

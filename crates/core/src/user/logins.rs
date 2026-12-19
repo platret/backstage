@@ -163,7 +163,7 @@ impl Record {
     }
 }
 
-/// Whose a desktop login is, and so whether Atlas may ever close it.
+/// Whose a desktop login is, and so whether Backstage may ever close it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind {
@@ -183,7 +183,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// Whether this is a deleted account's login, which Atlas may close.
+    /// Whether this is a deleted account's login, which Backstage may close.
     fn leftover(self) -> bool {
         match self {
             Self::Orphan | Self::HelperLeftover => true,
@@ -253,7 +253,7 @@ pub enum Blocker {
 }
 
 impl Blocker {
-    /// What it is, in the words that follow "Atlas can't switch yet:".
+    /// What it is, in the words that follow "Backstage can't switch yet:".
     pub fn words(&self) -> &'static str {
         match self {
             Self::Orphan { .. } | Self::HelperLeftover { .. } => {
@@ -409,7 +409,7 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    /// The logins Atlas may close: deleted accounts' logins, as
+    /// The logins Backstage may close: deleted accounts' logins, as
     /// `{"uid", "kind"}`.
     pub fn leftovers(&self) -> Vec<Value> {
         self.logins
@@ -435,12 +435,12 @@ pub fn blockers_now(helper: Option<u32>) -> Option<Vec<Blocker>> {
     sessions(helper).map(|sessions| sessions.blockers)
 }
 
-/// How long a login with its desktop up may go without Atlas answering
+/// How long a login with its desktop up may go without Backstage answering
 /// before its login counts as left behind rather than still starting.
 const STALE_AFTER: Duration = Duration::from_secs(180);
 
 /// Whether `uid`'s login is up and settled: its loginwindow has run for
-/// over three minutes and its Dock runs. Called for a helper whose Atlas is
+/// over three minutes and its Dock runs. Called for a helper whose Backstage is
 /// silent, it tells a login left behind from one still starting. `None`
 /// when processes could not be listed.
 pub fn stale(uid: u32) -> Option<bool> {

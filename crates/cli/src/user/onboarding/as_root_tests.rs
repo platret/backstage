@@ -1,4 +1,4 @@
-use atlas_client::test_support::converse_until;
+use backstage_client::test_support::converse_until;
 use std::os::unix::net::UnixStream;
 
 fn converse(stream: UnixStream, secret: Option<&[u8]>) -> (bool, Result<String, Refusal>) {
@@ -10,18 +10,18 @@ fn combined_setup_with_leftover_logins_requests_authorization_once() {
     for arguments in [
         vec![
             "create",
-            "atlas",
-            "/unused/Atlas",
+            "backstage",
+            "/unused/Backstage",
             "7004",
-            "Atlas",
+            "Backstage",
             "picture",
             "7001",
             "7002",
         ],
         vec![
             "choose",
-            "atlas",
-            "/unused/Atlas",
+            "backstage",
+            "/unused/Backstage",
             "7004",
             "identity",
             "7001",
@@ -29,7 +29,7 @@ fn combined_setup_with_leftover_logins_requests_authorization_once() {
         ],
     ] {
         // Intercept at the Authorization boundary: no dialog or privileged program can run.
-        let ((result, ended), calls) = atlas_native::approval::without_authorization(|| {
+        let ((result, ended), calls) = backstage_native::approval::without_authorization(|| {
             run_to_end(
                 Via::Approval("Prepare the helper"),
                 &arguments,
@@ -58,7 +58,7 @@ fn account_replacement_during_the_last_age_lookup_prevents_bootout() {
     .argument();
     let text = run_steps(dir.path(), &borrowed(&tools), &["close", &target]);
     assert!(
-        text.contains("@atlas acting"),
+        text.contains("@backstage acting"),
         "replacement occurs after batch preflight: {text}"
     );
     assert!(text.contains("no longer the helper's account"), "{text}");
@@ -67,7 +67,7 @@ fn account_replacement_during_the_last_age_lookup_prevents_bootout() {
 
 #[test]
 fn a_callers_death_does_not_release_a_paused_executors_claims() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::as_root::tests::a_callers_death_does_not_release_a_paused_executors_claims",
     ) {
         return;
@@ -77,7 +77,7 @@ fn a_callers_death_does_not_release_a_paused_executors_claims() {
         let mut fixture = executor_fixture(dir.path(), mode);
         fixture.ready().unwrap();
         fixture.interrupt().unwrap();
-        let controller = atlas_control::Controller::at(7001, &dir.path().join("state"));
+        let controller = backstage_control::Controller::at(7001, &dir.path().join("state"));
         let before = controller.pending().unwrap();
         let recovery_blocked = controller.acquire(true).is_err();
         controller.clear().unwrap();
@@ -101,15 +101,15 @@ fn a_callers_death_does_not_release_a_paused_executors_claims() {
     }
 }
 
-fn executor_fixture(dir: &Path, mode: &str) -> atlas_client::test_support::Fixture {
-    atlas_client::test_support::Fixture::spawn(
+fn executor_fixture(dir: &Path, mode: &str) -> backstage_client::test_support::Fixture {
+    backstage_client::test_support::Fixture::spawn(
         dir,
-        atlas_core::test_support::rerun(
+        backstage_core::test_support::rerun(
             "user::onboarding::as_root::tests::a_privileged_executor_test_caller",
         )
         .arg("--nocapture")
-        .env("ATLAS_EXECUTOR_TEST_DIRECTORY", dir)
-        .env("ATLAS_EXECUTOR_TEST_MODE", mode)
+        .env("BACKSTAGE_EXECUTOR_TEST_DIRECTORY", dir)
+        .env("BACKSTAGE_EXECUTOR_TEST_MODE", mode)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null()),
     )
@@ -121,20 +121,20 @@ fn executor_fixture(dir: &Path, mode: &str) -> atlas_client::test_support::Fixtu
 #[test]
 fn a_privileged_executor_test_caller() {
     use std::{os::fd::OwnedFd, process::Stdio};
-    let Some(dir) = std::env::var_os("ATLAS_EXECUTOR_TEST_DIRECTORY") else {
+    let Some(dir) = std::env::var_os("BACKSTAGE_EXECUTOR_TEST_DIRECTORY") else {
         return;
     };
     let dir = std::path::PathBuf::from(dir);
-    let controller = atlas_control::Controller::at(7001, &dir.join("state"));
+    let controller = backstage_control::Controller::at(7001, &dir.join("state"));
     // After the handshake, libtest output must survive a timed-out reply pipe.
     let script = [EXECUTOR, "exec \"$1\" --exact \"$2\" --nocapture >&2\n"].concat();
-    let mode = std::env::var("ATLAS_EXECUTOR_TEST_MODE").unwrap();
+    let mode = std::env::var("BACKSTAGE_EXECUTOR_TEST_MODE").unwrap();
     let mut command = Command::new("/bin/zsh");
     command
         .args(["-f", "-c", &script, "zsh"])
         .arg(std::env::current_exe().unwrap())
         .arg("user::onboarding::as_root::tests::a_privileged_executor_test_worker")
-        .env("ATLAS_EXECUTOR_TEST_DIRECTORY", &dir);
+        .env("BACKSTAGE_EXECUTOR_TEST_DIRECTORY", &dir);
     let outcome = super::super::owned(
         &[controller],
         || -> Result<(), Unclosed> {
@@ -144,7 +144,7 @@ fn a_privileged_executor_test_caller() {
                 let (ours, theirs) = UnixStream::pair().unwrap();
                 let input: OwnedFd = theirs.try_clone().unwrap().into();
                 let output: OwnedFd = theirs.into();
-                let mut child = atlas_core::spawn::spawn(
+                let mut child = backstage_core::spawn::spawn(
                     command
                         .stdin(Stdio::from(input))
                         .stdout(Stdio::from(output)),
@@ -179,18 +179,18 @@ fn a_privileged_executor_test_caller() {
 
 #[test]
 fn a_privileged_executor_test_worker() {
-    let Some(dir) = std::env::var_os("ATLAS_EXECUTOR_TEST_DIRECTORY") else {
+    let Some(dir) = std::env::var_os("BACKSTAGE_EXECUTOR_TEST_DIRECTORY") else {
         return;
     };
     let dir = std::path::PathBuf::from(dir);
-    println!("@atlas acting");
-    atlas_client::test_support::executor_ready(&dir, || {}).unwrap();
+    println!("@backstage acting");
+    backstage_client::test_support::executor_ready(&dir, || {}).unwrap();
     fs::write(dir.join("acted"), b"").unwrap();
 }
 
 #[test]
 fn a_timed_out_executor_holds_control_and_claims_until_it_exits() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::as_root::tests::a_timed_out_executor_holds_control_and_claims_until_it_exits",
     ) {
         return;
@@ -198,7 +198,7 @@ fn a_timed_out_executor_holds_control_and_claims_until_it_exits() {
     let dir = tempfile::tempdir().unwrap();
     let mut fixture = executor_fixture(dir.path(), "timeout");
     fixture.ready().unwrap();
-    let controller = atlas_control::Controller::at(7001, &dir.path().join("state"));
+    let controller = backstage_control::Controller::at(7001, &dir.path().join("state"));
     let pending = controller.pending().unwrap();
     let busy = controller.acquire(true).is_err();
     controller.clear().unwrap();
@@ -252,7 +252,7 @@ if [[ $1 == -u && -e created ]]; then print 7003; else exit 1; fi"#,
                 "newhelper",
                 "",
                 "7003",
-                "Atlas",
+                "Backstage",
                 "",
                 "7001",
             ],
@@ -323,9 +323,12 @@ fn refuses_occupied_uid(mode: &str) {
         let text = run_steps(
             dir.path(),
             &borrowed(&tools),
-            &[mode, "newhelper", "", "7003", "Atlas", ""],
+            &[mode, "newhelper", "", "7003", "Backstage", ""],
         );
-        assert!(text.contains("@atlas error"), "{mode} {failure}: {text}");
+        assert!(
+            text.contains("@backstage error"),
+            "{mode} {failure}: {text}"
+        );
         assert!(
             !dir.path().join("forbidden-creation").exists(),
             "{mode} {failure}: {text}"
@@ -334,7 +337,7 @@ fn refuses_occupied_uid(mode: &str) {
 }
 
 use super::*;
-use atlas_daemon::user::setup::Request;
+use backstage_daemon::user::setup::Request;
 use std::{fs, process::Command};
 
 /// The steps with Apple's tools standing in as scripts in `dir` that
@@ -363,7 +366,7 @@ fn run_steps(dir: &Path, tools: &[(&str, &str)], arguments: &[&str]) -> String {
 }
 
 fn run_script(script: &str, arguments: &[&str]) -> String {
-    let run = atlas_core::spawn::output(
+    let run = backstage_core::spawn::output(
         Command::new("/usr/bin/env")
             .args(["-i", "/bin/zsh", "-p", "-f", "-c", script, "zsh"])
             .args(arguments),
@@ -679,7 +682,7 @@ fn an_account_made_for_a_later_user_id_stops_the_steps_before_its_bootout() {
         &borrowed(&tools),
         &["close", "orphan:7001", "orphan:7003"],
     );
-    assert!(text.contains("@atlas closed 7001"), "{text}");
+    assert!(text.contains("@backstage closed 7001"), "{text}");
     assert_eq!(
         closed(&text),
         Err(Refusal::Failed("user ID 7003 has an account".into()))
@@ -975,7 +978,7 @@ fn the_helper_is_deleted_only_once_logged_out_and_only_then_is_anything_killed()
     let dir = tempfile::tempdir().unwrap();
     let text = run_steps(dir.path(), &borrowed(&tools), &arguments);
     assert!(
-        text.contains("@atlas error the helper is still logged in"),
+        text.contains("@backstage error the helper is still logged in"),
         "{text}"
     );
     assert!(!asked(dir.path(), "sysadminctl"));
@@ -984,7 +987,7 @@ fn the_helper_is_deleted_only_once_logged_out_and_only_then_is_anything_killed()
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("out-7005"), "").unwrap();
     let text = run_steps(dir.path(), &borrowed(&tools), &arguments);
-    assert!(text.contains("@atlas removed 7005"), "{text}");
+    assert!(text.contains("@backstage removed 7005"), "{text}");
 
     let calls = calls(dir.path());
     let deleted = calls
@@ -1060,16 +1063,16 @@ fn a_process_list_that_fails_is_never_taken_for_none() {
 fn a_refusal_before_root_acts_is_told_from_one_after() {
     let one = [Target::Orphan(7001)];
     assert_eq!(
-        closed_all("@atlas error user ID 7001 is on screen\n", &one, true),
+        closed_all("@backstage error user ID 7001 is on screen\n", &one, true),
         Err(Unclosed {
             refusal: Refusal::Failed("user ID 7001 is on screen".into()),
             exit: Exit::WithoutEffects,
         })
     );
-    let late = "@atlas acting\n@atlas error macOS didn't close the login of user ID 7001\n";
+    let late = "@backstage acting\n@backstage error macOS didn't close the login of user ID 7001\n";
     let late = closed_all(late, &one, true).unwrap_err();
     assert_eq!(late.exit, Exit::AfterEffects);
-    let done = "@atlas acting\n@atlas closed 7001\n@atlas done\n";
+    let done = "@backstage acting\n@backstage closed 7001\n@backstage done\n";
     assert_eq!(closed_all(done, &one, true), Ok(vec![7001]));
     assert!(
         closed_all(done, &one, false).unwrap_err().exit == Exit::Unknown,
@@ -1082,12 +1085,12 @@ fn a_refusal_before_root_acts_is_told_from_one_after() {
     );
 
     // Cut short before its last line: it may still be acting.
-    let short = closed_all("@atlas acting\n@atlas closed 7001\n", &one, false).unwrap_err();
+    let short = closed_all("@backstage acting\n@backstage closed 7001\n", &one, false).unwrap_err();
     assert_eq!(short.exit, Exit::Unknown);
 
     // The same reply from a run seen to exit afterwards: it ended.
     assert_eq!(
-        closed_all("@atlas acting\n@atlas closed 7001\n", &one, true),
+        closed_all("@backstage acting\n@backstage closed 7001\n", &one, true),
         Ok(vec![7001])
     );
 
@@ -1103,8 +1106,8 @@ fn a_refusal_before_root_acts_is_told_from_one_after() {
     let dir = tempfile::tempdir().unwrap();
     let tools = login_tools(501, &[]);
     let text = run_steps(dir.path(), &borrowed(&tools), &["close", "orphan:7001"]);
-    assert!(text.contains("@atlas acting"), "{text}");
-    assert!(text.trim_end().ends_with("@atlas done"), "{text}");
+    assert!(text.contains("@backstage acting"), "{text}");
+    assert!(text.trim_end().ends_with("@backstage done"), "{text}");
 }
 
 #[test]
@@ -1114,19 +1117,19 @@ fn a_setup_run_is_told_untouched_from_one_that_may_have_acted() {
         Err(untouched(Refusal::Cancelled))
     );
     assert_eq!(
-        readied((Ok("@atlas readied {\"ok\": true}".into()), true)),
+        readied((Ok("@backstage readied {\"ok\": true}".into()), true)),
         Ok(())
     );
 
     assert_eq!(
-        readied((Ok("@atlas readied {\"ok\": true}".into()), false))
+        readied((Ok("@backstage readied {\"ok\": true}".into()), false))
             .unwrap_err()
             .exit,
         Exit::Unknown
     );
 
     let refused = readied((
-        Ok("@atlas closed 7001\n@atlas error opie already exists\n".into()),
+        Ok("@backstage closed 7001\n@backstage error opie already exists\n".into()),
         true,
     ))
     .unwrap_err();
@@ -1134,7 +1137,7 @@ fn a_setup_run_is_told_untouched_from_one_that_may_have_acted() {
 
     let lost = readied((
         Err(Refusal::Failed(
-            "Atlas stopped waiting for the approved step, which may still finish".into(),
+            "Backstage stopped waiting for the approved step, which may still finish".into(),
         )),
         false,
     ))
@@ -1185,7 +1188,7 @@ esac"#,
         &["choose", "opie", EXECUTABLE, "502", GUID, "7001"],
     );
     assert_eq!(outcome(&text), Ok(()), "{text}");
-    assert!(text.find("@atlas closed 7001") < text.find("@atlas readied"));
+    assert!(text.find("@backstage closed 7001") < text.find("@backstage readied"));
 
     let calls = calls(dir.path());
     let closed = calls
@@ -1222,11 +1225,13 @@ fn a_login_that_cannot_be_closed_stops_the_creation() {
 #[test]
 fn closing_is_read_from_its_own_lines() {
     assert_eq!(
-        closed("@atlas closed 502\n@atlas closed 503\n"),
+        closed("@backstage closed 502\n@backstage closed 503\n"),
         Ok(vec![502, 503])
     );
     assert_eq!(
-        closed("@atlas closed 502\n@atlas error macOS didn't close the login of user ID 503\n"),
+        closed(
+            "@backstage closed 502\n@backstage error macOS didn't close the login of user ID 503\n"
+        ),
         Err(Refusal::Failed(
             "macOS didn't close the login of user ID 503".into()
         ))
@@ -1236,11 +1241,11 @@ fn closing_is_read_from_its_own_lines() {
         Err(Refusal::Failed("The step did not finish".into()))
     );
     assert_eq!(
-        outcome("@atlas closed 7001\n@atlas readied {\"ok\": true}\n"),
+        outcome("@backstage closed 7001\n@backstage readied {\"ok\": true}\n"),
         Ok(())
     );
     assert_eq!(
-        outcome("@atlas closed 7001\n@atlas error opie already exists\n"),
+        outcome("@backstage closed 7001\n@backstage error opie already exists\n"),
         Err(Refusal::Failed("opie already exists".into()))
     );
 }
@@ -1274,17 +1279,17 @@ const STANDARD: [(&str, &str); 5] = [
     ("/usr/bin/dscl", GUID_TOOL),
 ];
 
-const EXECUTABLE: &str = "/Applications/My Atlas $x *.app/Contents/MacOS/atlas";
+const EXECUTABLE: &str = "/Applications/My Backstage $x *.app/Contents/MacOS/backstage";
 
 #[test]
 fn each_outcome_is_read_from_its_own_line() {
-    let readied = "@atlas readied {\n  \"ok\": true,\n  \"answered\": []\n}\n";
+    let readied = "@backstage readied {\n  \"ok\": true,\n  \"answered\": []\n}\n";
     assert_eq!(outcome(readied), Ok(()));
-    assert_eq!(outcome(&format!("@atlas created 1\n{readied}")), Ok(()));
+    assert_eq!(outcome(&format!("@backstage created 1\n{readied}")), Ok(()));
 
     let refused = "User password:\r\n\
                        New account password error (eDSAuthPasswordTooShort)\r\n\
-                       @atlas created 1\n@atlas error macOS did not create opie\n";
+                       @backstage created 1\n@backstage error macOS did not create opie\n";
     assert_eq!(
         outcome(refused),
         Err(Refusal::Failed(
@@ -1292,30 +1297,34 @@ fn each_outcome_is_read_from_its_own_line() {
         ))
     );
     assert_eq!(
-        outcome("@atlas error opie is an administrator, or macOS could not tell\n"),
+        outcome("@backstage error opie is an administrator, or macOS could not tell\n"),
         Err(Refusal::Failed(
             "opie is an administrator, or macOS could not tell".into()
         ))
     );
     assert_eq!(
-        outcome("@atlas readied {\"ok\": false, \"error\": \"has Atlas settings\"}"),
-        Err(Refusal::Failed("has Atlas settings".into()))
+        outcome("@backstage readied {\"ok\": false, \"error\": \"has Backstage settings\"}"),
+        Err(Refusal::Failed("has Backstage settings".into()))
     );
     assert_eq!(
-        outcome("@atlas readied sudo: unknown user opie"),
+        outcome("@backstage readied sudo: unknown user opie"),
         Err(Refusal::Failed("sudo: unknown user opie".into()))
     );
-    assert!(outcome("@atlas created 0\n").is_err(), "it never finished");
+    assert!(
+        outcome("@backstage created 0\n").is_err(),
+        "it never finished"
+    );
 
-    let joined =
-        "eDSRecordAlreadyExists\r@atlas created 72\n@atlas error macOS did not create opie\n";
+    let joined = "eDSRecordAlreadyExists\r@backstage created 72\n@backstage error macOS did not create opie\n";
     assert_eq!(
         outcome(joined),
         Err(Refusal::Failed("eDSRecordAlreadyExists".into())),
         "sysadminctl's last words without a newline"
     );
     assert_eq!(
-        outcome("User password:\r\n\n@atlas created 72\n@atlas error macOS did not create opie\n"),
+        outcome(
+            "User password:\r\n\n@backstage created 72\n@backstage error macOS did not create opie\n"
+        ),
         Err(Refusal::Failed(
             "macOS did not create opie (sysadminctl stopped with status 72)".into()
         )),
@@ -1330,15 +1339,18 @@ fn a_password_that_appears_in_the_steps_lines_leaves_them_whole() {
         let mut theirs = theirs;
         std::io::Write::write_all(
             &mut theirs,
-            b"atlas\r\n@atlas created 0\n@atlas readied {\"ok\": true}\n",
+            b"backstage\r\n@backstage created 0\n@backstage readied {\"ok\": true}\n",
         )
         .unwrap();
     });
-    let (finished, text) = converse(ours, Some(b"atlas"));
+    let (finished, text) = converse(ours, Some(b"backstage"));
     let text = text.unwrap();
     assert!(finished);
     writer.join().unwrap();
-    assert!(!text.starts_with("atlas"), "cut from sysadminctl's part");
+    assert!(
+        !text.starts_with("backstage"),
+        "cut from sysadminctl's part"
+    );
     assert_eq!(outcome(&text), Ok(()));
 }
 
@@ -1354,14 +1366,14 @@ fn readying_asks_the_helper_for_its_first_login_as_setup_helper_reads_it() {
         STEPS.contains(&format!("request=\"{written}\"")),
         "{written}"
     );
-    assert!(STEPS.contains(&format!("<{}-", atlas_core::account::FIRST_USER_UID)));
+    assert!(STEPS.contains(&format!("<{}-", backstage_core::account::FIRST_USER_UID)));
 }
 
 #[test]
 fn the_steps_are_valid_zsh_and_stop_without_an_administrator() {
     let script = [BECOME_ROOT, &steps()].concat();
     let check =
-        atlas_core::spawn::output(Command::new("/bin/zsh").args(["-n", "-f", "-c", &script]))
+        backstage_core::spawn::output(Command::new("/bin/zsh").args(["-n", "-f", "-c", &script]))
             .unwrap();
     assert!(
         check.status.success(),
@@ -1369,7 +1381,7 @@ fn the_steps_are_valid_zsh_and_stop_without_an_administrator() {
         String::from_utf8_lossy(&check.stderr)
     );
 
-    let run = atlas_core::spawn::output(
+    let run = backstage_core::spawn::output(
         Command::new("/usr/bin/env")
             .args(["-i", "/bin/zsh", "-p", "-f", "-c", &script, "zsh"])
             .args(["choose", "nobody", "/nowhere", "501"]),
@@ -1378,7 +1390,7 @@ fn the_steps_are_valid_zsh_and_stop_without_an_administrator() {
     assert_eq!(
         outcome(&String::from_utf8_lossy(&run.stdout)),
         Err(Refusal::Failed(
-            "macOS did not let Atlas act as an administrator".into()
+            "macOS did not let Backstage act as an administrator".into()
         ))
     );
 }
@@ -1388,18 +1400,18 @@ fn the_worker_runs_the_verified_copy_even_when_the_source_is_replaced() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("Source.app/Contents/MacOS");
     fs::create_dir_all(&source).unwrap();
-    fs::write(source.join("atlas"), "verified").unwrap();
-    fs::write(source.join("AtlasApp"), "verified app").unwrap();
+    fs::write(source.join("backstage"), "verified").unwrap();
+    fs::write(source.join("BackstageApp"), "verified app").unwrap();
     let tools = [
         ("/usr/bin/id", OPIE),
         ("/usr/sbin/chown", "print -rl -- \"$@\" > ownership"),
         (
             "/usr/bin/codesign",
             r#"target=${@[-1]}
-[[ $(/usr/bin/stat -f %Lp ${target%/Atlas.app*}) == 700 ]] || exit 1
+[[ $(/usr/bin/stat -f %Lp ${target%/Backstage.app*}) == 700 ]] || exit 1
 if [[ $target == *.app ]]; then
-  [[ $(<$target/Contents/MacOS/atlas) == verified ]] || exit 1
-  print replaced > Source.app/Contents/MacOS/atlas
+  [[ $(<$target/Contents/MacOS/backstage) == verified ]] || exit 1
+  print replaced > Source.app/Contents/MacOS/backstage
 fi
 print -r -- "$*" >> verification"#,
         ),
@@ -1422,7 +1434,7 @@ print -r -- '{"ok": true}'"#,
         &[
             "choose",
             "opie",
-            source.join("atlas").to_str().unwrap(),
+            source.join("backstage").to_str().unwrap(),
             "502",
             GUID,
         ],
@@ -1433,23 +1445,27 @@ print -r -- '{"ok": true}'"#,
         "verified"
     );
     assert_eq!(
-        fs::read_to_string(source.join("atlas")).unwrap(),
+        fs::read_to_string(source.join("backstage")).unwrap(),
         "replaced\n"
     );
     let worker = fs::read_to_string(dir.path().join("worker-path")).unwrap();
     assert!(worker.starts_with(dir.path().to_str().unwrap()));
-    assert!(worker.contains("/atlas-approved."));
+    assert!(worker.contains("/backstage-approved."));
     assert!(!Path::new(worker.trim()).exists());
     assert_no_staged_copies(dir.path());
     let ownership = fs::read_to_string(dir.path().join("ownership")).unwrap();
     assert!(ownership.starts_with("-R\n0:0\n"));
     let verified = fs::read_to_string(dir.path().join("verification")).unwrap();
-    assert!(verified.contains(&atlas_core::app_bundle::requirement_for(
-        atlas_core::app_bundle::IDENTIFIER
-    )));
-    assert!(verified.contains(&atlas_core::app_bundle::requirement_for(
-        atlas_core::app_bundle::APP_IDENTIFIER
-    )));
+    assert!(
+        verified.contains(&backstage_core::app_bundle::requirement_for(
+            backstage_core::app_bundle::IDENTIFIER
+        ))
+    );
+    assert!(
+        verified.contains(&backstage_core::app_bundle::requirement_for(
+            backstage_core::app_bundle::APP_IDENTIFIER
+        ))
+    );
 }
 
 #[test]
@@ -1465,8 +1481,8 @@ fn every_failure_after_staging_removes_the_copy() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("Source.app/Contents/MacOS");
         fs::create_dir_all(&source).unwrap();
-        fs::write(source.join("atlas"), "verified").unwrap();
-        fs::write(source.join("AtlasApp"), "verified app").unwrap();
+        fs::write(source.join("backstage"), "verified").unwrap();
+        fs::write(source.join("BackstageApp"), "verified app").unwrap();
         let mut tools = vec![
             ("/usr/bin/id", OPIE),
             ("/usr/sbin/chown", "exit 0"),
@@ -1494,7 +1510,7 @@ fn every_failure_after_staging_removes_the_copy() {
             &[
                 "choose",
                 "opie",
-                source.join("atlas").to_str().unwrap(),
+                source.join("backstage").to_str().unwrap(),
                 "502",
                 GUID,
             ],
@@ -1514,8 +1530,8 @@ fn a_closed_reply_pipe_after_staging_still_removes_the_copy() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("Source.app/Contents/MacOS");
     fs::create_dir_all(&source).unwrap();
-    fs::write(source.join("atlas"), "verified").unwrap();
-    fs::write(source.join("AtlasApp"), "verified app").unwrap();
+    fs::write(source.join("backstage"), "verified").unwrap();
+    fs::write(source.join("BackstageApp"), "verified app").unwrap();
     let script = staged_stand_ins(
         dir.path(),
         &[
@@ -1532,13 +1548,13 @@ fi
             ),
         ],
     );
-    let mut child = atlas_core::spawn::spawn(
+    let mut child = backstage_core::spawn::spawn(
         Command::new("/usr/bin/env")
             .args(["-i", "/bin/zsh", "-p", "-f", "-c", &script, "zsh"])
             .args([
                 "choose",
                 "opie",
-                source.join("atlas").to_str().unwrap(),
+                source.join("backstage").to_str().unwrap(),
                 "502",
                 GUID,
             ])
@@ -1550,7 +1566,7 @@ fi
     let mut reply = BufReader::new(child.stdout.take().unwrap());
     let mut staged = String::new();
     reply.read_line(&mut staged).unwrap();
-    assert!(Path::new(staged.trim()).join("Atlas.app").exists());
+    assert!(Path::new(staged.trim()).join("Backstage.app").exists());
     drop(reply);
     child
         .stdin
@@ -1569,7 +1585,7 @@ fn assert_no_staged_copies(dir: &Path) {
             .unwrap()
             .file_name()
             .to_string_lossy()
-            .starts_with("atlas-approved.")
+            .starts_with("backstage-approved.")
     }));
 }
 
@@ -1579,11 +1595,11 @@ fn an_invalid_or_linked_copy_never_reaches_the_worker() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("Source.app/Contents/MacOS");
         fs::create_dir_all(&source).unwrap();
-        fs::write(source.join("atlas"), "replacement").unwrap();
+        fs::write(source.join("backstage"), "replacement").unwrap();
         if linked {
-            std::os::unix::fs::symlink("/bin/ls", source.join("AtlasApp")).unwrap();
+            std::os::unix::fs::symlink("/bin/ls", source.join("BackstageApp")).unwrap();
         } else {
-            fs::write(source.join("AtlasApp"), "replacement app").unwrap();
+            fs::write(source.join("BackstageApp"), "replacement app").unwrap();
         }
         let mut tools = vec![
             ("/usr/bin/id", OPIE),
@@ -1597,7 +1613,7 @@ fn an_invalid_or_linked_copy_never_reaches_the_worker() {
             &[
                 "choose",
                 "opie",
-                source.join("atlas").to_str().unwrap(),
+                source.join("backstage").to_str().unwrap(),
                 "502",
                 GUID,
             ],
@@ -1606,7 +1622,7 @@ fn an_invalid_or_linked_copy_never_reaches_the_worker() {
             assert_eq!(
                 outcome(&text),
                 Err(Refusal::Failed(
-                    "Atlas's copy contains links or special files".into()
+                    "Backstage's copy contains links or special files".into()
                 )),
                 "{text}"
             );
@@ -1632,8 +1648,8 @@ fn staged_stand_ins(dir: &Path, tools: &[(&str, &str)]) -> String {
         );
     }
     script.replace(
-        "/private/var/tmp/atlas-approved.XXXXXXXX",
-        &format!("{}/atlas-approved.XXXXXXXX", dir.display()),
+        "/private/var/tmp/backstage-approved.XXXXXXXX",
+        &format!("{}/backstage-approved.XXXXXXXX", dir.display()),
     )
 }
 
@@ -1685,7 +1701,7 @@ fn an_account_that_changes_after_it_was_checked_is_never_readied() {
     assert_eq!(
         outcome(&text),
         Err(Refusal::Failed(
-            "opie does not have the user ID Atlas checked".into()
+            "opie does not have the user ID Backstage checked".into()
         ))
     );
     assert!(!asked(dir.path(), "createhomedir"));
@@ -1703,7 +1719,7 @@ fn an_account_that_changes_after_it_was_checked_is_never_readied() {
     assert_eq!(
         outcome(&text),
         Err(Refusal::Failed(
-            "opie is not the account Atlas checked".into()
+            "opie is not the account Backstage checked".into()
         ))
     );
     assert!(!asked(dir.path(), "createhomedir"));
@@ -1730,7 +1746,7 @@ fn an_account_that_changes_after_it_was_checked_is_never_readied() {
     assert_eq!(
         outcome(&text),
         Err(Refusal::Failed(
-            "opie is not the account Atlas checked".into()
+            "opie is not the account Backstage checked".into()
         ))
     );
     assert!(!dir.path().join("sudo.log").exists());
@@ -1750,7 +1766,7 @@ fn an_account_whose_user_id_changed_since_it_was_checked_is_refused() {
     assert_eq!(
         outcome(&text),
         Err(Refusal::Failed(
-            "opie does not have the user ID Atlas checked".into()
+            "opie does not have the user ID Backstage checked".into()
         ))
     );
     assert!(!dir.path().join("sudo.log").exists());
@@ -1774,7 +1790,7 @@ fn a_creation_that_fails_silently_reports_sysadminctls_real_status() {
     }
 
     let (ours, theirs) = UnixStream::pair().unwrap();
-    let mut child = atlas_core::spawn::spawn(
+    let mut child = backstage_core::spawn::spawn(
         Command::new("/usr/bin/env")
             .args(["-i", "/bin/zsh", "-p", "-f", "-c", &script, "zsh"])
             .args(["create", "opie", EXECUTABLE, "502", "Opie", ""])
@@ -1825,10 +1841,10 @@ read -rs "password?User password:"; print -rn -- $password > password; touch mad
         use base64::Engine;
         base64::engine::general_purpose::STANDARD.encode(PICTURE)
     };
-    let full = "Atlas $x * helper";
+    let full = "Backstage $x * helper";
 
     let (ours, theirs) = UnixStream::pair().unwrap();
-    let mut child = atlas_core::spawn::spawn(
+    let mut child = backstage_core::spawn::spawn(
         Command::new("/usr/bin/env")
             .args(["-i", "/bin/zsh", "-p", "-f", "-c", &script, "zsh"])
             .args(["create", "opie", EXECUTABLE, "502", full, &picture])
@@ -1842,7 +1858,7 @@ read -rs "password?User password:"; print -rn -- $password > password; touch mad
 
     assert!(finished);
     assert_eq!(outcome(&text), Ok(()), "{text}");
-    assert!(text.contains("@atlas created 0"), "{text}");
+    assert!(text.contains("@backstage created 0"), "{text}");
     assert!(!text.contains("se cret$1"), "the password never comes back");
     assert_eq!(
         fs::read_to_string(dir.path().join("password")).unwrap(),

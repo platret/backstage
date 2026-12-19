@@ -1,9 +1,9 @@
 [package]
-name = "atlas-core"
+name = "backstage-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Names, errors, time and wire types shared by every Atlas layer"
+description = "Names, errors, time and wire types shared by every Backstage layer"
 license.workspace = true
 repository.workspace = true
 

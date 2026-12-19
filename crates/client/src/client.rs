@@ -33,8 +33,8 @@ pub use run::{RUN_TIMEOUT, RUN_TIMEOUT_MAX};
 pub(crate) use windows::{Seen, WINDOW_LOOKUP};
 
 use crate::{doing::Doing, host_session::HostSession, task::Task};
-use atlas_control::Controller;
-use atlas_core::{
+use backstage_control::Controller;
+use backstage_core::{
     config::Config,
     desktop::{Desktop, Kind},
     error::{Code, Error, Result},
@@ -42,7 +42,7 @@ use atlas_core::{
     session::{Observation, Session},
     transport::Transport,
 };
-pub(crate) use atlas_core::{screen::frame::Size, time::timestamp};
+pub(crate) use backstage_core::{screen::frame::Size, time::timestamp};
 use serde_json::{Value, json};
 
 use std::{path::Path, sync::Arc, time::Duration};
@@ -83,8 +83,8 @@ impl Verified {
         if !self.observation.has_capability(SESSION_PIN) {
             return Err(Error::new(
                 Code::Daemon,
-                "The helper is running an older Atlas that cannot hold a read to its session; run \
-                 atlas restart, then try again",
+                "The helper is running an older Backstage that cannot hold a read to its session; run \
+                 backstage restart, then try again",
             ));
         }
         Ok(SessionPin {
@@ -151,7 +151,8 @@ pub struct Client {
     /// The picture of the screen a refusal to ask the person came with, for
     /// the person's question alone, and the screen's privacy when it was
     /// taken: it goes up only while that is unchanged.
-    for_ask: std::sync::Arc<std::sync::Mutex<Option<(crate::before::Raw, atlas_control::Visible)>>>,
+    for_ask:
+        std::sync::Arc<std::sync::Mutex<Option<(crate::before::Raw, backstage_control::Visible)>>>,
     /// Observe a published question while its preview is still shown, before waiting.
     #[cfg(test)]
     pub(crate) ask_shown: Option<AskShown>,
@@ -159,7 +160,7 @@ pub struct Client {
 
 impl Client {
     /// Construction only validates; reads such as status never write; doctor
-    /// only probes that Atlas's own folders can be written, making them when
+    /// only probes that Backstage's own folders can be written, making them when
     /// missing.
     ///
     /// # Errors
@@ -172,7 +173,7 @@ impl Client {
         // kernel must name at its end.
         let transport = match desktop.kind() {
             Kind::User(login) => {
-                atlas_core::session::validate_uid(login.uid)?;
+                backstage_core::session::validate_uid(login.uid)?;
                 Transport {
                     path: config.socket_path.clone(),
                     timeout: Duration::from_secs(30),
@@ -248,7 +249,11 @@ impl Client {
 
     /// Keep `raw`, taken while the screen's privacy was `admitted`, for the
     /// question the refusal just come back asks.
-    pub(crate) fn keep_for_ask(&self, raw: crate::before::Raw, admitted: atlas_control::Visible) {
+    pub(crate) fn keep_for_ask(
+        &self,
+        raw: crate::before::Raw,
+        admitted: backstage_control::Visible,
+    ) {
         if let Ok(mut kept) = self.for_ask.lock() {
             *kept = Some((raw, admitted));
         }
@@ -256,7 +261,7 @@ impl Client {
 
     /// The picture kept for the question asked now, taken: none kept
     /// stays.
-    pub(crate) fn take_for_ask(&self) -> Option<(crate::before::Raw, atlas_control::Visible)> {
+    pub(crate) fn take_for_ask(&self) -> Option<(crate::before::Raw, backstage_control::Visible)> {
         self.for_ask.lock().ok()?.take()
     }
 
@@ -294,7 +299,7 @@ impl Client {
     /// Rejects an existing non-private, foreign-owned or non-directory destination, and returns
     /// directory-creation or inspection failures.
     pub fn output_dir(&self) -> Result<&Path> {
-        atlas_core::files::private_folder(&self.config.output_dir, Code::Config)?;
+        backstage_core::files::private_folder(&self.config.output_dir, Code::Config)?;
         Ok(&self.config.output_dir)
     }
 
@@ -331,10 +336,10 @@ impl Client {
 
     /// A fresh proof of the helper's session from a process of its own: the
     /// daemon's persistent proof worker when it has one, else a new run of
-    /// the shared Atlas command.
+    /// the shared Backstage command.
     async fn session_proof(&self, daemon: &Value) -> Result<Value> {
-        if atlas_core::session::has_capability(daemon, SESSION_PROOF) {
-            let challenge = atlas_core::files::token();
+        if backstage_core::session::has_capability(daemon, SESSION_PROOF) {
+            let challenge = backstage_core::files::token();
             let reply = self
                 .transport
                 .call(&json!({"op": "session-proof", "challenge": challenge}))
@@ -401,17 +406,17 @@ impl Client {
         Ok(verified)
     }
 
-    /// Whether this shell may keep Atlas's own files: the controller lock
+    /// Whether this shell may keep Backstage's own files: the controller lock
     /// and the screenshots. An agent's sandbox may forbid both while the
     /// helper itself is fine.
     ///
     /// # Errors
     ///
-    /// Returns failures creating or checking Atlas-owned private output and control storage.
+    /// Returns failures creating or checking Backstage-owned private output and control storage.
     /// Existing unsafe storage is refused rather than silently made trustworthy.
     pub fn writable(&self) -> Result<()> {
         self.controller.writable()?;
-        atlas_core::files::probe_write(self.output_dir()?)?;
+        backstage_core::files::probe_write(self.output_dir()?)?;
 
         match self.desktop().kind() {
             Kind::User(login) => crate::user::install::staging_writable_in(self, login)?,

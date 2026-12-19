@@ -1,7 +1,7 @@
 //! Which process a command about an app is for: a process ID, or a name
 //! found among the helper's windows and running apps.
 use crate::client::{AppList, AppRow, Client, Verified, WINDOW_LOOKUP};
-use atlas_core::{
+use backstage_core::{
     actions::Expect,
     error::{Code, Error, Result},
     name::same_text,
@@ -136,7 +136,7 @@ pub(super) async fn target_among(
             return Err(Error::new(
                 Code::Elements,
                 format!(
-                    "No app in the helper has the process ID {pid}; run atlas apps to see them"
+                    "No app in the helper has the process ID {pid}; run backstage apps to see them"
                 ),
             )
             .with_source(Absent));
@@ -151,10 +151,10 @@ pub(super) async fn target_among(
     Err(Error::new(
         Code::Elements,
         if absent {
-            format!("{name} is not running: run atlas open --app {name}")
+            format!("{name} is not running: run backstage open --app {name}")
         } else {
             format!(
-                "No window of {name} is on screen: open one in it, or run atlas wait --app {name}"
+                "No window of {name} is on screen: open one in it, or run backstage wait --app {name}"
             )
         },
     )

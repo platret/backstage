@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::frame_pipe::model::{Hex32, Hex64};
+use backstage_core::frame_pipe::model::{Hex32, Hex64};
 
 const MS: Duration = Duration::from_millis(1);
 

@@ -1,7 +1,7 @@
 use super::*;
 use crate::viewer::http::bind;
-use atlas_client::test_support::client_in;
-use atlas_core::test_support::SETTINGS;
+use backstage_client::test_support::client_in;
+use backstage_core::test_support::SETTINGS;
 use serde_json::json;
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use std::time::Duration;
 async fn followed(base: &Path, settings: &Path) -> (Arc<Viewer>, std::path::PathBuf) {
     std::fs::write(settings, SETTINGS).unwrap();
     let mut client = Client::new(Config::load(settings).unwrap()).unwrap();
-    client.controller = atlas_control::Controller::at(60001, &base.join("state"));
+    client.controller = backstage_control::Controller::at(60001, &base.join("state"));
     let (_, viewer) = bind(client, 0, Some(settings)).await.unwrap();
 
     let record = base.join("out").join(MENUBAR_RECORD);
@@ -118,7 +118,7 @@ async fn a_menu_bar_record_never_moves_into_a_folder_another_menu_bar_keeps() {
 /// A picture taken eight days ago, kept in `output`'s private pictures folder.
 fn expired_picture(output: &Path) -> std::path::PathBuf {
     use std::os::unix::fs::DirBuilderExt;
-    let folder = output.join(atlas_client::before::FOLDER);
+    let folder = output.join(backstage_client::before::FOLDER);
     std::fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -274,7 +274,7 @@ fn screenshot_rows_keep_the_folder_they_were_listed_from() {
 
 #[tokio::test]
 async fn only_the_menu_bar_service_may_restart_the_idle_time_and_only_while_it_serves() {
-    use atlas_client::idle_time::Look;
+    use backstage_client::idle_time::Look;
     let dir = tempfile::tempdir().unwrap();
     let base = std::fs::canonicalize(dir.path()).unwrap();
     let settings = base.join("u.toml");

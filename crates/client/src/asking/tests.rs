@@ -37,7 +37,7 @@ fn with_no_account_listed_the_request_carries_nothing_new() {
 fn waiting(batch: &str) -> Error {
     Error::new(
         Code::WaitingForPerson,
-        "github.com is signed in; Atlas asked the person",
+        "github.com is signed in; Backstage asked the person",
     )
     .with(
         "ask",
@@ -308,8 +308,8 @@ async fn one_just_this_once_runs_one_of_two_commands_waiting_on_the_same_questio
 fn allow_for_this_task_holds_only_in_the_host_process_it_was_given_in_while_its_session_lasts() {
     let dir = tempfile::tempdir().unwrap();
     let mut client = crate::test_support::client(dir.path());
-    let running = atlas_core::process::Instance::current().unwrap();
-    let session = atlas_core::host::HostSession::new(atlas_core::host::Host::Codex, "one")
+    let running = backstage_core::process::Instance::current().unwrap();
+    let session = backstage_core::host::HostSession::new(backstage_core::host::Host::Codex, "one")
         .unwrap()
         .run_by(Some(running));
     client.host_session = Some(session.clone());
@@ -339,14 +339,9 @@ fn allow_for_this_task_holds_only_in_the_host_process_it_was_given_in_while_its_
     assert_eq!(tasks(&client), 1, "the process it was given in");
 
     let mut resumed = crate::test_support::client(dir.path());
-    resumed.host_session = Some(
-        session
-            .clone()
-            .run_by(Some(atlas_core::process::Instance::new(
-                running.pid,
-                [1, 0],
-            ))),
-    );
+    resumed.host_session = Some(session.clone().run_by(Some(
+        backstage_core::process::Instance::new(running.pid, [1, 0]),
+    )));
     assert_eq!(
         tasks(&resumed),
         0,
@@ -484,14 +479,14 @@ async fn a_message_preview_is_gone_from_disk_once_its_wait_ends_however_it_ends(
 
 #[tokio::test]
 async fn a_typed_step_the_person_allowed_after_a_stop_is_typed_once_without_asking_again() {
-    use atlas_core::session::{ASKS, FOCUS_APP, TYPED_FIELDS};
+    use backstage_core::session::{ASKS, FOCUS_APP, TYPED_FIELDS};
     let dir = tempfile::tempdir().unwrap();
     let (mut client, helper) =
-        crate::test_support::Helper::client(dir.path(), atlas_core::test_support::UID);
+        crate::test_support::Helper::client(dir.path(), backstage_core::test_support::UID);
     client.listed = Some(Listed::Accounts(vec![github()]));
     let helper = helper.serving_input(&client, &[FOCUS_APP, TYPED_FIELDS, ASKS]);
     // The person allowed, just this once, the line break that stopped a request.
-    let stopped = atlas_core::actions::Action::Type {
+    let stopped = backstage_core::actions::Action::Type {
         text: "hello\n".to_owned(),
     };
     let asks = client.controller.asks();
@@ -690,7 +685,7 @@ async fn stop_preserves_known_delivery_counts_for_reply_and_error_outcomes() {
 fn a_permit_comes_back_after_a_focus_refusal_that_sent_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(dir.path());
-    let action = atlas_core::actions::Action::Type {
+    let action = backstage_core::actions::Action::Type {
         text: "hello\n".to_owned(),
     }
     .digest();

@@ -182,13 +182,13 @@ fn a_stopped_command_ends_with_its_signals_status() {
 const UID: u32 = 7002;
 
 /// What the stand-in command does, by name.
-const SCENARIO: &str = "ATLAS_INTERRUPT_TEST_SCENARIO";
+const SCENARIO: &str = "BACKSTAGE_INTERRUPT_TEST_SCENARIO";
 /// The folder the stand-in keeps its controller state in.
-const DIRECTORY: &str = "ATLAS_INTERRUPT_TEST_DIRECTORY";
+const DIRECTORY: &str = "BACKSTAGE_INTERRUPT_TEST_DIRECTORY";
 /// The stand-in's grace, in milliseconds.
-const GRACE_MS: &str = "ATLAS_INTERRUPT_TEST_GRACE_MS";
+const GRACE_MS: &str = "BACKSTAGE_INTERRUPT_TEST_GRACE_MS";
 
-/// A stand-in for an Atlas command, run in a process of its own.
+/// A stand-in for a Backstage command, run in a process of its own.
 #[derive(Clone, Copy, Debug)]
 enum Scenario {
     /// Waits on a read, with nothing under way.
@@ -233,35 +233,35 @@ impl Scenario {
             Controller::at(UID, &directory.join("state")).interrupted_by(interrupt.clone());
         match self {
             Self::Idle => {
-                atlas_core::test_support::message("ready");
+                backstage_core::test_support::message("ready");
                 std::future::pending::<()>().await;
             }
             Self::Change => {
                 let _ownership = controller.acquire(false)?;
                 let change = controller.quarantine()?;
-                atlas_core::test_support::message("ready");
+                backstage_core::test_support::message("ready");
                 interrupt
                     .when(|state| match state.asked {
                         Some(_) => ControlFlow::Break(()),
                         None => ControlFlow::Continue(None),
                     })
                     .await;
-                atlas_core::test_support::message("signal-observed");
+                backstage_core::test_support::message("signal-observed");
                 let (released, permit) = tokio::sync::oneshot::channel();
                 std::thread::spawn(move || {
-                    atlas_core::test_support::permitted("continue");
+                    backstage_core::test_support::permitted("continue");
                     let _ = released.send(());
                 });
                 permit.await.unwrap();
                 controller.clear_if(&change)?;
                 drop(change);
-                atlas_core::test_support::message("released");
+                backstage_core::test_support::message("released");
                 std::future::pending::<()>().await;
             }
             Self::Waiting => {
                 let waiting = controller.waiting(LONG).on_wait(move |event| {
                     if event == crate::WaitEvent::Began {
-                        atlas_core::test_support::message("ready");
+                        backstage_core::test_support::message("ready");
                     }
                 });
                 waiting.acquire(false)?;
@@ -269,12 +269,12 @@ impl Scenario {
             Self::Blocked => {
                 let _ownership = controller.acquire(false)?;
                 let _change = controller.quarantine()?;
-                atlas_core::test_support::message("ready");
-                atlas_core::test_support::permitted("continue");
+                backstage_core::test_support::message("ready");
+                backstage_core::test_support::permitted("continue");
             }
             Self::Reading => {
-                atlas_core::test_support::message("ready");
-                atlas_core::test_support::permitted("continue");
+                backstage_core::test_support::message("ready");
+                backstage_core::test_support::permitted("continue");
             }
         }
         Ok(())
@@ -282,7 +282,7 @@ impl Scenario {
 }
 
 /// When this process is a stand-in command: it listens and runs the
-/// way `atlas` does, prints its failure on stderr and exits with the
+/// way `backstage` does, prints its failure on stderr and exits with the
 /// signal's status once one came.
 fn command_if_stand_in() {
     let Ok(scenario) = std::env::var(SCENARIO) else {
@@ -300,7 +300,7 @@ fn command_if_stand_in() {
     let result = runtime.block_on(async {
         interrupt.listen(|stopped| {
             eprintln!("{}", json!(stopped.error()));
-            atlas_core::test_support::message("exit");
+            backstage_core::test_support::message("exit");
         });
         interrupt
             .unless_stopped(Scenario::parse(&scenario).run(&directory, &interrupt))
@@ -311,7 +311,7 @@ fn command_if_stand_in() {
         eprintln!("{}", json!(error));
     }
     drop(runtime);
-    atlas_core::test_support::message("exit");
+    backstage_core::test_support::message("exit");
     std::process::exit(interrupt.asked().map_or(0, |signal| status(signal).into()));
 }
 
@@ -326,9 +326,9 @@ fn stand_in(
     scenario: Scenario,
     directory: &Path,
     grace: Duration,
-) -> atlas_core::test_support::TestChild {
-    atlas_core::test_support::TestChild::spawn(
-        atlas_core::test_support::rerun(test)
+) -> backstage_core::test_support::TestChild {
+    backstage_core::test_support::TestChild::spawn(
+        backstage_core::test_support::rerun(test)
             .arg("--nocapture")
             .env(SCENARIO, scenario.name())
             .env(DIRECTORY, directory)
@@ -337,12 +337,12 @@ fn stand_in(
 }
 
 /// Send the real signal only after the child has acknowledged readiness.
-fn signal(child: &atlas_core::test_support::TestChild, signal: Signal) {
+fn signal(child: &backstage_core::test_support::TestChild, signal: Signal) {
     let pid = nix::unistd::Pid::from_raw(i32::try_from(child.process.id()).unwrap());
     nix::sys::signal::kill(pid, signal).unwrap();
 }
 
-fn ended(child: &mut atlas_core::test_support::TestChild) -> Ended {
+fn ended(child: &mut backstage_core::test_support::TestChild) -> Ended {
     child.expect("exit");
     let status = child.wait();
     let mut stderr = String::new();
@@ -388,7 +388,7 @@ fn controller(directory: &Path) -> Controller {
 fn a_terminated_command_with_nothing_under_way_exits_at_once_with_its_status() {
     const TEST: &str = "interrupt::tests::a_terminated_command_with_nothing_under_way_exits_at_once_with_its_status";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -410,7 +410,7 @@ fn a_terminated_command_with_nothing_under_way_exits_at_once_with_its_status() {
 fn a_terminated_command_lets_its_change_settle_then_exits() {
     const TEST: &str = "interrupt::tests::a_terminated_command_lets_its_change_settle_then_exits";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -435,7 +435,7 @@ fn a_terminated_command_lets_its_change_settle_then_exits() {
 fn a_change_a_signal_cuts_stays_pending_for_every_agent() {
     const TEST: &str = "interrupt::tests::a_change_a_signal_cuts_stays_pending_for_every_agent";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -468,7 +468,7 @@ fn a_signal_while_waiting_for_control_ends_the_wait_with_nothing_held() {
     const TEST: &str =
         "interrupt::tests::a_signal_while_waiting_for_control_ends_the_wait_with_nothing_held";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -494,7 +494,7 @@ fn a_signal_while_waiting_for_control_ends_the_wait_with_nothing_held() {
 fn a_hangup_and_an_interrupt_stop_it_the_same_way() {
     const TEST: &str = "interrupt::tests::a_hangup_and_an_interrupt_stop_it_the_same_way";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
 
@@ -513,7 +513,7 @@ fn a_command_that_never_reaches_a_check_is_ended_by_its_last_resort() {
     const TEST: &str =
         "interrupt::tests::a_command_that_never_reaches_a_check_is_ended_by_its_last_resort";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -536,7 +536,7 @@ fn a_command_that_never_reaches_a_check_is_ended_by_its_last_resort() {
 fn a_blocked_command_with_nothing_under_way_ends_promptly() {
     const TEST: &str = "interrupt::tests::a_blocked_command_with_nothing_under_way_ends_promptly";
     command_if_stand_in();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();

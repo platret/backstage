@@ -32,13 +32,18 @@ impl Fixture {
         files
     }
 
-    fn run(&self, config: &Path, args: &[&str], atlas_json: Option<&str>) -> Output {
-        self.run_line(Some(config), args, atlas_json)
+    fn run(&self, config: &Path, args: &[&str], backstage_json: Option<&str>) -> Output {
+        self.run_line(Some(config), args, backstage_json)
     }
 
-    fn run_line(&self, config: Option<&Path>, args: &[&str], atlas_json: Option<&str>) -> Output {
-        let variables: Vec<_> = atlas_json
-            .map(|value| ("ATLAS_JSON", value))
+    fn run_line(
+        &self,
+        config: Option<&Path>,
+        args: &[&str],
+        backstage_json: Option<&str>,
+    ) -> Output {
+        let variables: Vec<_> = backstage_json
+            .map(|value| ("BACKSTAGE_JSON", value))
             .into_iter()
             .collect();
         self.run_with(config, args, &variables)
@@ -46,7 +51,7 @@ impl Fixture {
 
     fn run_with(&self, config: Option<&Path>, args: &[&str], variables: &[(&str, &str)]) -> Output {
         let before = self.files();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_atlas"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_backstage"));
         command
             .current_dir(self.directory.path())
             .env_clear()
@@ -57,7 +62,7 @@ impl Fixture {
                 ("TERM", "dumb"),
                 ("NO_COLOR", "1"),
             ])
-            .env("ATLAS_CONFIG", self.config("broken.toml"))
+            .env("BACKSTAGE_CONFIG", self.config("broken.toml"))
             .stdin(Stdio::null());
         if let Some(config) = config {
             command.arg("--config").arg(config);
@@ -66,7 +71,7 @@ impl Fixture {
         command.envs(variables.iter().copied());
 
         let output =
-            atlas_core::spawn::spawn(command.stdout(Stdio::piped()).stderr(Stdio::piped()))
+            backstage_core::spawn::spawn(command.stdout(Stdio::piped()).stderr(Stdio::piped()))
                 .and_then(std::process::Child::wait_with_output)
                 .unwrap();
         assert_eq!(
@@ -113,9 +118,9 @@ fn usage_names_the_parsed_command_without_reading_command_shaped_settings() {
         assert_eq!(error["code"], "usage");
         assert!(error["next"].is_string(), "{args:?}");
         let command = if name.is_empty() {
-            "atlas".to_owned()
+            "backstage".to_owned()
         } else {
-            format!("atlas {name}")
+            format!("backstage {name}")
         };
         let expected = if args.contains(&"--") {
             format!("{command} does not take update.")
@@ -157,7 +162,7 @@ fn the_helper_mode_refuses_an_invalid_account_before_opening_its_socket() {
 }
 
 #[test]
-fn only_atlas_json_selects_json_usage_errors() {
+fn only_backstage_json_selects_json_usage_errors() {
     let fixture = Fixture::new();
     for command in [vec!["run"], vec!["environment", "run"]] {
         for (json_before, json_after) in [(false, false), (true, false), (false, true)] {
@@ -188,7 +193,7 @@ fn only_atlas_json_selects_json_usage_errors() {
                 let error = std::str::from_utf8(&output.stderr).unwrap();
                 assert!(serde_json::from_str::<Value>(error).is_err());
                 assert!(error.contains("Give 1 to 600 seconds."));
-                assert!(error.contains(&format!("atlas {} --help", command.join(" "))));
+                assert!(error.contains(&format!("backstage {} --help", command.join(" "))));
             }
         }
     }
@@ -208,7 +213,7 @@ fn help_is_plain_grouped_text_without_loading_settings() {
         "Act in the helper:",
         "Prepare the helper:",
         "Take over or recover:",
-        "Look after Atlas:",
+        "Look after Backstage:",
         "Global options:",
     ] {
         assert!(help.contains(heading), "missing {heading}");
@@ -230,7 +235,7 @@ fn version_is_plain_text_without_loading_settings() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         output.stdout,
-        concat!("atlas ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
+        concat!("backstage ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
     );
     assert!(output.stderr.is_empty());
 }
@@ -253,7 +258,7 @@ fn invalid_arguments_report_one_json_error_before_execution() {
     );
 }
 
-/// An action on an element needs its ref, an action Atlas knows, and the
+/// An action on an element needs its ref, an action Backstage knows, and the
 /// value or option its action takes: anything less is a usage error
 /// before anything is read.
 #[test]
@@ -359,15 +364,15 @@ fn a_click_by_reference_takes_no_point_name_or_role() {
     }
 }
 
-/// Only a command that waits for control reads `ATLAS_WAIT`: a bad value
+/// Only a command that waits for control reads `BACKSTAGE_WAIT`: a bad value
 /// is a usage error there, before anything runs, and is ignored by every
 /// other command; `--wait` takes its place.
 #[test]
-fn only_a_command_that_waits_reads_atlas_wait_and_the_flag_wins_over_it() {
+fn only_a_command_that_waits_reads_backstage_wait_and_the_flag_wins_over_it() {
     let fixture = Fixture::new();
     let missing = fixture.config("missing.toml");
     let run = |args: &[&str], wait: &str| {
-        let output = fixture.run_with(Some(&missing), args, &[("ATLAS_WAIT", wait)]);
+        let output = fixture.run_with(Some(&missing), args, &[("BACKSTAGE_WAIT", wait)]);
         let reply: Value = serde_json::from_slice(&output.stderr).unwrap_or(Value::Null);
         (output.status.code(), reply)
     };
@@ -380,7 +385,7 @@ fn only_a_command_that_waits_reads_atlas_wait_and_the_flag_wins_over_it() {
             error["error"]
                 .as_str()
                 .unwrap()
-                .ends_with("does not work for ATLAS_WAIT. Give 0 to 600 seconds."),
+                .ends_with("does not work for BACKSTAGE_WAIT. Give 0 to 600 seconds."),
             "{error}"
         );
     }
@@ -413,7 +418,7 @@ fn the_agent_reference_is_raw_markdown_without_an_extra_result() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         output.stdout,
-        include_bytes!("../../../../agents/atlas/skills/atlas/references/commands.md")
+        include_bytes!("../../../../agents/backstage/skills/backstage/references/commands.md")
     );
     assert!(output.stderr.is_empty());
 }
@@ -425,7 +430,9 @@ fn the_error_reference_is_raw_markdown_without_an_extra_result() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         output.stdout,
-        include_bytes!("../../../../agents/atlas/skills/atlas/references/troubleshooting.md")
+        include_bytes!(
+            "../../../../agents/backstage/skills/backstage/references/troubleshooting.md"
+        )
     );
     assert!(output.stderr.is_empty());
 }
@@ -437,7 +444,7 @@ fn the_skill_is_raw_markdown_without_an_extra_result() {
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
         output.stdout,
-        include_bytes!("../../../../agents/atlas/skills/atlas/SKILL.md")
+        include_bytes!("../../../../agents/backstage/skills/backstage/SKILL.md")
     );
     assert!(output.stderr.is_empty());
 }
@@ -454,7 +461,7 @@ fn a_broken_configuration_reports_a_json_failure_on_stderr() {
     assert_eq!(error["uncertain"], false);
     assert!(error["next"].is_string());
     let message = error["error"].as_str().unwrap();
-    assert!(message.starts_with("Atlas could not read its settings in "));
+    assert!(message.starts_with("Backstage could not read its settings in "));
     assert!(message.contains("broken.toml"));
 }
 
@@ -464,7 +471,7 @@ fn assert_missing_update_finish(output: Output) {
         assert!(output.stdout.is_empty());
         assert_eq!(
             serde_json::from_slice::<Value>(&output.stderr).unwrap(),
-            json!({"ok": false, "code": "usage", "error": "Run atlas update as yourself, not with sudo.", "uncertain": false, "next": "Add --help to the command to see what it accepts."})
+            json!({"ok": false, "code": "usage", "error": "Run backstage update as yourself, not with sudo.", "uncertain": false, "next": "Add --help to the command to see what it accepts."})
         );
     } else {
         assert_eq!(output.status.code(), Some(0));
@@ -472,7 +479,7 @@ fn assert_missing_update_finish(output: Output) {
         assert_eq!(printed.lines().count(), 1, "one line: {printed}");
         assert_eq!(
             serde_json::from_str::<Value>(&printed).unwrap(),
-            json!({"ok": true, "next": "atlas init"})
+            json!({"ok": true, "next": "backstage init"})
         );
         assert!(output.stderr.is_empty());
     }
@@ -505,8 +512,8 @@ fn pipelined_cursor_initialization_guards_an_imported_plain_mcp_connection() {
         "helper_uid = 60001\nsocket_path = \"absent.sock\"\nidentity_probe = \"absent\"\ninput_socket = \"input.sock\"\noutput_dir = \"out\"\n",
     )
     .unwrap();
-    let mut child = atlas_core::spawn::spawn(
-        Command::new(env!("CARGO_BIN_EXE_atlas"))
+    let mut child = backstage_core::spawn::spawn(
+        Command::new(env!("CARGO_BIN_EXE_backstage"))
             .args(["--config", config.to_str().unwrap(), "mcp"])
             .env("HOME", fixture.directory.path())
             .stdin(Stdio::piped())
@@ -547,7 +554,7 @@ fn pipelined_cursor_initialization_guards_an_imported_plain_mcp_connection() {
         assert!(
             tools
                 .iter()
-                .all(|tool| { tool["inputSchema"]["properties"]["_atlasView"].is_object() })
+                .all(|tool| { tool["inputSchema"]["properties"]["_backstageView"].is_object() })
         );
     }
 }
@@ -564,8 +571,8 @@ fn mcp_ends_on_a_signal_while_its_host_still_holds_the_pipe_open() {
         "helper_uid = 60001\nsocket_path = \"absent.sock\"\nidentity_probe = \"absent\"\ninput_socket = \"input.sock\"\noutput_dir = \"out\"\n",
     )
     .unwrap();
-    let mut child = atlas_core::spawn::spawn(
-        Command::new(env!("CARGO_BIN_EXE_atlas"))
+    let mut child = backstage_core::spawn::spawn(
+        Command::new(env!("CARGO_BIN_EXE_backstage"))
             .args(["--config", config.to_str().unwrap(), "mcp"])
             .env("HOME", fixture.directory.path())
             .stdin(Stdio::piped())
@@ -595,7 +602,7 @@ fn mcp_ends_on_a_signal_while_its_host_still_holds_the_pipe_open() {
         }
         if Instant::now() > deadline {
             let _ = child.kill();
-            panic!("atlas mcp was still running two seconds after SIGINT");
+            panic!("backstage mcp was still running two seconds after SIGINT");
         }
         std::thread::sleep(Duration::from_millis(20));
     };

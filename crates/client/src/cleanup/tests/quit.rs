@@ -208,7 +208,7 @@ async fn new_work_after_a_failed_quit_waits_for_every_quit() {
 #[tokio::test]
 async fn cleanup_sees_every_running_app_despite_public_filtering() {
     use crate::{app_selection, test_support::Helper};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     let rows: Vec<Value> = (1..=75)

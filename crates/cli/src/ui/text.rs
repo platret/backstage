@@ -4,9 +4,9 @@ use std::borrow::Cow;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-pub(crate) use atlas_core::config::tilde;
-pub(crate) use atlas_core::name::count;
-pub(crate) use atlas_core::name::listed;
+pub(crate) use backstage_core::config::tilde;
+pub(crate) use backstage_core::name::count;
+pub(crate) use backstage_core::name::listed;
 
 /// `text` with every character that could mislead the terminal written as
 /// its escape: control characters, bidirectional controls and line or

@@ -1,19 +1,19 @@
 use super::*;
-use atlas_core::error::{Code, Error};
+use backstage_core::error::{Code, Error};
 use std::fs;
 
 #[test]
 fn interrupted_retirement_keeps_every_unacknowledged_mutation_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::uninstall::tests::interrupted_retirement_keeps_every_unacknowledged_mutation_pending",
     ) {
         return;
     }
     let requests = [
-        atlas_daemon::user::setup::Request::ForgetOpener { uid: 7001 },
-        atlas_daemon::user::setup::Request::Retire {
+        backstage_daemon::user::setup::Request::ForgetOpener { uid: 7001 },
+        backstage_daemon::user::setup::Request::Retire {
             uid: 7001,
-            label: atlas_daemon::user::setup::LABEL.into(),
+            label: backstage_daemon::user::setup::LABEL.into(),
             sha256: "a".repeat(64),
             missing_ok: true,
         },
@@ -50,13 +50,13 @@ fn interrupted_retirement_keeps_every_unacknowledged_mutation_pending() {
 
 #[test]
 fn uninstall_says_the_home_folder_stays_private_and_how_to_open_it() {
-    assert!(home_note("atlas", Ok(None), false).is_empty());
-    let kept = home_note("atlas", Ok(Some(0)), false);
+    assert!(home_note("backstage", Ok(None), false).is_empty());
+    let kept = home_note("backstage", Ok(Some(0)), false);
     assert_eq!(kept.len(), 2);
-    assert!(kept[1].ends_with("chmod -a \"user:atlas deny list,search\" ~"));
-    let deleted = home_note("atlas", Ok(Some(1)), true);
+    assert!(kept[1].ends_with("chmod -a \"user:backstage deny list,search\" ~"));
+    let deleted = home_note("backstage", Ok(Some(1)), true);
     assert!(deleted[2].contains("chmod -a# 1 ~"));
-    let unread = home_note("atlas", Err(Error::new(Code::Io, "timed out")), true);
+    let unread = home_note("backstage", Err(Error::new(Code::Io, "timed out")), true);
     assert_eq!(unread.len(), 1);
-    assert!(unread[0].ends_with("chmod -a \"user:atlas deny list,search\" ~"));
+    assert!(unread[0].ends_with("chmod -a \"user:backstage deny list,search\" ~"));
 }

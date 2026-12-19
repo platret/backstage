@@ -62,7 +62,7 @@ fn processes() -> &'static Snapshot {
     static SNAPSHOT: std::sync::OnceLock<Snapshot> = std::sync::OnceLock::new();
     SNAPSHOT.get_or_init(|| {
         Snapshot::sample([Instance::current().unwrap()], |_| {
-            atlas_core::process::State::Running
+            backstage_core::process::State::Running
         })
     })
 }
@@ -601,7 +601,7 @@ fn a_live_named_holder_can_coexist_with_anothers_unknown_outcome() {
 #[test]
 fn unknown_process_samples_leave_current_and_history_states_unended() {
     use crate::host_session::HostSession;
-    use atlas_core::process::State;
+    use backstage_core::process::State;
     let instance = Instance::new(129, [1, 0]);
     let record = Record::new(
         &HostSession::new(Host::Codex, "unknown")
@@ -643,7 +643,7 @@ fn unknown_process_samples_leave_current_and_history_states_unended() {
 #[test]
 fn only_a_known_end_projects_to_ended_history() {
     use crate::host_session::HostSession;
-    use atlas_core::process::State;
+    use backstage_core::process::State;
     let now = u64::try_from(NOW / 1_000_000).unwrap();
     let instance = Instance::new(10, [1, 0]);
     let legacy = Record::new(&HostSession::new(Host::Named, "quiet").unwrap(), now, None);
@@ -662,7 +662,7 @@ fn only_a_known_end_projects_to_ended_history() {
         (explicit, SessionState::Ended),
         (gone, SessionState::Ended),
     ] {
-        let now = now + atlas_core::time::ms(LIVE_FOR) + 1;
+        let now = now + backstage_core::time::ms(LIVE_FOR) + 1;
         let (shown, lifetime) = Scene {
             processes: &processes,
             now: u128::from(now) * 1_000_000,
@@ -747,14 +747,14 @@ fn pending_work_and_held_control_remain_independent() {
 #[test]
 fn showing_a_session_samples_each_bounded_waiter_once_however_often_it_is_shown() {
     use crate::host_session::liveness::{BUDGET, Snapshot};
-    use atlas_control::Controller;
-    use atlas_core::{host::HostSession, time::now_ms};
+    use backstage_control::Controller;
+    use backstage_core::{host::HostSession, time::now_ms};
     use std::{fs, os::unix::fs::DirBuilderExt};
 
     let directory = tempfile::tempdir().unwrap();
     let own = HostSession::new(Host::Codex, "own").unwrap();
     let controller =
-        Controller::at(atlas_core::test_support::UID, directory.path()).labelled(Some(&own));
+        Controller::at(backstage_core::test_support::UID, directory.path()).labelled(Some(&own));
     let hold = controller.acquire(true).unwrap();
     let holder = controller.holder_path().to_string_lossy();
     let waiting = holder.replace(".holder.json", ".waiting");
@@ -787,7 +787,7 @@ fn showing_a_session_samples_each_bounded_waiter_once_however_often_it_is_shown(
     }
     let candidates = controller.waiting_candidates_at(at);
     assert_eq!(candidates.len(), BUDGET);
-    let (_, reads) = atlas_core::process::measure_states(|| {
+    let (_, reads) = backstage_core::process::measure_states(|| {
         let processes = Snapshot::sample(candidates.iter().map(|note| note.process), |instance| {
             instance.state()
         });

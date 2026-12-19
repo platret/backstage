@@ -14,16 +14,16 @@ pub(crate) enum NativeState {
 }
 
 /// Default location of the compiled fixture (tests/live/DesktopFixture.swift).
-pub const FIXTURE: &str = "/Users/Shared/AtlasTests/DesktopFixture";
+pub const FIXTURE: &str = "/Users/Shared/BackstageTests/DesktopFixture";
 
 /// Static guidance, not a test of the page or remote connection.
 pub(crate) const WEB_CONTENT: &str = "Safari/WebKit can stay blank without authenticated Screen Sharing. \
                            Use Chrome/Firefox for web pages; do not retry a blank page.";
 
 pub struct Doctor {
-    pub diagnosis: atlas_core::session::Diagnosis,
+    pub diagnosis: backstage_core::session::Diagnosis,
     pub(crate) native: NativeState,
-    pub(crate) absence: Option<atlas_core::session::Absence>,
+    pub(crate) absence: Option<backstage_core::session::Absence>,
 }
 
 /// `report` with what is known of native dialogs (`native`, in `state`) and
@@ -43,15 +43,18 @@ pub(crate) fn with_capabilities(mut report: Value, state: NativeState, native: V
     report
 }
 
-pub(crate) const NATIVE_DIALOGS_FAILED: &str =
-    "Native Save/Open failed its last check; cancel inert panels and use atlas run or atlas open.";
+pub(crate) const NATIVE_DIALOGS_FAILED: &str = "Native Save/Open failed its last check; cancel inert panels and use backstage run or backstage open.";
 
 fn compact_warning(state: NativeState) -> String {
     let native = match state {
         NativeState::Passed => "Native Save/Open passed a dated check, not a connection check.",
         NativeState::Failed => NATIVE_DIALOGS_FAILED,
-        NativeState::Stale => "Native Save/Open's check is stale; use atlas run or atlas open.",
-        NativeState::Unknown => "Native Save/Open is unqualified; use atlas run or atlas open.",
+        NativeState::Stale => {
+            "Native Save/Open's check is stale; use backstage run or backstage open."
+        }
+        NativeState::Unknown => {
+            "Native Save/Open is unqualified; use backstage run or backstage open."
+        }
     };
     format!("{native} {WEB_CONTENT}")
 }
@@ -63,7 +66,7 @@ fn compact_warning(state: NativeState) -> String {
 /// Objects and legacy null reports retain their projection; other roots
 /// return a certain state-error report.
 pub fn summary(report: Value) -> Value {
-    if let Err(error) = atlas_core::session::require_report(&report) {
+    if let Err(error) = backstage_core::session::require_report(&report) {
         return json!(error);
     }
     // Public report ingress; the remaining fields are presentation only.
@@ -105,12 +108,12 @@ pub fn sample_report(ready: bool, warnings: Value, native: &str) -> Value {
                 "input": ready,
             },
             "checks": [{"kind": "input", "ok": ready}],
-            "nextSteps": if ready { json!([]) } else { json!(["Run atlas start-input."]) },
+            "nextSteps": if ready { json!([]) } else { json!(["Run backstage start-input."]) },
             "warnings": warnings,
             "absence": "loggedOut",
-            "account": "atlas",
+            "account": "backstage",
             "session": {
-                "user": {"name": "atlas", "uid": 502},
+                "user": {"name": "backstage", "uid": 502},
                 "display": {"width": 1920, "height": 1080},
             },
         }),

@@ -6,7 +6,7 @@ use super::{
     installs::InstallPhase,
     model::{Node, Operation, Phase},
 };
-use atlas_core::lenient::Lenient;
+use backstage_core::lenient::Lenient;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -158,7 +158,7 @@ pub(crate) enum InstallSeen {
 pub(crate) struct InstallState {
     pub(crate) install_id: String,
     pub(crate) phase: Lenient<InstallSeen>,
-    /// Whether its destination holds the exact folder Atlas placed; not
+    /// Whether its destination holds the exact folder Backstage placed; not
     /// said of an install with no record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) verified: Option<bool>,
@@ -183,7 +183,7 @@ impl InstallState {
         }
     }
 
-    /// Whether the helper verified it is still the folder Atlas placed.
+    /// Whether the helper verified it is still the folder Backstage placed.
     pub(crate) fn verified(&self) -> bool {
         self.verified == Some(true)
     }
@@ -225,7 +225,7 @@ pub(crate) struct RunningFrom {
     pub(crate) executable: String,
 }
 
-/// The reply to an install Atlas placed.
+/// The reply to an install Backstage placed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Installed {
@@ -261,7 +261,7 @@ pub(crate) enum KeptReason {
     OtherVolume,
     /// Its record cannot be read.
     Unreadable,
-    /// It changed since Atlas placed it. A reason this build does not
+    /// It changed since Backstage placed it. A reason this build does not
     /// know reads as this one, so it is never taken away.
     #[default]
     #[serde(other)]

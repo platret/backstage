@@ -1,7 +1,7 @@
 use super::*;
 #[test]
 fn quiet_commands_hide_log_lines_and_keep_their_outcome() {
-    use atlas_core::test_support::{TestChild, message, rerun};
+    use backstage_core::test_support::{TestChild, message, rerun};
     use std::process::Stdio;
 
     const NAME: &str =
@@ -9,14 +9,14 @@ fn quiet_commands_hide_log_lines_and_keep_their_outcome() {
     const LOG: &str = "2026-10-11 14:28:19.767 sysadminctl[1:2] noise\n";
     const PROMPT: &str = "User password:";
     const OUTPUT: &str = "command output";
-    if let Ok(status) = std::env::var("ATLAS_QUIET_COMMAND_FIXTURE") {
+    if let Ok(status) = std::env::var("BACKSTAGE_QUIET_COMMAND_FIXTURE") {
         assert!(matches!(status.as_str(), "0" | "3"));
         // The fixture asks no real password. It cannot finish its partial line
         // until the parent observes the actual prompt flush and sends a permit.
         let script = "printf '%s' \"$1\" >&2; printf '%s' \"$2\" >&2; \
                           read -r -t 10 permit && test \"$permit\" = continue || exit 9; \
                           printf '\\n' >&2; printf '%s' \"$3\"; exit \"$4\"";
-        let child = atlas_core::spawn::spawn(
+        let child = backstage_core::spawn::spawn(
             Command::new("/bin/sh")
                 .args(["-c", script, "quiet-fixture", LOG, PROMPT, OUTPUT, &status])
                 .stdin(Stdio::inherit())
@@ -39,7 +39,7 @@ fn quiet_commands_hide_log_lines_and_keep_their_outcome() {
         let mut child = TestChild::spawn(
             rerun(NAME)
                 .arg("--nocapture")
-                .env("ATLAS_QUIET_COMMAND_FIXTURE", status),
+                .env("BACKSTAGE_QUIET_COMMAND_FIXTURE", status),
         );
         let mut receiver = forward(child.process.stderr.take().unwrap());
         child.expect("quiet command started");
@@ -109,7 +109,7 @@ impl Write for Gone {
 
 #[test]
 fn a_read_failure_after_an_executor_marker_is_not_a_completed_reply() {
-    const REFUSED: &[u8] = b"@atlas error refused\n";
+    const REFUSED: &[u8] = b"@backstage error refused\n";
     let lost = || Err(std::io::Error::other("the channel failed"));
     let interrupted = || Err(std::io::ErrorKind::Interrupted.into());
     let deadline = || Instant::now() + Duration::from_secs(10);
@@ -151,12 +151,12 @@ fn a_read_failure_after_an_executor_marker_is_not_a_completed_reply() {
     // its own line still says why.
     let (finished, said) = converse(
         Gone,
-        scripted(vec![Ok(b"@atlas error refused\nUser password:")]),
+        scripted(vec![Ok(b"@backstage error refused\nUser password:")]),
         Some(b"secret"),
         deadline(),
     );
     assert!(!finished);
-    assert_eq!(said.unwrap(), "@atlas error refused\nUser password:");
+    assert_eq!(said.unwrap(), "@backstage error refused\nUser password:");
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn ticked(
     id: usize,
     ticks: std::sync::mpsc::Receiver<()>,
     mut renew: impl FnMut(usize) + Send + 'static,
-) -> AtlasResult<()> {
+) -> BackstageResult<()> {
     use std::sync::mpsc::{RecvTimeoutError, TryRecvError};
     rights.request_with(
         || consent,

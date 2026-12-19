@@ -1,5 +1,5 @@
 use crate::setup::problem;
-use atlas_core::{
+use backstage_core::{
     account::{FIRST_USER_UID, account_with_uid},
     error::Result,
 };
@@ -45,7 +45,7 @@ pub const SYSADMINCTL: &str = "/usr/sbin/sysadminctl";
 
 /// The arguments that make `sysadminctl` create a standard account `name`
 /// called `full_name` with user ID `uid`, asking for its password itself
-/// (`-password -`), with Atlas's picture when it is at hand.
+/// (`-password -`), with Backstage's picture when it is at hand.
 pub fn add_user_args(name: &str, full_name: &str, uid: u32) -> Vec<String> {
     let mut args: Vec<String> = [
         "-addUser",
@@ -67,14 +67,14 @@ pub fn add_user_args(name: &str, full_name: &str, uid: u32) -> Vec<String> {
     args
 }
 
-/// The picture a new helper account gets, Atlas's mark: shipped in
-/// Atlas.app, or in a development checkout drawn into app/Resources.
+/// The picture a new helper account gets, Backstage's mark: shipped in
+/// Backstage.app, or in a development checkout drawn into app/Resources.
 /// macOS keeps a copy on the account, so the file need not stay.
 pub fn helper_picture() -> Option<String> {
-    let bundled = atlas_core::app_bundle::installed_app()
+    let bundled = backstage_core::app_bundle::installed_app()
         .ok()
         .map(|app| app.join("Contents/Resources/HelperPicture.png"));
-    let checkout = atlas_core::app_bundle::checkout().join("app/Resources/HelperPicture.png");
+    let checkout = backstage_core::app_bundle::checkout().join("app/Resources/HelperPicture.png");
     [bundled, Some(checkout)]
         .into_iter()
         .flatten()
@@ -91,9 +91,9 @@ pub fn helper_picture() -> Option<String> {
 /// Returns an error when the user IDs in use can't be listed.
 pub fn free_uid() -> Result<u32> {
     let taken = |program: &str, args: &[&str]| -> Result<Vec<u32>> {
-        let output = atlas_core::bounded::output(
+        let output = backstage_core::bounded::output(
             Command::new(program).args(args),
-            atlas_core::bounded::LISTING,
+            backstage_core::bounded::LISTING,
         )?;
         if !output.status.success() {
             return Err(problem("Could not list the user IDs in use"));

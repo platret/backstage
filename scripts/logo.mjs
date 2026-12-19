@@ -2,7 +2,7 @@
 //
 //     node scripts/logo.mjs
 //
-// The mark is Atlas's orbit as the app icon draws it
+// The mark is Backstage's orbit as the app icon draws it
 // (app/Resources/AppIcon.swift), on no tile: a flat planet with a ring
 // passing in front of it, the sphere cut clear on either side of the ring.
 // It takes the page's text colour; the name and tagline are the README's own

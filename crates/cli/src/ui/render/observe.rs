@@ -2,7 +2,7 @@
 //! screenshots, apps, windows, elements and readiness.
 use super::{Rendered, failed, items, labelled, numbered, strings, style, text};
 use crate::ui::table;
-use atlas_core::screen::elements::{Stop, why};
+use backstage_core::screen::elements::{Stop, why};
 use serde_json::Value;
 
 fn helper_name(value: &Value) -> Option<&str> {
@@ -81,8 +81,8 @@ pub(super) fn login_timing(value: &Value) -> String {
             seconds("loginCompleteToDesktop")
         ),
         format!(
-            "  Desktop → Atlas open        {}",
-            seconds("desktopToAtlas")
+            "  Desktop → Backstage open        {}",
+            seconds("desktopToBackstage")
         ),
         format!(
             "  Password → desktop          {}",
@@ -121,9 +121,9 @@ pub(super) fn doctor(value: &Value, verbose: bool) -> String {
         } else {
             format!("  {}", style::dim(facts.join(" · ")))
         };
-        lines.push(format!("{} Atlas is ready{detail}", style::ok()));
+        lines.push(format!("{} Backstage is ready{detail}", style::ok()));
     } else {
-        lines.push(format!("{} Atlas is not ready", style::fail()));
+        lines.push(format!("{} Backstage is not ready", style::fail()));
         lines.push(String::new());
 
         for check in items(&value["checks"]) {
@@ -158,7 +158,7 @@ pub(super) fn warnings(value: &Value) -> impl Iterator<Item = String> {
         .map(|warning| format!("{} {}", style::warn(), text::printable(warning)))
 }
 
-/// The accounts Atlas lists for the helper, by name: the person's terminal
+/// The accounts Backstage lists for the helper, by name: the person's terminal
 /// only, never an agent's reply.
 fn accounts(names: &Value) -> Option<String> {
     let names: Vec<String> = strings(names)
@@ -190,7 +190,7 @@ fn open_files(files: &Value) -> Vec<String> {
             "{} Your files: the helper can open {count} {folders} in your home{shown}.",
             style::warn()
         ),
-        "  Make them private in Atlas › Settings › Privacy.".to_owned(),
+        "  Make them private in Backstage › Settings › Privacy.".to_owned(),
     ]
 }
 
@@ -402,7 +402,7 @@ pub(super) fn capture(value: &Value) -> String {
     lines.join("\n")
 }
 
-/// The helper's apps as `atlas apps` chose them, and how many background
+/// The helper's apps as `backstage apps` chose them, and how many background
 /// processes it left out.
 pub(super) fn apps(value: &Value) -> String {
     let shown: Vec<&Value> = items(&value["apps"]).collect();

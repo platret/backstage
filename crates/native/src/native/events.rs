@@ -6,7 +6,7 @@ use super::{
     lease::Grant,
 };
 use crate::native::{accessibility_trusted, session_info};
-use atlas_core::{
+use backstage_core::{
     actions::{
         Action, Button, DRAG_ANCHOR, DRAG_HOLD, DRAG_START, DRAG_STEP, DRAG_STEPS, MODIFIER_KEYS,
         PointerPhase, SCROLL_SETTLE, TYPE_GAP, modifier_flags, parse_key,
@@ -125,7 +125,7 @@ pub(super) struct Engine {
     pub(super) epoch: InputEpoch,
     pub(super) grant: Option<Grant>,
     /// The process resolved for this request, retained through the last post.
-    pub(super) target: Option<atlas_core::process::Instance>,
+    pub(super) target: Option<backstage_core::process::Instance>,
     /// An agent's request the person's accounts passed: each action, and
     /// each character typed or click after its first, is judged again just
     /// before it is sent. A drag is judged whole before its press: let go

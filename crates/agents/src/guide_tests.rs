@@ -23,7 +23,7 @@ fn the_guide_names_only_real_commands() {
         "install-app",
         "environment list",
     ] {
-        assert!(GUIDE.contains(&format!("atlas {command}")), "{command}");
+        assert!(GUIDE.contains(&format!("backstage {command}")), "{command}");
     }
 
     for command in [
@@ -41,7 +41,7 @@ fn the_guide_names_only_real_commands() {
         "activity",
         "monitor",
     ] {
-        assert!(CORE.contains(&format!("atlas {command}")), "{command}");
+        assert!(CORE.contains(&format!("backstage {command}")), "{command}");
     }
 }
 
@@ -54,12 +54,12 @@ fn core_text() -> String {
 const ABOUT: [&str; 5] = [
     "Test your own app.",
     "Give the app what it needs: copy files in and roll them back.",
-    "Limits, and details of typing, keys, scrolling and `atlas run`.",
+    "Limits, and details of typing, keys, scrolling and `backstage run`.",
     "every command and its options.",
     "the error reference, every code and what to do.",
 ];
 
-/// When a skill loads: what Atlas is for, in the words an agent matches.
+/// When a skill loads: what Backstage is for, in the words an agent matches.
 const SKILL_DESCRIPTION: &str = "See and use macOS GUIs in a hidden second login (the helper) \
 without touching the person's desktop, windows, keyboard or mouse. Use it whenever you change \
 something a person could see in a Mac app (a window, dialog, menu, menu bar item, layout or \
@@ -71,7 +71,7 @@ or reading files.";
 
 /// Where the skill's references live, beside its SKILL.md.
 fn references_folder() -> std::path::PathBuf {
-    atlas_core::app_bundle::checkout().join("agents/atlas/skills/atlas/references")
+    backstage_core::app_bundle::checkout().join("agents/backstage/skills/backstage/references")
 }
 
 #[test]
@@ -92,27 +92,27 @@ fn the_skill_ends_with_every_reference_and_what_it_is_for() {
 #[test]
 fn the_skill_stays_near_two_thousand_tokens() {
     let size = skill().len();
-    assert!(size <= 8 * 1024, "the skill is {size} bytes");
+    assert!(size <= 8400, "the skill is {size} bytes");
 }
 
 #[test]
 fn the_skill_core_keeps_every_rule_an_agent_needs_from_the_start() {
     let core = core_text();
-    let actor = ["ATLAS", "ACTOR"].join("_");
+    let actor = ["BACKSTAGE", "ACTOR"].join("_");
     for rule in [
         "busy",
         "holder",
         "stopped",
         "\"uncertain\": true",
-        "Do not run `atlas restart`",
+        "Do not run `backstage restart`",
         "on-console",
         "blocked",
         "session-changed",
         actor.as_str(),
         "privacy settings",
         "credentials",
-        "atlas switch",
-        "atlas logout",
+        "backstage switch",
+        "backstage logout",
         "Never repeat",
         "each app you opened",
         "unsaved work",
@@ -123,23 +123,23 @@ fn the_skill_core_keeps_every_rule_an_agent_needs_from_the_start() {
         "focus-changed",
         "Do what `next` says, then send only what was not.",
         "--app A",
-        "`atlas click --app A --window N X Y`",
+        "`backstage click --app A --window N X Y`",
         "--wait",
-        "`waited` says how long Atlas waited",
+        "`waited` says how long Backstage waited",
         "if `heldBy` is you, wait for your own command",
         "your shell tool's limit",
-        "never end your turn with an Atlas command still running",
-        "If your host stopped a command of yours, run `atlas doctor`; restart only when it says all is yours.",
+        "never end your turn with a Backstage command still running",
+        "If your host stopped a command of yours, run `backstage doctor`; restart only when it says all is yours.",
         "yours: true",
         "Touch only windows you opened",
         "`unread: withheld`",
         "ask the person to unlock",
-        "`ATLAS_SESSION=NAME` before every `atlas` command",
-        "put `ATLAS_TASK=NAME` on every command too, cleanup included",
-        "atlas activity",
-        "atlas job start",
-        "atlas collect",
-        "check it, then `atlas cleanup --apply` stops its jobs",
+        "`BACKSTAGE_SESSION=NAME` before every `backstage` command",
+        "put `BACKSTAGE_TASK=NAME` on every command too, cleanup included",
+        "backstage activity",
+        "backstage job start",
+        "backstage collect",
+        "check it, then `backstage cleanup --apply` stops its jobs",
     ] {
         assert!(core.contains(rule), "{rule}");
     }
@@ -177,7 +177,7 @@ fn every_keyboard_and_pointer_example_the_guide_shows_names_its_app() {
             let command = matches!(
                 (words.next(), words.next()),
                 (
-                    Some("atlas"),
+                    Some("backstage"),
                     Some("type" | "key" | "scroll" | "drag" | "click")
                 )
             );
@@ -200,7 +200,7 @@ fn every_keyboard_and_pointer_example_the_guide_shows_names_its_app() {
     }
 }
 
-/// Every code the core gives its own bullet is one Atlas reports.
+/// Every code the core gives its own bullet is one Backstage reports.
 #[test]
 fn every_code_the_core_bullets_is_a_real_code() {
     let (_, section) = CORE.split_once("## When something goes wrong").unwrap();
@@ -228,12 +228,12 @@ fn every_code_the_core_bullets_is_a_real_code() {
         assert!(codes.contains(&code), "{code}: {codes:?}");
     }
     for code in codes {
-        assert!(atlas_core::error::CODES.contains(&code), "{code}");
+        assert!(backstage_core::error::CODES.contains(&code), "{code}");
     }
 }
 
 /// What an agent sharing the helper reads only when it needs it: how
-/// long Atlas waits, each host's time limit, and what not to touch.
+/// long Backstage waits, each host's time limit, and what not to touch.
 #[test]
 fn the_limits_say_how_long_to_wait_and_how_to_work_beside_another_agent() {
     let guide = GUIDE.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -241,15 +241,15 @@ fn the_limits_say_how_long_to_wait_and_how_to_work_beside_another_agent() {
         assert!(GUIDE.contains(&format!("\n### {section}\n")), "{section}");
     }
     for said in [
-        "`ATLAS_WAIT`",
+        "`BACKSTAGE_WAIT`",
         "128 plus the signal's number",
         "a command that finished in time prints its ordinary result",
         "a longer `--wait` does not change that",
         "about 10 seconds to stop what is left",
-        "Never end your turn with an Atlas command still running.",
+        "Never end your turn with a Backstage command still running.",
         "`--app` checks the app, not the window.",
         "`click --name` takes no `--window`",
-        "Your window is the one `atlas windows` did not list before you opened it.",
+        "Your window is the one `backstage windows` did not list before you opened it.",
         "`causedBy`",
         "An `uncertain` you did not cause is not yours to recover",
         "Never restart over `yours: false`",
@@ -264,10 +264,10 @@ fn the_limits_say_how_long_to_wait_and_how_to_work_beside_another_agent() {
 fn a_cleanup_with_no_task_is_said_to_cover_the_whole_session() {
     let guide = GUIDE.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(core_text().contains(
-        "`atlas cleanup` shows what else this session left (with `ATLAS_TASK`, that task's alone)"
+        "`backstage cleanup` shows what else this session left (with `BACKSTAGE_TASK`, that task's alone)"
     ));
-    assert!(guide.contains("A plain `atlas cleanup` covers the whole session"));
-    assert!(guide.contains("keep the same `ATLAS_TASK` through cleanup"));
+    assert!(guide.contains("A plain `backstage cleanup` covers the whole session"));
+    assert!(guide.contains("keep the same `BACKSTAGE_TASK` through cleanup"));
     for wrong in [
         "cleanup` shows what else this task",
         "cleanup` shows everything this task",
@@ -281,7 +281,7 @@ fn no_step_quits_or_discards_what_the_task_did_not_open() {
     let core = core_text();
     for (index, _) in core.match_indices("close --all") {
         assert!(
-            core[..index].ends_with("never run `atlas "),
+            core[..index].ends_with("never run `backstage "),
             "close --all is taught: {}",
             &core[index.saturating_sub(60)..index]
         );
@@ -301,8 +301,11 @@ fn the_full_guide_is_the_core_then_every_reference_written_for_it() {
     }
     let rest = GUIDE.strip_prefix(&expected).unwrap();
     assert!(rest.starts_with("## References\n"), "{rest}");
-    assert!(rest.contains("`atlas agent-guide --commands`"), "{rest}");
-    assert!(rest.contains("`atlas agent-guide --errors`"), "{rest}");
+    assert!(
+        rest.contains("`backstage agent-guide --commands`"),
+        "{rest}"
+    );
+    assert!(rest.contains("`backstage agent-guide --errors`"), "{rest}");
 }
 
 #[test]
@@ -346,13 +349,13 @@ fn agents_are_told_to_read_both_output_streams_on_failure() {
 fn the_skill_description_is_valid_front_matter() {
     assert!(!SKILL_DESCRIPTION.contains(['"', '\\', '\n']));
     assert!(skill().starts_with(&format!(
-        "---\nname: atlas\ndescription: \"{SKILL_DESCRIPTION}\"\n---\n"
+        "---\nname: backstage\ndescription: \"{SKILL_DESCRIPTION}\"\n---\n"
     )));
 }
 
 #[test]
 fn the_guide_restarts_after_a_stopped_command_only_when_recovery_says_so() {
     assert!(core_text().contains(
-        "If your host stopped a command of yours, run `atlas doctor`; restart only when it says all is yours."
+        "If your host stopped a command of yours, run `backstage doctor`; restart only when it says all is yours."
     ));
 }

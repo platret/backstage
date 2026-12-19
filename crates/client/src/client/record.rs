@@ -3,8 +3,8 @@
 //! argv or output. The log itself is [`crate::activity_log`]'s.
 use super::{Actor, Client, timestamp};
 use crate::activity_log::{self, Failure, Op, Row, Step};
-use atlas_core::host::Key;
-use atlas_core::{
+use backstage_core::host::Key;
+use backstage_core::{
     error::{Code, Error, Result},
     name::same_text,
 };
@@ -136,7 +136,9 @@ impl PersonInput {
             && gathered
                 .at_ms()
                 .zip(row.at_ms())
-                .is_some_and(|(earlier, later)| atlas_core::time::same_local_day(earlier, later))
+                .is_some_and(|(earlier, later)| {
+                    backstage_core::time::same_local_day(earlier, later)
+                })
         {
             gathered.action_count =
                 Some(gathered.action_count.unwrap_or(0) + row.action_count.unwrap_or(0));
@@ -247,7 +249,7 @@ fn failure_code(reply: &Value) -> Option<Failure> {
 /// app's window was at the point (`point`), another window of the app had
 /// focus or was there (`window`), a sheet over it had focus (`sheet`),
 /// another field had focus (`field`) or the field was disabled
-/// (`disabled`), or Atlas couldn't tell (`unreadable`).
+/// (`disabled`), or Backstage couldn't tell (`unreadable`).
 fn focus_reason(reply: &Value) -> Option<&str> {
     match reply["reason"].as_str()? {
         reason @ ("app" | "point" | "window" | "sheet" | "field" | "disabled" | "unreadable") => {
@@ -276,7 +278,7 @@ fn app_seen(reply: &Value, installs: bool) -> Option<(String, Option<String>)> {
             reply["bundleId"].as_str().map(str::to_owned),
         )
     };
-    let app = atlas_core::name::bounded(&app);
+    let app = backstage_core::name::bounded(&app);
     if app.is_empty() {
         return None;
     }
@@ -437,7 +439,7 @@ impl Client {
 
         activity_log::append(directory, &row)?;
         if let Some(session) = self.host_session.as_ref().filter(|_| row.session.is_some()) {
-            note_logged(session.key(), atlas_core::time::now_ms());
+            note_logged(session.key(), backstage_core::time::now_ms());
         }
         Ok(())
     }
@@ -484,7 +486,7 @@ impl Client {
                 .host_session
                 .as_ref()
                 .map(|session| session.key().as_str().to_owned());
-            // A task ATLAS_TASK split from its session names its key, never its
+            // A task BACKSTAGE_TASK split from its session names its key, never its
             // name; a session's default task adds nothing.
             row.task = self
                 .task
@@ -510,7 +512,7 @@ impl Client {
             row.bytes = reply["bytes"].as_u64();
         }
 
-        // A screenshot names the file it gave: Atlas's own timestamp name,
+        // A screenshot names the file it gave: Backstage's own timestamp name,
         // never a path or a person's file.
         if row.operation == Some(Op::Screenshot)
             && let Some(capture) = reply["capture"].as_str()

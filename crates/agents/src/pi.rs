@@ -1,10 +1,11 @@
 //! Pi references the bundled plugin in place. Only Pi writes its settings;
-//! Atlas reads package sources and delegates changes to Pi's locked writer.
+//! Backstage reads package sources and delegates changes to Pi's locked writer.
 
 use super::{
-    Agent, CHANGE, Removal, Source, atlas_folder, atlas_plugin, exec_in, problem, same_place,
+    Agent, CHANGE, Removal, Source, backstage_folder, backstage_plugin, exec_in, problem,
+    same_place,
 };
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 use serde_json::Value;
 use std::{
     fs,
@@ -90,8 +91,8 @@ fn packages_in(text: &str, home: &Path) -> Result<Vec<Package>> {
         let Some(path) = local_path(stored, home, person.as_deref()) else {
             continue;
         };
-        // Only Atlas candidates matter; never remove another installed package.
-        if atlas_plugin(&path) || path.file_name().is_some_and(|name| name == "atlas") {
+        // Only Backstage candidates matter; never remove another installed package.
+        if backstage_plugin(&path) || path.file_name().is_some_and(|name| name == "backstage") {
             found.push(Package {
                 stored: stored.to_owned(),
                 folder: path,
@@ -144,22 +145,22 @@ fn decode_file_path(source: &str) -> Option<String> {
 }
 
 fn owned(package: &Package) -> bool {
-    atlas_plugin(&package.folder)
+    backstage_plugin(&package.folder)
         || package
             .folder
             .file_name()
-            .is_some_and(|name| name == "atlas")
-            && package.folder.parent().is_some_and(atlas_folder)
+            .is_some_and(|name| name == "backstage")
+            && package.folder.parent().is_some_and(backstage_folder)
 }
 
 fn source_of(packages: &[Package]) -> Source {
-    // An unrelated Atlas-named package wins over ours, preventing silent replacement.
+    // An unrelated Backstage-named package wins over ours, preventing silent replacement.
     if let Some(package) = packages.iter().find(|package| !owned(package)) {
         return Source::Elsewhere(package.folder.display().to_string());
     }
     let current = packages
         .iter()
-        .find(|package| package.folder.parent().is_some_and(super::this_atlas))
+        .find(|package| package.folder.parent().is_some_and(super::this_backstage))
         .or_else(|| packages.first());
     current.map_or(Source::Absent, |package| {
         Source::Folder(
@@ -188,7 +189,7 @@ pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
     if let Source::Elsewhere(place) = source_of(&current) {
         return if marketplace.is_some() {
             Err(problem(format!(
-                "Pi has another package named atlas, from {place}. Remove it in Pi before connecting Atlas"
+                "Pi has another package named backstage, from {place}. Remove it in Pi before connecting Backstage"
             )))
         } else {
             remove_owned(&home, &current)?;
@@ -202,8 +203,8 @@ pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
         remove_owned(&home, &current)?;
         return Ok(Removal::Changed);
     };
-    let plugin = fs::canonicalize(marketplace.join("atlas"))
-        .map_err(|error| problem(format!("Could not find Atlas's Pi package: {error}")))?;
+    let plugin = fs::canonicalize(marketplace.join("backstage"))
+        .map_err(|error| problem(format!("Could not find Backstage's Pi package: {error}")))?;
     // Preserve resource selections on a current entry; Pi's writer updates its spelling in place.
     let connected = current
         .iter()
@@ -229,7 +230,7 @@ pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
         .iter()
         .any(|package| same_place(&package.folder, &plugin));
     if !connected {
-        return Err(problem("Pi did not keep the Atlas package"));
+        return Err(problem("Pi did not keep the Backstage package"));
     }
     Ok(Removal::Changed)
 }
@@ -242,7 +243,7 @@ fn remove_owned(home: &Path, packages: &[Package]) -> Result<()> {
         }
     }
     if self::packages(home)?.iter().any(owned) {
-        return Err(problem("Pi still lists the Atlas package"));
+        return Err(problem("Pi still lists the Backstage package"));
     }
     Ok(())
 }

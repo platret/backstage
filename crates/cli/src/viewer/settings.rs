@@ -6,8 +6,8 @@ use super::{
     local::{process, read_record},
     unpoisoned,
 };
-use atlas_client::client::Client;
-use atlas_core::{config::Config, error::Error, files};
+use backstage_client::client::Client;
+use backstage_core::{config::Config, error::Error, files};
 use std::{path::Path, sync::Arc};
 
 impl Viewer {

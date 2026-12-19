@@ -9,7 +9,7 @@ use super::{
     absent, ffi,
     text::{bounded_string, getter_failed},
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     screen::{elements::Element, geometry::Bounds},
 };
@@ -71,9 +71,9 @@ pub(in crate::native) struct Keyboard {
 /// What a refusal says when where an action lands can't be told well
 /// enough to ask the person about it.
 pub(in crate::native) const UNTOLD: &str =
-    "Atlas could not tell where this goes well enough to ask the person";
+    "Backstage could not tell where this goes well enough to ask the person";
 
-/// Why Atlas could not tell where keyboard focus is, as a refusal names
+/// Why Backstage could not tell where keyboard focus is, as a refusal names
 /// it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,9 +82,9 @@ pub(in crate::native) enum Unread {
     Failed,
     /// A read answered something other than what the attribute holds.
     Malformed,
-    /// A title or name the check judges is longer than Atlas reads.
+    /// A title or name the check judges is longer than Backstage reads.
     Cut,
-    /// The focused element sits deeper than Atlas walks.
+    /// The focused element sits deeper than Backstage walks.
     Deep,
     /// The app did not answer in time.
     Slow,
@@ -132,7 +132,7 @@ impl Unread {
         let said = match self {
             Self::Failed | Self::Malformed => "Where the app's focus is could not be read",
             Self::Cut => "A title or name of the focused window or field is too long to read whole",
-            Self::Deep => "The focused element sits deeper in the app than Atlas reads",
+            Self::Deep => "The focused element sits deeper in the app than Backstage reads",
             Self::Slow => "The app did not say in time where its focus is",
             Self::Alike => "Two windows of the app look the same",
             Self::Unlisted => "The window with keyboard focus is not in the window list",
@@ -187,7 +187,7 @@ pub(super) enum Answer<E> {
     Failed(AXError),
     /// Text, whole.
     Text(String),
-    /// Text longer than Atlas reads.
+    /// Text longer than Backstage reads.
     Cut,
     Flag(bool),
     Point(f64, f64),
@@ -418,7 +418,7 @@ impl<A: Ask> Reader<A> {
     }
 
     /// A focused element as the check judges it: its role, subrole and
-    /// names, as `atlas elements --name` matches them, and whether it is
+    /// names, as `backstage elements --name` matches them, and whether it is
     /// enabled and focused. No value is read: a field's value is what was
     /// typed, never its name.
     pub(super) fn field(&mut self, element: &A::Element) -> Result<Element> {
@@ -902,7 +902,7 @@ pub(in crate::native) fn focused_text(pid: i64, timeout: Duration) -> Option<Str
     if subrole.as_deref() == Some(crate::native::focus::SECURE) {
         return None;
     }
-    // A value longer than Atlas reads is cut, and refused here: it isn't
+    // A value longer than Backstage reads is cut, and refused here: it isn't
     // the whole message.
     reader.text(&element, "AXValue").ok()?
 }

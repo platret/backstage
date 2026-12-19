@@ -5,10 +5,10 @@ fn cursor_guards_mcp_person_actions_and_keeps_hook_arguments_separate() {
     use std::{fs, os::unix::fs::PermissionsExt, process::Command};
 
     let directory = tempfile::tempdir().unwrap();
-    let atlas = directory.path().join("atlas");
-    fs::write(&atlas, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
-    fs::set_permissions(&atlas, fs::Permissions::from_mode(0o700)).unwrap();
-    let launcher = atlas_core::app_bundle::checkout().join("agents/atlas/cursor/launch");
+    let backstage = directory.path().join("backstage");
+    fs::write(&backstage, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n").unwrap();
+    fs::set_permissions(&backstage, fs::Permissions::from_mode(0o700)).unwrap();
+    let launcher = backstage_core::app_bundle::checkout().join("agents/backstage/cursor/launch");
     for (event, expected) in [
         ("mcp", "mcp\n--guard-app-controls\n"),
         (
@@ -20,7 +20,7 @@ fn cursor_guards_mcp_person_actions_and_keeps_hook_arguments_separate() {
             "--json\nagents\ncursor-hook\nbefore-shell\n",
         ),
     ] {
-        let result = atlas_core::spawn::output(
+        let result = backstage_core::spawn::output(
             Command::new("/bin/sh")
                 .arg(&launcher)
                 .arg(event)
@@ -39,7 +39,7 @@ fn cursor_guards_mcp_person_actions_and_keeps_hook_arguments_separate() {
 fn cursor_uses_its_own_hook_schema_and_shared_skills_without_a_node_runtime() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = atlas_core::app_bundle::checkout().join("agents/atlas");
+    let root = backstage_core::app_bundle::checkout().join("agents/backstage");
     let read = |name: &str| -> Value {
         serde_json::from_slice(&std::fs::read(root.join(name)).unwrap()).unwrap()
     };
@@ -64,7 +64,7 @@ fn cursor_uses_its_own_hook_schema_and_shared_skills_without_a_node_runtime() {
         );
     }
     assert_eq!(
-        read("cursor/mcp.json")["mcpServers"]["atlas"]["command"],
+        read("cursor/mcp.json")["mcpServers"]["backstage"]["command"],
         "/bin/sh"
     );
     assert_ne!(
@@ -79,7 +79,10 @@ fn cursor_uses_its_own_hook_schema_and_shared_skills_without_a_node_runtime() {
 
 #[test]
 fn cursor_shell_hooks_refuse_actor_overrides_and_invalid_requests() {
-    for command in ["ATLAS_ACTOR=viewer atlas resume", "printf '%s' ATLAS_ACTOR"] {
+    for command in [
+        "BACKSTAGE_ACTOR=viewer backstage resume",
+        "printf '%s' BACKSTAGE_ACTOR",
+    ] {
         let input = json!({"command":command}).to_string();
         assert_eq!(guard(input.as_bytes())["permission"], "deny");
     }
@@ -132,7 +135,7 @@ async fn the_cursor_session_start_passes_the_conversation_to_agent_shells() {
     let started = |input: Vec<u8>| hook(&config, "session-start", std::io::Cursor::new(input));
 
     let reply = started(br#"{"conversation_id":"c-6f1e","session_id":"c-6f1e"}"#.to_vec()).await;
-    assert_eq!(reply["env"], json!({"ATLAS_CURSOR_SESSION": "c-6f1e"}));
+    assert_eq!(reply["env"], json!({"BACKSTAGE_CURSOR_SESSION": "c-6f1e"}));
     let context = reply["additional_context"].clone();
 
     let oversized = format!(

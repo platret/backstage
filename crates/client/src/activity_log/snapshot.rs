@@ -7,7 +7,7 @@ use std::{
     sync::Mutex,
 };
 
-// Atlas polls one configured output folder. Keep only one snapshot, rather
+// Backstage polls one configured output folder. Keep only one snapshot, rather
 // than retaining another byte cap's worth of rows for every folder visited.
 // Holding the lock through a rebuild also coalesces concurrent cold reads.
 static CACHE: Mutex<Cache> = Mutex::new(Cache { kept: None });
@@ -60,7 +60,7 @@ impl Cache {
         let mut revision = [None, None];
         let mut failure = None;
         for (index, name) in [FILE, PREVIOUS].into_iter().enumerate() {
-            match atlas_core::files::try_open_plain(&directory.join(name)) {
+            match backstage_core::files::try_open_plain(&directory.join(name)) {
                 Ok(Some(file)) => match Revision::of(&file) {
                     Ok(found) => {
                         revision[index] = Some(found);

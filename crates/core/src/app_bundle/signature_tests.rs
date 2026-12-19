@@ -18,10 +18,10 @@ fn the_installer_checks_the_same_requirement() {
     assert!(script.contains(&format!("TEAM=\"{RELEASE_TEAM}\"")));
 }
 
-/// Only Atlas signed by its own Developer ID team passes, as a file
+/// Only Backstage signed by its own Developer ID team passes, as a file
 /// or as a running process.
 #[test]
-fn signatures_are_checked_against_atlass_identity() {
+fn signatures_are_checked_against_backstages_identity() {
     assert!(
         !developer_id(Path::new("/bin/ls")),
         "Apple-signed, not ours"
@@ -31,11 +31,11 @@ fn signatures_are_checked_against_atlass_identity() {
     assert!(!developer_id(&test), "ad-hoc signed test build");
     assert!(
         !running_developer_id(std::process::id()),
-        "this ad-hoc test process is not Atlas's Developer ID"
+        "this ad-hoc test process is not Backstage's Developer ID"
     );
     assert!(
         !runs_current(std::process::id(), &test),
-        "only Atlas's own signed build is current"
+        "only Backstage's own signed build is current"
     );
     assert!(!runs_current(std::process::id(), Path::new("/bin/ls")));
 }

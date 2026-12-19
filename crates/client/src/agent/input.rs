@@ -3,8 +3,8 @@
 //! much was confirmed typed.
 use super::expect::Expected;
 use crate::client::Client;
-use atlas_control::interrupt::Interrupt;
-use atlas_core::{
+use backstage_control::interrupt::Interrupt;
+use backstage_core::{
     actions::Button,
     error::{Code, Error, Holder, Result},
 };
@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::time::Instant;
 use unicode_segmentation::UnicodeSegmentation;
 
-/// How much text `atlas type` sends at once: 64 characters, about half a
+/// How much text `backstage type` sends at once: 64 characters, about half a
 /// second of typing, so a busy Mac typing several times slower than usual
 /// still finishes each part well within the helper's deadline. Control is
 /// held across the parts, so nothing lands between them.
@@ -20,7 +20,7 @@ pub(super) const TYPE_BATCH: usize = 64;
 
 /// How much text one `type` action holds: 16 characters. With a target the
 /// helper prepares and checks focus before each part. At most this much can
-/// follow a focus change before Atlas sees it.
+/// follow a focus change before Backstage sees it.
 pub(super) const TYPE_PART: usize = 16;
 
 pub fn click(x: f64, y: f64, which: Button, count: u8, modifiers: &[String]) -> Value {
@@ -83,11 +83,11 @@ fn split_text(text: &str, limit: usize) -> Vec<String> {
 
 /// Text as `type` batches of at most [`TYPE_BATCH`] characters, never
 /// splitting a grapheme cluster; a longer cluster goes on its own, up to
-/// [`TEXT_MAX`](atlas_core::actions::TEXT_MAX).
+/// [`TEXT_MAX`](backstage_core::actions::TEXT_MAX).
 pub(super) fn type_batches(text: &str) -> Result<Vec<String>> {
     if text
         .graphemes(true)
-        .any(|grapheme| grapheme.chars().count() > atlas_core::actions::TEXT_MAX)
+        .any(|grapheme| grapheme.chars().count() > backstage_core::actions::TEXT_MAX)
     {
         return Err(Error::new(
             Code::Input,
@@ -127,7 +127,7 @@ pub(super) fn type_parts(batch: &str) -> Vec<String> {
 pub async fn type_text(client: &Client, text: &str, expected: Option<&Expected>) -> Result<Value> {
     let batches = type_batches(text)?;
     // A grant the person gives this command is bound to all of its text.
-    client.set_typing(Some(atlas_core::digest::bytes_sha256(text.as_bytes())));
+    client.set_typing(Some(backstage_core::digest::bytes_sha256(text.as_bytes())));
     let typed =
         crate::asking::after_asking(client, async || type_once(client, &batches, expected).await)
             .await;
@@ -177,7 +177,7 @@ async fn type_once(
         let checked = client
             .input_owned(
                 &ownership,
-                atlas_core::actions::Batch::decode(&json!([{"type": "type", "text": probe}])),
+                backstage_core::actions::Batch::decode(&json!([{"type": "type", "text": probe}])),
                 Some((epoch, Instant::now())),
                 check.clone(),
             )
@@ -194,7 +194,7 @@ async fn type_once(
         client
             .input_owned(
                 &ownership,
-                atlas_core::actions::Batch::decode(actions),
+                backstage_core::actions::Batch::decode(actions),
                 Some((epoch, Instant::now())),
                 check.clone(),
             )
@@ -365,11 +365,14 @@ fn unconfirmed(reply: &Value) -> Error {
 /// Rejects empty or unsupported key combinations. This only constructs a batch and sends no
 /// input.
 pub fn keys(keys: &[String]) -> Result<Value> {
-    if let Some(unknown) = keys.iter().find(|key| !atlas_core::actions::valid_key(key)) {
+    if let Some(unknown) = keys
+        .iter()
+        .find(|key| !backstage_core::actions::valid_key(key))
+    {
         return Err(Error::new(
             Code::Usage,
             format!(
-                "{unknown} is not a key Atlas knows. Use a letter, digit or symbol, a name such \
+                "{unknown} is not a key Backstage knows. Use a letter, digit or symbol, a name such \
                  as return, tab, escape, space, backspace, up or f5, with modifiers like cmd+s \
                  or cmd+shift+z."
             ),

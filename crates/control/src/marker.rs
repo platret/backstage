@@ -11,7 +11,7 @@ use super::{
     notes::Note,
     remove_claim,
 };
-use atlas_core::{
+use backstage_core::{
     context::context,
     error::{Code, Error, Result},
     files::{Held, Lock, LockFile, lock_within, open_lock, token},
@@ -93,7 +93,7 @@ impl Controller {
         lock_within(&file, Lock::Exclusive, wait).map_err(|Held(cause)| {
             Error::new(
                 Code::Busy,
-                "Atlas could not check pending activity in time.",
+                "Backstage could not check pending activity in time.",
             )
             .with_source(cause)
         })?;

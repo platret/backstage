@@ -27,7 +27,7 @@ fn a_lost_readiness_channel_fails_and_reaps_its_fixture() {
         .unwrap();
     assert!(fixture.ready().is_err());
     drop(fixture);
-    assert_eq!(atlas_core::process::info(identity.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(identity.pid).unwrap(), None);
     assert!(!directory.path().join("changed").exists());
 }
 
@@ -43,7 +43,7 @@ fn a_failed_assertion_still_releases_and_reaps_its_fixture() {
         panic!("the fixture's assertion failed");
     }));
     assert!(failed.is_err());
-    assert_eq!(atlas_core::process::info(identity.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(identity.pid).unwrap(), None);
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn an_abandoned_continuation_cannot_leave_a_test_child() {
     fixture.ready().unwrap();
     let identity = fixture.executor.as_ref().unwrap().identity;
     drop(fixture);
-    assert_eq!(atlas_core::process::info(identity.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(identity.pid).unwrap(), None);
     assert!(directory.path().join("changed").exists());
 }
 
@@ -73,7 +73,7 @@ fn a_lost_exit_message_cannot_confirm_settlement() {
         .unwrap();
     assert!(fixture.finish().is_err());
     drop(fixture);
-    assert_eq!(atlas_core::process::info(identity.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(identity.pid).unwrap(), None);
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_failed_fixture_reaps_both_its_worker_and_its_requester() {
     let mut fixture = Fixture::spawn(
         directory.path(),
         rerun(WORKER)
-            .env("ATLAS_MUTATION_TEST_DIRECTORY", directory.path())
+            .env("BACKSTAGE_MUTATION_TEST_DIRECTORY", directory.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null()),
@@ -94,8 +94,8 @@ fn a_failed_fixture_reaps_both_its_worker_and_its_requester() {
     let worker = fixture.executor.as_ref().unwrap().identity;
     let requester = fixture.requester.as_ref().unwrap().id() as i32;
     drop(fixture);
-    assert_eq!(atlas_core::process::info(worker.pid).unwrap(), None);
-    assert_eq!(atlas_core::process::info(requester).unwrap(), None);
+    assert_eq!(backstage_core::process::info(worker.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(requester).unwrap(), None);
 }
 
 #[test]
@@ -107,7 +107,7 @@ fn a_fixture_reaps_its_direct_worker_before_confirming_completion() {
     channel.set_write_timeout(Some(LIMIT)).unwrap();
     let input: OwnedFd = worker.try_clone().unwrap().into();
     let output: OwnedFd = worker.into();
-    let caller = atlas_core::spawn::spawn(
+    let caller = backstage_core::spawn::spawn(
         Command::new("/bin/sh")
             .args([
                 "-c",
@@ -118,7 +118,7 @@ fn a_fixture_reaps_its_direct_worker_before_confirming_completion() {
     )
     .unwrap();
     let pid = caller.id() as i32;
-    let identity = Instance::new(pid, atlas_core::process::start(pid).unwrap());
+    let identity = Instance::new(pid, backstage_core::process::start(pid).unwrap());
     let mut fixture = Fixture {
         caller,
         requester: None,
@@ -138,14 +138,14 @@ fn a_fixture_reaps_its_direct_worker_before_confirming_completion() {
     };
     fixture.finish().unwrap();
     fixture.wait().unwrap();
-    assert_eq!(atlas_core::process::info(pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(pid).unwrap(), None);
 }
 
 #[test]
 fn a_child_exiting_during_watch_registration_is_still_reaped() -> io::Result<()> {
     for _ in 0..256 {
         let mut fixture = Fixture {
-            caller: atlas_core::spawn::spawn(&mut Command::new("/usr/bin/true"))?,
+            caller: backstage_core::spawn::spawn(&mut Command::new("/usr/bin/true"))?,
             requester: None,
             listener: None,
             channel: None,
@@ -154,7 +154,7 @@ fn a_child_exiting_during_watch_registration_is_still_reaped() -> io::Result<()>
         let pid = fixture.caller.id() as i32;
         fixture.wait()?;
         assert_eq!(
-            atlas_core::process::info(pid).map_err(io::Error::other)?,
+            backstage_core::process::info(pid).map_err(io::Error::other)?,
             None
         );
     }
@@ -163,7 +163,7 @@ fn a_child_exiting_during_watch_registration_is_still_reaped() -> io::Result<()>
 
 #[test]
 fn an_exit_watch_requires_the_owned_process_to_end_and_be_reaped() {
-    let caller = atlas_core::spawn::spawn(
+    let caller = backstage_core::spawn::spawn(
         Command::new("/bin/cat")
             .stdin(Stdio::piped())
             .stdout(Stdio::null()),
@@ -177,7 +177,7 @@ fn an_exit_watch_requires_the_owned_process_to_end_and_be_reaped() {
         executor: None,
     };
     let pid = fixture.caller.id() as i32;
-    let identity = Instance::new(pid, atlas_core::process::start(pid).unwrap());
+    let identity = Instance::new(pid, backstage_core::process::start(pid).unwrap());
     fixture.executor = Some(Executor {
         identity,
         exit: Some(
@@ -202,7 +202,7 @@ fn an_exit_watch_requires_the_owned_process_to_end_and_be_reaped() {
     fixture.executor.as_mut().unwrap().wait().unwrap();
     let started = Instant::now();
     loop {
-        let exited = atlas_core::process::info(pid).unwrap().unwrap();
+        let exited = backstage_core::process::info(pid).unwrap().unwrap();
         assert_eq!(exited.instance, identity);
         if exited.zombie {
             break;
@@ -226,5 +226,5 @@ fn an_exit_watch_requires_the_owned_process_to_end_and_be_reaped() {
     );
     assert!(fixture.caller.wait().unwrap().success());
     fixture.executor.as_mut().unwrap().finish(LIMIT).unwrap();
-    assert_eq!(atlas_core::process::info(identity.pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(identity.pid).unwrap(), None);
 }

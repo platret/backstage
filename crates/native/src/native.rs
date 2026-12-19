@@ -1,6 +1,6 @@
 //! macOS boundary executed *inside* the helper login: the read-only session
 //! identity probe, plus the input service and its event engine.
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::Value;
 
 #[cfg(target_os = "macos")]
@@ -72,7 +72,7 @@ pub fn session_info() -> Result<Value> {
 /// launchd's session type for this process (`launchctl managername`).
 #[cfg(target_os = "macos")]
 pub fn manager_name() -> String {
-    atlas_core::spawn::output(std::process::Command::new("/bin/launchctl").arg("managername"))
+    backstage_core::spawn::output(std::process::Command::new("/bin/launchctl").arg("managername"))
         .ok()
         .filter(|output| output.status.success())
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
@@ -81,7 +81,7 @@ pub fn manager_name() -> String {
 }
 
 /// Whether this process may use Accessibility (macOS has let the person
-/// allow it for Atlas).
+/// allow it for Backstage).
 #[cfg(target_os = "macos")]
 #[allow(
     unsafe_code,

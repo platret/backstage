@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error},
     protocol::CaptureBackend,
 };
@@ -230,7 +230,7 @@ fn a_live_native_stream_is_stopped_for_the_restart_and_its_owner_keeps_streaming
         /// How many signals had been sent at each stream stop.
         static STOPS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
     }
-    fn stop() -> atlas_core::error::Result<()> {
+    fn stop() -> backstage_core::error::Result<()> {
         STOPS.with_borrow_mut(|stops| stops.push(kills().len()));
         Ok(())
     }
@@ -254,7 +254,7 @@ fn a_live_native_stream_is_stopped_for_the_restart_and_its_owner_keeps_streaming
 
 #[test]
 fn a_native_stream_that_cannot_stop_puts_the_restart_off_without_a_failure() {
-    fn stuck() -> atlas_core::error::Result<()> {
+    fn stuck() -> backstage_core::error::Result<()> {
         Err(Error::new(Code::Capture, "still stopping"))
     }
     FOUND.set(Some(replayd(700, HELPER, 6 << 30)));
@@ -453,7 +453,7 @@ fn statuses_asked_together_share_one_reading() {
 fn a_failed_capture_source_stop_does_not_reach_the_recorder() {
     // A quarantined native source may still hold a stream, so it counts as
     // live until its stop is confirmed.
-    fn never() -> atlas_core::error::Result<()> {
+    fn never() -> backstage_core::error::Result<()> {
         Err(Error::new(Code::Capture, "still stopping"))
     }
     FOUND.set(Some(replayd(700, HELPER, 6 << 30)));
@@ -686,7 +686,7 @@ fn input_that_comes_during_a_restart_waits_for_it_and_then_goes_on() {
     *AGENT.lock().unwrap() = Some((under_way, waiting));
     let path = input.clone();
     let agent = std::thread::spawn(move || {
-        atlas_core::files::on_next_lock_contention(notice);
+        backstage_core::files::on_next_lock_contention(notice);
         restarting.recv().unwrap();
         activity::acting(&path)
     });

@@ -1,12 +1,12 @@
 //! Apps installed into the helper's `~/Applications` for a task, run inside
 //! the helper by the environment worker. An install goes only where
 //! nothing is, and is taken away only when it is still the exact copy
-//! Atlas made: its recorded destination, its folder's node, mode and
+//! Backstage made: its recorded destination, its folder's node, mode and
 //! owner, and a print of every entry inside it. Taking it away does not
 //! delete it at once: it is moved, never over anything and never by
 //! copying, into a holding folder of the install store's own, so a wrong
 //! judgement can be undone by the person for [`HELD_FOR`]. Only then is it
-//! deleted, while it is still the folder Atlas placed. A placed install is
+//! deleted, while it is still the folder Backstage placed. A placed install is
 //! registered with LaunchServices, so it opens by its name. A bundle
 //! identifier or a name alone never selects anything, and files the app
 //! writes outside its bundle are reported, never touched. Every record
@@ -27,7 +27,7 @@ use super::{
     },
     *,
 };
-use atlas_core::{
+use backstage_core::{
     files::{Held, Lock, LockFile, lock_within},
     fs_move::{FileName, Moved, move_between},
     time::now_ms,
@@ -39,7 +39,7 @@ use processes::{Runs, running_from};
 use std::{cell::Cell, process::Command, time::Instant};
 
 /// Where install records live in the helper's home.
-const INSTALLS: &str = ".config/atlas/installs";
+const INSTALLS: &str = ".config/backstage/installs";
 /// Where installs go, in the helper's home.
 const APPLICATIONS: &str = "Applications";
 /// Where installs taken away are held, in the install store: each in a
@@ -74,7 +74,7 @@ const SIDE_EFFECTS: [(&str, &str); 6] = [
     ("Library/Saved Application State", ".savedState"),
 ];
 
-/// One install Atlas made, as the helper keeps it.
+/// One install Backstage made, as the helper keeps it.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Install {
@@ -83,7 +83,7 @@ pub(super) struct Install {
     /// The bundle's file name, under [`APPLICATIONS`].
     pub(crate) name: String,
     pub(crate) phase: InstallPhase,
-    /// Whether anything was at the destination before. Atlas refuses to
+    /// Whether anything was at the destination before. Backstage refuses to
     /// install over anything, so an install it made always says false.
     pub(crate) existed: bool,
     pub(crate) bundle_id: Option<String>,
@@ -124,7 +124,7 @@ pub(crate) enum InstallPhase {
     /// Printed, and being moved into place.
     Placing,
     Installed,
-    /// Checked to be the copy Atlas made, and being moved into its folder
+    /// Checked to be the copy Backstage made, and being moved into its folder
     /// among the held installs.
     Holding,
     /// Among the held installs, until it has been held for [`HELD_FOR`].
@@ -242,11 +242,11 @@ impl Store {
     /// Delete each install this store's records say was held at least
     /// [`HELD_FOR`] before `now` (milliseconds since 1970). Only an entry of
     /// the private holding folder that a record names as held is looked
-    /// at, and it is deleted only while it is still the folder Atlas placed,
+    /// at, and it is deleted only while it is still the folder Backstage placed,
     /// by its recorded node; anything else there is left as it is. Best
     /// effort: what cannot be deleted now is tried again next time.
     fn prune(&self, now: u64) {
-        let held_for = atlas_core::time::ms(HELD_FOR);
+        let held_for = backstage_core::time::ms(HELD_FOR);
         let private = directory(&self.path.join(HELD), false)
             .ok()
             .flatten()
@@ -275,7 +275,7 @@ impl Store {
     }
 
     /// Delete held install `record` while its folder among the held ones
-    /// is still the one Atlas placed, and say it is removed once nothing of
+    /// is still the one Backstage placed, and say it is removed once nothing of
     /// it is left there.
     fn delete_held(&self, record: &mut Install) -> Result<()> {
         let Some(print) = &record.print else {
@@ -309,7 +309,7 @@ impl Store {
 fn register(path: &Path) -> bool {
     let mut command = Command::new(LSREGISTER);
     command.arg("-f").arg(path);
-    atlas_core::bounded::output(&mut command, REGISTERING)
+    backstage_core::bounded::output(&mut command, REGISTERING)
         .is_ok_and(|output| output.status.success())
 }
 
@@ -375,7 +375,7 @@ fn install_moving(
     validate_id(id)?;
     if !bundle_name(name) || !source.is_absolute() {
         return Err(refused(
-            "Atlas installs an app bundle, NAME.app, by its path",
+            "Backstage installs an app bundle, NAME.app, by its path",
         ));
     }
     guard()?;
@@ -386,8 +386,9 @@ fn install_moving(
         return Err(refused("An install with this ID was already made"));
     }
     let applications = home.join(APPLICATIONS);
-    let folder = directory(&applications, false)
-        .map_err(|_| refused("The helper's Applications is not a folder Atlas may install into"))?;
+    let folder = directory(&applications, false).map_err(|_| {
+        refused("The helper's Applications is not a folder Backstage may install into")
+    })?;
     if let Some(folder) = &folder {
         installation_parent(folder).map_err(|_| {
             refused("The helper's Applications is not a folder only the helper can change")
@@ -396,7 +397,7 @@ fn install_moving(
     let destination = applications.join(name);
     if fs::symlink_metadata(&destination).is_ok() {
         return Err(refused(format!(
-            "The helper already has Applications/{name}. Atlas never installs over an app it \
+            "The helper already has Applications/{name}. Backstage never installs over an app it \
              did not install; open that one, or ask the person."
         )));
     }
@@ -480,12 +481,12 @@ fn place(
     };
 
     guard()?;
-    let copied = atlas_core::bounded::output(
+    let copied = backstage_core::bounded::output(
         Command::new("/usr/bin/ditto")
             .arg("--noacl")
             .arg(source)
             .arg(&staged),
-        atlas_core::bounded::COPY,
+        backstage_core::bounded::COPY,
     );
     match copied {
         // ditto can skip a folder it cannot read, report it and still exit 0.
@@ -547,7 +548,7 @@ fn place(
             return give_up(
                 record,
                 refused(format!(
-                    "Something arrived at the helper's Applications/{} while Atlas was \
+                    "Something arrived at the helper's Applications/{} while Backstage was \
                      installing; it was left alone",
                     record.name
                 )),
@@ -591,11 +592,11 @@ fn plain_identifier(id: &str) -> bool {
 
 /// One string `plist` holds at `key`, by plutil.
 fn bundle_value(plist: &Path, key: &str) -> Option<String> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/usr/bin/plutil")
             .args(["-extract", key, "raw", "-o", "-"])
             .arg(plist),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )
     .ok()?;
     let value = String::from_utf8(output.stdout).ok()?;
@@ -618,7 +619,7 @@ fn side_effects(home: &Path, id: &str) -> Vec<(String, bool)> {
 }
 
 /// Take install `id` away, into its own folder among the held installs,
-/// when it is still the exact copy Atlas made and nothing in the helper
+/// when it is still the exact copy Backstage made and nothing in the helper
 /// runs from it. Anything else is kept and said. One cut short is
 /// finished, every check made again first; a failure after anything
 /// changed is a reply to finish, never a refusal. Installs held for
@@ -735,7 +736,7 @@ impl<G: Fn() -> Result<()>> Removing<'_, G> {
         }
     }
 
-    /// An install never placed: what it staged (Atlas's own copy, made
+    /// An install never placed: what it staged (Backstage's own copy, made
     /// for this install alone) goes, and it is removed.
     fn unplaced(&self, record: &mut Install) -> Result<Outcome> {
         delete(&self.store.folder(&record.id).join("staging"))?;
@@ -743,7 +744,7 @@ impl<G: Fn() -> Result<()>> Removing<'_, G> {
         Ok(Outcome::AlreadyGone)
     }
 
-    /// The bundle at its destination: checked to be the copy Atlas made
+    /// The bundle at its destination: checked to be the copy Backstage made
     /// and in use by nothing, then moved into its own folder among the held
     /// installs, which must be on the same volume as Applications.
     fn in_place(&self, record: &mut Install) -> Result<Outcome> {
@@ -804,7 +805,7 @@ impl<G: Fn() -> Result<()>> Removing<'_, G> {
     }
 
     /// A move aside cut short: done when the install's folder among the
-    /// held ones holds the folder Atlas placed; never begun when it does
+    /// held ones holds the folder Backstage placed; never begun when it does
     /// not, and the bundle is then checked again from the start where it
     /// was placed, and is already gone when it is not there either.
     fn finish_holding(&self, record: &mut Install) -> Result<Outcome> {
@@ -879,7 +880,7 @@ fn removal(id: &str, outcome: &Outcome, record: Option<&Install>, home: &Path) -
 
 /// How each of `ids` stands, read only. Where an install is, and what
 /// runs from it, is said only while its destination holds the exact folder
-/// Atlas placed there; whether it is unchanged is said while printing it
+/// Backstage placed there; whether it is unchanged is said while printing it
 /// fits in [`READ_PRINTS`], else it is unknown. A process running from a
 /// translocated copy macOS cannot trace to it is said apart, as one that
 /// may be its own.
@@ -912,7 +913,7 @@ pub(super) fn states(
 }
 
 /// How install `id` stands: what its record says and, while its destination
-/// holds the exact folder Atlas placed, what [`states`] says of it there.
+/// holds the exact folder Backstage placed, what [`states`] says of it there.
 fn state_of(
     home: &Path,
     store: Option<&Store>,

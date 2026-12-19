@@ -26,7 +26,7 @@ impl TestChild {
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
-                if let Some((_, message)) = line.split_once("atlas-test:") {
+                if let Some((_, message)) = line.split_once("backstage-test:") {
                     let _ = send.send(message.to_owned());
                 }
             }
@@ -68,7 +68,7 @@ impl Drop for TestChild {
 }
 
 pub fn message(message: &str) {
-    println!("atlas-test:{message}");
+    println!("backstage-test:{message}");
     std::io::stdout().flush().unwrap();
 }
 

@@ -10,7 +10,7 @@
 //! person's own login, and they go on after that other login has logged
 //! out: macOS names the person again only when their login next comes onto
 //! the screen, as after a switch to the login window and back.
-use atlas_native::native::{cf, console_user::ConsoleUser};
+use backstage_native::native::{cf, console_user::ConsoleUser};
 use serde::Serialize;
 
 /// Whether macOS names this login's account as the one at the screen.
@@ -49,7 +49,7 @@ impl Named {
     pub fn now() -> Self {
         Self::of(
             Login::this(),
-            atlas_native::native::console_user::named(),
+            backstage_native::native::console_user::named(),
             nix::unistd::getuid().as_raw(),
         )
     }

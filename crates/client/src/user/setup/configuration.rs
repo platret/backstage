@@ -1,11 +1,11 @@
 //! Shared configuration construction and persistence for setup workflows.
 use crate::setup::problem;
-use atlas_core::{
+use backstage_core::{
     account,
     config::{self, Config},
     error::Result,
 };
-use atlas_daemon::identity::{Identity, Standing};
+use backstage_daemon::identity::{Identity, Standing};
 use std::{fs, io::Write, os::unix::fs::DirBuilderExt, path::Path};
 
 /// The configuration for `helper` in the managed private layout.
@@ -14,19 +14,19 @@ use std::{fs, io::Write, os::unix::fs::DirBuilderExt, path::Path};
 ///
 /// Returns an error when this account's home is unavailable.
 pub fn proposed(helper: &account::Account) -> Result<Config> {
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
 
     Ok(Config {
         helper_uid: helper.uid,
         socket_path: layout.paths().socket(),
-        identity_probe: "/Users/Shared/Atlas/atlas".into(),
+        identity_probe: "/Users/Shared/Backstage/backstage".into(),
         input_socket: layout.paths().input_socket(),
-        output_dir: config::home()?.join("Library/Application Support/Atlas/runs"),
+        output_dir: config::home()?.join("Library/Application Support/Backstage/runs"),
         activity: config::Activity::default(),
     })
 }
 
-fn managed(config: &Config, layout: &atlas_daemon::user::setup::Layout) -> Config {
+fn managed(config: &Config, layout: &backstage_daemon::user::setup::Layout) -> Config {
     Config {
         socket_path: layout.paths().socket(),
         input_socket: layout.paths().input_socket(),
@@ -41,7 +41,7 @@ pub fn in_home(config: &Config, helper: &account::Account) -> Config {
     } else {
         managed(
             config,
-            &atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone()),
+            &backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone()),
         )
     }
 }
@@ -69,7 +69,7 @@ pub fn write_config(path: &Path, config: &Config) -> Result<()> {
         .create(parent)?;
 
     let toml = config.to_toml()?;
-    atlas_core::files::write_beside(
+    backstage_core::files::write_beside(
         path,
         0o600,
         |file| Ok(file.write_all(toml.as_bytes())?),
@@ -90,20 +90,20 @@ pub fn replace_config(path: &Path, previous: &Config, config: &Config) -> Result
     if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
         return Err(problem(format!(
             "{} is a link, and its helper account changed. Update the file it points to (or \
-             remove the link), then run atlas init again.",
+             remove the link), then run backstage init again.",
             config::tilde(path)
         )));
     }
 
     let toml = config.to_toml()?;
-    atlas_core::files::write_beside(
+    backstage_core::files::write_beside(
         path,
         0o600,
         |file| Ok(file.write_all(toml.as_bytes())?),
         |temporary| {
             let changed = || {
                 problem(format!(
-                    "{} changed while Atlas was updating it; run atlas init again",
+                    "{} changed while Backstage was updating it; run backstage init again",
                     config::tilde(path)
                 ))
             };
@@ -162,7 +162,7 @@ pub fn configure_helper(
     };
 
     // The account the settings name was deleted, or its user ID now belongs
-    // to another account than the helper Atlas recorded: choose (or create)
+    // to another account than the helper Backstage recorded: choose (or create)
     // another, before anything is changed or recorded.
     let account = account::account_with_uid(config.desktop().user().uid)?;
     let gone = account.is_none();
@@ -177,7 +177,10 @@ pub fn configure_helper(
                 "no longer exists",
             )
         } else {
-            ("The account".to_owned(), "is not the helper Atlas set up")
+            (
+                "The account".to_owned(),
+                "is not the helper Backstage set up",
+            )
         };
         say(&format!(
             "  {who} (user ID {}) {what}.",
@@ -196,7 +199,7 @@ pub fn configure_helper(
         Some(selected) => selected,
         None => {
             let helper = account.ok_or_else(|| problem("The helper account was not created"))?;
-            let identity = match atlas_daemon::user::setup::identity::standing_of(&helper) {
+            let identity = match backstage_daemon::user::setup::identity::standing_of(&helper) {
                 Standing::Same(identity) => identity,
                 Standing::Unrecorded(_) | Standing::Replaced | Standing::Unknown => {
                     return Err(problem(
@@ -212,7 +215,7 @@ pub fn configure_helper(
         &identity,
         account::account_with_uid,
         |helper, identity| {
-            atlas_daemon::user::setup::identity::remember_as(helper, identity, chosen)
+            backstage_daemon::user::setup::identity::remember_as(helper, identity, chosen)
         },
     )?;
 
@@ -224,17 +227,17 @@ pub fn configure_helper(
     }
 
     let name = &helper.name;
-    match atlas_core::user::account::administrator(name) {
+    match backstage_core::user::account::administrator(name) {
         Some(false) => {}
         Some(true) => {
             return Err(problem(format!(
                 "{name} administers this Mac, and the helper must be a standard account. Make it \
-                 a standard account in System Settings › Users & Groups, then run atlas init again."
+                 a standard account in System Settings › Users & Groups, then run backstage init again."
             )));
         }
         None => {
             return Err(problem(format!(
-                "macOS could not say whether {name} is an administrator; run atlas init again"
+                "macOS could not say whether {name} is an administrator; run backstage init again"
             )));
         }
     }
@@ -242,24 +245,24 @@ pub fn configure_helper(
     // Which account this is, so nothing later acts on another account that
     // is given its user ID. Unrecorded, nothing later ends a login under
     // its user ID or deletes it.
-    atlas_daemon::user::setup::identity::remember_as(&helper, &identity, chosen)?;
+    backstage_daemon::user::setup::identity::remember_as(&helper, &identity, chosen)?;
 
     Ok((config, helper, identity))
 }
 
-/// Whether the account with the helper's user ID is not the helper Atlas
+/// Whether the account with the helper's user ID is not the helper Backstage
 /// recorded: another account took the user ID. A record that cannot be
 /// compared stops init before anything changes.
 fn replaced(account: &account::Account) -> Result<bool> {
-    use atlas_daemon::identity::OnFile;
+    use backstage_daemon::identity::OnFile;
 
-    match atlas_daemon::user::setup::identity::standing_of(account) {
+    match backstage_daemon::user::setup::identity::standing_of(account) {
         Standing::Replaced | Standing::Unrecorded(_) => Ok(true),
         Standing::Unknown
-            if atlas_daemon::user::setup::identity::on_file(account.uid) != OnFile::Nothing =>
+            if backstage_daemon::user::setup::identity::on_file(account.uid) != OnFile::Nothing =>
         {
             Err(problem(format!(
-                "macOS could not say whether {} is still the helper Atlas set up; run atlas init \
+                "macOS could not say whether {} is still the helper Backstage set up; run backstage init \
                  again",
                 account.name
             )))

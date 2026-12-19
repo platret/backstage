@@ -12,15 +12,15 @@ pub async fn status(config_path: &Path) -> Result<Value> {
     let me = json!({
         "uid": uid,
         "name": account.name,
-        "realName": atlas_core::user::account::real_name(&account.name),
+        "realName": backstage_core::user::account::real_name(&account.name),
     });
     let app = app();
 
-    // Atlas opened in an account another one chose as its helper (an
-    // account with Atlas settings of its own is a controller, whatever a
+    // Backstage opened in an account another one chose as its helper (an
+    // account with Backstage settings of its own is a controller, whatever a
     // shared file says).
-    if atlas_client::user::setup::configuration::absent(config_path) {
-        let pairing = atlas_daemon::user::setup::pairing::request()
+    if backstage_client::user::setup::configuration::absent(config_path) {
+        let pairing = backstage_daemon::user::setup::pairing::request()
             .filter(|pairing| pairing.helper_uid == uid);
         if pairing.is_some() || helper_job_here(uid) {
             return Ok(json!({
@@ -67,15 +67,15 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
         return Ok(reply);
     };
 
-    let admin = atlas_core::user::account::administrator(&helper.name);
+    let admin = backstage_core::user::account::administrator(&helper.name);
 
     // This account asked this helper: its request names it (the window), or
-    // a setup with it is recorded (`atlas init`, or the window's finish).
+    // a setup with it is recorded (`backstage init`, or the window's finish).
     let paired = asked(uid, &helper);
-    let signed_in = atlas_core::user::logins::logged_in(helper.uid) == Some(true);
+    let signed_in = backstage_core::user::logins::logged_in(helper.uid) == Some(true);
 
     let client = Client::new(config.clone())?;
-    let acceptance = if let Some(pairing) = atlas_daemon::user::setup::pairing::request()
+    let acceptance = if let Some(pairing) = backstage_daemon::user::setup::pairing::request()
         .filter(|pairing| pairing.controller_uid == uid && pairing.helper_uid == helper.uid)
     {
         acceptance::observe(&config, pairing).await
@@ -83,17 +83,17 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
         json!(null)
     };
     let reply = client.status().await;
-    let atlas_core::session::Diagnosis {
+    let backstage_core::session::Diagnosis {
         observation, ready, ..
-    } = atlas_client::user::capability::doctor_report(reply.clone(), config.desktop().user())
+    } = backstage_client::user::capability::doctor_report(reply.clone(), config.desktop().user())
         .diagnosis;
     let hidden = config.desktop().prove(&observation).is_ok();
     let answering = hidden || reply["daemon"]["pid"].is_number();
     let finished = ready
-        && atlas_client::user::setup::migrate::settled(helper.uid)
+        && backstage_client::user::setup::migrate::settled(helper.uid)
         && observation.input_build_current();
 
-    // Never asked and silent (a choice cut short, or an `atlas init` stopped
+    // Never asked and silent (a choice cut short, or a `backstage init` stopped
     // once it wrote settings): the window offers the choice again, and
     // choosing another account replaces these settings. A helper already
     // prepared for this account is the only choice, as `choose` keeps it.
@@ -108,7 +108,7 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
     // back, so another account can be chosen.
     let forgettable = Asked {
         requested: requested(uid, &helper),
-        recorded: atlas_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home),
+        recorded: backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home),
         answered: answering || answers(&config),
         prepared: prepared(&helper),
     }
@@ -126,7 +126,7 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
             "exists": true,
             "uid": helper.uid,
             "name": helper.name,
-            "realName": atlas_core::user::account::real_name(&helper.name),
+            "realName": backstage_core::user::account::real_name(&helper.name),
             "administrator": admin,
             "paired": paired,
             "forgettable": forgettable,
@@ -136,11 +136,11 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
             "hidden": hidden,
             "permissions": permissions_from(Some(&reply)),
         },
-        "setupProblem": acceptance["error"].as_str().map(|error| format!("{error}. Open Atlas in the helper, then return here to retry. Any unfinished setup stays pending until recovery.")),
+        "setupProblem": acceptance["error"].as_str().map(|error| format!("{error}. Open Backstage in the helper, then return here to retry. Any unfinished setup stays pending until recovery.")),
         "acceptance": acceptance,
         "finished": finished,
         "menubarLogin": crate::menubar::login_decided(),
-        "homePrivacyOffered": atlas_client::user::home_privacy::offered(helper.uid),
+        "homePrivacyOffered": backstage_client::user::home_privacy::offered(helper.uid),
         "leftoverLogins": leftovers,
         "blockers": blockers,
     }))
@@ -150,35 +150,35 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
 /// up a new login now, as the window reads them; `helper` is the configured
 /// helper. Both are empty when the process list could not be read.
 fn logins(helper: Option<u32>) -> (Value, Value) {
-    match atlas_core::user::logins::sessions(helper) {
+    match backstage_core::user::logins::sessions(helper) {
         Some(sessions) => (json!(sessions.leftovers()), json!(sessions.blockers)),
         None => (json!([]), json!([])),
     }
 }
 
-/// The helper's side of the status: who asked (unknown when `atlas init`
+/// The helper's side of the status: who asked (unknown when `backstage init`
 /// set it up), whether its job runs here, and its permissions as that job,
 /// the process that uses them, reports them.
 async fn helper_side(
     uid: u32,
-    pairing: Option<&atlas_daemon::user::setup::pairing::Pairing>,
+    pairing: Option<&backstage_daemon::user::setup::pairing::Pairing>,
 ) -> Value {
     let layout =
-        this_account().map(|account| atlas_daemon::user::setup::Layout::new(uid, account.home));
+        this_account().map(|account| backstage_daemon::user::setup::Layout::new(uid, account.home));
 
-    // Installed for the account asking now: a job left by an earlier Atlas
+    // Installed for the account asking now: a job left by an earlier Backstage
     // (another app, another account) needs Allow again.
     let installed = layout.as_ref().is_ok_and(|layout| {
-        let current = atlas_daemon::user::setup::pairing::read_text(
-            &layout.agent_plist(atlas_daemon::user::setup::LABEL),
-            atlas_daemon::user::setup::pairing::MAX_RECORD,
+        let current = backstage_daemon::user::setup::pairing::read_text(
+            &layout.agent_plist(backstage_daemon::user::setup::LABEL),
+            backstage_daemon::user::setup::pairing::MAX_RECORD,
         );
         match (current, pairing) {
             (None, _) => false,
             (Some(_), None) => true,
             (Some(text), Some(pairing)) => expected_agent(layout, pairing.controller_uid)
                 .is_ok_and(|agent| {
-                    text == atlas_daemon::user::setup::plist(&agent, &layout.paths().logs())
+                    text == backstage_daemon::user::setup::plist(&agent, &layout.paths().logs())
                 }),
         }
     });
@@ -192,17 +192,20 @@ async fn helper_side(
         let _ = acceptance::signal(pairing);
     }
     let running = layout.as_ref().is_ok_and(|layout| {
-        atlas_daemon::user::setup::launchd::job_pid(layout, atlas_daemon::user::setup::LABEL)
-            .is_some()
+        backstage_daemon::user::setup::launchd::job_pid(
+            layout,
+            backstage_daemon::user::setup::LABEL,
+        )
+        .is_some()
     });
 
     // macOS counts a process the window starts as the window's own, so only
-    // the job's answer tells what Atlas itself may do here. Without one (not
+    // the job's answer tells what Backstage itself may do here. Without one (not
     // running, or restarting to pick up Screen Recording) they are unknown,
     // not off.
     let hello = match &layout {
         Ok(layout) if running => {
-            let transport = atlas_core::transport::Transport {
+            let transport = backstage_core::transport::Transport {
                 path: layout.paths().socket(),
                 timeout: Duration::from_secs(3),
                 peer_uid: uid,
@@ -217,7 +220,7 @@ async fn helper_side(
         json!({
             "uid": pairing.controller_uid,
             "name": pairing.controller_name,
-            "realName": atlas_core::user::account::real_name(&pairing.controller_name),
+            "realName": backstage_core::user::account::real_name(&pairing.controller_name),
         })
     });
 
@@ -243,7 +246,7 @@ fn permissions_from(hello: Option<&Value>) -> Value {
 
 /// Standard accounts that could be the helper: only user ID `only`, if given.
 fn candidates(only: Option<u32>) -> Result<Vec<Value>> {
-    Ok(atlas_client::user::switch::standard_accounts()?
+    Ok(backstage_client::user::switch::standard_accounts()?
         .into_iter()
         .filter(|account| only.is_none_or(|uid| account.uid == uid))
         .map(|account| {
@@ -252,13 +255,13 @@ fn candidates(only: Option<u32>) -> Result<Vec<Value>> {
         .collect())
 }
 
-/// The app this runs from, whether it is signed by Atlas's developer, and
-/// whether `atlas` in a terminal reaches it.
+/// The app this runs from, whether it is signed by Backstage's developer, and
+/// whether `backstage` in a terminal reaches it.
 fn app() -> Value {
     match app_bundle::app_executable() {
         Ok(executable) => {
             let link = config::home()
-                .map(|home| home.join(".local/bin/atlas"))
+                .map(|home| home.join(".local/bin/backstage"))
                 .ok();
             let linked = link
                 .and_then(|link| fs::canonicalize(link).ok())
@@ -275,12 +278,12 @@ fn app() -> Value {
     }
 }
 
-/// Whether Atlas is set up in this account as someone's helper already
-/// (its background job is installed here, as `atlas init` leaves it).
+/// Whether Backstage is set up in this account as someone's helper already
+/// (its background job is installed here, as `backstage init` leaves it).
 fn helper_job_here(uid: u32) -> bool {
     this_account().is_ok_and(|account| {
-        atlas_daemon::user::setup::Layout::new(uid, account.home)
-            .agent_plist(atlas_daemon::user::setup::LABEL)
+        backstage_daemon::user::setup::Layout::new(uid, account.home)
+            .agent_plist(backstage_daemon::user::setup::LABEL)
             .exists()
     })
 }

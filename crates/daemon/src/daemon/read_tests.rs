@@ -75,34 +75,34 @@ fn settle() {
     AHEAD.with(|ahead| ahead.set(ahead.get() + STILL + Duration::from_millis(100)));
 }
 
-/// The places of a helper named atlas, its own temporary folder `T`.
-fn atlas() -> Places {
+/// The places of a helper named backstage, its own temporary folder `T`.
+fn backstage() -> Places {
     Places {
-        home: PathBuf::from("/Users/atlas"),
+        home: PathBuf::from("/Users/backstage"),
         temporary: Some(PathBuf::from("/private/var/folders/ab/cd/T")),
     }
 }
 
 #[test]
 fn a_relative_path_starts_at_the_helpers_home() {
-    let places = atlas();
+    let places = backstage();
     assert_eq!(
-        locate("atlas-work/report.pdf", &places).unwrap(),
-        Path::new("/Users/atlas/atlas-work/report.pdf")
+        locate("backstage-work/report.pdf", &places).unwrap(),
+        Path::new("/Users/backstage/backstage-work/report.pdf")
     );
     assert_eq!(
-        locate("~/atlas-work/a.bin", &places).unwrap(),
-        Path::new("/Users/atlas/atlas-work/a.bin")
+        locate("~/backstage-work/a.bin", &places).unwrap(),
+        Path::new("/Users/backstage/backstage-work/a.bin")
     );
     assert_eq!(
-        locate("/Users/atlas/x.txt", &places).unwrap(),
-        Path::new("/Users/atlas/x.txt")
+        locate("/Users/backstage/x.txt", &places).unwrap(),
+        Path::new("/Users/backstage/x.txt")
     );
 }
 
 #[test]
 fn the_two_system_links_are_read_as_their_private_paths() {
-    let places = atlas();
+    let places = backstage();
     assert_eq!(
         locate("/tmp/out.png", &places).unwrap(),
         Path::new("/private/tmp/out.png")
@@ -115,7 +115,7 @@ fn the_two_system_links_are_read_as_their_private_paths() {
 
 #[test]
 fn only_the_helpers_own_temporary_folder_is_read() {
-    let places = atlas();
+    let places = backstage();
     for path in [
         "/var/folders/zz/yy/T/theirs",
         "/private/var/folders/ab/cd/C/cache",
@@ -125,7 +125,7 @@ fn only_the_helpers_own_temporary_folder_is_read() {
     }
     let unknown = Places {
         temporary: None,
-        ..atlas()
+        ..backstage()
     };
     assert_eq!(
         locate("/var/folders/ab/cd/T/x", &unknown),
@@ -147,16 +147,16 @@ fn the_helpers_own_temporary_folder_is_the_one_macos_names() {
 
 #[test]
 fn dots_and_paths_outside_the_allowed_folders_are_refused() {
-    let places = atlas();
+    let places = backstage();
     for path in [
         "../p/secret",
-        "atlas-work/../../p/x",
+        "backstage-work/../../p/x",
         "./x",
         "/etc/hosts",
         "/Users/p/x",
         "/private/tmp",
-        ".atlas/helper/jobs/x.log",
-        ".ATLAS/x",
+        ".backstage/helper/jobs/x.log",
+        ".BACKSTAGE/x",
     ] {
         assert_eq!(locate(path, &places), Err(ReadRefusal::Outside), "{path}");
     }
@@ -164,7 +164,7 @@ fn dots_and_paths_outside_the_allowed_folders_are_refused() {
 
 #[test]
 fn protected_folders_are_refused_before_they_are_opened() {
-    let places = atlas();
+    let places = backstage();
     for path in [
         "Documents/x.txt",
         "documents/x.txt",
@@ -176,7 +176,7 @@ fn protected_folders_are_refused_before_they_are_opened() {
         "Music/Music/Music Library.musiclibrary",
         "movies/TV/x",
         ".Trash/deleted.pdf",
-        "/Users/atlas/LIBRARY/Mail/x",
+        "/Users/backstage/LIBRARY/Mail/x",
         "De\u{17F}ktop/x.png",
         "Des\u{212A}top/x.png",
         "Document\u{17F}/x.txt",
@@ -184,7 +184,7 @@ fn protected_folders_are_refused_before_they_are_opened() {
     ] {
         let refused = locate(path, &places);
         let expected = if path.starts_with("Library\u{17F}") {
-            Ok(PathBuf::from("/Users/atlas").join(path))
+            Ok(PathBuf::from("/Users/backstage").join(path))
         } else {
             Err(ReadRefusal::Protected)
         };
@@ -230,16 +230,16 @@ fn a_link_anywhere_in_the_path_is_refused() {
 #[test]
 fn only_regular_files_are_read() {
     const NAME: &str = "daemon::read::tests::only_regular_files_are_read";
-    if std::env::var("ATLAS_READ_FILE_FIXTURE").as_deref() != Ok(NAME) {
+    if std::env::var("BACKSTAGE_READ_FILE_FIXTURE").as_deref() != Ok(NAME) {
         // A regression that blocks opening the FIFO cannot reach a posthoc elapsed
         // assertion. Own the whole operation in a child: TestChild's outer watchdog
         // kills and reaps it on failure instead of leaving a blocked test thread.
         let directory = tempfile::tempdir().unwrap();
-        let mut child = atlas_core::test_support::TestChild::spawn(
-            atlas_core::test_support::rerun(NAME)
+        let mut child = backstage_core::test_support::TestChild::spawn(
+            backstage_core::test_support::rerun(NAME)
                 .arg("--nocapture")
-                .env("ATLAS_READ_FILE_FIXTURE", NAME)
-                .env("ATLAS_READ_FILE_ROOT", directory.path()),
+                .env("BACKSTAGE_READ_FILE_FIXTURE", NAME)
+                .env("BACKSTAGE_READ_FILE_ROOT", directory.path()),
         );
         child.expect("checking non-regular files");
         child.expect("non-regular files refused");
@@ -248,19 +248,19 @@ fn only_regular_files_are_read() {
     }
 
     let places = Places {
-        home: std::fs::canonicalize(std::env::var_os("ATLAS_READ_FILE_ROOT").unwrap()).unwrap(),
+        home: std::fs::canonicalize(std::env::var_os("BACKSTAGE_READ_FILE_ROOT").unwrap()).unwrap(),
         temporary: None,
     };
     std::fs::create_dir(places.home.join("folder")).unwrap();
     nix::unistd::mkfifo(&places.home.join("pipe"), nix::sys::stat::Mode::S_IRWXU).unwrap();
     settle();
-    atlas_core::test_support::message("checking non-regular files");
+    backstage_core::test_support::message("checking non-regular files");
     for path in ["folder", "pipe"] {
         let (reply, bytes) = served(&request(path, 0, 16), &places);
         assert_eq!(reply["reason"], "not-regular", "{path}: {reply}");
         assert!(bytes.is_empty(), "{path} sent no file contents");
     }
-    atlas_core::test_support::message("non-regular files refused");
+    backstage_core::test_support::message("non-regular files refused");
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn the_digest_is_of_the_whole_file_as_it_stands() {
     asked.digest = true;
     let (reply, got) = served(&asked, &places);
     assert!(got.is_empty());
-    let expected = atlas_core::name::hex(&Sha256::digest(&bytes));
+    let expected = backstage_core::name::hex(&Sha256::digest(&bytes));
     assert_eq!(reply["sha256"], expected, "{reply}");
 }
 

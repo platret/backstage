@@ -4,7 +4,7 @@ use crate::{
     host_session::{Host, HostSession, Instance},
     test_support::client,
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error},
     files::open_lock,
 };
@@ -23,13 +23,13 @@ fn session(id: &str) -> HostSession {
 }
 
 fn remember_windows(client: &Client, key: &Key) {
-    let epoch = atlas_core::session::Epoch {
-        uid: atlas_core::test_support::UID,
+    let epoch = backstage_core::session::Epoch {
+        uid: backstage_core::test_support::UID,
         capture_pid: 123,
         input_pid: 456,
         security_session_id: 42,
         display_id: 7,
-        display: atlas_core::session::Display {
+        display: backstage_core::session::Display {
             width: 1000.0,
             height: 800.0,
             scale: 1.0,
@@ -134,7 +134,7 @@ fn a_record_keeps_when_its_session_last_wrote_an_activity_row() {
 
     let mut acting = client(directory.path());
     acting.host_session = Some(session.clone());
-    let before = atlas_core::time::now_ms();
+    let before = backstage_core::time::now_ms();
     acting.record_for_test(&json!({"op": "input"}), &json!({"ok": true}));
     // The command's outcome is noted through a client of its own.
     let client = client(directory.path());
@@ -418,7 +418,7 @@ fn settlement_uses_decoded_facts_even_when_its_projection_changes() {
 }
 
 #[test]
-fn the_record_keeps_atlas_names_and_tokens_but_never_file_names_or_text() {
+fn the_record_keeps_backstage_names_and_tokens_but_never_file_names_or_text() {
     let directory = tempfile::tempdir().unwrap();
     let client = client(directory.path());
     let session = session("private");
@@ -716,7 +716,9 @@ fn a_session_resumed_in_a_new_process_is_the_same_record_and_not_ended() {
 /// A process that is this one's ancestor: its parent.
 fn parent() -> Instance {
     let pid = nix::unistd::getppid().as_raw();
-    atlas_core::host::ancestry::process(pid).unwrap().instance
+    backstage_core::host::ancestry::process(pid)
+        .unwrap()
+        .instance
 }
 
 #[test]
@@ -1189,7 +1191,7 @@ fn preserved_records_survive_recording_forgetting_predecessors_and_pruning_after
             assert_eq!(error.code, Code::State);
             assert_eq!(
                 error.error,
-                "This session's record cannot be read by this version of Atlas, so it was left as it is"
+                "This session's record cannot be read by this version of Backstage, so it was left as it is"
             );
             assert_eq!(result.ok(), Some(json!({"ok": true, "performed": 1})));
             assert_eq!(fs::read(&path).unwrap(), bytes);
@@ -1262,7 +1264,7 @@ fn an_unreadable_record_is_preserved_until_it_can_be_read_again() {
     store.prune_at(
         session("other").key(),
         &[],
-        TEST_NOW + atlas_core::time::ms(IDLE_FOR) + 1,
+        TEST_NOW + backstage_core::time::ms(IDLE_FOR) + 1,
     );
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     assert_eq!(fs::read(&path).unwrap(), bytes);
@@ -1487,7 +1489,9 @@ fn entry_attachment_does_not_wait_for_a_held_marker_lock_or_lose_pending_attribu
     let directory = tempfile::tempdir().unwrap();
     let mut client = client(directory.path());
     let pid = nix::unistd::getppid().as_raw();
-    let process = atlas_core::host::ancestry::process(pid).unwrap().instance;
+    let process = backstage_core::host::ancestry::process(pid)
+        .unwrap()
+        .instance;
     let own = session("owner")
         .run_by(Some(process))
         .in_folder(Some("parent"));

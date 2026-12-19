@@ -30,7 +30,7 @@ jobs:
           cargo install cargo-machete --version 0.9.2 --locked
           cargo machete --skip-target-dir .
       - name: Compile the native fixture (desktop qualification is manual)
-        run: swiftc tests/live/DesktopFixture.swift -o /tmp/AtlasFixture -framework AppKit -framework CoreGraphics
+        run: swiftc tests/live/DesktopFixture.swift -o /tmp/BackstageFixture -framework AppKit -framework CoreGraphics
       # The limits stop a hang well before the runner gives out, which it has
       # done about 46 minutes in, losing the log; these steps take about 3 and
       # at most 21 minutes.

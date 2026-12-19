@@ -52,7 +52,7 @@ fn a_bitmap_scales_and_encodes_as_png() {
     let image = CGBitmapContextCreateImage(Some(&context)).unwrap();
     let small = scaled(&image, 32, 18).unwrap();
     let encoded = png(&small).unwrap();
-    let (width, height) = atlas_core::screen::png::png_dimensions(&encoded).unwrap();
+    let (width, height) = backstage_core::screen::png::png_dimensions(&encoded).unwrap();
 
     assert_eq!((width, height), (32, 18));
 }

@@ -1,6 +1,6 @@
 use super::{liveness::Snapshot, recovery::owns_every_unknown, *};
-use atlas_control::Cause;
-use atlas_core::{
+use backstage_control::Cause;
+use backstage_core::{
     process::{self, Instance},
     test_support::{
         self,
@@ -14,7 +14,7 @@ use serde_json::json;
 fn a_session_owns_the_unknown_only_when_every_one_is_its_own_and_none_runs() {
     let (own, other) = (Key::of(Host::Pi, "own"), Key::of(Host::Pi, "other"));
     let cause = |session: Option<&Key>, running: bool| Cause {
-        generation: atlas_core::files::token(),
+        generation: backstage_core::files::token(),
         running,
         command: false,
         session: session.cloned(),
@@ -37,13 +37,13 @@ fn a_session_owns_the_unknown_only_when_every_one_is_its_own_and_none_runs() {
 fn a_running_command_is_nobodys_unknown_outcome_and_recovery_waits_for_it() {
     let (own, other) = (Key::of(Host::Pi, "own"), Key::of(Host::Pi, "other"));
     let unknown = Cause {
-        generation: atlas_core::files::token(),
+        generation: backstage_core::files::token(),
         running: false,
         command: false,
         session: Some(own.clone()),
     };
     let command = Cause {
-        generation: atlas_core::files::token(),
+        generation: backstage_core::files::token(),
         running: true,
         command: true,
         session: Some(other),
@@ -83,7 +83,7 @@ fn a_running_command_is_nobodys_unknown_outcome_and_recovery_waits_for_it() {
 fn recovery_says_to_restart_only_when_every_unknown_is_the_askers_own() {
     let (own, other) = (Key::of(Host::Pi, "own"), Key::of(Host::Pi, "other"));
     let cause = |session: Option<&Key>| Cause {
-        generation: atlas_core::files::token(),
+        generation: backstage_core::files::token(),
         running: false,
         command: false,
         session: session.cloned(),
@@ -99,7 +99,7 @@ fn recovery_says_to_restart_only_when_every_unknown_is_the_askers_own() {
         let recovery = Recovery::of(&causes, asker).unwrap();
         assert_eq!(recovery.own(), yours, "{recovery:?}");
         assert_eq!(
-            recovery.step().contains("atlas restart"),
+            recovery.step().contains("backstage restart"),
             yours,
             "{}",
             recovery.step()
@@ -111,7 +111,7 @@ fn recovery_says_to_restart_only_when_every_unknown_is_the_askers_own() {
 fn only_the_session_that_claimed_every_unknown_change_recovers_it_itself() {
     let (own, other) = (Key::of(Host::Pi, "own"), Key::of(Host::Pi, "other"));
     let cause = |session: Option<&Key>, running: bool| Cause {
-        generation: atlas_core::files::token(),
+        generation: backstage_core::files::token(),
         running,
         command: false,
         session: session.cloned(),
@@ -147,11 +147,11 @@ fn only_the_session_that_claimed_every_unknown_change_recovers_it_itself() {
         );
     }
 
-    assert!(Recovery::Own.step().contains("atlas restart"));
-    assert!(Recovery::Person.step().contains("atlas restart"));
+    assert!(Recovery::Own.step().contains("backstage restart"));
+    assert!(Recovery::Person.step().contains("backstage restart"));
     let others = Recovery::Others.step();
     assert!(
-        !others.contains("atlas "),
+        !others.contains("backstage "),
         "no command for another's action"
     );
     assert!(others.contains("tell the person"), "{others}");
@@ -161,7 +161,7 @@ fn only_the_session_that_claimed_every_unknown_change_recovers_it_itself() {
 async fn a_daemon_proven_exit_allows_resume_when_local_process_reads_are_denied() {
     let previous = Instance::new(1, [1, 0]);
     assert_eq!(previous.state(), process::State::Unknown);
-    let claims = atlas_core::host::verification::claims(&json!([{
+    let claims = backstage_core::host::verification::claims(&json!([{
         "host": "codex", "id": "thread", "hint": null, "previous": previous
     }]))
     .unwrap();

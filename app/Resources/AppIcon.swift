@@ -1,10 +1,10 @@
-// Draws Atlas's app icon and builds, beside this script, AppIcon.icns, the
+// Draws Backstage's app icon and builds, beside this script, AppIcon.icns, the
 // mark layer of the Icon Composer icon AppIcon.icon/Assets/Mark.png, and
 // the helper account's picture, HelperPicture.png:
 //
 //     swift app/Resources/AppIcon.swift
 //
-// The mark is Atlas's orbit, a flat black planet with a ring tilted across
+// The mark is Backstage's orbit, a flat black planet with a ring tilted across
 // it: one ink, no shading. The ring's front half passes over the sphere,
 // which is cut clear on either side of it; the ring itself is whole. The
 // mark spans 73.5% of the tile's width. macOS 26 and later shape and light
@@ -15,7 +15,7 @@
 // shadow in a 1024-point canvas). The account picture is the same mark on
 // white filling the canvas, which macOS shows in a circle. The menu bar
 // glyph (Shared/MenuBar/StatusGlyph.swift), the header mark
-// (OrbitMark.swift), the plugin logo (agents/atlas/assets/atlas.svg) and the
+// (OrbitMark.swift), the plugin logo (agents/backstage/assets/backstage.svg) and the
 // README logo (scripts/logo.mjs) draw the same shape: change them together.
 import AppKit
 

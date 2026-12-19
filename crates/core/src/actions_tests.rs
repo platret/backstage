@@ -319,7 +319,7 @@ fn a_refused_action_names_its_problem() {
 
     assert_eq!(
         said(serde_json::json!({"type": "key", "key": "bogus"})),
-        "Action 1 was refused and nothing was sent: the key is not a known name (see atlas key --help)"
+        "Action 1 was refused and nothing was sent: the key is not a known name (see backstage key --help)"
     );
     assert_eq!(
         said(serde_json::json!({"type": "scroll", "x": 1, "y": 1, "dy": 200})),

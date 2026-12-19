@@ -26,7 +26,7 @@ impl Looks<'static> {
     pub(crate) fn system() -> Self {
         Self {
             processes: &helper_processes,
-            original: &atlas_native::native::translocate::original,
+            original: &backstage_native::native::translocate::original,
             bundle_id: &|bundle| {
                 super::bundle_value(&bundle.join("Contents/Info.plist"), "CFBundleIdentifier")
             },
@@ -37,9 +37,9 @@ impl Looks<'static> {
 /// The helper's own processes, from `ps`.
 fn helper_processes() -> Result<Vec<(u32, String)>> {
     let uid = nix::unistd::getuid().as_raw().to_string();
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/bin/ps").args(["-U", &uid, "-o", "pid=,comm="]),
-        atlas_core::bounded::LOOKUP,
+        backstage_core::bounded::LOOKUP,
     )?;
     if !output.status.success() {
         return Err(problem("Could not list the helper's processes"));

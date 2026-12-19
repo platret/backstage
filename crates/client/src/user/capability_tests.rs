@@ -120,7 +120,7 @@ fn missing_proof_never_upgrades_capability() {
             "inputService": {"ok": true, "ready": true, "accessibility": true}
         }),
     ] {
-        let diagnosis = atlas_core::session::diagnosis(status, 502);
+        let diagnosis = backstage_core::session::diagnosis(status, 502);
         assert!(!diagnosis.ready);
         assert!(diagnosis.observation.require_hidden(502).is_err());
         assert!(!diagnosis.value["capabilities"]["input"].as_bool().unwrap());
@@ -131,7 +131,7 @@ fn missing_proof_never_upgrades_capability() {
         report,
         json!({
             "state": "unknown",
-            "reason": "Native Save/Open has no recorded check. Panels can be inert without authenticated Screen Sharing; use atlas run or atlas open instead."
+            "reason": "Native Save/Open has no recorded check. Panels can be inert without authenticated Screen Sharing; use backstage run or backstage open instead."
         })
     );
 }
@@ -151,7 +151,7 @@ fn unreadable_native_evidence_is_distinguished_from_a_missing_check() {
     assert_eq!(state, NativeState::Unknown);
     assert_eq!(
         report["reason"],
-        "Native Save/Open has no recorded check. Panels can be inert without authenticated Screen Sharing; use atlas run or atlas open instead."
+        "Native Save/Open has no recorded check. Panels can be inert without authenticated Screen Sharing; use backstage run or backstage open instead."
     );
 
     let present = dir.path().join("present.json");
@@ -162,9 +162,8 @@ fn unreadable_native_evidence_is_distinguished_from_a_missing_check() {
     .unwrap();
     assert_eq!(assess_file(Ok(present.clone())).0, NativeState::Passed);
 
-    let unread =
-        "Native Save/Open's recorded check could not be read; use atlas run or atlas open instead.";
-    let malformed = "Native Save/Open's recorded check is malformed and was ignored; use atlas run or atlas open instead.";
+    let unread = "Native Save/Open's recorded check could not be read; use backstage run or backstage open instead.";
+    let malformed = "Native Save/Open's recorded check is malformed and was ignored; use backstage run or backstage open instead.";
 
     let mut cases = vec![
         ("location", Err(problem("no home")), unread),

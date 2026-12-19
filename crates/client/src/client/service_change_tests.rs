@@ -21,7 +21,7 @@ fn seen(client: &Client, session: &HostSession, at: u64, ended: bool) {
 fn service_blocker_with_state(
     client: &Client,
     recovery: bool,
-    state: atlas_core::process::State,
+    state: backstage_core::process::State,
 ) -> Option<String> {
     crate::client::service_change::service_blocker_with(
         client,
@@ -37,7 +37,7 @@ fn service_changes_defer_for_two_minutes_but_not_for_the_callers_own_session() {
     let mut client = crate::test_support::client(directory.path());
     let own = session("updater");
     let other = session("worker");
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     seen(&client, &own, now, false);
     client.host_session = Some(own);
     assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
@@ -54,7 +54,7 @@ fn service_changes_defer_for_two_minutes_but_not_for_the_callers_own_session() {
 
 #[test]
 fn service_changes_respect_host_exits_without_treating_unknown_hosts_as_idle() {
-    use atlas_core::process::{Instance, State};
+    use backstage_core::process::{Instance, State};
 
     for (process, state, blocks) in [
         (Instance::current().unwrap(), State::Running, true),
@@ -65,7 +65,7 @@ fn service_changes_respect_host_exits_without_treating_unknown_hosts_as_idle() {
         let directory = tempfile::tempdir().unwrap();
         let client = crate::test_support::client(directory.path());
         let worker = session("worker");
-        let now = atlas_core::time::now_ms();
+        let now = backstage_core::time::now_ms();
         Store::at(client.output_dir().unwrap())
             .update(&worker, now, &client.controller, |record| {
                 record.host_process = Some(process);
@@ -99,10 +99,10 @@ fn only_recovery_of_the_callers_outcome_can_pass_a_recent_host_with_unknown_live
             client.host_session = own.clone();
             client.controller = client.controller.labelled(own.as_ref());
             let worker = session("worker");
-            let now = atlas_core::time::now_ms();
+            let now = backstage_core::time::now_ms();
             Store::at(client.output_dir().unwrap())
                 .update(&worker, now, &client.controller, |record| {
-                    record.host_process = Some(atlas_core::process::Instance::new(1, [1, 0]));
+                    record.host_process = Some(backstage_core::process::Instance::new(1, [1, 0]));
                 })
                 .unwrap();
             let controller = client.controller.clone().labelled(if owns_outcome {
@@ -128,7 +128,7 @@ fn only_recovery_of_the_callers_outcome_can_pass_a_recent_host_with_unknown_live
 fn service_changes_find_active_sessions_beyond_the_eight_shown_in_status() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     for index in 0..10 {
         let host = session(&format!("idle-{index}"));
         seen(&client, &host, now - 180_000, false);
@@ -152,9 +152,9 @@ fn service_changes_keep_recent_sessions_whose_process_state_is_unknown() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
     let host = session("worker");
-    let now = atlas_core::time::now_ms();
-    let process = atlas_core::process::Instance::new(0, [1, 0]);
-    assert_eq!(process.state(), atlas_core::process::State::Unknown);
+    let now = backstage_core::time::now_ms();
+    let process = backstage_core::process::Instance::new(0, [1, 0]);
+    assert_eq!(process.state(), backstage_core::process::State::Unknown);
     Store::at(client.output_dir().unwrap())
         .update(&host, now, &client.controller, |record| {
             record.host_process = Some(process);
@@ -176,7 +176,7 @@ fn service_changes_find_terminal_activity_before_many_newer_actions() {
     let directory = tempfile::tempdir().unwrap();
     let mut client = crate::test_support::client(directory.path());
     let own = session("updater");
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     client.host_session = Some(own.clone());
     for index in 0..=65 {
         append(
@@ -249,7 +249,7 @@ fn rotated_activity_must_cover_the_service_idle_window() {
     let mut client = crate::test_support::client(directory.path());
     let own = session("updater");
     client.host_session = Some(own.clone());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let row = |at| {
         format!(
             "{}\n",
@@ -273,7 +273,7 @@ fn rotated_activity_must_cover_the_service_idle_window() {
 async fn a_terminal_can_update_after_its_completed_screenshot() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     crate::activity_log::append(
         client.output_dir().unwrap(),
         &crate::activity_log::Row {
@@ -314,7 +314,7 @@ async fn recovery_can_take_control_after_the_callers_screenshot_with_an_unknown_
         let abandoned = client.controller.quarantine().unwrap();
         let generation = abandoned.generation().to_owned();
         drop(abandoned);
-        let now = atlas_core::time::now_ms();
+        let now = backstage_core::time::now_ms();
         if let Some(own) = &own {
             seen(&client, own, now, false);
         }
@@ -377,7 +377,7 @@ async fn only_recovery_of_the_callers_unknown_outcome_can_pass_recent_work_and_w
             client.host_session = own.clone();
             client.controller = client.controller.labelled(own.as_ref());
             let other = session("worker");
-            seen(&client, &other, atlas_core::time::now_ms(), false);
+            seen(&client, &other, backstage_core::time::now_ms(), false);
             if waiter {
                 let holder = client
                     .controller
@@ -429,7 +429,7 @@ async fn an_ordinary_input_upgrade_still_refuses_recent_work_with_the_callers_un
     seen(
         &client,
         &session("worker"),
-        atlas_core::time::now_ms(),
+        backstage_core::time::now_ms(),
         false,
     );
     let _ownership = client.controller.acquire(true).unwrap();
@@ -466,7 +466,7 @@ async fn recovery_of_the_callers_unknown_outcome_still_refuses_a_running_command
     assert!(
         error.error == "worker has a command still running in the helper."
             || error.error
-                == "Atlas could not check whether a command is still active in the helper."
+                == "Backstage could not check whether a command is still active in the helper."
     );
     assert_eq!(client.controller.pending().unwrap(), pending);
     other.clear_if(&command).unwrap();
@@ -493,7 +493,7 @@ async fn recovery_of_another_sessions_unknown_outcome_uses_the_ordinary_idle_gua
             );
             let pending = client.controller.pending().unwrap();
             let worker = session("worker");
-            let now = atlas_core::time::now_ms();
+            let now = backstage_core::time::now_ms();
             seen(&client, &worker, now, false);
             let error = tokio::time::timeout(Duration::from_secs(1), client.service_change(true))
                 .await
@@ -549,7 +549,7 @@ async fn a_named_updater_defers_for_terminal_work_before_its_own_screenshot() {
     let directory = tempfile::tempdir().unwrap();
     let mut client = crate::test_support::client(directory.path());
     let own = session("updater");
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let terminal_at = now - 60_000;
     let screenshot_at = now - 30_000;
     seen(&client, &own, screenshot_at, false);
@@ -628,12 +628,14 @@ fn a_holder_on_its_first_command_defers_service_changes_until_it_lets_go() {
         .acquire(false)
         .unwrap();
     assert_eq!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).as_deref(),
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .as_deref(),
         Some("worker is active in the helper.")
     );
     drop(holder);
     assert!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).is_none()
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .is_none()
     );
 }
 
@@ -651,9 +653,9 @@ fn service_changes_refuse_an_unknown_holder_even_during_own_recovery() {
     drop(client.controller.quarantine().unwrap());
     for recovery in [false, true] {
         assert_eq!(
-            service_blocker_with_state(&client, recovery, atlas_core::process::State::Unknown)
+            service_blocker_with_state(&client, recovery, backstage_core::process::State::Unknown)
                 .as_deref(),
-            Some("Atlas could not check whether a command is still active in the helper.")
+            Some("Backstage could not check whether a command is still active in the helper.")
         );
     }
 }
@@ -668,9 +670,9 @@ fn service_changes_refuse_an_unknown_running_command_even_during_own_recovery() 
     drop(client.controller.quarantine().unwrap());
     for recovery in [false, true] {
         assert_eq!(
-            service_blocker_with_state(&client, recovery, atlas_core::process::State::Unknown)
+            service_blocker_with_state(&client, recovery, backstage_core::process::State::Unknown)
                 .as_deref(),
-            Some("Atlas could not check whether a command is still active in the helper.")
+            Some("Backstage could not check whether a command is still active in the helper.")
         );
     }
 }
@@ -695,7 +697,7 @@ fn an_unavailable_snapshot_refuses_service_changes_and_preserves_pending_claims(
                 |_, _| crate::host_session::liveness::Snapshot::default(),
             )
             .as_deref(),
-            Some("Atlas could not check whether a command is still active in the helper.")
+            Some("Backstage could not check whether a command is still active in the helper.")
         );
         assert_eq!(client.controller.pending().unwrap(), pending);
     }
@@ -717,14 +719,15 @@ fn service_changes_refuse_an_unknown_waiter_unless_recovering_the_callers_outcom
     drop(holder);
     for recovery in [false, true] {
         assert_eq!(
-            service_blocker_with_state(&client, recovery, atlas_core::process::State::Unknown)
+            service_blocker_with_state(&client, recovery, backstage_core::process::State::Unknown)
                 .as_deref(),
             Some("worker is active in the helper.")
         );
     }
     drop(client.controller.quarantine().unwrap());
     assert!(
-        service_blocker_with_state(&client, true, atlas_core::process::State::Unknown).is_none()
+        service_blocker_with_state(&client, true, backstage_core::process::State::Unknown)
+            .is_none()
     );
 }
 
@@ -739,7 +742,9 @@ fn service_changes_do_not_refuse_a_gone_holder() {
         .labelled(Some(&host))
         .acquire(false)
         .unwrap();
-    assert!(service_blocker_with_state(&client, false, atlas_core::process::State::Gone).is_none());
+    assert!(
+        service_blocker_with_state(&client, false, backstage_core::process::State::Gone).is_none()
+    );
 }
 
 #[test]
@@ -747,18 +752,20 @@ fn a_running_command_defers_service_changes_even_when_its_session_went_quiet() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
     let host = session("worker");
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     seen(&client, &host, now - 7_200_000, false);
     let controller = client.controller.clone().labelled(Some(&host));
     let command = controller.quarantine_command().unwrap();
     assert_eq!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).as_deref(),
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .as_deref(),
         Some("worker has a command still running in the helper.")
     );
     controller.clear_if(&command).unwrap();
     drop(command);
     assert!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).is_none()
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .is_none()
     );
 }
 
@@ -768,7 +775,8 @@ fn an_unnamed_running_command_is_named_terminal_without_an_activity_row() {
     let client = crate::test_support::client(directory.path());
     let command = client.controller.quarantine_command().unwrap();
     assert_eq!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).as_deref(),
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .as_deref(),
         Some("Terminal has a command still running in the helper.")
     );
     client.controller.clear_if(&command).unwrap();
@@ -793,7 +801,7 @@ async fn an_unnamed_waiter_without_activity_defers_named_and_unnamed_updaters() 
             .unwrap_err();
         assert_eq!(error.code, Code::Busy);
         assert_eq!(
-            service_blocker_with_state(&client, false, atlas_core::process::State::Running)
+            service_blocker_with_state(&client, false, backstage_core::process::State::Running)
                 .as_deref(),
             Some("Terminal is active in the helper.")
         );
@@ -892,7 +900,7 @@ async fn a_locked_activity_marker_refuses_within_a_deadline_even_without_pending
             .map(|entry| entry.unwrap().path())
             .find(|path| path.to_string_lossy().ends_with(".state.lock"))
             .unwrap();
-        let lock = atlas_core::files::open_lock(&marker_lock).unwrap();
+        let lock = backstage_core::files::open_lock(&marker_lock).unwrap();
         FileExt::try_lock_exclusive(&lock.0).unwrap();
         let result =
             tokio::time::timeout(Duration::from_secs(2), client.require_service_idle()).await;
@@ -933,7 +941,7 @@ async fn allowing_disruption_still_bounds_the_marker_lock_during_controller_acqu
                 .map(|entry| entry.unwrap().path())
                 .find(|path| path.to_string_lossy().ends_with(".state.lock"))
                 .unwrap();
-            let lock = atlas_core::files::open_lock(&marker_lock).unwrap();
+            let lock = backstage_core::files::open_lock(&marker_lock).unwrap();
             FileExt::try_lock_exclusive(&lock.0).unwrap();
             let waiting = client.clone();
             let mut change = tokio::task::spawn_blocking(move || {
@@ -1024,7 +1032,7 @@ async fn truncated_session_records_and_exhausted_directory_scans_refuse() {
         let sessions = client.output_dir().unwrap().join("sessions");
         fs::create_dir(&sessions).unwrap();
         if crowded {
-            for index in 0..atlas_core::record_folder::LISTED {
+            for index in 0..backstage_core::record_folder::LISTED {
                 fs::write(sessions.join(format!("unrelated-{index}")), "").unwrap();
             }
         } else {
@@ -1053,7 +1061,8 @@ fn recovery_names_a_running_command_and_leaves_it_pending() {
     let client = crate::test_support::client(directory.path());
     let command = client.controller.quarantine_command().unwrap();
     assert_eq!(
-        service_blocker_with_state(&client, true, atlas_core::process::State::Running).as_deref(),
+        service_blocker_with_state(&client, true, backstage_core::process::State::Running)
+            .as_deref(),
         Some("Terminal has a command still running in the helper.")
     );
     assert_eq!(client.controller.pending().unwrap(), [command.generation()]);
@@ -1067,7 +1076,7 @@ async fn a_restart_refuses_recent_work_before_contacting_the_helper() {
     seen(
         &client,
         &session("worker"),
-        atlas_core::time::now_ms(),
+        backstage_core::time::now_ms(),
         false,
     );
     let error = tokio::time::timeout(Duration::from_secs(1), client.restart())
@@ -1093,7 +1102,7 @@ async fn allowing_disruption_preserves_controller_exclusion_and_pending_changes(
     seen(
         &client,
         &session("worker"),
-        atlas_core::time::now_ms(),
+        backstage_core::time::now_ms(),
         false,
     );
     let ownership = client.service_change(false).await.unwrap();
@@ -1127,7 +1136,7 @@ async fn the_callers_own_session_can_update_after_its_running_command_ends() {
     let directory = tempfile::tempdir().unwrap();
     let mut client = crate::test_support::client(directory.path());
     let host = session("updater");
-    seen(&client, &host, atlas_core::time::now_ms(), false);
+    seen(&client, &host, backstage_core::time::now_ms(), false);
     client.controller = client.controller.clone().labelled(Some(&host));
     client.host_session = Some(host);
     let command = client.controller.quarantine_command().unwrap();
@@ -1137,7 +1146,8 @@ async fn the_callers_own_session_can_update_after_its_running_command_ends() {
         .unwrap_err();
     assert_eq!(error.code, Code::Busy);
     assert_eq!(
-        service_blocker_with_state(&client, false, atlas_core::process::State::Running).as_deref(),
+        service_blocker_with_state(&client, false, backstage_core::process::State::Running)
+            .as_deref(),
         Some("updater has a command still running in the helper.")
     );
     client.controller.clear_if(&command).unwrap();
@@ -1160,7 +1170,7 @@ async fn input_replacement_and_setup_repairs_refuse_recent_work_before_dispatch(
     seen(
         &client,
         &session("worker"),
-        atlas_core::time::now_ms(),
+        backstage_core::time::now_ms(),
         false,
     );
     let ownership = client.controller.acquire(true).unwrap();
@@ -1256,7 +1266,7 @@ async fn checking_jobs_has_a_deadline_and_does_not_treat_a_blocked_read_as_idle(
         .require_jobs_idle(async {
             Err(Error::new(
                 Code::Job,
-                "Atlas could not read every background job record; a job may still be running.",
+                "Backstage could not read every background job record; a job may still be running.",
             ))
         })
         .await

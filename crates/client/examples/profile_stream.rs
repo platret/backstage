@@ -2,9 +2,9 @@
 //! their rate and stage timings, every acquisition record, and whether the
 //! helper confirms the stream's stop. Never acquires control or sends input.
 //!
-//! cargo run --release --package atlas-client --example profile_stream -- [SIDE] [FRAMES] [cg|sck]
-use atlas_client::client::{Client, live::LiveStream};
-use atlas_core::{
+//! cargo run --release --package backstage-client --example profile_stream -- [SIDE] [FRAMES] [cg|sck]
+use backstage_client::client::{Client, live::LiveStream};
+use backstage_core::{
     config::{self, Config},
     frame_pipe::diagnostics::{Outcome, Ring},
     protocol::CaptureBackend,

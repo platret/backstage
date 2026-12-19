@@ -44,7 +44,7 @@ use executor::claim_executor_running;
 use marker::{Unsettled, pending};
 
 use crate::interrupt::{Hold, Interrupt};
-use atlas_core::{
+use backstage_core::{
     config::home,
     desktop::Desktop,
     error::{Code, Error, Result},
@@ -59,7 +59,7 @@ use std::{
 };
 
 /// How long an agent's command that changes the helper waits for another
-/// Atlas command to let go of it, unless told otherwise: long enough for the
+/// Backstage command to let go of it, unless told otherwise: long enough for the
 /// usual command ahead, short enough that the wait and a default command
 /// stay within an agent tool's two-minute limit.
 pub const CONTROL_WAIT: Duration = Duration::from_secs(30);
@@ -268,7 +268,7 @@ impl Controller {
     pub fn new(desktop: &Desktop) -> Result<Self> {
         Ok(Self::in_directory(
             desktop,
-            &home()?.join("Library/Caches/Atlas"),
+            &home()?.join("Library/Caches/Backstage"),
         ))
     }
 
@@ -276,7 +276,10 @@ impl Controller {
     /// `directory`.
     #[cfg(any(test, feature = "test-support"))]
     pub fn at(uid: u32, directory: &Path) -> Self {
-        Self::in_directory(&Desktop::from(atlas_core::user::User { uid }), directory)
+        Self::in_directory(
+            &Desktop::from(backstage_core::user::User { uid }),
+            directory,
+        )
     }
 
     /// Locating state is read-only; the directory appears with the first lock.
@@ -696,7 +699,7 @@ impl Controller {
         // No earlier lease holds control now: a hold it left is cleared
         // before the new lease could be taken for its holder.
         self.clear_stale_private()?;
-        let generation = atlas_core::files::token();
+        let generation = backstage_core::files::token();
         fs::write(&self.person, generation.as_bytes())
             .map_err(|error| Error::writing(&self.directory, error))?;
         ownership.person = Some(self.person.clone());
@@ -737,7 +740,7 @@ impl Controller {
         let unknown = || {
             Error::new(
                 Code::Uncertain,
-                "The last action's outcome is unknown; Atlas waits until it is recovered.",
+                "The last action's outcome is unknown; Backstage waits until it is recovered.",
             )
         };
         match (unsettled, beside) {
@@ -774,7 +777,7 @@ impl Controller {
         {
             return Err(Error::new(
                 Code::Busy,
-                "An Atlas executor is still carrying out an action. Wait for it to end before recovering.",
+                "A Backstage executor is still carrying out an action. Wait for it to end before recovering.",
             ));
         }
 

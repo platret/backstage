@@ -1,5 +1,5 @@
-//! Atlas's surfaces: the viewer service, the MCP server, the menu bar,
-//! onboarding and the formatting of everything the `atlas` command prints.
+//! Backstage's surfaces: the viewer service, the MCP server, the menu bar,
+//! onboarding and the formatting of everything the `backstage` command prints.
 
 pub(crate) mod frame_pipe;
 pub mod mcp;

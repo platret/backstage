@@ -9,7 +9,7 @@
 //! A client that goes away, or a daemon that stops, ends the command. Any
 //! failure once the command has started is uncertain: it may have done some
 //! of its work.
-use atlas_core::{
+use backstage_core::{
     error::Code,
     protocol::{MAX_REPLY_EVENTS, failure, interrupted},
 };
@@ -80,9 +80,11 @@ const LANG: &str = "en_US.UTF-8";
 /// `environment run` look in (`.local/bin` and Homebrew among them), or the
 /// daemon's own without a home.
 fn search_path(home: Option<&Path>) -> String {
-    home.and_then(|home| std::env::join_paths(atlas_core::account::helper_search_path(home)).ok())
-        .and_then(|path| path.into_string().ok())
-        .unwrap_or_else(|| PATH.to_owned())
+    home.and_then(|home| {
+        std::env::join_paths(backstage_core::account::helper_search_path(home)).ok()
+    })
+    .and_then(|path| path.into_string().ok())
+    .unwrap_or_else(|| PATH.to_owned())
 }
 
 /// Where a `program` with a slash is: a relative one starts at `home`, where
@@ -189,7 +191,7 @@ fn ended(
         "exitCode": status.code(),
         "signal": status.signal().map(signal_name),
         "timedOut": timed_out,
-        "durationMs": atlas_core::time::ms(started.elapsed()),
+        "durationMs": backstage_core::time::ms(started.elapsed()),
     });
 
     if truncated {
@@ -221,7 +223,7 @@ async fn end_group(group: Pid) {
     let deadline = Instant::now() + GRACE;
 
     while signal_group(group, None) {
-        if atlas_core::process::group(group.as_raw())
+        if backstage_core::process::group(group.as_raw())
             .is_ok_and(|members| members.iter().all(|member| member.zombie))
         {
             break;
@@ -417,8 +419,8 @@ async fn spawn(argv: &[String], home: Option<&Path>) -> Result<Spawned, Value> {
     };
 
     let (executable, path) = program(name, home)?;
-    let (reader, writer) =
-        atlas_core::spawn::pipe().map_err(|error| failure(Code::SpawnFailed, error.to_string()))?;
+    let (reader, writer) = backstage_core::spawn::pipe()
+        .map_err(|error| failure(Code::SpawnFailed, error.to_string()))?;
 
     let unstarted = |error: std::io::Error| failure(Code::SpawnFailed, format!("{name}: {error}"));
     let errors = writer.try_clone().map_err(unstarted)?;
@@ -432,7 +434,7 @@ async fn spawn(argv: &[String], home: Option<&Path>) -> Result<Spawned, Value> {
         .process_group(0)
         .kill_on_drop(false);
     in_helper(&mut command, &path, home);
-    let spawned = atlas_core::spawn::spawn_async(&mut command);
+    let spawned = backstage_core::spawn::spawn_async(&mut command);
     // The command keeps this process's copies of the pipe's write end.
     drop(command);
     let mut child = spawned.map_err(unstarted)?;
@@ -544,7 +546,7 @@ async fn child_exited(child: &tokio::process::Child) -> std::io::Result<()> {
     // retained. SIGCHLD is a wakeup; only waitid authorizes the observation.
     let mut changes = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::child())?;
     loop {
-        if atlas_core::process::child_exited(pid)? {
+        if backstage_core::process::child_exited(pid)? {
             return Ok(());
         }
         changes

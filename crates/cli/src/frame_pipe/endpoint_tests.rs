@@ -13,7 +13,7 @@ fn add_acl(path: &Path) {
         .unwrap()
         .name;
     assert!(
-        atlas_core::spawn::status(
+        backstage_core::spawn::status(
             Command::new("/bin/chmod")
                 .args(["+a", &format!("user:{user} allow readattr")])
                 .arg(path)
@@ -42,7 +42,7 @@ fn the_owner_is_the_controller_and_helper_pair_alone() {
     assert_ne!(key, owner_key(502, 501));
     assert_ne!(key, owner_key(501, 503));
     let mut hash = Sha256::new();
-    hash.update(b"atlas-frame-owner-v1\0\0\0\x01\xf5\0\0\x01\xf6");
+    hash.update(b"backstage-frame-owner-v1\0\0\0\x01\xf5\0\0\x01\xf6");
     assert_eq!(
         key,
         <[u8; 32]>::from(hash.finalize()),
@@ -50,7 +50,7 @@ fn the_owner_is_the_controller_and_helper_pair_alone() {
     );
     let path = folder(Path::new(BASE), 501, &key);
     let name = path.file_name().unwrap().to_str().unwrap();
-    assert!(name.starts_with("atlas-fp.501.") && name.len() == "atlas-fp.501.".len() + 16);
+    assert!(name.starts_with("backstage-fp.501.") && name.len() == "backstage-fp.501.".len() + 16);
 }
 
 #[tokio::test]

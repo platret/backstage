@@ -3,7 +3,7 @@
 //! known to be a tap or a drag. Deferred presses have posted nothing.
 use super::{Button, Engine, Point, PointerPhase};
 use crate::native::{ax, focus::Reason};
-use atlas_core::{
+use backstage_core::{
     actions::CLICK_GAP,
     error::{Code, Error, Result},
     screen::geometry::Bounds,

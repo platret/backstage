@@ -4,8 +4,8 @@
 //! release and reset that grant, and the looks at an app's elements it
 //! keeps for referenced clicks.
 use super::{Actor, Client, Mutation, Verified, service::require_accessibility};
-use atlas_control::{Beside, Ownership, SharedLease};
-use atlas_core::{
+use backstage_control::{Beside, Ownership, SharedLease};
+use backstage_core::{
     actions::{self, Expect},
     desktop::Kind,
     error::{Code, Error, Holder, Result},
@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 /// The longest the input service's grant can outlast a command killed
 /// while holding it: the grant's own life, and a second to spare.
 const GRANT_OUTLIVES: Duration =
-    atlas_core::session::GRANT_TTL.saturating_add(Duration::from_secs(1));
+    backstage_core::session::GRANT_TTL.saturating_add(Duration::from_secs(1));
 
 /// The longest a look may take, as long as the probe was given: the scan's
 /// own four seconds, each request within them, and the reply.
@@ -35,7 +35,7 @@ pub(crate) fn require_looks(verified: &Verified) -> Result<()> {
     }
     Err(Error::new(
         Code::Startup,
-        "The helper's input service cannot read elements: run atlas start-input, then try again",
+        "The helper's input service cannot read elements: run backstage start-input, then try again",
     ))
 }
 
@@ -55,7 +55,7 @@ pub(super) fn expectation(
         Some(expect) if !native.ok || checks_all(native, &expect) => Ok(Some(expect)),
         Some(_) => Err(Error::new(
             Code::Startup,
-            "The helper's input service is from an older Atlas: run atlas start-input, then try again",
+            "The helper's input service is from an older Backstage: run backstage start-input, then try again",
         )),
     }
 }
@@ -187,7 +187,7 @@ impl Client {
                     if left.is_zero() {
                         return Err(error);
                     }
-                    tokio::time::sleep(atlas_control::poll(left)).await;
+                    tokio::time::sleep(backstage_control::poll(left)).await;
                     // The service may not have heard of a Stop the person's
                     // side has saved.
                     if self.stop_marked() {
@@ -271,7 +271,9 @@ impl Client {
                 .map_or_else(String::new, |cause| format!(" ({cause})"));
             Error::new(
                 Code::Startup,
-                format!("The native input service is unavailable{cause}; run atlas start-input"),
+                format!(
+                    "The native input service is unavailable{cause}; run backstage start-input"
+                ),
             )
         };
         require_accessibility(&observation)?;
@@ -380,7 +382,7 @@ impl Client {
         {
             return Err(Error::new(
                 Code::Startup,
-                "The helper's input service can't ask the person before sending: run atlas \
+                "The helper's input service can't ask the person before sending: run backstage \
                  start-input, then try again",
             ));
         }
@@ -392,7 +394,7 @@ impl Client {
             if !observation.native.has_capability(ELEMENT_ACTIONS) {
                 return Err(Error::new(
                     Code::Startup,
-                    "The helper's input service cannot act on elements: run atlas start-input, \
+                    "The helper's input service cannot act on elements: run backstage start-input, \
                      then try again",
                 ));
             }
@@ -419,7 +421,7 @@ impl Client {
         self.controller.interrupt().check()?;
         // Asked for now, so its capture runs beside the grant and the claim.
         let picture = self.picture_before(&session.epoch.input_epoch(), session.epoch.capture_pid);
-        let standalone = atlas_core::files::token();
+        let standalone = backstage_core::files::token();
         let owner = lease.map(|(_, token)| token).unwrap_or(&standalone);
         if lease.is_none()
             && let Err(error) = self.acquire_input_waiting(owner, &session.epoch).await

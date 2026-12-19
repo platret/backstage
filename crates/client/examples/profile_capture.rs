@@ -1,6 +1,6 @@
 //! Read-only capture timing; never acquires control or sends helper input.
-use atlas_client::client::Client;
-use atlas_core::config::{self, Config};
+use backstage_client::client::Client;
+use backstage_core::config::{self, Config};
 use serde_json::json;
 use std::time::Instant;
 

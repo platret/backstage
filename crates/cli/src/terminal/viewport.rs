@@ -1,8 +1,8 @@
 //! Local, lossless zoom and pan. A projection carries the actual integer
 //! source crop, so rendering and helper pointer mapping use the same pixels.
 use super::graphics::Layout;
-use atlas_core::buffer::Buffer;
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::buffer::Buffer;
+use backstage_core::error::{Code, Error, Result};
 
 const ZOOMS: [f64; 5] = [1.0, 1.5, 2.0, 3.0, 4.0];
 const LABELS: [&str; 5] = ["Fit", "150%", "200%", "300%", "400%"];

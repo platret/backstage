@@ -51,25 +51,25 @@ pub fn signature(path: &Path) -> Option<Signature> {
 }
 
 /// The bundle identifier the helper daemon must be signed as.
-pub const IDENTIFIER: &str = "com.insanearts.atlas";
+pub const IDENTIFIER: &str = "com.platret.backstage";
 
-/// The Developer ID team that signs and notarizes Atlas's releases.
-const RELEASE_TEAM: &str = "539293JFA3";
+/// The Developer ID team that signs and notarizes Backstage's releases.
+const RELEASE_TEAM: &str = "9R9YA6B34L";
 
 /// The team this build trusts; consent follows it. A build made with
-/// `ATLAS_LOCAL_TEAM` set trusts that team instead, to test on a Mac without
+/// `BACKSTAGE_LOCAL_TEAM` set trusts that team instead, to test on a Mac without
 /// the release identity; scripts/release.sh refuses to release one.
-const TEAM: &str = match option_env!("ATLAS_LOCAL_TEAM") {
+const TEAM: &str = match option_env!("BACKSTAGE_LOCAL_TEAM") {
     Some(team) => team,
     None => RELEASE_TEAM,
 };
 
-/// The identifier the app's executable inside Atlas.app is signed as: the bundle's own, as macOS lets only code
+/// The identifier the app's executable inside Backstage.app is signed as: the bundle's own, as macOS lets only code
 /// signed as the app it runs in ask to notify the person; signed as anything else, it is refused without a word.
 pub const APP_IDENTIFIER: &str = IDENTIFIER;
 
 /// The code requirement for code signed as `identifier`: a Developer ID
-/// Application signature by Atlas's team. install.sh checks the same.
+/// Application signature by Backstage's team. install.sh checks the same.
 pub fn requirement_for(identifier: &str) -> String {
     format!(
         "anchor apple generic and identifier \"{identifier}\" \
@@ -79,7 +79,7 @@ pub fn requirement_for(identifier: &str) -> String {
     )
 }
 
-/// Whether `target` satisfies Atlas's signing requirement for `identifier`.
+/// Whether `target` satisfies Backstage's signing requirement for `identifier`.
 /// Setup reads this every second and a half, so `codesign` gets a time
 /// limit; one that runs past it reads as not signed, as any failure does.
 fn satisfies(target: &std::ffi::OsStr, identifier: &str) -> bool {
@@ -93,18 +93,18 @@ fn satisfies(target: &std::ffi::OsStr, identifier: &str) -> bool {
     .is_ok_and(|output| output.status.success())
 }
 
-/// Whether the file at `path` is Atlas signed by its Developer ID.
+/// Whether the file at `path` is Backstage signed by its Developer ID.
 pub fn developer_id(path: &Path) -> bool {
     satisfies(path.as_os_str(), IDENTIFIER)
 }
 
-/// Whether the file at `path` is the app's executable signed by Atlas's
+/// Whether the file at `path` is the app's executable signed by Backstage's
 /// Developer ID.
 pub(crate) fn app_signed(path: &Path) -> bool {
     satisfies(path.as_os_str(), APP_IDENTIFIER)
 }
 
-/// Whether process `pid` runs Atlas signed by its Developer ID, and
+/// Whether process `pid` runs Backstage signed by its Developer ID, and
 /// its loaded code is exactly the file now on disk. (`codesign -d` on a PID
 /// describes the file at its path, so only verification proves this.)
 fn running_developer_id(pid: u32) -> bool {
@@ -138,15 +138,15 @@ pub fn executable_of(pid: u32) -> Option<PathBuf> {
 }
 
 /// The code directory hash of `program`, once it is shown to be validly
-/// signed as Atlas with a Developer ID.
+/// signed as Backstage with a Developer ID.
 ///
 /// # Errors
 ///
-/// Returns an error when the signature can't be read or is not Atlas's.
+/// Returns an error when the signature can't be read or is not Backstage's.
 pub fn signed_daemon(program: &Path) -> Result<String> {
     if !developer_id(program) {
         return Err(problem(format!(
-            "{} is not Atlas signed with a Developer ID, so macOS consent would not \
+            "{} is not Backstage signed with a Developer ID, so macOS consent would not \
              persist",
             program.display()
         )));
@@ -164,19 +164,19 @@ pub fn signed_daemon(program: &Path) -> Result<String> {
 /// Returns an error when process `pid` is not the expected signed build.
 pub fn require_current(pid: u32, expected: &str) -> Result<()> {
     // The file it runs must be the planned build, and its loaded code
-    // must be valid, Atlas's, and still that file.
+    // must be valid, Backstage's, and still that file.
     let installed = executable_of(pid).and_then(|path| signature(&path)?.cdhash);
     if installed.as_deref() != Some(expected) {
         return Err(problem(
-            "The helper is not running the signed Atlas build that was expected. Run \
-                 atlas restart.",
+            "The helper is not running the signed Backstage build that was expected. Run \
+                 backstage restart.",
         ));
     }
 
     if !running_developer_id(pid) {
         return Err(problem(
-            "The helper still runs an older build. Run atlas restart, then \
-                 atlas setup --apply.",
+            "The helper still runs an older build. Run backstage restart, then \
+                 backstage setup --apply.",
         ));
     }
 

@@ -11,7 +11,7 @@ use crate::daemon::{
     run,
     sound::{Set, Sound},
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     outcomes::{Outcomes, Remembering},
     protocol::{
@@ -20,7 +20,7 @@ use atlas_core::{
     },
     session::validate_target_uid,
 };
-use atlas_native::native::{apps, capture, endpoint, windows};
+use backstage_native::native::{apps, capture, endpoint, windows};
 #[cfg(test)]
 use objc2_core_foundation::CGRect;
 use serde_json::{Value, json};
@@ -228,7 +228,10 @@ impl Daemon {
                 windows: windows::windows,
                 bundle_id: apps::bundle_id,
                 dock: |windows| {
-                    atlas_native::native::ax::dock(windows, atlas_native::native::ax::DOCK_TIMEOUT)
+                    backstage_native::native::ax::dock(
+                        windows,
+                        backstage_native::native::ax::DOCK_TIMEOUT,
+                    )
                 },
                 on_console,
                 session,
@@ -260,7 +263,7 @@ impl Daemon {
 
         let manager = facts::manager_name();
         require_graphical_session(uid, &manager)?;
-        atlas_core::user::login_log::mark(&format!("daemon.start uid={uid}"));
+        backstage_core::user::login_log::mark(&format!("daemon.start uid={uid}"));
         preferences::type_exactly();
         preferences::keep_desktop()?;
 
@@ -268,7 +271,7 @@ impl Daemon {
             manager,
             capture::main_display,
             facts::on_console,
-            atlas_native::native::session_info,
+            backstage_native::native::session_info,
         );
         // The helper's apps go silent before any agent acts, as the person
         // last chose.
@@ -281,7 +284,7 @@ impl Daemon {
         if let Some(home) = std::env::var_os("HOME") {
             let input =
                 crate::helper_paths::HelperPaths::new(uid, PathBuf::from(home)).input_socket();
-            recorder = recorder.beside_input(atlas_native::native::activity::beside(&input));
+            recorder = recorder.beside_input(backstage_native::native::activity::beside(&input));
         }
         // A recorder grown under an earlier version is restarted once, early;
         // that it was is kept beside the socket, so it never repeats.
@@ -302,10 +305,10 @@ impl Daemon {
 
     /// The daemon's hello: its facts, and the background jobs it keeps.
     fn hello(&self) -> Value {
-        // The first hello of this login: Atlas answers in the helper.
+        // The first hello of this login: Backstage answers in the helper.
         static GREETED: AtomicBool = AtomicBool::new(false);
         if !GREETED.swap(true, Ordering::Relaxed) {
-            atlas_core::user::login_log::mark("daemon.firstHello");
+            backstage_core::user::login_log::mark("daemon.firstHello");
         }
         match self.jobs.as_deref().map(Jobs::census).transpose() {
             Ok(census) => {
@@ -382,7 +385,7 @@ impl Daemon {
 
 /// Refuse to start outside the helper's own logged-in graphical session.
 fn require_graphical_session(uid: u32, manager: &str) -> Result<()> {
-    let proof = atlas_native::native::session_info()?;
+    let proof = backstage_native::native::session_info()?;
     let refused = |why: &str| {
         Error::new(
             Code::Identity,
@@ -690,7 +693,7 @@ async fn write<W: AsyncWrite + Unpin>(stream: &mut W, reply: &Value) -> Result<(
 /// it up (asking to save). loginwindow answers at once; only its error is a
 /// refusal. A request that never got an answer may still be carried out.
 async fn ask_to_log_out() -> Value {
-    let asked = atlas_core::spawn::output_async(
+    let asked = backstage_core::spawn::output_async(
         tokio::process::Command::new("/usr/bin/osascript")
             .args(["-e", "tell application \"loginwindow\" to «event aevtrlgo»"])
             .stdin(std::process::Stdio::null())
@@ -724,7 +727,7 @@ async fn ask_to_log_out() -> Value {
 /// the session, so how it went is only logged.
 fn force_log_out() {
     let uid = nix::unistd::getuid().as_raw();
-    let started = atlas_core::spawn::spawn(
+    let started = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/launchctl")
             .args(["bootout", &format!("gui/{uid}")])
             .stdin(std::process::Stdio::null())
@@ -746,7 +749,7 @@ fn force_log_out() {
 
 /// Serve one request. `controller` says whether it came from the controller:
 /// the helper's own processes (an app under test among them) may only say
-/// hello, as the setup window does there, never act with Atlas's
+/// hello, as the setup window does there, never act with Backstage's
 /// permissions.
 pub(crate) async fn handle(
     stream: UnixStream,
@@ -759,7 +762,7 @@ pub(crate) async fn handle(
     // passed socket or a reused PID cannot acquire another caller's ancestry.
     let caller = peer
         .pid()
-        .and_then(|pid| atlas_core::process::info(pid).ok().flatten())
+        .and_then(|pid| backstage_core::process::info(pid).ok().flatten())
         .filter(|info| info.uid == peer.uid() && !info.zombie)
         .map(|info| info.instance);
     let (mut reader, mut writer) = stream.into_split();
@@ -801,7 +804,7 @@ pub(crate) async fn handle(
             stop_request,
         ),
         Request::HostSession(claims) => tokio::task::spawn_blocking(move || {
-            atlas_core::host::verification::verify(&claims, caller, peer.uid())
+            backstage_core::host::verification::verify(&claims, caller, peer.uid())
         })
         .await
         .unwrap_or_else(|_| failure(Code::State, "The caller's host could not be verified")),
@@ -814,7 +817,7 @@ pub(crate) async fn handle(
                 .unwrap_or_else(|_| failure(Code::Daemon, "The helper could not say hello"))
         }
         Request::Apps { .. } => match tokio::task::spawn_blocking(|| {
-            atlas_native::native::processes::snapshot(
+            backstage_native::native::processes::snapshot(
                 || Ok(apps::running()),
                 |app| i64::from(app.pid),
             )
@@ -859,7 +862,7 @@ pub(crate) async fn handle(
             Some(jobs) => jobs.serve(request).await,
             None => failure(
                 Code::Daemon,
-                "This helper daemon cannot keep background jobs; run atlas restart",
+                "This helper daemon cannot keep background jobs; run backstage restart",
             ),
         },
         Request::Read(request) => return serve_read(&daemon, request, policy, writer).await,
@@ -883,7 +886,7 @@ pub(crate) async fn handle(
                     Set::Uncertain => {
                         return interrupted(
                             Code::Daemon,
-                            "The helper did not confirm its sound changed; run atlas sound to see",
+                            "The helper did not confirm its sound changed; run backstage sound to see",
                         );
                     }
                 };
@@ -931,7 +934,7 @@ async fn admit(
         return Err((
             failure(
                 Code::Permission,
-                "Only the account Atlas works for may ask the helper that",
+                "Only the account Backstage works for may ask the helper that",
             ),
             framed,
         ));
@@ -991,7 +994,7 @@ async fn serve_windows(daemon: Arc<Daemon>, dock: bool, policy: Policy) -> Value
             return refusal;
         }
         let reply =
-            match atlas_native::native::processes::snapshot(daemon.screen.windows, |w| w.pid) {
+            match backstage_native::native::processes::snapshot(daemon.screen.windows, |w| w.pid) {
                 Ok((windows, starts)) => {
                     let mut reply = json!({"ok": true, "windows": windows, "starts": starts});
                     if dock {

@@ -13,7 +13,7 @@ pub(crate) struct Identity {
 }
 
 impl Identity {
-    pub(crate) fn from_epoch(epoch: &atlas_core::session::Epoch) -> Self {
+    pub(crate) fn from_epoch(epoch: &backstage_core::session::Epoch) -> Self {
         Self {
             uid: epoch.uid,
             capture_pid: epoch.capture_pid,
@@ -25,7 +25,7 @@ impl Identity {
     }
 
     pub(super) fn from_proof(proof: &Value) -> Result<Self> {
-        let epoch = atlas_core::session::InputEpoch::from_proof(proof, 1)?;
+        let epoch = backstage_core::session::InputEpoch::from_proof(proof, 1)?;
         Ok(Self {
             uid: epoch.uid,
             capture_pid: proof["parentPID"]
@@ -352,9 +352,9 @@ impl Transaction {
 }
 
 pub(crate) fn validate_id(id: &str) -> Result<()> {
-    if !atlas_core::name::lower_hex(id, 48) {
+    if !backstage_core::name::lower_hex(id, 48) {
         return Err(problem(
-            "Expected a 48-character lowercase plan ID, the planId a preview (atlas \
+            "Expected a 48-character lowercase plan ID, the planId a preview (backstage \
              environment MANIFEST) printed",
         ));
     }

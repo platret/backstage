@@ -16,7 +16,7 @@ use std::{
     process::Command,
 };
 
-/// Atlas.app's executable, its reachability read from `reachable`.
+/// Backstage.app's executable, its reachability read from `reachable`.
 pub fn app_executable_using(reachable: impl FnOnce(&Path) -> bool) -> Result<PathBuf> {
     crate::app_bundle::app_executable_using(reachable)
 }
@@ -73,13 +73,13 @@ pub fn rerun(test: &str) -> Command {
 
 /// Run a test in a process without parallel test threads.
 pub fn isolated(test: &str) -> bool {
-    if std::env::var("ATLAS_ISOLATED_TEST").as_deref() == Ok(test) {
+    if std::env::var("BACKSTAGE_ISOLATED_TEST").as_deref() == Ok(test) {
         return true;
     }
     let output = crate::spawn::output(
         rerun(test)
             .arg("--nocapture")
-            .env("ATLAS_ISOLATED_TEST", test),
+            .env("BACKSTAGE_ISOLATED_TEST", test),
     )
     .unwrap();
     assert!(
@@ -98,14 +98,14 @@ pub fn isolated(test: &str) -> bool {
 /// Exercise the real local calendar without changing TZ underneath other
 /// test threads. The child inherits its time zone before libc initializes.
 pub fn in_timezone(test: &str, timezone: &str) -> bool {
-    if std::env::var("ATLAS_TIME_ZONE_TEST").as_deref() == Ok(test) {
+    if std::env::var("BACKSTAGE_TIME_ZONE_TEST").as_deref() == Ok(test) {
         assert_eq!(std::env::var("TZ").unwrap(), timezone);
         return true;
     }
     let output = crate::spawn::output(
         rerun(test)
             .arg("--nocapture")
-            .env("ATLAS_TIME_ZONE_TEST", test)
+            .env("BACKSTAGE_TIME_ZONE_TEST", test)
             .env("TZ", timezone),
     )
     .unwrap();
@@ -121,7 +121,7 @@ pub fn in_timezone(test: &str, timezone: &str) -> bool {
 
 /// The explicit temporary directory makes subprocess entry tests inert normally.
 pub fn directory() -> Option<PathBuf> {
-    std::env::var_os("ATLAS_MUTATION_TEST_DIRECTORY").map(PathBuf::from)
+    std::env::var_os("BACKSTAGE_MUTATION_TEST_DIRECTORY").map(PathBuf::from)
 }
 
 /// The helper account [`SETTINGS`] names.

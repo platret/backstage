@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::{Helper, completed, exited};
-use atlas_core::test_support::UID;
+use backstage_core::test_support::UID;
 
 #[test]
 fn only_ready_tools_and_installed_apps_make_the_aggregate_ready() {
@@ -159,7 +159,7 @@ async fn a_tool_version_probe_still_needs_control() {
 /// until its reply settles it.
 #[tokio::test]
 async fn the_path_version_probe_runs_under_control() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "readiness::tests::the_path_version_probe_runs_under_control",
     ) {
         return;
@@ -365,9 +365,9 @@ async fn missing_selections_keep_their_order_without_execution() {
             "notVerified": ["application launch", "application sign-in"],
             "items": [
                 {"kind": "tool", "name": "absent", "status": "missing",
-                 "detail": "Not found where the helper looks; copy it in with atlas environment, or install it for every account"},
+                 "detail": "Not found where the helper looks; copy it in with backstage environment, or install it for every account"},
                 {"kind": "application", "name": "Absent", "status": "missing",
-                 "detail": "Not found where the helper looks; copy it in with atlas environment, or install it for every account"},
+                 "detail": "Not found where the helper looks; copy it in with backstage environment, or install it for every account"},
             ],
         })
     );

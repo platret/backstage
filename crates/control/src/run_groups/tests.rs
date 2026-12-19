@@ -2,10 +2,10 @@ use super::*;
 use std::os::unix::process::CommandExt;
 
 /// A shell in a group of its own that hands `sleep` to the background and
-/// exits, as `atlas run sh -c '(sleep 30; open …) &'` does, and the
+/// exits, as `backstage run sh -c '(sleep 30; open …) &'` does, and the
 /// background work's PID.
 fn handed_on() -> (i32, i32) {
-    let mut shell = atlas_core::spawn::spawn(
+    let mut shell = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/sh")
             .args([
                 "-c",
@@ -28,7 +28,7 @@ fn end(pid: i32) {
         nix::sys::signal::Signal::SIGKILL,
     );
     for _ in 0..200 {
-        if atlas_core::process::group(pid)
+        if backstage_core::process::group(pid)
             .unwrap()
             .iter()
             .all(|process| process.zombie)
@@ -50,7 +50,7 @@ fn a_group_a_finished_command_left_running_refuses_until_it_ends() {
 
     let refused = controller.require_no_run_left().unwrap_err();
     assert_eq!(refused.code, "busy");
-    assert_eq!(refused.holder, Some(atlas_core::error::Holder::Agent));
+    assert_eq!(refused.holder, Some(backstage_core::error::Holder::Agent));
     assert_eq!(refused.details["running"], "command");
 
     end(group);
@@ -66,7 +66,7 @@ fn a_group_with_nothing_left_is_never_kept() {
     let directory = tempfile::tempdir().unwrap();
     let controller = Controller::at(nix::unistd::getuid().as_raw(), directory.path());
     let mut done =
-        atlas_core::spawn::spawn(std::process::Command::new("/usr/bin/true").process_group(0))
+        backstage_core::spawn::spawn(std::process::Command::new("/usr/bin/true").process_group(0))
             .unwrap();
     let group = i32::try_from(done.id()).unwrap();
     done.wait().unwrap();

@@ -1,16 +1,16 @@
 {
-  "name": "atlas",
+  "name": "backstage",
   "owner": {
-    "name": "InsaneArts"
+    "name": "platret"
   },
   "plugins": [
     {
-      "name": "atlas",
-      "source": "./atlas",
+      "name": "backstage",
+      "source": "./backstage",
       "description": "Test macOS GUI apps in a hidden second login without touching your desktop."
     }
   ],
   "metadata": {
-    "description": "Atlas: test macOS GUI apps in a hidden second login."
+    "description": "Backstage: test macOS GUI apps in a hidden second login."
   }
 }

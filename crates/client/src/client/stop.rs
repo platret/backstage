@@ -4,7 +4,7 @@
 //! under way hears of it from either side's saved marker.
 use super::{Actor, Client};
 use crate::jobs;
-use atlas_core::{
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
     protocol::JobReply,
@@ -64,7 +64,9 @@ impl Client {
         let unconfirmed = || {
             (
                 None,
-                Some("Atlas could not confirm that every background job was stopped".to_owned()),
+                Some(
+                    "Backstage could not confirm that every background job was stopped".to_owned(),
+                ),
             )
         };
         match daemon.call(&request).await {
@@ -79,7 +81,7 @@ impl Client {
                 let warning = (left > 0).then(|| {
                     let (plural, them) = if left == 1 { ("", "it") } else { ("s", "them") };
                     format!(
-                        "The helper did not stop {left} background job{plural}, as it could not tell they are still Atlas's; atlas job list --all shows {them}"
+                        "The helper did not stop {left} background job{plural}, as it could not tell they are still Backstage's; backstage job list --all shows {them}"
                     )
                 });
                 (Some(json!(jobs)), warning)
@@ -97,7 +99,7 @@ impl Client {
             }
             _ => (
                 None,
-                Some("Atlas could not reach the helper to end its background jobs".to_owned()),
+                Some("Backstage could not reach the helper to end its background jobs".to_owned()),
             ),
         }
     }
@@ -107,7 +109,7 @@ impl Client {
         if !on && self.actor != Actor::Viewer {
             return Err(Error::new(
                 Code::Stopped,
-                "Only the person resumes agents, from the Atlas menu bar",
+                "Only the person resumes agents, from the Backstage menu bar",
             ));
         }
 

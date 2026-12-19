@@ -1,7 +1,9 @@
 //! opencode loads one symlinked server plugin. Its JSON/JSONC configuration
 //! stays the person's; the plugin contributes only in-memory defaults.
-use super::{Removal, Source, atlas_folder, connection_lock, pi::normalize, problem, same_place};
-use atlas_core::error::Result;
+use super::{
+    Removal, Source, backstage_folder, connection_lock, pi::normalize, problem, same_place,
+};
+use backstage_core::error::Result;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -18,7 +20,7 @@ pub(super) fn home() -> Option<PathBuf> {
 fn link() -> Result<PathBuf> {
     Ok(home()
         .ok_or_else(|| problem("opencode's config folder could not be found"))?
-        .join("plugins/atlas.js"))
+        .join("plugins/backstage.js"))
 }
 
 pub(super) fn source() -> Result<Source> {
@@ -47,7 +49,7 @@ fn source_at(link: &Path) -> Result<Source> {
         link.parent().unwrap_or(Path::new(".")).join(target)
     };
     let target = normalize(&target);
-    if target.ends_with("atlas/opencode/atlas.js")
+    if target.ends_with("backstage/opencode/backstage.js")
         && let Some(root) = target.ancestors().nth(3)
     {
         return Ok(Source::Folder(root.to_path_buf()));
@@ -62,7 +64,7 @@ pub(super) fn installed() -> Result<bool> {
 pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
     let _lock = connection_lock()?;
     if super::stopping() {
-        return Err(problem("Atlas is stopping"));
+        return Err(problem("Backstage is stopping"));
     }
     change_at(&link()?, marketplace)
 }
@@ -70,7 +72,7 @@ pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
 fn change_at(link: &Path, marketplace: Option<&Path>) -> Result<Removal> {
     let source = source_at(link)?;
     match &source {
-        Source::Folder(folder) if atlas_folder(folder) => {}
+        Source::Folder(folder) if backstage_folder(folder) => {}
         Source::Absent => {}
         Source::Folder(folder) => {
             return collision(&folder.display().to_string(), marketplace.is_some());
@@ -85,8 +87,12 @@ fn change_at(link: &Path, marketplace: Option<&Path>) -> Result<Removal> {
             .map_err(|error| problem(format!("Could not remove {}: {error}", link.display())))?;
         return Ok(Removal::Changed);
     };
-    let target = fs::canonicalize(marketplace.join("atlas/opencode/atlas.js"))
-        .map_err(|error| problem(format!("Could not find Atlas's opencode plugin: {error}")))?;
+    let target =
+        fs::canonicalize(marketplace.join("backstage/opencode/backstage.js")).map_err(|error| {
+            problem(format!(
+                "Could not find Backstage's opencode plugin: {error}"
+            ))
+        })?;
     if matches!(&source, Source::Folder(folder) if same_place(folder, marketplace))
         && link.is_file()
     {
@@ -97,7 +103,7 @@ fn change_at(link: &Path, marketplace: Option<&Path>) -> Result<Removal> {
         .ok_or_else(|| problem("The plugin link has no parent folder"))?;
     fs::create_dir_all(parent)
         .map_err(|error| problem(format!("Could not create {}: {error}", parent.display())))?;
-    let temporary = parent.join(format!(".atlas-{}.tmp", rand::random::<u64>()));
+    let temporary = parent.join(format!(".backstage-{}.tmp", rand::random::<u64>()));
     std::os::unix::fs::symlink(&target, &temporary).map_err(|error| {
         problem(format!(
             "Could not create the opencode plugin link: {error}"
@@ -106,7 +112,7 @@ fn change_at(link: &Path, marketplace: Option<&Path>) -> Result<Removal> {
     let outcome = (|| {
         if source_at(link)? != source {
             return Err(problem(
-                "opencode's Atlas plugin changed while connecting; try again",
+                "opencode's Backstage plugin changed while connecting; try again",
             ));
         }
         // On first installation use the exclusive create operation, so a newly arrived personal file is kept.
@@ -133,7 +139,7 @@ fn change_at(link: &Path, marketplace: Option<&Path>) -> Result<Removal> {
 fn collision(place: &str, connecting: bool) -> Result<Removal> {
     if connecting {
         Err(problem(format!(
-            "opencode has another Atlas plugin at {place}. Remove it yourself before connecting Atlas"
+            "opencode has another Backstage plugin at {place}. Remove it yourself before connecting Backstage"
         )))
     } else {
         Ok(Removal::Kept(place.to_owned()))

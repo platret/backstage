@@ -1,7 +1,7 @@
-# Atlas configuration.
+# Backstage configuration.
 #
-# Copy to atlas.local.toml (ignored by Git), or run
-#   atlas setup --helper NAME
+# Copy to backstage.local.toml (ignored by Git), or run
+#   backstage setup --helper NAME
 # to see a proposal derived from the helper account. Relative paths resolve
 # against this file's directory; `~/` expands to your home directory.
 
@@ -9,19 +9,19 @@
 helper_uid = 502
 
 # Unix socket of the consented capture daemon running in the helper login.
-socket_path = "/tmp/atlas-live-502/502.sock"
+socket_path = "/tmp/backstage-live-502/502.sock"
 
 # Shared Rust executable the helper runs for identity proofs, input and
-# environment work. `atlas install` copies this build here.
-identity_probe = "/Users/Shared/Atlas/atlas"
+# environment work. `backstage install` copies this build here.
+identity_probe = "/Users/Shared/Backstage/backstage"
 
 # Socket of the Rust input service inside the helper login.
-input_socket = "/tmp/atlas-input-502/input.sock"
+input_socket = "/tmp/backstage-input-502/input.sock"
 
 # Private (0700) directory for captures, viewer records and metadata.
 output_dir = "runs"
 
 # A picture of the helper's screen is kept right before each agent action, for
-# Atlas.app's Activity. Uncomment to keep none.
+# Backstage.app's Activity. Uncomment to keep none.
 # [activity]
 # pictures_before_actions = false

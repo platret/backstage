@@ -4,7 +4,9 @@ use std::time::Instant;
 fn picture(key: &str) -> SharedFrame {
     SharedFrame {
         png: Vec::new(),
-        rgb: Some(Arc::new(atlas_core::buffer::Buffer::zeroed(12).unwrap())),
+        rgb: Some(Arc::new(
+            backstage_core::buffer::Buffer::zeroed(12).unwrap(),
+        )),
         pixels: (2, 2),
         metrics: None,
         key: key.into(),

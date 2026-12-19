@@ -186,7 +186,7 @@ pub(in crate::environment) fn restore_attributes(
 }
 
 /// The refusal of an attribute call that just failed, with its errno.
-fn attribute_refused() -> atlas_core::error::Error {
+fn attribute_refused() -> backstage_core::error::Error {
     let cause = std::io::Error::last_os_error();
     problem("Cannot restore an extended attribute; destination was preserved").with_source(cause)
 }

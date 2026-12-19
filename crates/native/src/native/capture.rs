@@ -8,7 +8,7 @@
     unsafe_code,
     reason = "FFI: the bitmap context and ImageIO encoding have no safe binding"
 )]
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use objc2_core_foundation::{
     CFData, CFDictionary, CFMutableData, CFNumber, CFRetained, CFString, CGPoint, CGRect, CGSize,
 };
@@ -50,7 +50,7 @@ pub fn permitted() -> bool {
     CGPreflightScreenCaptureAccess()
 }
 
-/// Ask macOS for Screen Recording, so Atlas appears in System Settings
+/// Ask macOS for Screen Recording, so Backstage appears in System Settings
 /// with a prompt in the helper's session. Returns whether it is allowed now;
 /// a grant takes effect for the next process.
 pub fn request() -> bool {
@@ -408,7 +408,7 @@ fn consented() -> Result<()> {
     } else {
         Err(Error::new(
             Code::Permission,
-            "Screen Recording is not allowed for Atlas in the helper account",
+            "Screen Recording is not allowed for Backstage in the helper account",
         ))
     }
 }

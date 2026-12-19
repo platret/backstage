@@ -303,7 +303,7 @@ fn ownership_and_focus_status_take_precedence_over_branding_in_narrow_panes() {
             .iter()
             .any(|span| span.text.contains("In control"))
     );
-    assert!(active.rows[0].iter().all(|span| span.text != "Atlas"));
+    assert!(active.rows[0].iter().all(|span| span.text != "Backstage"));
     let mut state = info(true);
     state.paused = true;
     let paused = Footer::new(18, 24, state, &Pointer::default());

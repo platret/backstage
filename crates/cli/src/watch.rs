@@ -1,4 +1,4 @@
-//! `atlas watch`: the helper's status as it changes, one JSON line each, for
+//! `backstage watch`: the helper's status as it changes, one JSON line each, for
 //! the agent apps that show what an agent does in the helper. With a frames
 //! folder it also keeps the helper's newest screen there, as `frame.png`
 //! with `frame.json` beside it, while an agent works or the person has
@@ -7,14 +7,14 @@
 //! It never sends input, takes controller ownership or records activity.
 //! The menu bar's viewer answers when it runs: it knows who holds control
 //! and shares one capture among everyone watching, and reading it is what
-//! Atlas.app's own reading does (it may start input once the helper logs
+//! Backstage.app's own reading does (it may start input once the helper logs
 //! in). Otherwise the helper is read directly.
-use atlas_client::{
+use backstage_client::{
     client::Client,
     overview::{READ_DEADLINE, Reading, State},
 };
-use atlas_core::host::{HostSession, Key};
-use atlas_core::{
+use backstage_core::host::{HostSession, Key};
+use backstage_core::{
     error::{Code, Error, Result},
     files::{Durability, write_private_with},
     screen::png::png_dimensions,
@@ -76,7 +76,7 @@ pub async fn watch(client: Client, port: u16, frames: Option<PathBuf>, once: boo
     // Only a folder this watch made is removed at the end.
     let made = frames.as_ref().is_some_and(|frames| !frames.exists());
     if let Some(frames) = &frames {
-        atlas_core::files::private_folder(frames, Code::Usage)?;
+        backstage_core::files::private_folder(frames, Code::Usage)?;
         // A screen an earlier watch left behind is not this one's.
         clear(frames);
     }
@@ -230,10 +230,10 @@ impl Watch {
         if let Some((_, entry)) = status.sessions.iter().find(|(key, _)| key == own.as_str()) {
             status.value["overview"]["ownSession"] = entry.clone();
         } else {
-            atlas_client::overview::add_sessions_for(
+            backstage_client::overview::add_sessions_for(
                 status,
                 client,
-                atlas_core::time::timestamp(),
+                backstage_core::time::timestamp(),
                 Some(own),
             )
             .await;
@@ -389,7 +389,7 @@ async fn read_typed(client: &Client, output: &Path, port: u16) -> Option<(Readin
 
     match viewer {
         Some(Some(status)) if status.state.is_string() => Some((status, "viewer")),
-        Some(Some(_)) | None => Some((atlas_client::overview::read(client).await, "helper")),
+        Some(Some(_)) | None => Some((backstage_client::overview::read(client).await, "helper")),
         Some(None) => None,
     }
 }
@@ -507,7 +507,7 @@ fn without_ticking_ages(session: &mut Value) {
 }
 
 fn log_mark(output: &Path) -> Mark {
-    let metadata = fs::metadata(output.join(atlas_client::activity_log::FILE)).ok()?;
+    let metadata = fs::metadata(output.join(backstage_client::activity_log::FILE)).ok()?;
     Some((metadata.len(), metadata.modified().ok()?))
 }
 

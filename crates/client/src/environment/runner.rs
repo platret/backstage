@@ -7,7 +7,7 @@ use std::{os::unix::process::CommandExt, process::Command};
 pub(crate) const NO_PROFILE: Code = Code::NoEnvironment;
 
 /// Where a helper's environment profile is, in its home.
-pub(crate) const ENVIRONMENT_TARGET: &str = ".config/atlas/environment.json";
+pub(crate) const ENVIRONMENT_TARGET: &str = ".config/backstage/environment.json";
 
 /// The profile a command runs with. Its fields stay in the order the file
 /// has always been written in.
@@ -37,8 +37,8 @@ fn load(home: &Path) -> Result<BTreeMap<String, String>> {
     let file = open_regular(&home.join(ENVIRONMENT_TARGET), false)?.ok_or_else(|| {
         Error::new(
             NO_PROFILE,
-            "No helper environment profile is installed. Use atlas run instead, or run \
-             atlas environment profile to set one up.",
+            "No helper environment profile is installed. Use backstage run instead, or run \
+             backstage environment profile to set one up.",
         )
     })?;
     validate_private(&file, false)?;

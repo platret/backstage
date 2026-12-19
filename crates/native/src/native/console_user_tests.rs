@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn an_account_named_with_its_user_id_keeps_both() {
     assert_eq!(
-        account("atlas".to_owned(), 503),
+        account("backstage".to_owned(), 503),
         Some(ConsoleUser {
-            name: "atlas".to_owned(),
+            name: "backstage".to_owned(),
             uid: 503,
         })
     );
@@ -20,7 +20,7 @@ fn an_account_named_with_its_user_id_keeps_both() {
 
 #[test]
 fn an_account_named_without_its_user_id_is_no_account() {
-    assert_eq!(account("atlas".to_owned(), NO_UID), None);
+    assert_eq!(account("backstage".to_owned(), NO_UID), None);
 }
 
 #[test]

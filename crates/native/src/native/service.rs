@@ -9,7 +9,7 @@ use super::{
     lease::{Gate, Grant, Who, busy},
     session_info,
 };
-use atlas_core::{
+use backstage_core::{
     actions::{self, Action, Expect},
     error::{Code, Error, Holder, Result},
     files::Token,
@@ -52,17 +52,17 @@ const MAX_REQUEST: usize = 64 * 1024;
 /// acting on an element of a look through Accessibility, and remembering
 /// what input that named itself came to.
 const CAPABILITIES: [&str; 11] = [
-    atlas_core::session::SHUTDOWN,
-    atlas_core::session::HOLD,
-    atlas_core::session::FOCUS_APP,
-    atlas_core::session::FOCUS_DOCK,
-    atlas_core::session::FOCUS_WINDOW,
-    atlas_core::session::FOCUS_FIELD,
-    atlas_core::session::LOOKS,
-    atlas_core::session::ELEMENT_ACTIONS,
-    atlas_core::session::TYPED_FIELDS,
-    atlas_core::session::ASKS,
-    atlas_core::outcomes::OUTCOMES,
+    backstage_core::session::SHUTDOWN,
+    backstage_core::session::HOLD,
+    backstage_core::session::FOCUS_APP,
+    backstage_core::session::FOCUS_DOCK,
+    backstage_core::session::FOCUS_WINDOW,
+    backstage_core::session::FOCUS_FIELD,
+    backstage_core::session::LOOKS,
+    backstage_core::session::ELEMENT_ACTIONS,
+    backstage_core::session::TYPED_FIELDS,
+    backstage_core::session::ASKS,
+    backstage_core::outcomes::OUTCOMES,
 ];
 
 struct Service {
@@ -113,10 +113,10 @@ fn started_from() -> Option<(Option<String>, Executable)> {
     let path = std::env::current_exe()
         .and_then(std::fs::canonicalize)
         .ok()?;
-    let file = atlas_core::files::open_plain(&path)?;
+    let file = backstage_core::files::open_plain(&path)?;
     let metadata = file.metadata().ok()?;
 
-    let build = atlas_core::digest::sha256(&file);
+    let build = backstage_core::digest::sha256(&file);
     Some((build, (path, (metadata.dev(), metadata.ino()))))
 }
 
@@ -767,7 +767,7 @@ fn agent_target(gate: &Gate, expect: Option<&Expect>, actions: &[Action]) -> Res
 pub(super) fn recheck_action(
     engine: &mut Engine,
     action: &Action,
-    met: Option<&atlas_core::screen::geometry::Bounds>,
+    met: Option<&backstage_core::screen::geometry::Bounds>,
 ) -> Result<()> {
     recheck(engine, |recheck, look| {
         asking::met(recheck.check(action, look), action, met)
@@ -843,7 +843,7 @@ fn refusal(decision: asking::Decision, dry: bool) -> Result<()> {
             Err(Error::new(
                 Code::WaitingForPerson,
                 format!(
-                    "{} is signed in: Atlas asked the person before sending this, and it wasn't sent.",
+                    "{} is signed in: Backstage asked the person before sending this, and it wasn't sent.",
                     question.account
                 ),
             )
@@ -917,7 +917,7 @@ pub(super) fn seen_at(app: &str, name: Option<String>, address: Option<&str>) ->
 }
 
 /// The host of a web page's address, as accounts are matched by it (see
-/// [`atlas_core::name::web_host`]): only for `http` and `https`, with any
+/// [`backstage_core::name::web_host`]): only for `http` and `https`, with any
 /// user, port, path, query and fragment dropped.
 pub(super) fn page_host(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
@@ -935,7 +935,7 @@ pub(super) fn page_host(url: &str) -> Option<String> {
         Some(bracketed) => bracketed.split_once(']')?.0,
         None => host.split(':').next()?,
     };
-    let host = atlas_core::name::web_host(host);
+    let host = backstage_core::name::web_host(host);
     (!host.is_empty()).then_some(host)
 }
 
@@ -955,7 +955,7 @@ const SESSION_GONE_CHECKS: u32 = 3;
 /// recovery.
 pub async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Result<()> {
     let (build, executable) = started_from().unzip();
-    atlas_core::session::validate_target_uid(uid, controller_uid)?;
+    backstage_core::session::validate_target_uid(uid, controller_uid)?;
 
     if controller_uid == 0 {
         return Err(Error::new(
@@ -1146,7 +1146,7 @@ impl Service {
 }
 
 /// Whether the peer on `stream` is the controller, the only account the
-/// service answers. Nothing Atlas runs in the helper asks the input service
+/// service answers. Nothing Backstage runs in the helper asks the input service
 /// anything; an app there (the one under test, an installer) must not cancel
 /// the controller's actions, take control or stop the service.
 fn admitted(stream: &UnixStream, controller_uid: u32) -> bool {

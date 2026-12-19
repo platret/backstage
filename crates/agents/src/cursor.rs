@@ -1,8 +1,8 @@
 //! Cursor loads a copied local plugin. Its settings and marketplace cache
 //! stay untouched; registration is independent of a running host session.
 use super::{Agent, Presence, Probe, Removal, connection_lock, problem};
-use atlas_core::error::Result;
-use atlas_core::host::{Host, HostSession};
+use backstage_core::error::Result;
+use backstage_core::host::{Host, HostSession};
 use serde_json::{Value, json};
 use std::{
     io::Read,
@@ -13,7 +13,7 @@ mod store;
 
 /// The variable Cursor's agent shells name their conversation in, when
 /// Cursor passes a session start's `env` on to them.
-const CONVERSATION: &str = "ATLAS_CURSOR_SESSION";
+const CONVERSATION: &str = "BACKSTAGE_CURSOR_SESSION";
 /// The most a hook's input may hold.
 const HOOK_INPUT: u64 = 1 << 20;
 
@@ -65,12 +65,12 @@ pub(super) fn connected() -> Result<bool> {
 pub(super) fn change(marketplace: Option<&Path>) -> Result<Removal> {
     let _lock = connection_lock()?;
     if super::stopping() {
-        return Err(problem("Atlas is stopping"));
+        return Err(problem("Backstage is stopping"));
     }
     store::change(&home()?, marketplace, || {
         if super::stopping() {
             Err(problem(
-                "Atlas is stopping; reconnect Cursor to finish recovery",
+                "Backstage is stopping; reconnect Cursor to finish recovery",
             ))
         } else {
             Ok(())
@@ -86,11 +86,11 @@ pub async fn hook(config: &Path, event: &str, input: impl Read) -> Value {
             let session = conversation(input);
             let readiness = super::brief(config, session.as_ref()).await;
             let mut reply = json!({"additional_context":format!(
-                "{readiness}\nFor GUI work, read the atlas skill and automatically open the live view \
+                "{readiness}\nFor GUI work, read the backstage skill and automatically open the live view \
                  with show_screen in Cursor IDE before starting. Requests to watch, show the helper \
                  screen or take over mean open that view; do not ask the person to name a tool. \
                  To take over, the person clicks Controls, then Take Control. Cursor Agent CLI \
-                 uses atlas monitor instead. Only the person operates the view's Stop, Resume, \
+                 uses backstage monitor instead. Only the person operates the view's Stop, Resume, \
                  Take Control and Give Back; never call those MCP tools yourself."
             )});
             // The conversation, for the agent's shell commands to name as
@@ -101,7 +101,7 @@ pub async fn hook(config: &Path, event: &str, input: impl Read) -> Value {
             reply
         }
         "before-shell" => guard(input),
-        _ => denied("Atlas received an unknown Cursor hook event"),
+        _ => denied("Backstage received an unknown Cursor hook event"),
     }
 }
 
@@ -114,7 +114,7 @@ fn conversation(input: impl Read) -> Option<HostSession> {
 
 /// What Cursor sent a hook, when it is at most [`HOOK_INPUT`] bytes.
 fn hook_input(input: impl Read) -> Option<Vec<u8>> {
-    atlas_core::files::read_limited(input, HOOK_INPUT)
+    backstage_core::files::read_limited(input, HOOK_INPUT)
 }
 
 fn denied(message: &str) -> Value {
@@ -123,18 +123,18 @@ fn denied(message: &str) -> Value {
 
 fn guard(input: impl Read) -> Value {
     let Some(bytes) = hook_input(input) else {
-        return denied("Atlas could not read Cursor's shell request");
+        return denied("Backstage could not read Cursor's shell request");
     };
     let value: Value = match serde_json::from_slice(&bytes) {
         Ok(value) => value,
-        Err(_) => return denied("Atlas received an invalid Cursor shell request"),
+        Err(_) => return denied("Backstage received an invalid Cursor shell request"),
     };
     let Some(command) = value["command"].as_str() else {
-        return denied("Atlas received a Cursor shell request without a command");
+        return denied("Backstage received a Cursor shell request without a command");
     };
-    if command.contains("ATLAS_ACTOR") {
+    if command.contains("BACKSTAGE_ACTOR") {
         return denied(
-            "Only the person resumes agents or acts as the person in Atlas. Ask them to use the Atlas menu bar.",
+            "Only the person resumes agents or acts as the person in Backstage. Ask them to use the Backstage menu bar.",
         );
     }
     json!({"permission":"allow"})

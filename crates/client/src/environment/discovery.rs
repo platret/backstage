@@ -2,7 +2,7 @@
 //! or sources a shell startup file. Presence is not application compatibility.
 use super::{problem, variable_name as variable};
 use crate::client::{Client, RUN_TIMEOUT, Run};
-use atlas_core::{
+use backstage_core::{
     account::{SHARED_BIN, helper_search_path},
     error::{Code, Error, Result},
     session::Observation,
@@ -80,7 +80,7 @@ const SELECTION_LIMIT: usize = 16;
 const CORE_SERVICES: &str = "/System/Library/CoreServices";
 
 fn invalid() -> Error {
-    problem("The helper's discovery answer could not be read; run atlas doctor")
+    problem("The helper's discovery answer could not be read; run backstage doctor")
 }
 
 /// Refuse a selection with a sentence that names the item at fault, so an
@@ -423,7 +423,7 @@ pub(crate) async fn inspect(
     let status = Observation::decode(&client.status().await);
     let session = client.desktop().prove(&status)?;
     let helper_home = status.helper_home()?.to_owned();
-    let home = atlas_core::config::home()?;
+    let home = backstage_core::config::home()?;
     let mut selections = candidates(tools, apps, &home, &helper_home);
     let args = selections
         .iter()

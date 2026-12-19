@@ -41,7 +41,7 @@ read_refusals! {
     Name => ("name", "The file has no name that can be a file here", false),
     Exists => ("exists", "A file of that name was already collected", false),
     Space => ("space", "There is not enough room for the file", false),
-    SessionChanged => ("session-changed", "The helper changed since Atlas checked it", true),
+    SessionChanged => ("session-changed", "The helper changed since Backstage checked it", true),
     OnConsole => ("on-console", "The helper is on the screen", true),
     Gone => ("gone", "The client went away", false),
 }

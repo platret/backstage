@@ -153,7 +153,8 @@ fn an_input_service_refusal_keeps_only_the_codes_callers_act_on() {
 
 #[test]
 fn the_codes_are_the_documented_ones() {
-    let table = include_str!("../../../agents/atlas/skills/atlas/references/troubleshooting.md");
+    let table =
+        include_str!("../../../agents/backstage/skills/backstage/references/troubleshooting.md");
     let documented: Vec<&str> = table
         .lines()
         .filter_map(|line| line.strip_prefix("| `"))
@@ -169,7 +170,7 @@ fn the_codes_are_the_documented_ones() {
 }
 
 /// Each code is written as the same word everywhere, whichever way
-/// it goes out: programs, Atlas.app and older builds match on these.
+/// it goes out: programs, Backstage.app and older builds match on these.
 #[test]
 fn every_code_keeps_its_word() {
     let words = [

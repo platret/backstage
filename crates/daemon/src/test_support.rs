@@ -9,11 +9,11 @@ use crate::daemon::{
     read::{self, Places},
     serve::{Daemon, handle},
 };
-use atlas_core::{
+use backstage_core::{
     error::Result,
     protocol::{ConnectionPhase, ReadRequest},
 };
-use atlas_native::native::capture;
+use backstage_native::native::capture;
 use objc2_core_foundation::CGRect;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Arc, time::SystemTime};

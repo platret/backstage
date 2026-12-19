@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::test_support::Helper;
-use atlas_core::{
+use backstage_core::{
     files::{Lock, Token},
     test_support::UID,
 };
@@ -35,7 +35,7 @@ impl Sandbox {
     }
 
     pub(crate) fn payload(&self, target: &str, bytes: &[u8]) -> Payload {
-        let source = self.root.join(atlas_core::files::token());
+        let source = self.root.join(backstage_core::files::token());
         fs::write(&source, bytes).unwrap();
         Payload {
             source,
@@ -49,7 +49,7 @@ impl Sandbox {
         worker::preview(
             &self.home,
             nix::unistd::getuid().as_raw(),
-            &atlas_core::files::token(),
+            &backstage_core::files::token(),
             files,
             &|| Ok(()),
         )
@@ -91,7 +91,10 @@ fn bounded_extended_attributes_are_preserved_and_compared_exactly() {
     let path = sandbox.home.join("config");
     atomic_write(&path, b"old", 0o640).unwrap();
     let mut attributes = fingerprint(&path).unwrap().unwrap().xattrs;
-    attributes.insert("user.atlas-test".into(), STANDARD.encode([0_u8, 1, 255, 3]));
+    attributes.insert(
+        "user.backstage-test".into(),
+        STANDARD.encode([0_u8, 1, 255, 3]),
+    );
     restore_attributes(&path, &attributes).unwrap();
 
     let state = state::Store::open(&sandbox.home, Lock::Exclusive).unwrap();
@@ -130,13 +133,16 @@ fn large_extended_attributes_are_read_whole_and_bounded() {
     atomic_write(&path, b"x", 0o600).unwrap();
     let mut attributes = fingerprint(&path).unwrap().unwrap().xattrs;
     let value: Vec<u8> = (0..10_000).map(|i| (i % 251) as u8).collect();
-    attributes.insert("user.atlas-large".into(), STANDARD.encode(&value));
+    attributes.insert("user.backstage-large".into(), STANDARD.encode(&value));
     restore_attributes(&path, &attributes).unwrap();
     let read = fingerprint(&path).unwrap().unwrap().xattrs;
-    assert_eq!(STANDARD.decode(&read["user.atlas-large"]).unwrap(), value);
+    assert_eq!(
+        STANDARD.decode(&read["user.backstage-large"]).unwrap(),
+        value
+    );
 
     attributes.insert(
-        "user.atlas-larger".into(),
+        "user.backstage-larger".into(),
         STANDARD.encode(vec![7_u8; 8_000]),
     );
     assert!(restore_attributes(&path, &attributes).is_err());
@@ -179,7 +185,9 @@ fn rollback_of_an_unacknowledged_prepared_file_leaves_no_owned_candidate() {
     let plan = sandbox.plan(vec![sandbox.payload("file", b"one")]);
     assert_eq!(sandbox.apply(&plan)["ok"], true);
 
-    let candidate = sandbox.home.join(format!(".atlas-{}-0-install", plan.id));
+    let candidate = sandbox
+        .home
+        .join(format!(".backstage-{}-0-install", plan.id));
     fs::rename(sandbox.home.join("file"), &candidate).unwrap();
     let store = state::Store::open(&sandbox.home, Lock::Exclusive).unwrap();
     let mut transaction = store.transaction(&plan.id).unwrap().unwrap();
@@ -284,7 +292,9 @@ pub(super) fn file_progress_at(sandbox: &Sandbox, operation: Operation, boundary
         }
         assert!(active.is_none_or(|id| id == plan.id.as_str()));
         active = Some(plan.id.as_str());
-        let install = sandbox.home.join(format!(".atlas-{}-0-install", plan.id));
+        let install = sandbox
+            .home
+            .join(format!(".backstage-{}-0-install", plan.id));
         if operation != Operation::Unchanged {
             atomic_install(&install, b"after", 0o600, true).unwrap();
             if boundary == "unrecorded prepared inode" {
@@ -337,7 +347,9 @@ pub(super) fn file_progress_at(sandbox: &Sandbox, operation: Operation, boundary
             let restore = if operation == Operation::Unchanged {
                 fingerprint.clone()
             } else {
-                let restore = sandbox.home.join(format!(".atlas-{}-0-restore", plan.id));
+                let restore = sandbox
+                    .home
+                    .join(format!(".backstage-{}-0-restore", plan.id));
                 atomic_install(&restore, bytes, fingerprint.mode, true).unwrap();
                 if boundary == "unrecorded restore inode" {
                     break 'cut;
@@ -360,7 +372,9 @@ pub(super) fn file_progress_at(sandbox: &Sandbox, operation: Operation, boundary
             }
             if operation != Operation::Unchanged {
                 if before.is_some() {
-                    let restore = sandbox.home.join(format!(".atlas-{}-0-restore", plan.id));
+                    let restore = sandbox
+                        .home
+                        .join(format!(".backstage-{}-0-restore", plan.id));
                     install_prepared(&restore, &path, false).unwrap();
                 } else {
                     unlink(&path, false).unwrap();
@@ -553,7 +567,9 @@ fn recorded_candidate_drift_is_refused_without_losing_recovery_evidence() {
         for metadata in [false, true] {
             let sandbox = Sandbox::new();
             let plan = file_progress_at(&sandbox, Operation::Update, boundary);
-            let candidate = sandbox.home.join(format!(".atlas-{}-0-{suffix}", plan.id));
+            let candidate = sandbox
+                .home
+                .join(format!(".backstage-{}-0-{suffix}", plan.id));
             if metadata {
                 fs::set_permissions(&candidate, fs::Permissions::from_mode(0o640)).unwrap();
             } else {
@@ -580,11 +596,11 @@ fn recorded_candidate_drift_is_refused_without_losing_recovery_evidence() {
 #[test]
 fn a_ready_worker_can_be_killed_at_a_durable_progress_boundary() {
     use crate::test_support::{Fixture, executor_ready};
-    use atlas_core::test_support::rerun;
+    use backstage_core::test_support::rerun;
 
     const TEST: &str =
         "environment::tests::a_ready_worker_can_be_killed_at_a_durable_progress_boundary";
-    if let Some(directory) = atlas_core::test_support::directory() {
+    if let Some(directory) = backstage_core::test_support::directory() {
         let plan: Plan = decode(&fs::read(directory.join("plan.json")).unwrap()).unwrap();
         let store = state::Store::open(&plan.home, Lock::Exclusive).unwrap();
         let transaction = store.transaction(&plan.id).unwrap().unwrap();
@@ -607,7 +623,7 @@ fn a_ready_worker_can_be_killed_at_a_durable_progress_boundary() {
         .unwrap();
         let mut fixture = Fixture::spawn(
             &sandbox.root,
-            rerun(TEST).env("ATLAS_MUTATION_TEST_DIRECTORY", &sandbox.root),
+            rerun(TEST).env("BACKSTAGE_MUTATION_TEST_DIRECTORY", &sandbox.root),
         )
         .unwrap();
         fixture.ready().unwrap();
@@ -653,24 +669,24 @@ fn aliases_of_existing_managed_targets_are_rejected() {
         worker::preview(
             &sandbox.home,
             nix::unistd::getuid().as_raw(),
-            &atlas_core::files::token(),
+            &backstage_core::files::token(),
             vec![sandbox.payload("config", b"data")],
             &|| Ok(())
         )
         .is_err()
     );
 
-    for path in [".config", ".config/atlas"] {
+    for path in [".config", ".config/backstage"] {
         assert!(unique_targets([Path::new(path)].into_iter()).is_err());
     }
 }
 
 #[test]
 fn shipped_manifest_and_profile_examples_parse_as_toml() {
-    let root = atlas_core::app_bundle::checkout();
+    let root = backstage_core::app_bundle::checkout();
     let manifest = root.join("examples/environment.toml");
     let parsed: Manifest =
-        atlas_core::config::parse_toml(&fs::read(&manifest).unwrap(), &manifest).unwrap();
+        backstage_core::config::parse_toml(&fs::read(&manifest).unwrap(), &manifest).unwrap();
     assert_eq!(parsed.files.len(), 2);
     assert!(parsed.files[0].executable);
 
@@ -678,7 +694,7 @@ fn shipped_manifest_and_profile_examples_parse_as_toml() {
     profile::load(&profile).unwrap();
 
     let json = br#"{"files": []}"#;
-    let refused = atlas_core::config::parse_toml::<Manifest>(json, &manifest);
+    let refused = backstage_core::config::parse_toml::<Manifest>(json, &manifest);
     assert!(refused.is_err_and(|error| error.code == Code::Config));
 }
 
@@ -789,7 +805,7 @@ fn a_preview_refuses_when_the_state_appears_while_it_reads() {
     let refused = worker::preview(
         &sandbox.home,
         nix::unistd::getuid().as_raw(),
-        &atlas_core::files::token(),
+        &backstage_core::files::token(),
         vec![payload.clone()],
         &other_operation,
     )
@@ -837,7 +853,7 @@ fn a_refusal_that_changed_nothing_is_not_resumable() {
 }
 
 /// The second login `client` acts in.
-pub(crate) fn user_of(client: &Client) -> atlas_core::user::User {
+pub(crate) fn user_of(client: &Client) -> backstage_core::user::User {
     match client.desktop().kind() {
         Kind::User(login) => *login,
     }
@@ -986,7 +1002,7 @@ fn fingerprint_comparisons_ignore_only_their_intended_fields() {
         gid: 20,
         acl: false,
         xattrs: BTreeMap::from([
-            ("user.atlas-test".to_owned(), STANDARD.encode(b"owned")),
+            ("user.backstage-test".to_owned(), STANDARD.encode(b"owned")),
             (
                 "com.apple.provenance".to_owned(),
                 STANDARD.encode(b"system"),
@@ -1023,7 +1039,7 @@ fn fingerprint_comparisons_ignore_only_their_intended_fields() {
             "flags" => changed.flags = 1,
             "xattrs" | "provenance" => {
                 let key = if field == "xattrs" {
-                    "user.atlas-test"
+                    "user.backstage-test"
                 } else {
                     "com.apple.provenance"
                 };
@@ -1200,7 +1216,7 @@ fn a_plan_stopped_before_it_began_can_be_undone_after_another_copied_its_file() 
 fn an_interrupted_write_leaves_nothing_behind() {
     let sandbox = Sandbox::new();
     let path = sandbox.home.join("record");
-    let partial = sandbox.home.join(".atlas-partial-record");
+    let partial = sandbox.home.join(".backstage-partial-record");
 
     fs::write(&partial, b"half").unwrap();
     atomic_write(&path, b"whole", 0o600).unwrap();
@@ -1216,9 +1232,10 @@ fn an_interrupted_write_leaves_nothing_behind() {
     let result = stop_apply(&sandbox, &plan, || folder.exists());
     assert_eq!(result["ok"], false, "{result}");
 
-    let waiting = sandbox
-        .home
-        .join(format!("dir/.atlas-partial-.atlas-{}-0-install", plan.id));
+    let waiting = sandbox.home.join(format!(
+        "dir/.backstage-partial-.backstage-{}-0-install",
+        plan.id
+    ));
     fs::write(&waiting, b"half").unwrap();
 
     let result = sandbox.rollback(&plan, true);
@@ -1281,7 +1298,9 @@ fn a_restore_copy_written_before_it_was_recorded_goes_when_a_helper_edit_is_kept
     store.activate(&second.id).unwrap();
     drop(store);
 
-    let restore = sandbox.home.join(format!(".atlas-{}-0-restore", second.id));
+    let restore = sandbox
+        .home
+        .join(format!(".backstage-{}-0-restore", second.id));
     atomic_write(&restore, b"old", 0o600).unwrap();
     fs::write(&path, b"helper edit").unwrap();
 
@@ -1310,7 +1329,9 @@ fn an_unrecorded_restore_copy_with_other_contents_is_kept_for_inspection() {
     store.activate(&second.id).unwrap();
     drop(store);
 
-    let restore = sandbox.home.join(format!(".atlas-{}-0-restore", second.id));
+    let restore = sandbox
+        .home
+        .join(format!(".backstage-{}-0-restore", second.id));
     atomic_write(&restore, b"something else", 0o600).unwrap();
     fs::write(&path, b"helper edit").unwrap();
 
@@ -1431,7 +1452,7 @@ fn an_invalid_record_is_counted_not_listed() {
     let plan = sandbox.plan(vec![sandbox.payload("file", b"copied")]);
     assert_eq!(sandbox.apply(&plan)["ok"], true);
     let store = state::Store::open(&sandbox.home, Lock::Exclusive).unwrap();
-    let broken = atlas_core::files::token();
+    let broken = backstage_core::files::token();
     fs::create_dir(store.folder(&broken)).unwrap();
     atomic_write(
         &store.folder(&broken).join("transaction.json"),
@@ -1439,7 +1460,7 @@ fn an_invalid_record_is_counted_not_listed() {
         0o600,
     )
     .unwrap();
-    let unstarted = atlas_core::files::token();
+    let unstarted = backstage_core::files::token();
     fs::create_dir(store.folder(&unstarted)).unwrap();
     drop(store);
 
@@ -1501,7 +1522,7 @@ fn rolled_back_plans_never_push_an_older_applied_one_out_of_the_list() {
     undone.progress[0].reverting = true;
     undone.progress[0].restored = true;
     for _ in 0..210 {
-        undone.plan.id = atlas_core::files::token();
+        undone.plan.id = backstage_core::files::token();
         fs::create_dir(store.folder(&undone.plan.id)).unwrap();
         store.save(&undone).unwrap();
     }
@@ -1526,7 +1547,7 @@ fn the_list_is_newest_first_and_bounded() {
     let mut transaction = store.transaction(&plan.id).unwrap().unwrap();
     let then = std::time::SystemTime::now() - Duration::from_secs(1000);
     for age in 0..229_u64 {
-        transaction.plan.id = atlas_core::files::token();
+        transaction.plan.id = backstage_core::files::token();
         fs::create_dir(store.folder(&transaction.plan.id)).unwrap();
         store.save(&transaction).unwrap();
         let record = store.folder(&transaction.plan.id).join("transaction.json");

@@ -1,4 +1,4 @@
-//! An account as Atlas knows it: its user ID, its name and its GeneratedUID,
+//! An account as Backstage knows it: its user ID, its name and its GeneratedUID,
 //! which macOS never gives to another account, and how the account now
 //! stands against the one on record. Setup reads and records these; what
 //! removes or logs out an account carries them from its first look to its

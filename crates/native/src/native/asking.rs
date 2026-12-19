@@ -6,13 +6,13 @@
 //! click or type. Ask Before Sending lets them look, click around and type
 //! drafts, and asks the person once before something is sent: Return in a
 //! text field, a click or press on a control named like Send or Merge, text
-//! with a line break, a password field, or anything Atlas can't tell. Trusted
+//! with a line break, a password field, or anything Backstage can't tell. Trusted
 //! asks nothing. An account not listed is free.
 //!
 //! The person's own input is never judged here, and nothing a field holds is
 //! read but the value a Return would send, kept only as a digest beside the
 //! preview the person sees.
-use atlas_core::actions::{Action, PointerPhase};
+use backstage_core::actions::{Action, PointerPhase};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -198,7 +198,7 @@ pub(crate) struct Target {
     /// Whether it is a password field.
     pub(crate) secure: bool,
     /// Where the element is on screen, for the person's picture of it.
-    pub(crate) frame: Option<atlas_core::screen::geometry::Bounds>,
+    pub(crate) frame: Option<backstage_core::screen::geometry::Bounds>,
 }
 
 /// The page an action lands in.
@@ -230,7 +230,7 @@ impl Message {
     /// The message `text` holds, read whole.
     pub(crate) fn whole(text: &str) -> Self {
         Self::Whole {
-            digest: atlas_core::digest::bytes_sha256(text.as_bytes()),
+            digest: backstage_core::digest::bytes_sha256(text.as_bytes()),
             preview: text.chars().take(PREVIEW).collect(),
             length: text.chars().count(),
         }
@@ -246,7 +246,7 @@ pub(crate) trait Look {
     /// Where keys and typing go: the focused element and its page.
     fn focused(&mut self) -> Target;
     /// The referenced element an action acts on.
-    fn referenced(&mut self, reference: &atlas_core::screen::elements::Reference) -> Target;
+    fn referenced(&mut self, reference: &backstage_core::screen::elements::Reference) -> Target;
     /// The message a Return in the focused, non-secure field would send.
     fn message(&mut self) -> Message;
     /// Whether keyboard focus is still on the element the last
@@ -338,7 +338,7 @@ pub(crate) struct Question {
     /// read, and the person's list too.
     pub(crate) task: bool,
     /// Where the element is on screen, for the person's picture of it.
-    pub(crate) frame: Option<atlas_core::screen::geometry::Bounds>,
+    pub(crate) frame: Option<backstage_core::screen::geometry::Bounds>,
 }
 
 impl Question {
@@ -477,7 +477,7 @@ impl Recheck {
 pub(crate) fn met(
     decision: Decision,
     action: &Action,
-    met: Option<&atlas_core::screen::geometry::Bounds>,
+    met: Option<&backstage_core::screen::geometry::Bounds>,
 ) -> Decision {
     match decision {
         Decision::Ask(mut question) if action.reference().is_some() => {
@@ -523,7 +523,7 @@ fn judge(
 /// its place, and the listed account it acts in with what let it.
 type Judged = (Decision, Option<usize>, Option<Noted>);
 
-/// `found` as noted, when it is a listed account Atlas could tell, with
+/// `found` as noted, when it is a listed account Backstage could tell, with
 /// what let the action go there.
 fn noted(found: &Found, allowed: Option<Allowed>) -> Option<Noted> {
     let real = found.known && found.key != AccountKey::any() && found.key != AccountKey::unread();
@@ -673,7 +673,7 @@ fn pinned(action: &Action, target: &Target) -> bool {
 /// The digest of a request's actions, which binds a once grant to it: the
 /// same input service reads it back when the request comes again.
 fn digest(actions: &[Action]) -> String {
-    atlas_core::digest::bytes_sha256(format!("{actions:?}").as_bytes())
+    backstage_core::digest::bytes_sha256(format!("{actions:?}").as_bytes())
 }
 
 /// Where `action` lands, read through `look`.
@@ -738,10 +738,10 @@ fn account(target: &Target, asking: &Asking) -> Option<Found> {
         .filter(in_browser);
     let site = match &target.site {
         Site::Host(host) => {
-            let host = atlas_core::name::web_host(host);
+            let host = backstage_core::name::web_host(host);
             sites
                 .filter(|listed| {
-                    let id = atlas_core::name::web_host(&listed.id);
+                    let id = backstage_core::name::web_host(&listed.id);
                     host == id || host.ends_with(&format!(".{id}"))
                 })
                 .min_by_key(|listed| listed.level)

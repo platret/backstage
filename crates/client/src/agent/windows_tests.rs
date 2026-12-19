@@ -1,17 +1,17 @@
 use super::*;
 use crate::agent::tests::{app_pid, save, textedit_reads, window};
-use atlas_core::{
+use backstage_core::{
     screen::windows::{MENU_LAYER, owning_window},
     session::{FOCUS_APP, LOOKS},
 };
 
 #[tokio::test]
-async fn atlas_windows_reads_once_and_remembers_that_reading() {
+async fn backstage_windows_reads_once_and_remembers_that_reading() {
     use crate::{
         host_session::{Host, HostSession},
         test_support::Helper,
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for named in [false, true] {
         let directory = tempfile::tempdir().unwrap();
@@ -248,7 +248,7 @@ fn waiting_reads(
 #[tokio::test]
 async fn a_met_wait_names_the_element_by_the_look_the_input_service_kept() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -284,7 +284,7 @@ async fn a_met_wait_names_the_element_by_the_look_the_input_service_kept() {
 #[tokio::test]
 async fn a_wait_that_times_out_says_what_its_last_look_saw() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     for (probed, kept, why) in [
         (json!([save_button(false)]), json!([]), "disabled"),
@@ -335,7 +335,7 @@ async fn a_wait_that_times_out_says_what_its_last_look_saw() {
 #[tokio::test]
 async fn a_gone_wait_keeps_no_look_and_holds_once_the_app_shows_no_window() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -381,7 +381,7 @@ async fn a_gone_wait_keeps_no_look_and_holds_once_the_app_shows_no_window() {
 #[tokio::test]
 async fn an_element_wait_needs_a_name_or_a_role() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -404,7 +404,7 @@ async fn an_element_wait_needs_a_name_or_a_role() {
 #[tokio::test]
 async fn only_an_app_that_shows_nothing_counts_as_gone_and_other_target_failures_end_the_wait() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -442,7 +442,7 @@ async fn only_an_app_that_shows_nothing_counts_as_gone_and_other_target_failures
 #[tokio::test]
 async fn a_met_state_is_never_replied_without_a_kept_look_to_confirm_it() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -500,7 +500,7 @@ async fn a_met_state_is_never_replied_without_a_kept_look_to_confirm_it() {
 #[tokio::test]
 async fn a_scan_that_does_not_say_whether_it_was_complete_never_proves_an_element_gone() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     for truncated in [json!("true"), json!(null), json!(0)] {
         let directory = tempfile::tempdir().unwrap();
@@ -532,7 +532,7 @@ async fn a_scan_that_does_not_say_whether_it_was_complete_never_proves_an_elemen
 #[tokio::test]
 async fn a_wait_looks_again_until_its_state_holds_in_a_kept_look() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -585,7 +585,7 @@ async fn a_wait_looks_again_until_its_state_holds_in_a_kept_look() {
 #[tokio::test]
 async fn each_scan_of_a_wait_is_stopped_by_what_is_left_of_its_deadline() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     for (timeout, longest) in [
         (Duration::ZERO, 5_000),
@@ -624,7 +624,7 @@ async fn each_scan_of_a_wait_is_stopped_by_what_is_left_of_its_deadline() {
 #[tokio::test]
 async fn a_scan_its_budget_stopped_keeps_the_wait_going_as_an_incomplete_look() {
     use crate::test_support::Helper;
-    use atlas_core::{screen::wait::State, test_support::UID};
+    use backstage_core::{screen::wait::State, test_support::UID};
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);

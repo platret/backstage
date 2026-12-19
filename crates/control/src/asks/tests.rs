@@ -102,7 +102,7 @@ fn a_wait_ends_at_the_answer_at_stop_or_at_its_deadline_and_never_polls() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
     let id = asks
-        .ask(question("s1", "b1"), atlas_core::time::now_ms())
+        .ask(question("s1", "b1"), backstage_core::time::now_ms())
         .unwrap();
 
     let started = Instant::now();
@@ -118,7 +118,7 @@ fn a_wait_ends_at_the_answer_at_stop_or_at_its_deadline_and_never_polls() {
         let id = id.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(100));
-            asks.answer(&id, Answer::Once, atlas_core::time::now_ms())
+            asks.answer(&id, Answer::Once, backstage_core::time::now_ms())
                 .unwrap();
         })
     };
@@ -134,7 +134,7 @@ fn a_wait_ends_at_the_answer_at_stop_or_at_its_deadline_and_never_polls() {
     answering.join().unwrap();
 
     let other = asks
-        .ask(question("s1", "b9"), atlas_core::time::now_ms())
+        .ask(question("s1", "b9"), backstage_core::time::now_ms())
         .unwrap();
     let stopping = {
         let stop = folder.path().join("h.stopped");
@@ -232,7 +232,7 @@ fn just_this_once_goes_to_the_first_waiter_that_claims_it_and_to_no_other() {
 fn allow_for_this_task_is_kept_for_the_host_process_that_asked_and_ends_when_it_does() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let process = atlas_core::process::Instance::new(812, [1, 0]);
+    let process = backstage_core::process::Instance::new(812, [1, 0]);
     let id = asks
         .ask(
             Ask {
@@ -318,7 +318,7 @@ fn a_preview_taken_off_when_its_wait_ends_shows_again_when_a_rerun_joins() {
 fn a_permit_is_taken_once_by_its_own_session_for_its_own_action() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let process = atlas_core::process::Instance::new(812, [1, 0]);
+    let process = backstage_core::process::Instance::new(812, [1, 0]);
     let permit = Permit {
         session: "s1".to_owned(),
         process: Some(process),
@@ -387,7 +387,7 @@ fn pictures_of(folder: &Path, id: &str) -> Vec<String> {
 fn an_asks_picture_is_private_and_goes_with_it_however_it_goes() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let pictured = |batch: &str, process| {
         let id = asks
             .ask(
@@ -448,7 +448,7 @@ fn an_asks_picture_is_private_and_goes_with_it_however_it_goes() {
     assert!(asks.open(now + millis(LIFE)).is_empty());
     assert!(pictures_of(folder.path(), &expired).is_empty(), "ran out");
 
-    let gone = atlas_core::process::Instance::new(812, [1, 0]);
+    let gone = backstage_core::process::Instance::new(812, [1, 0]);
     let ended = pictured("b4", Some(gone));
     asks.close_unless(now, |ask| ask.process != Some(gone));
     assert!(
@@ -467,7 +467,7 @@ fn an_asks_picture_is_private_and_goes_with_it_however_it_goes() {
 fn a_reader_never_finds_a_picture_beside_a_frame_that_isnt_its_own() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let id = asks.ask(question("s1", "b1"), now).unwrap();
     let done = std::sync::atomic::AtomicBool::new(false);
     std::thread::scope(|scope| {
@@ -508,7 +508,7 @@ fn a_reader_never_finds_a_picture_beside_a_frame_that_isnt_its_own() {
 fn a_rerun_that_joins_replaces_the_picture_and_its_frame_together() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let asked = |x| {
         let mut ask = question("s1", "b1");
         ask.question["frame"] = frame(x);
@@ -544,7 +544,7 @@ fn a_question_that_runs_out_while_its_picture_waits_for_the_lock_goes_and_gets_n
     let id = asks
         .ask(
             question("s1", "b1"),
-            atlas_core::time::now_ms() + 150 - millis(LIFE),
+            backstage_core::time::now_ms() + 150 - millis(LIFE),
         )
         .unwrap();
     let held = asks.lock().unwrap();
@@ -571,7 +571,7 @@ fn a_question_that_runs_out_while_its_picture_waits_for_the_lock_goes_and_gets_n
 fn a_picture_write_cut_short_is_gone_with_its_ask() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let id = asks.ask(question("s1", "b1"), now).unwrap();
     asks.keep_picture(&id, b"jpeg", &frame(10.0), (1280, 800))
         .unwrap();
@@ -589,7 +589,7 @@ fn a_picture_write_cut_short_is_gone_with_its_ask() {
 fn a_picture_whose_question_is_gone_is_swept_at_the_next_read() {
     let folder = tempfile::tempdir().unwrap();
     let asks = asks(folder.path());
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     let kept = asks.ask(question("s1", "b1"), now).unwrap();
     asks.keep_picture(&kept, b"jpeg", &frame(10.0), (1280, 800))
         .unwrap();

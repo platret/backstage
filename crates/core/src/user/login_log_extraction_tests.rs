@@ -7,7 +7,7 @@ const WATCHDOG: Duration = Duration::from_secs(20);
 const LINES: &str = concat!(
     "{\"processImagePath\":\"/loginwindow\",\"processID\":7,\"timestamp\":\"2026-10-23 20:50:04.000000+0400\",\"eventMessage\":\"login state: ReturnFromAuthCopy\"}\n",
     "{\"processImagePath\":\"/loginwindow\",\"processID\":7,\"timestamp\":\"2026-10-23 20:50:04.100000+0400\",\"eventMessage\":\"login state: CreateAndSwitch\"}\n",
-    "{\"subsystem\":\"com.insanearts.atlas\",\"timestamp\":\"2026-10-23 20:50:05.500000+0400\",\"eventMessage\":\"opener.desktop é🙂 setupAssistant=false\"}\n",
+    "{\"subsystem\":\"com.platret.backstage\",\"timestamp\":\"2026-10-23 20:50:05.500000+0400\",\"eventMessage\":\"opener.desktop é🙂 setupAssistant=false\"}\n",
 );
 
 // Failure interrupts the test process rather than detaching a blocked query.

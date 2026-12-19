@@ -9,7 +9,7 @@ use crate::{
     host_session::{Host, HostSession},
     task::{Claims, store::Store as Tasks},
 };
-use atlas_core::error::{Code, Error};
+use backstage_core::error::{Code, Error};
 use run::{Hands, Quitted};
 use scope::Adopter;
 use std::{
@@ -117,7 +117,7 @@ impl Hands for Fake {
         if self.unread_plans.get() {
             return Err(Error::new(
                 Code::Environment,
-                "Atlas could not read every record of the helper's copies",
+                "Backstage could not read every record of the helper's copies",
             ));
         }
         Ok(ids
@@ -197,7 +197,10 @@ impl Hands for Fake {
             .unwrap_or_default()
     }
 
-    async fn job(&self, id: &atlas_core::protocol::JobId) -> Result<atlas_core::protocol::Shown> {
+    async fn job(
+        &self,
+        id: &backstage_core::protocol::JobId,
+    ) -> Result<backstage_core::protocol::Shown> {
         self.job_reads.set(self.job_reads.get() + 1);
         let shown = self
             .jobs
@@ -221,7 +224,7 @@ impl Hands for Fake {
             .collect())
     }
 
-    async fn stop_job(&self, _: &Key, id: &atlas_core::protocol::JobId) -> Result<run::JobEnd> {
+    async fn stop_job(&self, _: &Key, id: &backstage_core::protocol::JobId) -> Result<run::JobEnd> {
         self.log.borrow_mut().push(format!("stop job {id}"));
         self.job_stops
             .borrow_mut()
@@ -390,14 +393,14 @@ fn installed(id: &Token, processes: &[(u64, &str)]) -> Value {
 
 /// Where the helper holds install `install` once it is moved aside.
 fn held_path(install: &Token) -> String {
-    format!("/Users/atlas/.config/atlas/installs/held/{install}/Probe.app")
+    format!("/Users/backstage/.config/backstage/installs/held/{install}/Probe.app")
 }
 
 /// Note in `task`'s record a job it started, still running.
-fn job_started(place: &Place, task: &Task, name: &str) -> atlas_core::protocol::JobId {
+fn job_started(place: &Place, task: &Task, name: &str) -> backstage_core::protocol::JobId {
     use crate::task::record::JobEntry;
-    use atlas_core::protocol::{Expected, JobState};
-    let id = atlas_core::protocol::JobId::new();
+    use backstage_core::protocol::{Expected, JobState};
+    let id = backstage_core::protocol::JobId::new();
     let entry = JobEntry {
         id: id.clone(),
         name: name.into(),
@@ -425,7 +428,8 @@ fn job_started(place: &Place, task: &Task, name: &str) -> atlas_core::protocol::
 /// Note in `task`'s record a collection it made.
 fn collected(place: &Place, task: &Task) -> crate::collect::ReceiptId {
     let receipt: crate::collect::ReceiptId =
-        serde_json::from_value(json!(format!("{}-a1b2c3", atlas_core::time::now_ms()))).unwrap();
+        serde_json::from_value(json!(format!("{}-a1b2c3", backstage_core::time::now_ms())))
+            .unwrap();
     let entry = crate::task::record::OutputEntry {
         receipt: receipt.clone(),
         at: 1,

@@ -3,8 +3,8 @@
 //! Typed text, argv, coordinates, output, file names and window titles are
 //! never kept.
 use crate::activity_log::Row;
-pub(crate) use atlas_core::name::capitalized;
-use atlas_core::{actions::Button, error::Code, name::bounded};
+pub(crate) use backstage_core::name::capitalized;
+use backstage_core::{actions::Button, error::Code, name::bounded};
 
 /// The most chords a key press names; more read as "pressed keys".
 const CHORD_LIMIT: usize = 3;
@@ -52,7 +52,7 @@ const ELEMENT_VERBS: [(&str, &str, &str); 8] = [
         "scroll an element into view",
     ),
 ];
-/// Modifier names as `atlas key` takes them, in the order macOS menus show
+/// Modifier names as `backstage key` takes them, in the order macOS menus show
 /// them, with their symbols and whether they make a shortcut: ⌥, fn and
 /// shift chords type characters too.
 const MODIFIERS: [(&[&str], &str, bool); 5] = [
@@ -105,7 +105,7 @@ impl Eq for Noted {}
 impl Doing {
     /// A command doing `verb`, naming nothing yet.
     pub fn new(verb: &'static str) -> Self {
-        let mut command = atlas_core::files::token();
+        let mut command = backstage_core::files::token();
         command.truncate(COMMAND_ID);
         Self {
             verb,
@@ -510,7 +510,7 @@ fn says_on(row: &Row, site: Option<&str>) -> String {
         Some("job-stop") => worded("stopped a background job", "stop a background job"),
         Some("collect") => match row.count {
             Some(count) if count > 0 => {
-                let files = atlas_core::name::count(count as usize, "file");
+                let files = backstage_core::name::count(count as usize, "file");
                 (
                     format!("collected {files}"),
                     format!("collected {files}, not all asked for"),
@@ -578,7 +578,7 @@ fn doing(row: &Row) -> String {
     }
 }
 
-/// What an operation did and what could not be done, worded as Atlas.app
+/// What an operation did and what could not be done, worded as Backstage.app
 /// words it: for rows from older builds and raw commands, which say only
 /// their operation, and verbs that need no more (run, screenshot).
 fn operation(name: Option<&str>, count: Option<u64>) -> (String, String) {

@@ -1,6 +1,6 @@
 //! Unprivileged subprocess stand-ins for interrupted mutation transactions.
-use atlas_control::Controller;
-use atlas_core::{
+use backstage_control::Controller;
+use backstage_core::{
     process::Instance,
     test_support::{UID, directory, rerun},
 };
@@ -40,7 +40,7 @@ pub fn pause_executor(directory: &Path, worker: &str) {
             .args(["-f", "-c", &script, "zsh"])
             .arg(std::env::current_exe().unwrap())
             .arg(worker)
-            .env("ATLAS_MUTATION_TEST_DIRECTORY", directory),
+            .env("BACKSTAGE_MUTATION_TEST_DIRECTORY", directory),
     );
 }
 
@@ -134,14 +134,14 @@ impl Executor {
         let pid = getsockopt(channel, LocalPeerPid)?;
         let identity = Instance::new(
             pid,
-            atlas_core::process::start(pid).map_err(io::Error::other)?,
+            backstage_core::process::start(pid).map_err(io::Error::other)?,
         );
         let exit = watch(
             pid as usize,
             EventFilter::EVFILT_PROC,
             FilterFlag::NOTE_EXIT,
         )?;
-        if atlas_core::process::start(pid).map_err(io::Error::other)? != identity.start {
+        if backstage_core::process::start(pid).map_err(io::Error::other)? != identity.start {
             return Err(io::Error::other("executor identity changed"));
         }
         Ok(Self {
@@ -162,7 +162,7 @@ impl Executor {
         self.wait()?;
         // Recovery still excludes an exited executor until its identity is gone.
         let started = Instant::now();
-        while atlas_core::process::info(self.identity.pid)
+        while backstage_core::process::info(self.identity.pid)
             .map_err(io::Error::other)?
             .is_some_and(|info| info.instance == self.identity)
         {
@@ -182,7 +182,7 @@ impl Executor {
             return Ok(());
         }
         // Only this captured lifetime may be signalled; a reused PID is foreign.
-        if atlas_core::process::info(self.identity.pid).is_ok_and(|info| {
+        if backstage_core::process::info(self.identity.pid).is_ok_and(|info| {
             info.is_some_and(|info| info.instance == self.identity && !info.zombie)
         }) {
             let _ = kill(
@@ -227,8 +227,8 @@ impl Fixture {
             directory,
             rerun(test)
                 .arg("--nocapture")
-                .env("ATLAS_MUTATION_TEST_DIRECTORY", directory)
-                .env("ATLAS_MUTATION_TEST_MODE", mode)
+                .env("BACKSTAGE_MUTATION_TEST_DIRECTORY", directory)
+                .env("BACKSTAGE_MUTATION_TEST_MODE", mode)
                 .stdout(Stdio::null())
                 .stderr(fs::File::create(directory.join("caller.stderr"))?),
         )
@@ -236,7 +236,7 @@ impl Fixture {
 
     pub fn spawn(directory: &Path, command: &mut Command) -> io::Result<Self> {
         let listener = UnixListener::bind(directory.join("executor.sock"))?;
-        let caller = atlas_core::spawn::spawn(command)?;
+        let caller = backstage_core::spawn::spawn(command)?;
         Ok(Self {
             caller,
             requester: None,
@@ -247,7 +247,7 @@ impl Fixture {
     }
 
     pub fn request(&mut self, command: &mut Command) -> io::Result<()> {
-        self.requester = Some(atlas_core::spawn::spawn(
+        self.requester = Some(backstage_core::spawn::spawn(
             command
                 .stdin(Stdio::from(self.caller.stdout.take().unwrap()))
                 .stdout(Stdio::from(self.caller.stdin.take().unwrap())),

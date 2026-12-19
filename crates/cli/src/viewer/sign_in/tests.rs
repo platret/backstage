@@ -1,10 +1,10 @@
 use super::*;
 use crate::viewer::{http, unpoisoned};
-use atlas_client::{
+use backstage_client::{
     sign_ins::{self, Listed},
     test_support::{Helper, completed, exited},
 };
-use atlas_core::test_support::UID;
+use backstage_core::test_support::UID;
 use std::{path::Path, sync::Mutex};
 
 #[test]
@@ -591,7 +591,7 @@ async fn a_frame_read_during_a_sign_in_is_never_shown_from_the_cache_to_anyone_b
         .await
         .unwrap()
         .epoch;
-    let frame = || atlas_core::screen::frame::Frame {
+    let frame = || backstage_core::screen::frame::Frame {
         png: Arc::from(&b"the password page"[..]),
         width: 1,
         height: 1,
@@ -657,13 +657,13 @@ async fn a_sign_in_beside_work_an_agents_finished_command_left_running_is_undone
     let (viewer, helper) = viewer_of(directory.path());
     let steps = Mutex::new(Vec::new());
     let controller = viewer.client().controller.clone();
-    // What `atlas run sh -c '(sleep 30; open …) &'` leaves: its shell is
+    // What `backstage run sh -c '(sleep 30; open …) &'` leaves: its shell is
     // gone, and the work it handed on runs in its group. It runs as this
     // account, which the stand-in helper's is not, so it is checked by a
     // controller of this account's, in the person's words.
-    let group = atlas_client::test_support::leftover_group();
+    let group = backstage_client::test_support::leftover_group();
     let me = nix::unistd::getuid().as_raw();
-    let own = atlas_control::Controller::at(me, &directory.path().join("own"));
+    let own = backstage_control::Controller::at(me, &directory.path().join("own"));
     own.note_run_group(group).unwrap();
     let refused = command_running(own.require_no_run_left().unwrap_err());
     assert_eq!(refused.code, Code::Busy);
@@ -672,7 +672,7 @@ async fn a_sign_in_beside_work_an_agents_finished_command_left_running_is_undone
         "An agent's command is still running. Try again when it ends."
     );
     assert_eq!(refused.holder, Some(Holder::Agent));
-    atlas_client::test_support::end_group(group);
+    backstage_client::test_support::end_group(group);
 
     // The sign-in checks that record once it holds control, and undoes
     // everything when it can't account for it.
@@ -782,7 +782,7 @@ async fn a_picture_is_taken_of_the_helper_whose_privacy_was_checked_after_the_se
         .epoch;
     viewer.frames.lock().await.keep_for_test(
         "first",
-        atlas_core::screen::frame::Frame {
+        backstage_core::screen::frame::Frame {
             png: Arc::from(&b"the first helper"[..]),
             width: 1,
             height: 1,
@@ -793,8 +793,8 @@ async fn a_picture_is_taken_of_the_helper_whose_privacy_was_checked_after_the_se
     );
     // The settings move to another helper, signing in there, while this
     // read is under way for the first.
-    let moved = Arc::new(atlas_client::test_support::client_in(other.path()));
-    let mut lease = atlas_control::Lease::default();
+    let moved = Arc::new(backstage_client::test_support::client_in(other.path()));
+    let mut lease = backstage_control::Lease::default();
     let token = lease.acquire(&moved.controller).unwrap();
     let hold = PrivateHold {
         site: "github.com".to_owned(),

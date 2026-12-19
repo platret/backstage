@@ -9,7 +9,7 @@
 use super::plan::Step;
 pub(super) use crate::environment::SideEffect;
 use crate::{client::Actor, task::record::CleanupState};
-use atlas_core::{
+use backstage_core::{
     error::Result,
     files::{Durability, Token},
     host::Key,
@@ -48,7 +48,7 @@ pub(super) struct Receipt {
     pub(super) task: Option<Key>,
     /// The session that took the work over, when it was another session's
     /// that had ended; none when the session cleans up its own, or when
-    /// the person did through Atlas.app.
+    /// the person did through Backstage.app.
     pub(super) adopted_by: Option<Key>,
     /// Who ran it last.
     pub(super) actor: Actor,
@@ -204,7 +204,7 @@ pub(super) struct CameTo {
     /// The processes that left a stopped job's group and still ran, which
     /// were never signalled.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) left: Vec<atlas_core::protocol::Left>,
+    pub(super) left: Vec<backstage_core::protocol::Left>,
 }
 
 /// A file in the helper whose collected copy is missing or changed.
@@ -241,7 +241,7 @@ pub(super) enum StepState {
     /// first.
     Started,
     Done,
-    /// Left on purpose: Atlas chose not to remove the thing.
+    /// Left on purpose: Backstage chose not to remove the thing.
     Kept,
     /// Tried, and could not.
     Failed,
@@ -265,9 +265,9 @@ impl StepState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum Reason {
-    /// Kept: it changed since Atlas made it.
+    /// Kept: it changed since Backstage made it.
     Changed,
-    /// Kept: something else is where Atlas put it.
+    /// Kept: something else is where Backstage put it.
     Replaced,
     /// Kept: another session made it.
     AnotherSession,
@@ -276,9 +276,9 @@ pub(super) enum Reason {
     /// Kept: undoing a copy left files the helper changed since.
     KeptTargets,
     /// Kept: the folder it would be moved aside to is on another volume,
-    /// and Atlas never copies something there to delete it here.
+    /// and Backstage never copies something there to delete it here.
     OtherVolume,
-    /// Kept: Atlas cannot read its own record of it.
+    /// Kept: Backstage cannot read its own record of it.
     Unreadable,
     /// Failed: what it waited for did not end in time.
     Timeout,
@@ -295,9 +295,9 @@ pub(super) enum Reason {
     /// Failed: a collected copy is missing or changed. Blocked: the step
     /// would remove the file that copy came from.
     OutputNotKept,
-    /// Failed: a job has not ended yet; Atlas keeps stopping it.
+    /// Failed: a job has not ended yet; Backstage keeps stopping it.
     StillStopping,
-    /// Failed: a job is no longer the process Atlas started.
+    /// Failed: a job is no longer the process Backstage started.
     Identity,
     /// Failed: part of a job runs as another account.
     OtherAccount,
@@ -385,7 +385,7 @@ impl Receipts {
         let Ok(_lock) = self.folder.lock() else {
             return;
         };
-        let week = atlas_core::time::ms(KEEP);
+        let week = backstage_core::time::ms(KEEP);
         let now = now_ms();
         for id in self.folder.listed(LISTED) {
             let old = self.load(&id).is_some_and(|receipt| {

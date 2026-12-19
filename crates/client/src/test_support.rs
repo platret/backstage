@@ -20,13 +20,13 @@ use crate::{
     client::Client,
     task::{Claims, Owned, State, Task, store::Store},
 };
-use atlas_control::Controller;
-use atlas_core::{
+use backstage_control::Controller;
+use backstage_core::{
     config::Config,
     error::Result,
     test_support::{CONFIGURED_UID, SETTINGS, UID},
 };
-use atlas_native::approval::Refusal;
+use backstage_native::approval::Refusal;
 use std::{os::unix::net::UnixStream, path::Path, time::Instant};
 
 /// The activity log's rotated file.
@@ -76,7 +76,7 @@ pub fn client(directory: &Path) -> Client {
         identity_probe: directory.join("absent-probe"),
         input_socket: directory.join("absent-input.sock"),
         output_dir: directory.join("output"),
-        activity: atlas_core::config::Activity {
+        activity: backstage_core::config::Activity {
             pictures_before_actions: false,
             ..Default::default()
         },
@@ -90,7 +90,7 @@ pub fn client(directory: &Path) -> Client {
 /// thread waits for control, and no account's runtime paths are resolved.
 pub fn waiting_note(state: &Path, host: Option<&crate::host_session::HostSession>) {
     use crate::host_session::{Host, Instance};
-    use atlas_core::time::now_ms;
+    use backstage_core::time::now_ms;
     use std::fs;
 
     let holder = fs::read_dir(state)
@@ -107,7 +107,7 @@ pub fn waiting_note(state: &Path, host: Option<&crate::host_session::HostSession
             .replace(".holder.json", ".waiting"),
     );
     fs::create_dir_all(&waiting).unwrap();
-    let note = atlas_control::Note {
+    let note = backstage_control::Note {
         session: host.map(|host| host.key().clone()),
         host: host.map(|host| host.host()),
         folder: host.and_then(|host| host.folder().map(str::to_owned)),
@@ -134,11 +134,11 @@ pub fn client_in(directory: &Path) -> Client {
 }
 
 /// The process group of a shell that exited after handing work on in it, as
-/// `atlas run sh -c '(sleep 30; open …) &'` leaves: that work still runs,
+/// `backstage run sh -c '(sleep 30; open …) &'` leaves: that work still runs,
 /// until [`end_group`].
 pub fn leftover_group() -> i32 {
     use std::os::unix::process::CommandExt;
-    let mut shell = atlas_core::spawn::spawn(
+    let mut shell = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/sh")
             .args([
                 "-c",

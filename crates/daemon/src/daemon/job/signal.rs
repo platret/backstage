@@ -7,7 +7,7 @@ use super::{
     record::Record,
     verdict::{Observation, Verdict, verdict},
 };
-use atlas_core::protocol::Expected;
+use backstage_core::protocol::Expected;
 use nix::sys::signal::Signal;
 
 /// What a signal to a job came to.

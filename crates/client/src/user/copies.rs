@@ -12,8 +12,8 @@ use crate::{
     host_session::{HostSession, Key},
     task::{Claims, Owned, State},
 };
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     name::same_text,
@@ -35,7 +35,7 @@ use std::{
 };
 
 /// Where the copies live.
-pub const ROOT: &str = "/Users/Shared/Atlas/Open";
+pub const ROOT: &str = "/Users/Shared/Backstage/Open";
 
 /// How long a copy is kept once nothing of its name runs in the helper.
 const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -63,7 +63,7 @@ fn root(helper: u32) -> Result<PathBuf> {
     let parent = root.parent().unwrap_or(Path::new("/"));
     if !private_folder(parent) {
         return Err(problem(format!(
-            "{} is not Atlas's own folder. Run atlas init.",
+            "{} is not Backstage's own folder. Run backstage init.",
             parent.display()
         )));
     }
@@ -95,7 +95,7 @@ fn root(helper: u32) -> Result<PathBuf> {
             account.name
         );
         for args in [vec!["-N"], vec!["+a", grant.as_str()]] {
-            quiet("/bin/chmod", &args, &root, atlas_core::bounded::FILE).map_err(|cause| {
+            quiet("/bin/chmod", &args, &root, backstage_core::bounded::FILE).map_err(|cause| {
                 problem(format!("Could not let the helper into {ROOT}")).with_source(cause)
             })?;
         }
@@ -106,9 +106,9 @@ fn root(helper: u32) -> Result<PathBuf> {
 
 /// Whether `folder`'s only access entry is the helper's inherited read grant.
 fn granted(folder: &Path, account: &str) -> bool {
-    let Ok(output) = atlas_core::bounded::output(
+    let Ok(output) = backstage_core::bounded::output(
         Command::new("/bin/ls").arg("-lde").arg(folder),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     ) else {
         return false;
     };
@@ -149,7 +149,7 @@ fn granted(folder: &Path, account: &str) -> bool {
 /// Run a system tool on `path`, quietly, for `limit` at most, failing when
 /// the tool does or takes longer.
 fn quiet(tool: &str, args: &[&str], path: &Path, limit: Duration) -> Result<()> {
-    let output = atlas_core::bounded::output(Command::new(tool).args(args).arg(path), limit)?;
+    let output = backstage_core::bounded::output(Command::new(tool).args(args).arg(path), limit)?;
 
     if output.status.success() {
         Ok(())
@@ -216,7 +216,7 @@ const SESSION: &str = ".session";
 /// here that its account may read, of what it cannot.
 pub(crate) async fn hand_over_to(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     ownership: &Arc<Ownership>,
     targets: Vec<Target>,
     running: &[AppRow],
@@ -274,7 +274,7 @@ impl Handing {
         .await
         .map_err(|cause| {
             problem(
-                "Atlas stopped copying for the helper before it finished; what it copied stays \
+                "Backstage stopped copying for the helper before it finished; what it copied stays \
                  claimed for this task.",
             )
             .with_source(cause)
@@ -327,7 +327,7 @@ impl Handing {
 /// What one target becomes for the helper.
 enum Placed {
     /// Opened as it is: a name, a URL, a path the helper can read or one of
-    /// Atlas's copies.
+    /// Backstage's copies.
     Given(String),
     /// Copied under the copy root first.
     Copy { path: PathBuf, token: Token },
@@ -356,7 +356,7 @@ fn placement(targets: Vec<Target>, answers: Vec<bool>, running: &[AppRow]) -> Re
                     return Err(Error::new(
                         Code::Input,
                         format!(
-                            "The helper cannot read {}. Atlas copies apps and files, not folders; share a project with atlas environment.",
+                            "The helper cannot read {}. Backstage copies apps and files, not folders; share a project with backstage environment.",
                             path.display()
                         ),
                     ));
@@ -373,7 +373,7 @@ fn placement(targets: Vec<Target>, answers: Vec<bool>, running: &[AppRow]) -> Re
                     return Err(Error::new(
                         Code::Input,
                         format!(
-                            "An earlier copy of {0} is still running in the helper. Close it first: atlas close --app '{0}'",
+                            "An earlier copy of {0} is still running in the helper. Close it first: backstage close --app '{0}'",
                             earlier.name().unwrap_or("")
                         ),
                     ));
@@ -477,14 +477,14 @@ fn handed_in(
             copied: made,
         }),
         Ok(()) => Err(problem(format!(
-            "Atlas could not check what it copied at {}; it stays claimed for this task.",
+            "Backstage could not check what it copied at {}; it stays claimed for this task.",
             leftover.join(", ")
         ))
         .with("leftover", serde_json::json!(leftover))),
         Err(error) if leftover.is_empty() => Err(error),
         Err(mut error) => {
             error.error.push_str(&format!(
-                " Atlas could not remove what it began copying at {}; it stays claimed for this task.",
+                " Backstage could not remove what it began copying at {}; it stays claimed for this task.",
                 leftover.join(", ")
             ));
             Err(error.with("leftover", serde_json::json!(leftover)))
@@ -533,14 +533,14 @@ fn copy(path: &Path, root: &Path, token: &Token) -> Result<PathBuf> {
         "/usr/bin/ditto",
         &["--noacl", &checked.to_string_lossy()],
         &copy,
-        atlas_core::bounded::COPY,
+        backstage_core::bounded::COPY,
     )
     .and_then(|()| {
         quiet(
             "/bin/chmod",
             &["-R", "go-w"],
             &copy,
-            atlas_core::bounded::COPY,
+            backstage_core::bounded::COPY,
         )
     });
     if let Err(cause) = made {
@@ -617,7 +617,7 @@ pub(crate) fn copy_app(root: &Path, token: &Token) -> Option<String> {
                     .then(|| copy.file_stem()?.to_str().map(str::to_owned))?
             })
         })
-        .map(|app| atlas_core::name::bounded(&app))
+        .map(|app| backstage_core::name::bounded(&app))
 }
 
 /// Every name a copy folder's app may run as: its copies' names, and the
@@ -652,7 +652,7 @@ fn copies_of(root: &Path, app: &str) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The copy folders under `root`, when it is Atlas's own private folder.
+/// The copy folders under `root`, when it is Backstage's own private folder.
 fn folders(root: &Path) -> Vec<PathBuf> {
     if root_if_owned_in(root).is_none() {
         return Vec::new();
@@ -699,12 +699,12 @@ fn names(copy: &Path) -> Vec<String> {
 
 /// One string from a bundle's Info.plist.
 fn bundle_value(bundle: &Path, key: &str) -> Option<String> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/usr/libexec/PlistBuddy")
             .arg("-c")
             .arg(format!("Print :{key}"))
             .arg(bundle.join("Contents/Info.plist")),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )
     .ok()?;
 
@@ -868,7 +868,7 @@ pub(crate) fn copy_node(root: &Path, token: &Token, session: &Key) -> Option<Str
 /// account, labelled for that session or not at all, all judged from one
 /// descriptor, and not in use by an app in `running` (from a list the
 /// helper gave once the apps running from it were quit). Copies are
-/// Atlas's own duplicates of the person's files, so it is deleted where it
+/// Backstage's own duplicates of the person's files, so it is deleted where it
 /// is, once its path is seen to name that same folder still; one swapped
 /// meanwhile is kept. Only that one folder is looked at.
 pub(crate) fn remove_copy(
@@ -962,7 +962,7 @@ fn prune_at(
     removed
 }
 
-/// ROOT itself, for uninstall, when it and its parent are Atlas's own folders.
+/// ROOT itself, for uninstall, when it and its parent are Backstage's own folders.
 pub fn root_if_owned() -> Option<PathBuf> {
     root_if_owned_in(Path::new(ROOT))
 }

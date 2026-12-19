@@ -68,7 +68,7 @@ fn an_older_helper_that_ignores_the_crop_is_refused() {
     for crop in [Crop::App { pid: 42 }, Crop::Region(region(0, 0, 400, 300))] {
         let refused = cropped(&whole, Some(&crop), &display()).unwrap_err();
         assert_eq!(refused.code, "daemon", "{crop:?}");
-        assert!(refused.error.contains("atlas restart"), "{crop:?}");
+        assert!(refused.error.contains("backstage restart"), "{crop:?}");
     }
 
     let mut null = whole.clone();
@@ -136,11 +136,13 @@ fn a_crop_other_than_the_one_asked_for_is_refused() {
 fn only_the_standard_size_asks_for_one_pixel_per_point() {
     assert_eq!(
         screenshot_request(Size::Standard),
-        json!({"op": "screenshot", "maxDimension": atlas_core::screen::frame::SCREENSHOT_SIDE, "perPoint": true})
+        json!({"op": "screenshot", "maxDimension": backstage_core::screen::frame::SCREENSHOT_SIDE, "perPoint": true})
     );
     assert_eq!(
-        screenshot_request(Size::Longest(atlas_core::screen::frame::SCREENSHOT_SIDE)),
-        json!({"op": "screenshot", "maxDimension": atlas_core::screen::frame::SCREENSHOT_SIDE})
+        screenshot_request(Size::Longest(
+            backstage_core::screen::frame::SCREENSHOT_SIDE
+        )),
+        json!({"op": "screenshot", "maxDimension": backstage_core::screen::frame::SCREENSHOT_SIDE})
     );
     assert_eq!(
         screenshot_request(Size::Longest(800)),

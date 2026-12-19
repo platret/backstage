@@ -38,7 +38,7 @@ fn a_subject_with_spaces_is_read_whole() {
 }
 
 #[test]
-fn atlas_finds_its_entry_even_where_it_decides_nothing() {
+fn backstage_finds_its_entry_even_where_it_decides_nothing() {
     let overridden = listing(&["user:helper allow list", "user:helper deny list,search"]);
     assert!(!private_in(&overridden, "helper"));
     assert_eq!(ours(&overridden, "helper"), Some(1));

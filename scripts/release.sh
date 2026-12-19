@@ -1,26 +1,26 @@
 #!/bin/sh
-# Release Atlas as a GitHub release, where install.sh and atlas update
+# Release Backstage as a GitHub release, where install.sh and backstage update
 # download it.
 #
 #   scripts/release.sh 0.2.0
 #
 # Sets the version in Cargo.toml and Cargo.lock (committing the bump when it
-# changes), runs the checks, builds, signs, notarizes and staples Atlas.app
+# changes), runs the checks, builds, signs, notarizes and staples Backstage.app
 # with cargo xtask dist, then tags v<version>, pushes main and the tag,
 # publishes the zip and SHA256SUMS, and points the Homebrew cask in
-# InsaneArts/homebrew-tap at the new release. Releases are cut from a clean
+# platret/homebrew-tap at the new release. Releases are cut from a clean
 # main that matches origin/main.
 #
 # Environment:
 #   SIGN_IDENTITY   Developer ID Application identity
-#                   (default: Developer ID Application: Techzy LLC (539293JFA3))
-#   NOTARY_PROFILE  notarytool keychain profile (default: camus-notary)
+#                   (default: Developer ID Application: Alexandre Platret (9R9YA6B34L))
+#   NOTARY_PROFILE  notarytool keychain profile (default: backstage-notary)
 set -eu
 
-identity=${SIGN_IDENTITY:-"Developer ID Application: Techzy LLC (539293JFA3)"}
-profile=${NOTARY_PROFILE:-camus-notary}
-releases="https://github.com/InsaneArts/atlas/releases"
-tap="InsaneArts/homebrew-tap"
+identity=${SIGN_IDENTITY:-"Developer ID Application: Alexandre Platret (9R9YA6B34L)"}
+profile=${NOTARY_PROFILE:-backstage-notary}
+releases="https://github.com/platret/backstage/releases"
+tap="platret/homebrew-tap"
 
 step() { printf '\n> %s\n' "$*"; }
 fail() {
@@ -29,7 +29,7 @@ fail() {
 }
 
 # A build that trusts a local team is for testing only.
-[ -z "${ATLAS_LOCAL_TEAM:-}" ] || fail "unset ATLAS_LOCAL_TEAM: it is for local test builds"
+[ -z "${BACKSTAGE_LOCAL_TEAM:-}" ] || fail "unset BACKSTAGE_LOCAL_TEAM: it is for local test builds"
 
 version=${1:-}
 [ $# -eq 1 ] || fail "usage: scripts/release.sh X.Y.Z"
@@ -60,8 +60,8 @@ security find-identity -v -p codesigning | grep -qF "\"$identity\"" ||
 xcrun notarytool history --keychain-profile "$profile" >/dev/null 2>&1 ||
 	fail "no notarytool profile named $profile; store it with xcrun notarytool store-credentials"
 
-# Atlas refuses a bundled plugin whose manifest names another version.
-manifests="agents/atlas/.claude-plugin/plugin.json agents/atlas/.codex-plugin/plugin.json agents/atlas/.cursor-plugin/plugin.json"
+# Backstage refuses a bundled plugin whose manifest names another version.
+manifests="agents/backstage/.claude-plugin/plugin.json agents/backstage/.codex-plugin/plugin.json agents/backstage/.cursor-plugin/plugin.json"
 current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
 if [ "$current" != "$version" ]; then
 	step "Setting the version to $version"
@@ -80,28 +80,28 @@ scripts/check.sh
 step "Building, signing and notarizing"
 cargo xtask dist --sign "$identity" --notarize "$profile"
 dist=target/dist
-zip="$dist/Atlas-$version-macos.zip"
+zip="$dist/Backstage-$version-macos.zip"
 [ -f "$zip" ] || fail "cargo xtask dist wrote no $zip"
 
 # The checks install.sh makes, on the archive people download.
 step "Checking the archive"
-work=$(mktemp -d "${TMPDIR:-/tmp}/atlas-release.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/backstage-release.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 (cd "$dist" && shasum -a 256 -c -s SHA256SUMS) || fail "SHA256SUMS does not match $zip"
-awk -v name="Atlas-$version-macos.zip" '$2 == name { print $1 }' "$dist/SHA256SUMS" | grep -qx '[0-9a-f]\{64\}' ||
-	fail "SHA256SUMS has no checksum for Atlas-$version-macos.zip"
+awk -v name="Backstage-$version-macos.zip" '$2 == name { print $1 }' "$dist/SHA256SUMS" | grep -qx '[0-9a-f]\{64\}' ||
+	fail "SHA256SUMS has no checksum for Backstage-$version-macos.zip"
 ditto -x -k "$zip" "$work"
-codesign --verify --strict --deep "$work/Atlas.app" || fail "the app's signature is invalid"
-spctl --assess --type execute "$work/Atlas.app" || fail "the app is not notarized"
-built=$("$work/Atlas.app/Contents/MacOS/atlas" --version | awk '{ print $NF }')
+codesign --verify --strict --deep "$work/Backstage.app" || fail "the app's signature is invalid"
+spctl --assess --type execute "$work/Backstage.app" || fail "the app is not notarized"
+built=$("$work/Backstage.app/Contents/MacOS/backstage" --version | awk '{ print $NF }')
 [ "$built" = "$version" ] || fail "the app says $built, not $version"
 
 step "Publishing $tag"
 previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 {
-	printf '## Install\n\n```sh\ncurl -fsSL https://atlas.insanearts.io/install.sh | sh\n```\n\n'
-	printf 'Or with Homebrew:\n\n```sh\nbrew trust insanearts/tap && brew install --cask insanearts/tap/atlas\n```\n\n'
-	printf 'Requires macOS 14 or later. An installed Atlas updates with `atlas update`.\n\n## Changes\n\n'
+	printf '## Install\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh\n```\n\n'
+	printf 'Or with Homebrew:\n\n```sh\nbrew trust platret/tap && brew install --cask platret/tap/backstage\n```\n\n'
+	printf 'Requires macOS 14 or later. An installed Backstage updates with `backstage update`.\n\n## Changes\n\n'
 	# The version's section of CHANGELOG.md, when it has one.
 	if grep -q "^## \[$version\]" CHANGELOG.md 2>/dev/null; then
 		awk -v head="## [$version]" 'index($0, head) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md
@@ -111,21 +111,21 @@ previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 		echo "The first release."
 	fi
 } >"$work/notes.md"
-git tag -a "$tag" -m "Atlas $version"
+git tag -a "$tag" -m "Backstage $version"
 git push -q origin main "$tag"
 gh release create "$tag" "$zip" "$dist/SHA256SUMS" --verify-tag \
-	--title "Atlas $version" --notes-file "$work/notes.md"
+	--title "Backstage $version" --notes-file "$work/notes.md"
 
 step "Updating the Homebrew cask"
 scripts/update-cask.sh "$version" ||
 	fail "$tag is published, but the cask was not updated; retry with scripts/update-cask.sh $version"
 
 step "Checking the download"
-if curl -fsSL "$releases/latest/download/SHA256SUMS" | grep -q "Atlas-$version-macos.zip"; then
+if curl -fsSL "$releases/latest/download/SHA256SUMS" | grep -q "Backstage-$version-macos.zip"; then
 	echo "$releases/latest/download serves $version"
 else
 	echo "warning: $releases/latest/download does not serve $version yet; a private repository serves nothing"
 fi
-curl -fsSL https://atlas.insanearts.io/install.sh | cmp -s - install.sh ||
-	echo "warning: the site's install.sh differs from this one; deploy atlas-landing"
+curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | cmp -s - install.sh ||
+	echo "warning: main's install.sh differs from this one"
 echo "Released: $releases/tag/$tag"

@@ -5,7 +5,7 @@ use crate::native::{
     ax::{self, Acted, Reached, Resolved},
     focus::{self, Need},
 };
-use atlas_core::{
+use backstage_core::{
     actions::{Action, ElementAction, Expect},
     error::{Code, Error, Result},
     screen::{

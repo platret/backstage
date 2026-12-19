@@ -2,7 +2,7 @@ use super::*;
 use std::cell::Cell;
 
 fn deferred_engine() -> Engine {
-    let mut engine = Engine::idle(atlas_core::session::InputEpoch {
+    let mut engine = Engine::idle(backstage_core::session::InputEpoch {
         uid: 502,
         security_session_id: 12,
         display_id: 34,
@@ -78,7 +78,7 @@ async fn a_refused_deferred_continuation_keeps_its_original_press() {
 #[tokio::test]
 async fn a_targeted_deferred_continuation_keeps_its_original_press() {
     let mut engine = deferred_engine();
-    engine.target = Some(atlas_core::process::Instance::new(123, [4, 5]));
+    engine.target = Some(backstage_core::process::Instance::new(123, [4, 5]));
     for phase in [PointerPhase::Down, PointerPhase::Move, PointerPhase::Up] {
         let error = engine
             .pointer(phase, Point { x: 45.0, y: 50.0 }, Button::Right, &[], 1)

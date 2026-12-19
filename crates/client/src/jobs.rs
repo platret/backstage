@@ -14,7 +14,7 @@ use crate::{
         store::Store,
     },
 };
-use atlas_core::{
+use backstage_core::{
     desktop::{Desktop, Kind},
     error::{Code, Error, Result},
     host::Key,
@@ -33,20 +33,19 @@ use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
 
 /// What an older helper daemon is told it cannot do.
-const OLDER: &str = "The helper is running an older Atlas that cannot keep background jobs; run atlas restart, then try again";
+const OLDER: &str = "The helper is running an older Backstage that cannot keep background jobs; run backstage restart, then try again";
 /// How often a stop looks at the job while it waits for it to end.
 const POLL: Duration = Duration::from_millis(200);
 /// How long a stop waits beyond its grace for the job to end.
 const BEYOND_GRACE: Duration = Duration::from_secs(5);
 /// What a stop says of processes still running.
-const LEFT_RUNNING: &str = "These processes are still running; Atlas did not stop them.";
+const LEFT_RUNNING: &str = "These processes are still running; Backstage did not stop them.";
 /// What a stop says of processes still running once the job's leader was
 /// gone, in its group or out of it.
-const LEADER_GONE: &str =
-    "The job's first process ended, so Atlas did not stop these processes. They are still running.";
+const LEADER_GONE: &str = "The job's first process ended, so Backstage did not stop these processes. They are still running.";
 
 /// Start `argv` as a background job named `name` (its program's name
-/// unless given) that Atlas stops after `lifetime`. Control is held until
+/// unless given) that Backstage stops after `lifetime`. Control is held until
 /// the helper acknowledges it with the job's identity, which goes into the
 /// task's record before this returns.
 ///
@@ -128,7 +127,7 @@ async fn started(
         && note(client, None, entry).is_err()
     {
         warnings.push(
-            "Atlas could not note this job in the task's record; atlas job list --all shows it"
+            "Backstage could not note this job in the task's record; backstage job list --all shows it"
                 .into(),
         );
     }
@@ -260,7 +259,7 @@ async fn expected_for(client: &Client, id: &JobId, task: Option<&Key>) -> Result
     if task.is_some() {
         return Err(unknown_job(
             id,
-            "That task's record does not list this job; atlas job list --all shows whose it is",
+            "That task's record does not list this job; backstage job list --all shows whose it is",
         ));
     }
 
@@ -326,7 +325,7 @@ fn other_task(id: &JobId, theirs: &Key, command: &str) -> Error {
         Code::Job,
         format!(
             "This job belongs to another task. Use it only to clean up after that task's \
-             session was lost: atlas job {command} {id} --task {theirs}"
+             session was lost: backstage job {command} {id} --task {theirs}"
         ),
     )
     .with("reason", json!(JobRefusal::OtherTask))
@@ -377,7 +376,7 @@ async fn mutate(client: &Client, mutation: Mutation<'_>) -> Result<Value> {
 /// How a stop that was waited for reads: how the job ended and what left
 /// its group, or that it is still stopping. Pure, for tests.
 fn stopped(id: &JobId, shown: &Shown, waited: Duration) -> Value {
-    let waited_ms = atlas_core::time::ms(waited);
+    let waited_ms = backstage_core::time::ms(waited);
     let ended = shown
         .job()
         .filter(|job| job.state == JobState::Ended)
@@ -397,8 +396,8 @@ fn stopped(id: &JobId, shown: &Shown, waited: Duration) -> Value {
             "remaining": remaining.unwrap_or(0),
             "waitedMs": waited_ms,
             "uncertain": false,
-            "error": "The job has not ended yet; Atlas keeps stopping it",
-            "next": "atlas job list shows when it has ended.",
+            "error": "The job has not ended yet; Backstage keeps stopping it",
+            "next": "backstage job list shows when it has ended.",
         });
     };
     let left = ended.map(|ended| ended.left.as_slice()).unwrap_or_default();
@@ -502,7 +501,7 @@ pub const JOB_RUNNING: &str =
 
 /// Refuse while any background job in the helper may still have processes:
 /// one that is starting, running or stopping, one whose record can't be
-/// read or that a later Atlas shows in another shape, and one that ended but
+/// read or that a later Backstage shows in another shape, and one that ended but
 /// left processes that still run as the helper. The helper's own list is
 /// read, once and bounded; unlike [`list`], a list that can't be read,
 /// decoded or completed refuses, and the task's records never stand in.
@@ -515,13 +514,13 @@ pub async fn require_none(client: &Client) -> Result<()> {
     let jobs = shown_all(client).await.map_err(|cause| {
         Error::new(
             Code::Job,
-            "Atlas couldn't read the helper's background jobs. Try again.",
+            "Backstage couldn't read the helper's background jobs. Try again.",
         )
         .with_source(cause)
     })?;
     if jobs.iter().any(|job| may_run(job, &client.desktop())) {
         return Err(Error::new(Code::Busy, JOB_RUNNING)
-            .held_by(atlas_core::error::Holder::Agent)
+            .held_by(backstage_core::error::Holder::Agent)
             .with("running", json!("job")));
     }
     Ok(())
@@ -626,7 +625,7 @@ pub async fn log(client: &Client, id: &JobId, bytes: usize, task: Option<&Key>) 
 pub struct Everyone {
     /// How many were told to stop.
     pub asked: u64,
-    /// How many still ran when Atlas stopped waiting.
+    /// How many still ran when Backstage stopped waiting.
     pub(crate) left: u64,
     /// How many the helper would not signal: their processes no longer
     /// matched them, or their records could not be written.
@@ -635,7 +634,7 @@ pub struct Everyone {
     pub(crate) unknown: u64,
     /// How many records the helper could not read, whose jobs may still run.
     pub(crate) unresolved: u64,
-    /// How many other records could not be read when Atlas stopped waiting:
+    /// How many other records could not be read when Backstage stopped waiting:
     /// each may be of a job told to stop, which may still run.
     pub(crate) unread: u64,
     /// Why the helper could not be told, when it could not.
@@ -660,28 +659,28 @@ impl Everyone {
 
     /// A warning for jobs still running or a helper that could not be told.
     pub fn warnings(&self) -> Vec<String> {
-        let jobs = |count: u64| atlas_core::name::count(count as usize, "background job");
+        let jobs = |count: u64| backstage_core::name::count(count as usize, "background job");
         let them = |count: u64| if count == 1 { "it" } else { "them" };
         let warning = match (&self.error, self.left) {
             (Some(error), _) => Some(format!(
-                "Atlas could not stop the helper's background jobs: {error}"
+                "Backstage could not stop the helper's background jobs: {error}"
             )),
             (None, 0) => None,
             (None, left) => Some(format!(
-                "{} still ran when Atlas stopped waiting",
+                "{} still ran when Backstage stopped waiting",
                 jobs(left)
             )),
         };
         let refused = (self.refused > 0).then(|| {
             format!(
-                "{} could not be stopped, and nothing was signalled; atlas job list --all shows {}",
+                "{} could not be stopped, and nothing was signalled; backstage job list --all shows {}",
                 jobs(self.refused),
                 them(self.refused)
             )
         });
         let unknown = (self.unknown > 0).then(|| {
             format!(
-                "Atlas could not see the processes of {}, so nothing was signalled; atlas job list --all shows {}",
+                "Backstage could not see the processes of {}, so nothing was signalled; backstage job list --all shows {}",
                 jobs(self.unknown),
                 them(self.unknown)
             )
@@ -694,7 +693,7 @@ impl Everyone {
                 ("records", "they")
             };
             format!(
-                "Atlas could not read the {records} of {}; {they} may still be running",
+                "Backstage could not read the {records} of {}; {they} may still be running",
                 jobs(unresolved)
             )
         });
@@ -773,7 +772,7 @@ async fn stopped_every(
 }
 
 /// What may still run of the jobs a stop of every job told to stop, once
-/// Atlas stopped waiting.
+/// Backstage stopped waiting.
 #[derive(Debug, PartialEq, Eq)]
 struct Outstanding {
     /// Jobs still running or stopping.
@@ -940,7 +939,7 @@ const DISAGREES: &str = "The helper's record of this job names another process t
 /// A helper's refusal of a job request, keeping its code, why and which
 /// job, and whether it may have happened anyway.
 fn refused(reply: &Value) -> Error {
-    let mut error = atlas_core::transport::refusal(reply);
+    let mut error = backstage_core::transport::refusal(reply);
     for field in ["reason", "id", "task", "state"] {
         if let Some(value) = reply.get(field).filter(|value| !value.is_null()) {
             error = error.with(field, value.clone());

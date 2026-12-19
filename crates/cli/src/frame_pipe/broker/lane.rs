@@ -3,7 +3,7 @@
 //! pixels in bounded pieces straight from the shared picture. Each lane is
 //! its own socket, so bulk pixels never queue control behind them.
 use super::source::Picture;
-use atlas_core::frame_pipe::{
+use backstage_core::frame_pipe::{
     model::Positive,
     wire::{CHUNK, Decoder, Head, Item, Kind, Lane, encode},
 };

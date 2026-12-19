@@ -42,8 +42,8 @@ fn shown(row: &Value, now: u128) -> Value {
 fn every_screenshot_refusal_has_a_plain_reason_in_the_activity_list() {
     for (code, words) in [
         ("capture", "The screen couldn't be read"),
-        ("identity", "Atlas couldn't reach the helper"),
-        ("on-console", "Atlas couldn't reach the helper"),
+        ("identity", "Backstage couldn't reach the helper"),
+        ("on-console", "Backstage couldn't reach the helper"),
         ("permission", "The helper can't record the screen"),
         ("session-changed", "The helper's screen changed meanwhile"),
         ("no-window", "The app had no window on screen"),
@@ -110,7 +110,7 @@ fn the_status_lists_recent_host_sessions_and_who_holds_the_helper() {
         .unwrap();
     };
     let sessions: Vec<HostSession> = (0..10).map(|n| session(format!("worker-{n}"))).collect();
-    let recent = atlas_core::time::now_ms() - 1_000;
+    let recent = backstage_core::time::now_ms() - 1_000;
     for (index, each) in sessions.iter().enumerate() {
         worked(each);
         let at = recent + index as u64;
@@ -147,7 +147,7 @@ fn the_status_lists_recent_host_sessions_and_who_holds_the_helper() {
         .acquire(true)
         .unwrap();
 
-    let listed = host_sessions(&client, facts(true, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(true, backstage_core::time::timestamp()));
     assert_eq!(listed.sessions.len(), 8);
     assert_eq!(listed.more, 3);
     assert!(listed.shown, "ten live sessions");
@@ -186,7 +186,10 @@ fn the_status_lists_recent_host_sessions_and_who_holds_the_helper() {
 
     let listed = host_sessions(
         &client,
-        facts(true, atlas_core::time::timestamp() + 2 * 3_600_000_000_000),
+        facts(
+            true,
+            backstage_core::time::timestamp() + 2 * 3_600_000_000_000,
+        ),
     );
     assert_eq!(
         listed.sessions.len(),
@@ -217,7 +220,7 @@ fn the_agents_commands_no_host_named_are_listed_as_terminal_beside_the_hosts() {
         &Ok(json!({"ok": true})),
     )
     .unwrap();
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let rows = [
         json!({"at": (now - 1_000_000_000).to_string(), "operation": "input", "ok": true,
             "actor": "agent", "verb": "click", "app": "Notes", "command": "000000000001"}),
@@ -264,7 +267,7 @@ fn a_session_on_its_first_command_is_listed_from_its_note() {
         .acquire(true)
         .unwrap();
 
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert_eq!(listed.sessions.len(), 1);
     let entry = &listed.sessions[0].1;
     assert_eq!(entry["key"], session.key().as_str());
@@ -274,7 +277,7 @@ fn a_session_on_its_first_command_is_listed_from_its_note() {
     assert_eq!(listed.holder.as_deref(), Some(session.key().as_str()));
     drop(holding);
 
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert!(listed.sessions.is_empty(), "gone with its note");
 }
 
@@ -294,7 +297,7 @@ fn a_session_on_its_first_command_is_named_by_its_host_and_folder_as_its_record_
         .acquire(true)
         .unwrap();
 
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let entry = &listed.sessions[0].1;
     assert_eq!(entry["name"], "Codex · left");
     assert_eq!(entry["folder"], "left");
@@ -312,7 +315,7 @@ fn a_session_on_its_first_command_is_named_by_its_host_and_folder_as_its_record_
         &Ok(json!({"ok": true})),
     )
     .unwrap();
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let names: BTreeMap<&str, &str> = listed
         .sessions
         .iter()
@@ -343,7 +346,7 @@ fn a_session_on_its_first_command_is_named_by_its_host_and_folder_as_its_record_
         .labelled(Some(&named))
         .acquire(true)
         .unwrap();
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let entry = listed
         .sessions
         .iter()
@@ -401,13 +404,13 @@ fn a_first_commands_name_stays_once_its_record_is_written() {
 
     let before = name(&host_sessions(
         &client,
-        facts(false, atlas_core::time::timestamp()),
+        facts(false, backstage_core::time::timestamp()),
     ));
     assert!(before.0.as_str().unwrap().starts_with("Codex · left · "));
     worked(&first);
     let after = name(&host_sessions(
         &client,
-        facts(false, atlas_core::time::timestamp()),
+        facts(false, backstage_core::time::timestamp()),
     ));
     assert_eq!(after, before);
     drop(holding);
@@ -432,7 +435,7 @@ fn a_session_running_its_first_command_is_listed_acting_by_its_name() {
         .unwrap();
     assert!(client.controller.holder_note().is_none());
 
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let entry = listed
         .sessions
         .iter()
@@ -451,7 +454,7 @@ fn a_session_running_its_first_command_is_listed_acting_by_its_name() {
 
     client.controller.clear_if(&command).unwrap();
     drop(command);
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert!(
         listed
             .sessions
@@ -482,13 +485,13 @@ fn a_session_at_work_has_never_ended_whatever_its_record_says() {
         &Ok(json!({"ok": true})),
     )
     .unwrap();
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert!(listed.sessions.is_empty(), "the process it names is gone");
 
     // Resumed in a new process, the one this command runs in: its
     // command holds the helper before anything is recorded.
     let parent = nix::unistd::getppid().as_raw();
-    let host = atlas_core::host::ancestry::process(parent).unwrap();
+    let host = backstage_core::host::ancestry::process(parent).unwrap();
     let resumed = HostSession::new(Host::Claude, "resumed")
         .unwrap()
         .run_by(Some(host.instance));
@@ -498,7 +501,7 @@ fn a_session_at_work_has_never_ended_whatever_its_record_says() {
         .labelled(Some(&resumed))
         .acquire(true)
         .unwrap();
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let entry = &listed.sessions[0].1;
     assert_eq!(entry["state"], "acting");
     assert_eq!(
@@ -509,7 +512,7 @@ fn a_session_at_work_has_never_ended_whatever_its_record_says() {
 
     // Any command of it refreshes its record, a read too.
     touch(&client, &resumed).unwrap();
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     let entry = &listed.sessions[0].1;
     assert_eq!(entry["state"], "idle");
     assert_eq!(
@@ -534,7 +537,7 @@ fn an_ended_session_waits_for_no_recovery() {
     )
     .unwrap();
     let output = client.output_dir().unwrap().to_path_buf();
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let row = json!({"at": (now - 1_000_000_000).to_string(), "operation": "input",
         "ok": true, "actor": "agent", "verb": "click", "session": session.key()});
     fs::write(output.join(activity_log::FILE), format!("{row}\n")).unwrap();
@@ -581,7 +584,7 @@ fn ended_sessions_are_neither_listed_nor_counted_as_more() {
         fs::write(&path, record.to_string()).unwrap();
     }
 
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert_eq!(listed.sessions.len(), 2, "ten ended");
     assert_eq!(listed.more, 0);
     assert!(
@@ -597,7 +600,7 @@ fn ended_sessions_are_neither_listed_nor_counted_as_more() {
 fn an_overview_with_no_records_has_no_sessions() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
-    let listed = host_sessions(&client, facts(false, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(false, backstage_core::time::timestamp()));
     assert!(listed.sessions.is_empty() && !listed.shown);
     assert_eq!((listed.more, listed.holder), (0, None));
 }
@@ -612,7 +615,7 @@ fn a_focus_refusal_has_a_plain_reason() {
 }
 
 #[test]
-fn a_focus_refusal_atlas_could_not_read_says_so_rather_than_blaming_another_app() {
+fn a_focus_refusal_backstage_could_not_read_says_so_rather_than_blaming_another_app() {
     let reason = |why: &str| {
         let row = json!({"operation": "input", "ok": false, "code": "focus-changed",
             "verb": "click", "reason": why});
@@ -620,7 +623,7 @@ fn a_focus_refusal_atlas_could_not_read_says_so_rather_than_blaming_another_app(
     };
     assert_eq!(
         reason("unreadable"),
-        "Atlas couldn't read which app was in front"
+        "Backstage couldn't read which app was in front"
     );
     for other in ["app", "point"] {
         assert_eq!(reason(other), "Another app was in front", "{other}");
@@ -633,7 +636,7 @@ fn a_focus_refusal_atlas_could_not_read_says_so_rather_than_blaming_another_app(
         );
         assert_eq!(
             unreadable["reason"],
-            "Atlas couldn't read which app was in front"
+            "Backstage couldn't read which app was in front"
         );
         assert_eq!(unreadable["nothingSent"], !partial);
         assert_eq!(unreadable["partial"], partial);
@@ -674,9 +677,9 @@ fn a_partial_focus_refusal_is_not_nothing_sent_and_is_not_uncertain() {
 fn report(reachable: bool, ready: bool) -> Value {
     json!({
         "ready": ready,
-        "nextSteps": ["Run atlas start-input"],
+        "nextSteps": ["Run backstage start-input"],
         "capabilities": {"nativeDialogs": {"state": "failed"}},
-        "session": {"ok": reachable, "user": {"name": "atlastest"},
+        "session": {"ok": reachable, "user": {"name": "backstagetest"},
             "inputService": {"controlActive": false}},
     })
 }
@@ -745,7 +748,7 @@ fn every_mode_has_one_of_the_states_agent_apps_show() {
     );
 
     let mut stopped = report(true, false);
-    stopped["nextSteps"] = json!([atlas_core::session::START_INPUT]);
+    stopped["nextSteps"] = json!([backstage_core::session::START_INPUT]);
     assert_eq!(
         state(&stopped, false, 0, &[]).0,
         "needsYou",
@@ -812,7 +815,7 @@ fn input_failure_after_a_stop_offers_recovery_and_keeps_agents_stopped() {
     assert_eq!(mode(&held, false, 0, &[]), "stopped");
 
     held["ready"] = json!(false);
-    held["nextSteps"] = json!([atlas_core::session::START_INPUT]);
+    held["nextSteps"] = json!([backstage_core::session::START_INPUT]);
     let summary = overview(&held, false, pending(&controller).0, &[], NOW);
     assert_eq!(summary["mode"], "blocked");
     assert_eq!(summary["state"], "needsYou");
@@ -842,7 +845,7 @@ fn a_permission_failure_after_a_stop_shows_what_must_be_allowed_before_resuming(
     assert_eq!(mode(&held, false, 0, &[]), "stopped");
 
     held["ready"] = json!(false);
-    held["nextSteps"] = json!(["Turn on Accessibility for Atlas in the helper first."]);
+    held["nextSteps"] = json!(["Turn on Accessibility for Backstage in the helper first."]);
     let summary = overview(&held, false, pending(&controller).0, &[], NOW);
     assert_eq!(summary["mode"], "blocked");
     assert_eq!(summary["state"], "notReady");
@@ -867,8 +870,8 @@ fn an_unknown_outcome_keeps_its_claim_while_recovery_waits_for_a_prerequisite() 
     assert_eq!(summary["recoveryHelps"], true);
 
     for step in [
-        "Turn on Accessibility for Atlas in the helper first.",
-        "Allow Screen Recording for Atlas in the helper first.",
+        "Turn on Accessibility for Backstage in the helper first.",
+        "Allow Screen Recording for Backstage in the helper first.",
         "Switch back to your own account without logging the helper out.",
     ] {
         report["ready"] = json!(false);
@@ -882,7 +885,7 @@ fn an_unknown_outcome_keeps_its_claim_while_recovery_waits_for_a_prerequisite() 
         assert_eq!(controller.pending().unwrap(), claims);
     }
 
-    report["nextSteps"] = json!([atlas_core::session::START_INPUT]);
+    report["nextSteps"] = json!([backstage_core::session::START_INPUT]);
     let summary = overview(&report, false, pending(&controller).0, &[], NOW);
     assert_eq!(summary["mode"], "recovering");
     assert_eq!(summary["recoveryHelps"], true);
@@ -911,14 +914,14 @@ fn an_idle_headline_says_what_was_done_last() {
 #[test]
 fn input_that_recover_restarts_is_offered_as_recover_not_a_command() {
     let mut stopped = report(true, false);
-    stopped["nextSteps"] = json!([atlas_core::session::START_INPUT]);
+    stopped["nextSteps"] = json!([backstage_core::session::START_INPUT]);
     let summary = overview(&stopped, false, unresolved(0), &[], NOW);
     assert_eq!(summary["mode"], "blocked");
     assert_eq!(summary["recoverable"], true);
-    assert!(!summary["reason"].as_str().unwrap().contains("atlas "));
+    assert!(!summary["reason"].as_str().unwrap().contains("backstage "));
 
     let mut settings = report(true, false);
-    settings["nextSteps"] = json!(["Turn on Accessibility for Atlas in the helper first."]);
+    settings["nextSteps"] = json!(["Turn on Accessibility for Backstage in the helper first."]);
     let summary = overview(&settings, false, unresolved(0), &[], NOW);
     assert_eq!(summary["recoverable"], false);
     assert_eq!(summary["reason"], settings["nextSteps"][0]);
@@ -975,7 +978,7 @@ fn modes_follow_reachability_uncertainty_readiness_and_control() {
     );
 
     let blocked = overview(&report(true, false), false, unresolved(0), &[], NOW);
-    assert_eq!(blocked["reason"], "Run atlas start-input");
+    assert_eq!(blocked["reason"], "Run backstage start-input");
     assert_eq!(
         overview(&ready, false, unresolved(0), &[row(30)], NOW)["activity"][0]["ageSeconds"],
         30
@@ -1044,10 +1047,10 @@ fn control_says_a_command_is_still_running() {
 fn a_silent_helper_is_explained_without_commands() {
     let mut silent = report(false, false);
     silent["absence"] = json!("loggedOut");
-    silent["account"] = json!("atlas");
+    silent["account"] = json!("backstage");
     let logged_out = overview(&silent, false, unresolved(1), &[], NOW);
     assert_eq!(logged_out["mode"], "loggedOut", "before any recovery");
-    assert_eq!(logged_out["account"], "atlas");
+    assert_eq!(logged_out["account"], "backstage");
 
     silent["absence"] = json!("missing");
     assert_eq!(mode(&silent, false, 0, &[]), "unavailable");
@@ -1055,7 +1058,7 @@ fn a_silent_helper_is_explained_without_commands() {
     for absence in [json!("missing"), Value::Null] {
         silent["absence"] = absence;
         let reason = overview(&silent, false, unresolved(0), &[], NOW)["reason"].clone();
-        assert!(!reason.as_str().unwrap().contains("atlas "), "{reason}");
+        assert!(!reason.as_str().unwrap().contains("backstage "), "{reason}");
     }
 }
 
@@ -1152,7 +1155,7 @@ fn candidate_collection_and_projection_share_one_bounded_process_batch() {
     .unwrap();
     let controller = client.controller.clone().labelled(Some(&own));
     let hold = controller.acquire(true).unwrap();
-    let ((reading, entries), samples) = atlas_core::process::measure_states(|| {
+    let ((reading, entries), samples) = backstage_core::process::measure_states(|| {
         let reading = SessionReading::collect_with(
             client.output_dir().ok(),
             &client.controller,
@@ -1163,7 +1166,7 @@ fn candidate_collection_and_projection_share_one_bounded_process_batch() {
             },
         )
         .unwrap();
-        let entries = reading.entries(facts(false, atlas_core::time::timestamp()));
+        let entries = reading.entries(facts(false, backstage_core::time::timestamp()));
         (reading, entries)
     });
     assert_eq!(samples, 1, "the holder and record share one exact identity");
@@ -1199,7 +1202,7 @@ fn an_ended_causer_is_visible_without_being_live() {
             .quarantine()
             .unwrap(),
     );
-    let listed = host_sessions(&client, facts(true, atlas_core::time::timestamp()));
+    let listed = host_sessions(&client, facts(true, backstage_core::time::timestamp()));
     let entry = &listed.sessions[0].1;
     assert!(entry["ended"].is_number());
     assert_eq!(entry["live"], false);
@@ -1251,7 +1254,7 @@ fn surviving_work(explicit: bool) {
         .unwrap()
     };
     let reading = read();
-    let facts = facts(false, atlas_core::time::timestamp());
+    let facts = facts(false, backstage_core::time::timestamp());
     let entries = reading.entries(facts);
     let entry = entries
         .iter()
@@ -1286,7 +1289,7 @@ fn surviving_work(explicit: bool) {
         captures: &Default::default(),
         copies: &Default::default(),
         tasks: &[],
-        now: atlas_core::time::now_ms(),
+        now: backstage_core::time::now_ms(),
     }
     .history_with(&reading.processes, |key| reading.work(key, facts));
     assert_eq!(history[0]["endedAt"], entry["ended"]);
@@ -1325,8 +1328,8 @@ fn a_verified_idle_host_does_not_expire_while_it_runs() {
         .run_by(Instance::current());
     let record = Record::new(&own, 1, None);
     for state in [
-        atlas_core::process::State::Running,
-        atlas_core::process::State::Stopped,
+        backstage_core::process::State::Running,
+        backstage_core::process::State::Stopped,
     ] {
         let processes = crate::host_session::liveness::Snapshot::sample(own.process(), |_| state);
         let scene = crate::session_view::Scene {
@@ -1338,7 +1341,7 @@ fn a_verified_idle_host_does_not_expire_while_it_runs() {
             causes: &[],
             pending: false,
             agent_holds: false,
-            now: atlas_core::time::timestamp(),
+            now: backstage_core::time::timestamp(),
         };
         let (shown, lifetime) = scene.project(&record);
         assert!(shown.live && shown.relevant());
@@ -1364,7 +1367,12 @@ fn marker_contention_preserves_a_gone_hosts_verified_running_work() {
         .unwrap()
         .run_by(Some(old));
     Store::at(client.output_dir().unwrap())
-        .update(&own, atlas_core::time::now_ms(), &client.controller, |_| {})
+        .update(
+            &own,
+            backstage_core::time::now_ms(),
+            &client.controller,
+            |_| {},
+        )
         .unwrap();
     let controller = client.controller.clone().labelled(Some(&own));
     let claim = controller.quarantine_command().unwrap();
@@ -1373,9 +1381,13 @@ fn marker_contention_preserves_a_gone_hosts_verified_running_work() {
         .map(|entry| entry.unwrap().path())
         .find(|path| path.to_string_lossy().ends_with(".state.lock"))
         .unwrap();
-    let lock = atlas_core::files::LockFile(fs::File::open(lock_path).unwrap());
-    atlas_core::files::lock_within(&lock, atlas_core::files::Lock::Exclusive, Duration::ZERO)
-        .expect("the marker lock is available");
+    let lock = backstage_core::files::LockFile(fs::File::open(lock_path).unwrap());
+    backstage_core::files::lock_within(
+        &lock,
+        backstage_core::files::Lock::Exclusive,
+        Duration::ZERO,
+    )
+    .expect("the marker lock is available");
     let read = || {
         SessionReading::collect_with(
             client.output_dir().ok(),
@@ -1383,9 +1395,9 @@ fn marker_contention_preserves_a_gone_hosts_verified_running_work() {
             |_, instances| {
                 Snapshot::sample(instances, |instance| {
                     if instance == old {
-                        atlas_core::process::State::Gone
+                        backstage_core::process::State::Gone
                     } else {
-                        atlas_core::process::State::Running
+                        backstage_core::process::State::Running
                     }
                 })
             },
@@ -1393,7 +1405,7 @@ fn marker_contention_preserves_a_gone_hosts_verified_running_work() {
         .unwrap()
     };
     let reading = read();
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let facts = facts(false, now);
     let entries = reading.entries(facts);
     let entry = entries
@@ -1427,7 +1439,7 @@ fn marker_contention_preserves_a_gone_hosts_verified_running_work() {
 
 // Legacy JSON fixtures enter the typed core through this test-only adapter.
 fn overview(report: &Value, lease: bool, pending: Pending, activity: &[Row], now: u128) -> Value {
-    let mut diagnosis = atlas_core::session::diagnosis(report["session"].clone(), 502);
+    let mut diagnosis = backstage_core::session::diagnosis(report["session"].clone(), 502);
     diagnosis.ready = report["ready"] == true;
     diagnosis.first_step = report["nextSteps"][0]
         .as_str()
@@ -1435,8 +1447,8 @@ fn overview(report: &Value, lease: bool, pending: Pending, activity: &[Row], now
         .into();
     diagnosis.value = report.clone();
     let absence = match report["absence"].as_str() {
-        Some("loggedOut") => Some(atlas_core::session::Absence::LoggedOut(String::new())),
-        Some("missing") => Some(atlas_core::session::Absence::Missing),
+        Some("loggedOut") => Some(backstage_core::session::Absence::LoggedOut(String::new())),
+        Some("missing") => Some(backstage_core::session::Absence::Missing),
         _ => None,
     };
     let doctor = crate::capability::Doctor {
@@ -1449,9 +1461,9 @@ fn overview(report: &Value, lease: bool, pending: Pending, activity: &[Row], now
 
 #[test]
 fn overview_decisions_survive_a_tampered_doctor_projection() {
-    let mut diagnosis = atlas_core::session::diagnosis(json!({"ok": true}), 502);
+    let mut diagnosis = backstage_core::session::diagnosis(json!({"ok": true}), 502);
     diagnosis.ready = false;
-    diagnosis.first_step = atlas_core::session::Guidance::StartInput;
+    diagnosis.first_step = backstage_core::session::Guidance::StartInput;
     let mut doctor = crate::capability::Doctor {
         diagnosis,
         native: crate::capability::NativeState::Failed,
@@ -1480,21 +1492,21 @@ fn overview_decisions_survive_a_tampered_doctor_projection() {
 
 #[test]
 fn externally_supplied_recovery_words_keep_the_existing_recovery_decision() {
-    let diagnosis = atlas_core::session::diagnosis(
+    let diagnosis = backstage_core::session::diagnosis(
         json!({
             "ok": true,
-            "sessionProof": {"error": atlas_core::session::START_INPUT},
+            "sessionProof": {"error": backstage_core::session::START_INPUT},
             "permissions": {"screenCapture": true}
         }),
         502,
     );
     assert_eq!(
         diagnosis.value["nextSteps"][0],
-        atlas_core::session::START_INPUT
+        backstage_core::session::START_INPUT
     );
     assert!(matches!(
         diagnosis.first_step,
-        atlas_core::session::Guidance::StartInput
+        backstage_core::session::Guidance::StartInput
     ));
     let mut doctor = crate::capability::Doctor {
         diagnosis,

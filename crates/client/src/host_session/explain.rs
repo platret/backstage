@@ -9,7 +9,7 @@ use super::{
     store::Store,
 };
 use crate::client::Client;
-use atlas_core::{
+use backstage_core::{
     error::{Holder, Result},
     name::same_text,
 };
@@ -25,7 +25,7 @@ const CAUSED_BY: usize = 3;
 
 /// A refusal that can say more about other sessions.
 enum Refusal {
-    /// Another Atlas command holds the helper.
+    /// Another Backstage command holds the helper.
     Busy,
     /// A command an agent started with `run` still runs.
     CommandRunning,
@@ -39,7 +39,7 @@ impl Refusal {
     /// What `code`, `holder`, `uncertain`, `reason`, `found` and
     /// `running` of a refusal say. Only another app in front is named by
     /// its last user: a refusal for a window, sheet or field of the app
-    /// itself names no one, since Atlas does not know who last used that
+    /// itself names no one, since Backstage does not know who last used that
     /// window.
     fn of(
         code: &str,
@@ -63,7 +63,7 @@ impl Refusal {
     }
 }
 
-/// `result` with what Atlas knows of other sessions added to a refusal:
+/// `result` with what Backstage knows of other sessions added to a refusal:
 /// who holds the helper on busy, who last used the app in front on
 /// focus-changed, and whose an unknown outcome is on uncertain. `client`
 /// is asked for only when there is a refusal to add to; `own` is this
@@ -206,7 +206,7 @@ fn last_used_by(
     own: Option<&Key>,
     names: &BTreeMap<Key, String>,
 ) -> Vec<(&'static str, Value)> {
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let within = LAST_USED_WITHIN.as_nanos();
     let found = crate::activity_log::recent(output, ROWS)
         .into_iter()

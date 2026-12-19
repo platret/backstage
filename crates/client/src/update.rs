@@ -1,8 +1,8 @@
-//! `atlas update`: replace the installed Atlas.app with the latest
+//! `backstage update`: replace the installed Backstage.app with the latest
 //! release after the same checks as install.sh — checksum, signature, the
 //! Developer ID requirement and notarization — swapping by rename so a
 //! running helper daemon never sees a half-written executable.
-use atlas_core::{
+use backstage_core::{
     app_bundle::{
         self, BUNDLE_EXECUTABLE as EXECUTABLE, exact_version, installed_app, reachable_by_others,
         require_helper_access,
@@ -20,10 +20,10 @@ use std::{
 
 /// Where GitHub serves releases: each under its `vX.Y.Z` tag, and
 /// `latest/download` for the newest.
-const RELEASES: &str = "https://github.com/InsaneArts/atlas/releases";
+const RELEASES: &str = "https://github.com/platret/backstage/releases";
 
 const NO_RELEASE: &str =
-    "Atlas has no public release yet. Check https://atlas.insanearts.io for news.";
+    "Backstage has no public release yet. Check https://github.com/platret/backstage for news.";
 
 /// Where releases come from: a directory URL holding the archive and
 /// SHA256SUMS (https, file:// for a local mirror, or http on this Mac for a
@@ -36,10 +36,10 @@ pub struct Source {
 }
 
 impl Source {
-    /// The mirror in `ATLAS_DOWNLOAD_BASE`, else GitHub's release `tag`
+    /// The mirror in `BACKSTAGE_DOWNLOAD_BASE`, else GitHub's release `tag`
     /// (`0.2.0` or `v0.2.0`), or its newest.
     pub fn from_env(tag: Option<String>) -> Self {
-        match std::env::var("ATLAS_DOWNLOAD_BASE") {
+        match std::env::var("BACKSTAGE_DOWNLOAD_BASE") {
             Ok(base) if !base.is_empty() => Self {
                 base: base.trim_end_matches('/').to_owned(),
                 latest: false,
@@ -67,13 +67,16 @@ fn problem(message: impl Into<String>) -> Error {
     Error::new(Code::Update, message)
 }
 
-/// The version in a release archive's name, `Atlas-X.Y.Z-macos.zip`.
+/// The version in a release archive's name, `Backstage-X.Y.Z-macos.zip`.
 fn archive_version(name: &str) -> Option<Vec<u64>> {
-    exact_version(name.strip_prefix("Atlas-")?.strip_suffix("-macos.zip")?)
+    exact_version(
+        name.strip_prefix("Backstage-")?
+            .strip_suffix("-macos.zip")?,
+    )
 }
 
 fn bundle_version(app: &Path) -> Option<String> {
-    let output = atlas_core::spawn::output(
+    let output = backstage_core::spawn::output(
         Command::new("/usr/libexec/PlistBuddy")
             .args(["-c", "Print :CFBundleShortVersionString"])
             .arg(app.join("Contents/Info.plist")),
@@ -146,7 +149,7 @@ fn protocol(url: &str) -> Result<&'static str> {
 fn curl(url: &str, output: &Path) -> Result<()> {
     let protocols = protocol(url)?;
 
-    let finished = atlas_core::spawn::output(
+    let finished = backstage_core::spawn::output(
         Command::new("/usr/bin/curl")
             .args(["-fsSL", "--proto", protocols, "--proto-redir", "=https"])
             .args(["--connect-timeout", CONNECT_TIMEOUT])
@@ -177,7 +180,7 @@ fn unpublished(error: Error, latest: bool) -> Error {
 }
 
 fn check(command: &mut Command, why: &str) -> Result<()> {
-    let output = atlas_core::spawn::output(command)?;
+    let output = backstage_core::spawn::output(command)?;
     if output.status.success() {
         return Ok(());
     }
@@ -189,13 +192,13 @@ fn check(command: &mut Command, why: &str) -> Result<()> {
     ))))
 }
 
-/// Where Atlas keeps its caches: update's scratch and lock among them.
+/// Where Backstage keeps its caches: update's scratch and lock among them.
 ///
 /// # Errors
 ///
 /// Returns an error when this account's home is unavailable.
 pub fn caches() -> Result<PathBuf> {
-    Ok(atlas_core::config::home()?.join("Library/Caches/Atlas"))
+    Ok(backstage_core::config::home()?.join("Library/Caches/Backstage"))
 }
 
 fn private_folder(path: &Path) -> std::io::Result<()> {
@@ -209,7 +212,7 @@ fn private_folder(path: &Path) -> std::io::Result<()> {
 /// a scratch folder and sweep each other's staging copies otherwise.
 #[derive(Debug)]
 pub struct Exclusive {
-    _lock: atlas_core::files::LockFile,
+    _lock: backstage_core::files::LockFile,
 }
 
 /// Take the update lock, or say another update is running.
@@ -231,11 +234,11 @@ fn exclusive_in(directory: &Path) -> Result<Exclusive> {
         open_lock_file(&path, LockOpen::ReadWrite).map_err(|error| Error::writing(&path, error))?;
 
     lock.try_lock_exclusive().map_err(|error| {
-        problem("Another atlas update is running. Wait for it to finish.").with_source(error)
+        problem("Another backstage update is running. Wait for it to finish.").with_source(error)
     })?;
 
     Ok(Exclusive {
-        _lock: atlas_core::files::LockFile(lock),
+        _lock: backstage_core::files::LockFile(lock),
     })
 }
 
@@ -267,7 +270,7 @@ fn newest(source: &Source, work: &Path) -> Result<(String, Vec<u64>)> {
         .and_then(|line| line.split_whitespace().nth(1))
         .filter(|name| !name.contains('/'))
         .and_then(|name| Some((name.to_owned(), archive_version(name)?)))
-        .ok_or_else(|| problem("SHA256SUMS does not name an Atlas archive"))
+        .ok_or_else(|| problem("SHA256SUMS does not name a Backstage archive"))
 }
 
 /// Whether a newer release than this one is published, without installing
@@ -291,9 +294,9 @@ fn newer_in(source: &Source, caches: &Path) -> Result<Value> {
         let latest: Vec<String> = available.iter().map(u64::to_string).collect();
         json!({
             "ok": true,
-            "version": atlas_core::VERSION,
+            "version": backstage_core::VERSION,
             "latest": latest.join("."),
-            "newer": available > version(atlas_core::VERSION),
+            "newer": available > version(backstage_core::VERSION),
         })
     });
 
@@ -333,7 +336,7 @@ fn verify(work: &Path, name: &str, allow_unnotarized: bool) -> Result<PathBuf> {
         .ok_or_else(|| problem(format!("SHA256SUMS does not list {name}")))?;
 
     let archive = work.join(name);
-    let actual = atlas_core::digest::file_sha256(&archive)
+    let actual = backstage_core::digest::file_sha256(&archive)
         .ok_or_else(|| problem(format!("{name} could not be read")))?;
     if actual != expected {
         return Err(problem(format!("Checksum mismatch for {name}")));
@@ -348,7 +351,7 @@ fn verify(work: &Path, name: &str, allow_unnotarized: bool) -> Result<PathBuf> {
         "The archive could not be unpacked",
     )?;
 
-    let app = unpacked.join("Atlas.app");
+    let app = unpacked.join("Backstage.app");
     check(
         Command::new("/usr/bin/codesign")
             .args(["--verify", "--strict", "--deep"])
@@ -357,7 +360,9 @@ fn verify(work: &Path, name: &str, allow_unnotarized: bool) -> Result<PathBuf> {
     )?;
 
     if !app_bundle::developer_id(&app.join(EXECUTABLE)) {
-        return Err(problem("The app is not Atlas signed by its Developer ID"));
+        return Err(problem(
+            "The app is not Backstage signed by its Developer ID",
+        ));
     }
 
     require_named_version(&app, name)?;
@@ -388,12 +393,12 @@ fn exchange(first: &Path, second: &Path) -> Result<()> {
     };
     let (first, second) = (path(first)?, path(second)?);
 
-    atlas_core::fs_move::rename_path(&first, &second, atlas_core::fs_move::Replace::Swap)?;
+    backstage_core::fs_move::rename_path(&first, &second, backstage_core::fs_move::Replace::Swap)?;
     Ok(())
 }
 
 fn record_path() -> Result<PathBuf> {
-    Ok(atlas_core::config::home()?.join("Library/Application Support/Atlas/update.json"))
+    Ok(backstage_core::config::home()?.join("Library/Application Support/Backstage/update.json"))
 }
 
 /// An unfinished update as its record describes it. Any JSON object is a
@@ -431,9 +436,9 @@ fn read_record(path: &Path) -> Result<Option<Handover>> {
     let unreadable = || {
         problem(format!(
             "The record of an unfinished update, {}, cannot be read. Inspect it (it names the \
-             previous Atlas.app, kept beside the installed one), then remove it and run atlas \
+             previous Backstage.app, kept beside the installed one), then remove it and run backstage \
              update again.",
-            atlas_core::config::tilde(path)
+            backstage_core::config::tilde(path)
         ))
     };
 
@@ -473,27 +478,27 @@ fn finish_record(path: &Path) -> Result<Value> {
 }
 
 /// What every staging copy beside the installed app is named from.
-const STAGED: &str = ".Atlas.app.";
+const STAGED: &str = ".Backstage.app.";
 
-/// The reserved prefix of the copies `atlas update` stages, followed by a
+/// The reserved prefix of the copies `backstage update` stages, followed by a
 /// random token. Other folders beside the app (a person's own
-/// `.Atlas.app.previous`, say) are never touched.
+/// `.Backstage.app.previous`, say) are never touched.
 const UPDATE: &str = "update-";
 
 /// The reserved prefixes of the copies install.sh stages, each followed by
 /// its process ID.
 const INSTALL: [&str; 2] = ["install-", "install-previous-"];
 
-/// Whether `name` is a copy `atlas update` stages: `.Atlas.app.update-` and
+/// Whether `name` is a copy `backstage update` stages: `.Backstage.app.update-` and
 /// a token.
 fn update_copy(name: &str) -> bool {
     name.strip_prefix(STAGED)
         .and_then(|rest| rest.strip_prefix(UPDATE))
-        .is_some_and(|token| atlas_core::files::Token::parse(token).is_some())
+        .is_some_and(|token| backstage_core::files::Token::parse(token).is_some())
 }
 
-/// Whether `name` is a copy install.sh stages: `.Atlas.app.install-` or
-/// `.Atlas.app.install-previous-`, and a process ID.
+/// Whether `name` is a copy install.sh stages: `.Backstage.app.install-` or
+/// `.Backstage.app.install-previous-`, and a process ID.
 fn install_copy(name: &str) -> bool {
     let pid = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
 
@@ -533,9 +538,9 @@ fn copies(installed: &Path, named: fn(&str) -> bool) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Every copy Atlas staged beside `installed`, by `atlas update` or by
+/// Every copy Backstage staged beside `installed`, by `backstage update` or by
 /// install.sh: what uninstall clears.
-pub fn atlas_copies(installed: &Path) -> Vec<PathBuf> {
+pub fn backstage_copies(installed: &Path) -> Vec<PathBuf> {
     copies(installed, |name| update_copy(name) || install_copy(name))
 }
 
@@ -560,7 +565,7 @@ async fn swap_using(
     let parent = installed
         .parent()
         .ok_or_else(|| problem("The installed app has no parent directory"))?;
-    let executable = atlas_core::digest::file_sha256(&new.join(EXECUTABLE))
+    let executable = backstage_core::digest::file_sha256(&new.join(EXECUTABLE))
         .ok_or_else(|| problem("The new app's executable could not be read"))?;
 
     // A staging copy an earlier update left when it was stopped (no record
@@ -569,7 +574,10 @@ async fn swap_using(
         let _ = fs::remove_dir_all(&path);
     }
 
-    let staged = parent.join(format!("{STAGED}{UPDATE}{}", atlas_core::files::token()));
+    let staged = parent.join(format!(
+        "{STAGED}{UPDATE}{}",
+        backstage_core::files::token()
+    ));
     stage(new, &staged)?;
 
     // Staging can take time. Check the staged executable only once that
@@ -597,7 +605,7 @@ async fn swap_using(
     });
     let recorded = serde_json::to_vec_pretty(&plan)
         .map_err(Error::from)
-        .and_then(|bytes| atlas_core::files::save_private(record, &bytes));
+        .and_then(|bytes| backstage_core::files::save_private(record, &bytes));
     if let Err(error) = recorded {
         let _ = fs::remove_dir_all(&staged);
         return Err(error);
@@ -640,7 +648,7 @@ fn resume_source(record: &Handover, installed: &Path) -> Option<PathBuf> {
         .as_deref()
         .filter(|previous| beside(previous, Some(installed), update_copy))?;
 
-    let sha256 = |app: &Path| atlas_core::digest::file_sha256(&app.join(EXECUTABLE));
+    let sha256 = |app: &Path| backstage_core::digest::file_sha256(&app.join(EXECUTABLE));
     (sha256(installed).as_deref() != Some(expected)
         && sha256(previous).as_deref() == Some(expected))
     .then(|| previous.to_owned())
@@ -694,18 +702,18 @@ async fn install_in(
 
     if !reachable_by_others(&installed.join(EXECUTABLE)) {
         return Err(problem(
-            "Atlas.app must be where the helper account can run it: install it in /Applications",
+            "Backstage.app must be where the helper account can run it: install it in /Applications",
         ));
     }
 
     let work = scratch(caches)?;
     let outcome = async {
         let (name, available) = newest(source, &work)?;
-        if available <= version(atlas_core::VERSION) && !force {
+        if available <= version(backstage_core::VERSION) && !force {
             return Ok(json!({
                 "ok": true,
                 "updated": false,
-                "version": atlas_core::VERSION,
+                "version": backstage_core::VERSION,
                 "available": name,
             }));
         }
@@ -717,7 +725,7 @@ async fn install_in(
         Ok(json!({
             "ok": true,
             "updated": true,
-            "from": atlas_core::VERSION,
+            "from": backstage_core::VERSION,
             "to": name,
             "app": installed,
         }))

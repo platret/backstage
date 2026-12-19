@@ -53,12 +53,12 @@ test('the token checker flags a literal frame width outside the design system', 
   const { status, lines } = check('tokens', 'dirty');
   assert.equal(status, 1);
   assert.ok(
-    lines.includes('dirty/AtlasUI/Components/Badge.swift:9: inline size'),
+    lines.includes('dirty/BackstageUI/Components/Badge.swift:9: inline size'),
     lines.join('\n'),
   );
   assert.deepEqual(
     lines
-      .filter((line) => line.startsWith('dirty/AtlasUI/Components/'))
+      .filter((line) => line.startsWith('dirty/BackstageUI/Components/'))
       .map((line) => line.replace(/^[^:]+:/, '')),
     [
       '7: inline font size',
@@ -78,12 +78,12 @@ test('the token checker flags every design-system name that holds a window, case
   assert.deepEqual(
     lines.filter((line) => line.includes('window-named token')),
     [
-      'dirty/AtlasUI/DesignSystem/Radius.swift:9: window-named token: alert',
-      'dirty/AtlasUI/DesignSystem/Radius.swift:15: window-named token: stage',
-      'dirty/AtlasUI/DesignSystem/Radius.swift:15: window-named token: detailsSheet',
-      'dirty/AtlasUI/DesignSystem/Radius.swift:17: window-named token: menuRow',
-      'dirty/AtlasUI/DesignSystem/Radius.swift:19: window-named token: inspectorWidth',
-      'dirty/AtlasUI/DesignSystem/Radius.swift:24: window-named token: AppIcon',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:9: window-named token: alert',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:15: window-named token: stage',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:15: window-named token: detailsSheet',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:17: window-named token: menuRow',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:19: window-named token: inspectorWidth',
+      'dirty/BackstageUI/DesignSystem/Radius.swift:24: window-named token: AppIcon',
     ],
   );
 });
@@ -92,7 +92,7 @@ test('the token checker flags black or white at an opacity in the design system 
   const { lines } = check('tokens', 'dirty');
   assert.deepEqual(
     lines.filter((line) => line.includes('inline shade')),
-    ['dirty/AtlasUI/DesignSystem/Radius.swift:21: inline shade in the design system'],
+    ['dirty/BackstageUI/DesignSystem/Radius.swift:21: inline shade in the design system'],
   );
 });
 
@@ -193,12 +193,12 @@ test('a missing source folder reports its location and exits 2', () => {
 test('the Swift check covers app and then every local package', () => {
   const folders = packages();
   assert.equal(folders[0], 'app');
-  assert.ok(folders.includes('app/Packages/AtlasUI'), folders.join('\n'));
+  assert.ok(folders.includes('app/Packages/BackstageUI'), folders.join('\n'));
 });
 
 // A repository holding app/ and one local package, Kit.
 function swiftRepository(t) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-check-swift-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-check-swift-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const write = (relative, text) => {
     fs.mkdirSync(path.dirname(path.join(base, relative)), { recursive: true });
@@ -320,7 +320,7 @@ test('the Swift check summary adds up the tests of every test product Swift Test
 });
 
 test('the tests checker passes the wait inside Ceiling.timer and fails any other wall-clock wait, in that file or elsewhere', (t) => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-check-swift-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-check-swift-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const testing = path.join(base, 'app/Packages/AsyncSupport/Sources/AsyncSupportTesting');
   fs.mkdirSync(testing, { recursive: true });

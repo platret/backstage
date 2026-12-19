@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::screen::elements::LOOK_AGAIN;
+use backstage_core::screen::elements::LOOK_AGAIN;
 
 #[test]
 fn a_state_already_as_asked_is_left_and_an_unread_one_is_never_toggled_blind() {
@@ -129,7 +129,7 @@ fn an_element_of_a_web_page_is_refused_with_the_way_to_reach_it() {
     assert!(!error.uncertain);
     assert_eq!(
         error.details["next"],
-        "In a web page, click it with atlas click --ref, or click and type."
+        "In a web page, click it with backstage click --ref, or click and type."
     );
 }
 

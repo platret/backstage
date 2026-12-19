@@ -3,7 +3,7 @@
 //! field holds but the message a Return would send.
 use super::{Look, Message, Site, Target};
 use crate::native::ax::{self, Aimed, Held, Looks};
-use atlas_core::{
+use backstage_core::{
     screen::{
         elements::{Element, Reference},
         geometry::Bounds,
@@ -208,7 +208,7 @@ impl Look for OnScreen<'_> {
 /// clicks isn't read: what lies under it is judged.
 pub(super) fn receiving(windows: &[Window], display: Bounds, x: f64, y: f64) -> Option<&Window> {
     let screen = Screen::new(display, Dock::Icons(Vec::new()));
-    atlas_core::screen::windows::top_at(windows, x, y, &screen)
+    backstage_core::screen::windows::top_at(windows, x, y, &screen)
 }
 
 /// The number of app `pid`'s listed window that `window` is, read as

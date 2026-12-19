@@ -1,7 +1,7 @@
 //! The helper login's own preferences, applied once the daemon has proved
 //! where it runs.
-use atlas_core::error::{Code, Error, Result};
-use atlas_native::native::cf;
+use backstage_core::error::{Code, Error, Result};
+use backstage_native::native::cf;
 use std::process::{Command, Stdio};
 
 /// Typing in the helper arrives exactly as sent: macOS's autocorrect,
@@ -20,7 +20,7 @@ pub(super) fn type_exactly() {
         "NSAutomaticInlinePredictionEnabled",
         "WebAutomaticSpellingCorrectionEnabled",
     ] {
-        let _ = atlas_core::spawn::status(
+        let _ = backstage_core::spawn::status(
             Command::new("/usr/bin/defaults")
                 .args(["write", "-g", key, "-bool", "false"])
                 .stdin(Stdio::null())

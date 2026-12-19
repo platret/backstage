@@ -47,7 +47,7 @@ async fn a_live_endpoint_is_never_taken_over() {
 async fn a_stale_socket_is_replaced_and_a_non_socket_refused() {
     // A spawn on another test thread can keep the stale listener open
     // in its child until exec, so the socket would look served.
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "native::endpoint::tests::a_stale_socket_is_replaced_and_a_non_socket_refused",
     ) {
         return;
@@ -100,7 +100,7 @@ async fn a_directory_whose_acl_grants_writes_is_refused() {
     fs::set_permissions(&run, fs::Permissions::from_mode(0o700)).unwrap();
 
     let user = std::env::var("USER").unwrap();
-    let granted = atlas_core::spawn::status(
+    let granted = backstage_core::spawn::status(
         std::process::Command::new("/bin/chmod")
             .args(["+a", &format!("user:{user} allow add_file")])
             .arg(&run),
@@ -134,8 +134,8 @@ async fn a_private_directory_keeps_setups_policy() {
         .unwrap();
 
     assert_eq!(fs::metadata(&run).unwrap().mode() & 0o777, 0o700);
-    let lines = atlas_core::acl::acl_lines(&run).unwrap();
-    assert_eq!(atlas_core::acl::acl_policy(&lines, Some(uid)), Ok(true));
+    let lines = backstage_core::acl::acl_lines(&run).unwrap();
+    assert_eq!(backstage_core::acl::acl_policy(&lines, Some(uid)), Ok(true));
 
     drop((listener, endpoint));
     fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).unwrap();
@@ -144,7 +144,7 @@ async fn a_private_directory_keeps_setups_policy() {
 
     fs::set_permissions(&run, fs::Permissions::from_mode(0o700)).unwrap();
     let user = std::env::var("USER").unwrap();
-    atlas_core::spawn::status(
+    backstage_core::spawn::status(
         std::process::Command::new("/bin/chmod")
             .args(["+a", &format!("user:{user} allow list")])
             .arg(&run),
@@ -160,12 +160,12 @@ async fn a_private_directory_keeps_setups_policy() {
 fn listening() -> (
     tempfile::TempDir,
     tokio::net::UnixListener,
-    atlas_core::transport::Transport,
+    backstage_core::transport::Transport,
 ) {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("t.sock");
     let listener = tokio::net::UnixListener::bind(&socket).unwrap();
-    let transport = atlas_core::transport::Transport {
+    let transport = backstage_core::transport::Transport {
         path: socket,
         timeout: std::time::Duration::from_secs(10),
         peer_uid: nix::unistd::getuid().as_raw(),
@@ -187,7 +187,7 @@ async fn a_refusal_sent_before_the_request_is_heard() {
         ready_to_refuse.await.unwrap();
         turn_away(
             stream,
-            &atlas_core::protocol::failure(Code::Busy, "Too many requests"),
+            &backstage_core::protocol::failure(Code::Busy, "Too many requests"),
         );
         closed.send(()).unwrap();
     });

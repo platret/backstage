@@ -4,7 +4,7 @@
 //! lock alone decides who has control, and a note that is missing,
 //! unreadable or stale never stops anyone from trying.
 use super::{CONTROL_WAIT_MAX, notes::Note};
-use atlas_core::{
+use backstage_core::{
     files::{own_folder, token},
     host::Label,
     process::State,
@@ -146,11 +146,11 @@ pub(super) fn candidates_at(folder: &Path, now: SystemTime) -> Vec<Note> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };
-    let oldest = atlas_core::time::ms(
+    let oldest = backstage_core::time::ms(
         now.duration_since(SystemTime::UNIX_EPOCH)
             .unwrap_or_default(),
     )
-    .saturating_sub(atlas_core::time::ms(STALE));
+    .saturating_sub(backstage_core::time::ms(STALE));
     let mut notes: Vec<_> = entries
         .flatten()
         .take(ENTRIES)
@@ -201,7 +201,7 @@ fn collect_notes(
     tidy: bool,
 ) -> (Vec<(String, Note)>, bool) {
     let now = SystemTime::now();
-    let oldest = now_ms().saturating_sub(atlas_core::time::ms(STALE));
+    let oldest = now_ms().saturating_sub(backstage_core::time::ms(STALE));
     let mut notes = Vec::new();
     let mut complete = true;
     for _ in 0..ENTRIES {
@@ -258,7 +258,7 @@ fn collect_notes(
 /// The name of the waiting note `entry` is, unless it is anything else.
 fn note_name(entry: &fs::DirEntry) -> Option<String> {
     let name = entry.file_name().into_string().ok()?;
-    atlas_core::name::lower_hex(name.strip_suffix(".json")?, NAME_LEN).then_some(name)
+    backstage_core::name::lower_hex(name.strip_suffix(".json")?, NAME_LEN).then_some(name)
 }
 
 /// Make the waiting folder, private to this account, unless it is there.

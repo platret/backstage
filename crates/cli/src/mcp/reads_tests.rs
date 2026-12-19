@@ -7,7 +7,7 @@ fn a_screenshot_call_becomes_the_command_it_takes() {
     assert_eq!(argv(Value::Null), Ok(vec!["screenshot".to_owned()]));
     assert_eq!(argv(json!({})), Ok(vec!["screenshot".to_owned()]));
     assert_eq!(
-        argv(json!({"app": "TextEdit", "window": 31, "_atlasView": "token"})),
+        argv(json!({"app": "TextEdit", "window": 31, "_backstageView": "token"})),
         Ok(vec![
             "screenshot".to_owned(),
             "--app=TextEdit".to_owned(),

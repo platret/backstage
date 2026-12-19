@@ -14,8 +14,8 @@
 //! looked at afresh, and the reply is the ordinary one. A confirmed prefix
 //! is never replayed: its progress is returned so only the rest is sent.
 use crate::client::Client;
-use atlas_control::asks::{Answer, Ask, Permit, Waited};
-use atlas_core::{
+use backstage_control::asks::{Answer, Ask, Permit, Waited};
+use backstage_core::{
     actions::Action,
     error::{Code, Error, Result},
     time::now_ms,
@@ -145,18 +145,18 @@ fn session(client: &Client) -> String {
 }
 
 /// The host process the agent session runs in, when it is known.
-fn process(client: &Client) -> Option<atlas_core::process::Instance> {
+fn process(client: &Client) -> Option<backstage_core::process::Instance> {
     client
         .host_session
         .as_ref()
-        .and_then(atlas_core::host::HostSession::process)
+        .and_then(backstage_core::host::HostSession::process)
 }
 
 /// Whether Allow for This Task, `allowed`, still holds: the host process it
 /// was given in still runs, and its agent session's record, ended ones
 /// included, neither ended nor moved to another host process. A session key
 /// resumed in another process gets none of it.
-pub fn lives(client: &Client, allowed: &atlas_control::asks::Allowed) -> bool {
+pub fn lives(client: &Client, allowed: &backstage_control::asks::Allowed) -> bool {
     session_lives(client, &allowed.session, allowed.process)
 }
 
@@ -164,9 +164,9 @@ pub fn lives(client: &Client, allowed: &atlas_control::asks::Allowed) -> bool {
 fn session_lives(
     client: &Client,
     session: &str,
-    process: Option<atlas_core::process::Instance>,
+    process: Option<backstage_core::process::Instance>,
 ) -> bool {
-    let record = atlas_core::host::Key::parse(session).and_then(|key| {
+    let record = backstage_core::host::Key::parse(session).and_then(|key| {
         let output = client.output_dir().ok()?;
         crate::host_session::store::Store::at(output).read(&key)
     });
@@ -180,12 +180,12 @@ fn session_lives(
 }
 
 /// Who asks, as the person reads it: the agent, and the project it works
-/// in, such as "Claude Code · atlas".
+/// in, such as "Claude Code · backstage".
 fn who(client: &Client) -> String {
     let Some(label) = client
         .host_session
         .as_ref()
-        .map(atlas_core::host::HostSession::label)
+        .map(backstage_core::host::HostSession::label)
     else {
         return "An agent".to_owned();
     };
@@ -433,7 +433,7 @@ fn went(outcome: Result<Value>, how: &Went) -> Result<Value> {
         };
         match how {
             Went::Asked => format!(
-                "{ran} before one that sends, which Atlas asked the person about. Do other work, then {rest}."
+                "{ran} before one that sends, which Backstage asked the person about. Do other work, then {rest}."
             ),
             Went::Allowed => format!("{ran}, and the person allowed the next one. Now {rest}."),
             Went::Denied(_) => format!(
@@ -472,7 +472,7 @@ fn went(outcome: Result<Value>, how: &Went) -> Result<Value> {
 /// had sent part of itself: some of it went in, and only a look at the
 /// field tells how much.
 fn looked_at(outcome: Result<Value>) -> Result<Value> {
-    const LOOK: &str = "Part of the last action went in before Atlas had to ask the person. Look at the field before doing anything else.";
+    const LOOK: &str = "Part of the last action went in before Backstage had to ask the person. Look at the field before doing anything else.";
     let stopped = |code| matches!(code, Code::WaitingForPerson | Code::Denied);
     match outcome {
         Ok(mut reply)
@@ -492,7 +492,7 @@ fn looked_at(outcome: Result<Value>) -> Result<Value> {
 /// the wait ends however it ends: answered, out of time, stopped or
 /// interrupted. Only the person reads it, and only while it is waited on.
 struct Shown {
-    asks: atlas_control::asks::Asks,
+    asks: backstage_control::asks::Asks,
     id: String,
 }
 
@@ -554,7 +554,7 @@ pub(crate) fn asks_person(outcome: &Result<Value>) -> bool {
 /// Keep `raw` as ask `id`'s picture, encoded as the action pictures are.
 /// `frame` is where its element is in it: the two go up together.
 fn keep_picture(
-    asks: &atlas_control::asks::Asks,
+    asks: &backstage_control::asks::Asks,
     id: &str,
     raw: &crate::before::Raw,
     frame: &Value,

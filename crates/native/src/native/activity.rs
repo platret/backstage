@@ -5,7 +5,7 @@
 //! macOS's screen recorder, takes it whole, and only once nothing has acted
 //! for a while; input that comes meanwhile waits for that work and is never
 //! refused. The kernel lets go of the lock of a holder that exits.
-use atlas_core::files::{self, Lock, LockFile};
+use backstage_core::files::{self, Lock, LockFile};
 use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime},

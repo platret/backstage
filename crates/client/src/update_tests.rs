@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::app_bundle::app_of;
+use backstage_core::app_bundle::app_of;
 
 async fn swap(
     new: &Path,
@@ -16,7 +16,7 @@ async fn swap(
 fn installation(directory: &Path) -> (PathBuf, PathBuf, PathBuf) {
     use std::os::unix::fs::PermissionsExt;
 
-    let installed = directory.join("Applications/Atlas.app");
+    let installed = directory.join("Applications/Backstage.app");
     let executable = installed.join(EXECUTABLE);
     fs::create_dir_all(executable.parent().unwrap()).unwrap();
     fs::write(&executable, b"installed app stays").unwrap();
@@ -36,7 +36,7 @@ fn installation(directory: &Path) -> (PathBuf, PathBuf, PathBuf) {
 
 #[tokio::test]
 async fn unchanged_updates_need_no_archive_and_clean_their_scratch() {
-    for available in [atlas_core::VERSION, "0.0.0"] {
+    for available in [backstage_core::VERSION, "0.0.0"] {
         let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
         let (installed, cache, record) = installation(dir.path());
         let _exclusive = exclusive_in(&cache).unwrap();
@@ -44,7 +44,7 @@ async fn unchanged_updates_need_no_archive_and_clean_their_scratch() {
             base: format!("file://{}", dir.path().display()),
             latest: false,
         };
-        let name = format!("Atlas-{available}-macos.zip");
+        let name = format!("Backstage-{available}-macos.zip");
         fs::write(
             dir.path().join("SHA256SUMS"),
             format!("{}  {name}\n", "0".repeat(64)),
@@ -67,7 +67,7 @@ async fn unchanged_updates_need_no_archive_and_clean_their_scratch() {
 
         assert_eq!(
             result,
-            json!({"ok": true, "updated": false, "version": atlas_core::VERSION, "available": name})
+            json!({"ok": true, "updated": false, "version": backstage_core::VERSION, "available": name})
         );
         assert_eq!(
             fs::read(installed.join(EXECUTABLE)).unwrap(),
@@ -84,10 +84,10 @@ async fn unchanged_updates_need_no_archive_and_clean_their_scratch() {
 
 #[tokio::test]
 async fn newer_and_forced_updates_still_download_and_verify_the_archive() {
-    let newer = format!("{}.0.0", version(atlas_core::VERSION)[0] + 1);
+    let newer = format!("{}.0.0", version(backstage_core::VERSION)[0] + 1);
     for (available, force) in [
         (newer.as_str(), false),
-        (atlas_core::VERSION, true),
+        (backstage_core::VERSION, true),
         ("0.0.0", true),
     ] {
         let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
@@ -97,7 +97,7 @@ async fn newer_and_forced_updates_still_download_and_verify_the_archive() {
             base: format!("file://{}", dir.path().display()),
             latest: false,
         };
-        let name = format!("Atlas-{available}-macos.zip");
+        let name = format!("Backstage-{available}-macos.zip");
         let archive = dir.path().join(&name);
         let sums = dir.path().join("SHA256SUMS");
         fs::write(&sums, format!("{}  {name}\n", "0".repeat(64))).unwrap();
@@ -131,7 +131,7 @@ async fn newer_and_forced_updates_still_download_and_verify_the_archive() {
             if !archive.exists() {
                 fs::write(&archive, b"not a zip archive").unwrap();
             } else {
-                let sum = atlas_core::digest::file_sha256(&archive).unwrap();
+                let sum = backstage_core::digest::file_sha256(&archive).unwrap();
                 fs::write(&sums, format!("{sum}  {name}\n")).unwrap();
             }
         }
@@ -149,8 +149,8 @@ async fn invalid_release_metadata_never_reaches_installation() {
     };
     for metadata in [
         "",
-        "00  ../Atlas-0.0.0-macos.zip\n",
-        "00  Atlas-bad-macos.zip\n",
+        "00  ../Backstage-0.0.0-macos.zip\n",
+        "00  Backstage-bad-macos.zip\n",
     ] {
         fs::write(dir.path().join("SHA256SUMS"), metadata).unwrap();
         let error = install_in(
@@ -164,7 +164,7 @@ async fn invalid_release_metadata_never_reaches_installation() {
         )
         .await
         .unwrap_err();
-        assert_eq!(error.error, "SHA256SUMS does not name an Atlas archive");
+        assert_eq!(error.error, "SHA256SUMS does not name a Backstage archive");
         assert!(!cache.join("update").exists());
         assert!(!record.exists());
         assert_eq!(
@@ -183,7 +183,7 @@ async fn an_unfinished_handover_precedes_downloads_and_scratch_cleanup() {
         base: format!("file://{}/absent", dir.path().display()),
         latest: false,
     };
-    let record = json!({"installed": installed, "to": "Atlas-9.9.9-macos.zip"});
+    let record = json!({"installed": installed, "to": "Backstage-9.9.9-macos.zip"});
     fs::write(&record_path, record.to_string()).unwrap();
     fs::create_dir_all(cache.join("update")).unwrap();
     fs::write(cache.join("update/keep"), "unfinished").unwrap();
@@ -229,8 +229,8 @@ async fn a_waiter_arriving_during_staging_prevents_recording_and_exchange_under_
 
     for waiter in [None, Some("worker"), Some("updater")] {
         let directory = tempfile::tempdir().unwrap();
-        let installed = directory.path().join("Applications/Atlas.app");
-        let new = directory.path().join("unpacked/Atlas.app");
+        let installed = directory.path().join("Applications/Backstage.app");
+        let new = directory.path().join("unpacked/Backstage.app");
         let record = directory.path().join("Support/update.json");
         for (app, version) in [(&installed, "old"), (&new, "new")] {
             fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
@@ -247,7 +247,7 @@ async fn a_waiter_arriving_during_staging_prevents_recording_and_exchange_under_
             swap_using(
                 &new,
                 &installed,
-                "Atlas-9.9.9-macos.zip",
+                "Backstage-9.9.9-macos.zip",
                 &record,
                 async |program| {
                     checked = true;
@@ -304,8 +304,8 @@ async fn a_waiter_arriving_during_staging_prevents_recording_and_exchange_under_
 #[tokio::test]
 async fn setup_refusal_prevents_the_bundle_exchange_and_update_record() {
     let dir = tempfile::tempdir().unwrap();
-    let installed = dir.path().join("Applications/Atlas.app");
-    let new = dir.path().join("unpacked/Atlas.app");
+    let installed = dir.path().join("Applications/Backstage.app");
+    let new = dir.path().join("unpacked/Backstage.app");
     let record = dir.path().join("Support/update.json");
     for (app, version) in [(&installed, "old"), (&new, "new")] {
         fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
@@ -314,7 +314,7 @@ async fn setup_refusal_prevents_the_bundle_exchange_and_update_record() {
     let result = swap(
         &new,
         &installed,
-        "Atlas-9.9.9-macos.zip",
+        "Backstage-9.9.9-macos.zip",
         &record,
         async |program| {
             assert_ne!(program, new.join(EXECUTABLE));
@@ -353,7 +353,7 @@ async fn private_staged_apps_are_refused_before_recording_or_replacing_the_insta
         let directory = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
         let (installed, _, record) = installation(directory.path());
         let original = fs::read(installed.join(EXECUTABLE)).unwrap();
-        let new = directory.path().join("unpacked/Atlas.app");
+        let new = directory.path().join("unpacked/Backstage.app");
         let executable = new.join(EXECUTABLE);
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         fs::write(&executable, b"new candidate").unwrap();
@@ -368,7 +368,7 @@ async fn private_staged_apps_are_refused_before_recording_or_replacing_the_insta
         let error = swap(
             &new,
             &installed,
-            "Atlas-9.9.9-macos.zip",
+            "Backstage-9.9.9-macos.zip",
             &record,
             async |program| {
                 checked = true;
@@ -392,19 +392,19 @@ async fn private_staged_apps_are_refused_before_recording_or_replacing_the_insta
 async fn a_recorded_private_candidate_is_retained_without_exchange_on_resume() {
     let directory = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
     let (installed, _, path) = installation(directory.path());
-    let previous = installed
-        .parent()
-        .unwrap()
-        .join(format!("{STAGED}{UPDATE}{}", atlas_core::files::token()));
+    let previous = installed.parent().unwrap().join(format!(
+        "{STAGED}{UPDATE}{}",
+        backstage_core::files::token()
+    ));
     fs::create_dir_all(previous.join("Contents/MacOS")).unwrap();
     fs::write(previous.join(EXECUTABLE), b"private candidate").unwrap();
     let record = json!({
         "installed": installed,
         "previous": previous,
-        "executable": atlas_core::digest::file_sha256(&previous.join(EXECUTABLE)).unwrap(),
+        "executable": backstage_core::digest::file_sha256(&previous.join(EXECUTABLE)).unwrap(),
     });
     let bytes = serde_json::to_vec(&record).unwrap();
-    atlas_core::files::save_private(&path, &bytes).unwrap();
+    backstage_core::files::save_private(&path, &bytes).unwrap();
     let mut checked = false;
     let error = resume(&record.into(), &installed, async |program| {
         checked = true;
@@ -433,13 +433,13 @@ async fn a_missing_staged_executable_keeps_its_private_io_cause_without_replacem
 
     let directory = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
     let (installed, _, record) = installation(directory.path());
-    let new = directory.path().join("unpacked/Atlas.app");
+    let new = directory.path().join("unpacked/Backstage.app");
     fs::create_dir_all(new.join("Contents/MacOS")).unwrap();
     fs::write(new.join(EXECUTABLE), b"candidate").unwrap();
     let error = swap_using(
         &new,
         &installed,
-        "Atlas-9.9.9-macos.zip",
+        "Backstage-9.9.9-macos.zip",
         &record,
         async |_| Ok(()),
         |new, staged| {
@@ -478,8 +478,8 @@ async fn a_missing_staged_executable_keeps_its_private_io_cause_without_replacem
 fn a_check_reads_the_newest_release_and_installs_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let next = format!(
-        "Atlas-{}.0.0-macos.zip",
-        version(atlas_core::VERSION)[0] + 1
+        "Backstage-{}.0.0-macos.zip",
+        version(backstage_core::VERSION)[0] + 1
     );
     fs::write(
         dir.path().join("SHA256SUMS"),
@@ -494,14 +494,14 @@ fn a_check_reads_the_newest_release_and_installs_nothing() {
     let caches = tempfile::tempdir().unwrap();
     let report = newer_in(&source, caches.path()).unwrap();
     assert_eq!(report["newer"], true);
-    assert_eq!(report["version"], atlas_core::VERSION);
+    assert_eq!(report["version"], backstage_core::VERSION);
     assert_eq!(
         fs::read_dir(dir.path()).unwrap().count(),
         1,
         "only the sums were there to read"
     );
 
-    let current = format!("Atlas-{}-macos.zip", atlas_core::VERSION);
+    let current = format!("Backstage-{}-macos.zip", backstage_core::VERSION);
     fs::write(
         dir.path().join("SHA256SUMS"),
         format!("{} {current}\n", "0".repeat(64)),
@@ -527,20 +527,20 @@ fn a_check_stopped_midway_leaves_nothing_for_long() {
 #[test]
 fn archives_name_their_version() {
     assert_eq!(
-        archive_version("Atlas-0.10.2-macos.zip"),
+        archive_version("Backstage-0.10.2-macos.zip"),
         Some(vec![0, 10, 2])
     );
-    assert_eq!(archive_version("Atlas-x-macos.zip"), None);
+    assert_eq!(archive_version("Backstage-x-macos.zip"), None);
     assert_eq!(archive_version("SHA256SUMS"), None);
-    assert!(archive_version("Atlas-0.10.0-macos.zip").unwrap() > version("0.9.9"));
+    assert!(archive_version("Backstage-0.10.0-macos.zip").unwrap() > version("0.9.9"));
 }
 
 #[test]
 fn an_app_must_be_the_version_its_archive_is_named_for() {
     let dir = tempfile::tempdir().unwrap();
-    let app = dir.path().join("Atlas.app");
+    let app = dir.path().join("Backstage.app");
     fs::create_dir_all(app.join("Contents")).unwrap();
-    let name = "Atlas-1.2.3-macos.zip";
+    let name = "Backstage-1.2.3-macos.zip";
     assert!(require_named_version(&app, name).is_err(), "no Info.plist");
 
     for (version, matches) in [("1.2.3", true), ("1.2.4", false), ("1.2.3-beta", false)] {
@@ -566,7 +566,7 @@ fn releases_come_from_github() {
     assert_eq!(
         Source::github(None),
         Source {
-            base: "https://github.com/InsaneArts/atlas/releases/latest/download".into(),
+            base: "https://github.com/platret/backstage/releases/latest/download".into(),
             latest: true,
         }
     );
@@ -574,13 +574,14 @@ fn releases_come_from_github() {
         assert_eq!(
             Source::github(Some(tag)),
             Source {
-                base: "https://github.com/InsaneArts/atlas/releases/download/v0.2.0".into(),
+                base: "https://github.com/platret/backstage/releases/download/v0.2.0".into(),
                 latest: false,
             }
         );
     }
     assert!(
-        atlas_core::app_bundle::INSTALL_COMMAND.contains("https://atlas.insanearts.io/install.sh")
+        backstage_core::app_bundle::INSTALL_COMMAND
+            .contains("https://raw.githubusercontent.com/platret/backstage/main/install.sh")
     );
 }
 
@@ -604,18 +605,20 @@ fn a_missing_newest_release_is_not_yet_published() {
 #[test]
 fn only_an_app_executable_belongs_to_an_app() {
     assert_eq!(
-        app_of(Path::new("/Applications/Atlas.app/Contents/MacOS/atlas")),
-        Some(PathBuf::from("/Applications/Atlas.app"))
+        app_of(Path::new(
+            "/Applications/Backstage.app/Contents/MacOS/backstage"
+        )),
+        Some(PathBuf::from("/Applications/Backstage.app"))
     );
-    assert_eq!(app_of(Path::new("/usr/local/bin/atlas")), None);
-    assert_eq!(app_of(Path::new("/x/Contents/MacOS/atlas")), None);
+    assert_eq!(app_of(Path::new("/usr/local/bin/backstage")), None);
+    assert_eq!(app_of(Path::new("/x/Contents/MacOS/backstage")), None);
 }
 
 #[test]
 fn an_exchange_swaps_both_apps_in_one_step() {
     let dir = tempfile::tempdir().unwrap();
-    let installed = dir.path().join("Atlas.app");
-    let new = dir.path().join(".Atlas.app.new");
+    let installed = dir.path().join("Backstage.app");
+    let new = dir.path().join(".Backstage.app.new");
 
     fs::create_dir_all(&installed).unwrap();
     fs::write(installed.join("version"), "old").unwrap();
@@ -647,8 +650,8 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
 
     let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let installed = root.join("Applications/Atlas.app");
-    let new = root.join("unpacked/Atlas.app");
+    let installed = root.join("Applications/Backstage.app");
+    let new = root.join("unpacked/Backstage.app");
     for (app, version) in [(&installed, "old"), (&new, "new")] {
         fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         fs::write(app.join("version"), version).unwrap();
@@ -665,13 +668,13 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
     // A staging copy a stopped update left behind is swept first; a
     // person's own folders beside the app, and install.sh's, stay.
     let stale = root.join(format!(
-        "Applications/.Atlas.app.update-{}",
-        atlas_core::files::token()
+        "Applications/.Backstage.app.update-{}",
+        backstage_core::files::token()
     ));
     let kept = [
-        ".Atlas.app.feature",
-        ".Atlas.app.previous",
-        ".Atlas.app.install-42",
+        ".Backstage.app.feature",
+        ".Backstage.app.previous",
+        ".Backstage.app.install-42",
     ]
     .map(|name| root.join("Applications").join(name));
     for folder in std::iter::once(&stale).chain(&kept) {
@@ -682,7 +685,7 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
     swap(
         &new,
         &installed,
-        "Atlas-9.9.9-macos.zip",
+        "Backstage-9.9.9-macos.zip",
         &record,
         async |_| Ok(()),
     )
@@ -704,7 +707,7 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
         previous
             .file_name()
             .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with(".Atlas.app.update-")),
+            .is_some_and(|name| name.starts_with(".Backstage.app.update-")),
         "{}",
         previous.display()
     );
@@ -712,7 +715,7 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
     assert_eq!(fs::read_to_string(previous.join("version")).unwrap(), "old");
     assert_eq!(
         plan.written["executable"],
-        atlas_core::digest::file_sha256(&installed.join(EXECUTABLE)).unwrap()
+        backstage_core::digest::file_sha256(&installed.join(EXECUTABLE)).unwrap()
     );
 
     // The exchange happened: resuming changes nothing.
@@ -753,7 +756,7 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
     assert_eq!(finish_record(&record).unwrap()["previous"], Value::Null);
 
     // A swap that cannot exchange leaves no record and no staged copy.
-    let missing = root.join("Elsewhere/Atlas.app");
+    let missing = root.join("Elsewhere/Backstage.app");
     fs::create_dir_all(missing.parent().unwrap()).unwrap();
     fs::set_permissions(missing.parent().unwrap(), fs::Permissions::from_mode(0o755)).unwrap();
     assert!(
@@ -769,17 +772,17 @@ async fn a_swap_is_recorded_first_and_finishing_removes_only_the_staged_copy() {
 fn finishing_never_removes_what_is_not_a_staged_copy_beside_the_app() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let installed = root.join("Applications/Atlas.app");
+    let installed = root.join("Applications/Backstage.app");
     let record = root.join("update.json");
 
-    let token = atlas_core::files::token();
+    let token = backstage_core::files::token();
     for previous in [
         root.join("Documents"),
         root.join("Applications/Other.app"),
-        root.join("Applications/.Atlas.app.previous"),
-        root.join("Applications/.Atlas.app.feature"),
-        root.join("Applications/.Atlas.app.install-42"),
-        root.join(format!("Elsewhere/.Atlas.app.update-{token}")),
+        root.join("Applications/.Backstage.app.previous"),
+        root.join("Applications/.Backstage.app.feature"),
+        root.join("Applications/.Backstage.app.install-42"),
+        root.join(format!("Elsewhere/.Backstage.app.update-{token}")),
     ] {
         fs::create_dir_all(&previous).unwrap();
         let plan = json!({"previous": previous, "installed": installed, "to": "x"});
@@ -789,54 +792,54 @@ fn finishing_never_removes_what_is_not_a_staged_copy_beside_the_app() {
         assert!(!record.exists());
     }
 
-    let staged = root.join(format!("Applications/.Atlas.app.update-{token}"));
+    let staged = root.join(format!("Applications/.Backstage.app.update-{token}"));
     assert!(beside(&staged, Some(&installed), update_copy));
     assert!(!beside(&staged, None, update_copy));
 
     for name in [
-        ".Atlas.app.",
-        &format!(".Atlas.app.{token}"),
-        ".Atlas.app.update-",
-        ".Atlas.app.update-1",
-        ".Atlas.app.1",
-        ".Atlas.app.previous",
-        &format!(".Atlas.app.update-{}", token.to_uppercase()),
-        &format!(".Atlas.app.update-{token}0"),
+        ".Backstage.app.",
+        &format!(".Backstage.app.{token}"),
+        ".Backstage.app.update-",
+        ".Backstage.app.update-1",
+        ".Backstage.app.1",
+        ".Backstage.app.previous",
+        &format!(".Backstage.app.update-{}", token.to_uppercase()),
+        &format!(".Backstage.app.update-{token}0"),
     ] {
         let path = root.join("Applications").join(name);
         assert!(!beside(&path, Some(&installed), update_copy), "{name}");
     }
 }
 
-/// Uninstall clears every copy Atlas staged, by update or by
+/// Uninstall clears every copy Backstage staged, by update or by
 /// install.sh, and nothing else beside the app.
 #[test]
-fn only_copies_atlas_staged_are_its_own() {
+fn only_copies_backstage_staged_are_its_own() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let installed = root.join("Atlas.app");
-    let token = atlas_core::files::token();
+    let installed = root.join("Backstage.app");
+    let token = backstage_core::files::token();
 
     let ours = [
-        format!(".Atlas.app.update-{token}"),
-        ".Atlas.app.install-123".to_owned(),
-        ".Atlas.app.install-previous-123".to_owned(),
+        format!(".Backstage.app.update-{token}"),
+        ".Backstage.app.install-123".to_owned(),
+        ".Backstage.app.install-previous-123".to_owned(),
     ];
     let theirs = [
-        ".Atlas.app.feature",
-        ".Atlas.app.previous",
-        ".Atlas.app.previous.123",
-        ".Atlas.app.123",
-        ".Atlas.app.install-",
-        ".Atlas.app.install-12x",
-        ".Atlas.app.install-previous-",
-        "Atlas.app.update-1",
+        ".Backstage.app.feature",
+        ".Backstage.app.previous",
+        ".Backstage.app.previous.123",
+        ".Backstage.app.123",
+        ".Backstage.app.install-",
+        ".Backstage.app.install-12x",
+        ".Backstage.app.install-previous-",
+        "Backstage.app.update-1",
     ];
     for name in ours.iter().map(String::as_str).chain(theirs) {
         fs::create_dir_all(root.join(name)).unwrap();
     }
 
-    let mut found = atlas_copies(&installed);
+    let mut found = backstage_copies(&installed);
     found.sort();
     let mut expected: Vec<PathBuf> = ours.iter().map(|name| root.join(name)).collect();
     expected.sort();
@@ -855,7 +858,7 @@ fn one_update_runs_at_a_time() {
     let first = exclusive_in(dir.path()).unwrap();
     let error = exclusive_in(dir.path()).unwrap_err();
     assert!(
-        error.error.contains("Another atlas update"),
+        error.error.contains("Another backstage update"),
         "{}",
         error.error
     );
@@ -881,7 +884,7 @@ fn one_update_runs_at_a_time() {
 fn releases_come_only_over_https_a_folder_or_this_mac() {
     for (url, allowed) in [
         (
-            "https://atlas.insanearts.io/releases/latest/SHA256SUMS",
+            "https://github.com/platret/backstage/releases/latest/SHA256SUMS",
             Some("=https"),
         ),
         ("file:///tmp/releases/latest/SHA256SUMS", Some("=file")),
@@ -922,7 +925,7 @@ fn an_unreadable_record_asks_to_be_inspected() {
 #[test]
 fn archives_must_match_their_listed_checksum() {
     let dir = tempfile::tempdir().unwrap();
-    let name = "Atlas-1.0.0-macos.zip";
+    let name = "Backstage-1.0.0-macos.zip";
     fs::write(dir.path().join(name), b"archive").unwrap();
     fs::write(dir.path().join("SHA256SUMS"), "00  Other.zip\n").unwrap();
     let unlisted = verify(dir.path(), name, false).unwrap_err();
@@ -944,7 +947,7 @@ fn archives_must_match_their_listed_checksum() {
         mismatch.error
     );
 
-    let sum = atlas_core::digest::file_sha256(&dir.path().join(name)).unwrap();
+    let sum = backstage_core::digest::file_sha256(&dir.path().join(name)).unwrap();
     fs::write(dir.path().join("SHA256SUMS"), format!("{sum}  {name}\n")).unwrap();
     // The right bytes get past the checksum to unpacking, which fails here.
     let unpacked = verify(dir.path(), name, false).unwrap_err();
@@ -979,7 +982,7 @@ fn only_paths_others_can_reach_are_runnable_by_the_helper() {
 
     let dir = tempfile::tempdir().unwrap();
     let private = dir.path().join("home");
-    let file = private.join("Applications/atlas");
+    let file = private.join("Applications/backstage");
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(&file, b"").unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();

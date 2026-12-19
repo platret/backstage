@@ -1,4 +1,4 @@
-//! Times as Atlas records and sends them.
+//! Times as Backstage records and sends them.
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// `duration` in whole milliseconds, or the most a `u64` holds for one

@@ -1,0 +1,17 @@
+{
+  "name": "backstage",
+  "version": "0.1.5",
+  "description": "Test and operate macOS GUI apps in a hidden second login, without touching the person's desktop; guides setup when Backstage is missing.",
+  "author": {
+    "name": "platret"
+  },
+  "homepage": "https://github.com/platret/backstage",
+  "keywords": [
+    "macos",
+    "gui",
+    "testing",
+    "screenshots",
+    "automation"
+  ],
+  "types": "./types/index.d.ts"
+}

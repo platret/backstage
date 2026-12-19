@@ -25,7 +25,7 @@ fn output_cost_counts_events_only_when_they_are_sent() {
 
 fn endpoint() -> Transport {
     Transport {
-        path: "/tmp/atlas-test.sock".into(),
+        path: "/tmp/backstage-test.sock".into(),
         timeout: Duration::from_millis(25),
         peer_uid: 502,
     }
@@ -227,7 +227,7 @@ async fn a_connection_denied_throughout_fails_with_the_same_error_after_the_boun
     );
     assert_eq!(
         error.error,
-        "Could not connect to socket /tmp/atlas-test.sock: Permission denied (os error 13)"
+        "Could not connect to socket /tmp/backstage-test.sock: Permission denied (os error 13)"
     );
     assert!(!error.uncertain);
     assert_eq!(io_cause(&error).raw_os_error(), Some(libc::EACCES));
@@ -612,7 +612,7 @@ async fn a_peer_that_hangs_up_mid_request_changed_nothing() {
     assert!(!cut.uncertain, "the newline was never sent");
 }
 
-/// A refusal keeps the helper's code when Atlas knows it, and says
+/// A refusal keeps the helper's code when Backstage knows it, and says
 /// whether what was refused may have happened.
 #[test]
 fn a_refusal_keeps_its_code_and_doubt() {
@@ -949,7 +949,7 @@ async fn a_reply_that_never_arrived_is_told_from_one_that_arrived_wrong() {
 
 /// Names the socket a rerun of the test below connects to, as the peer in
 /// another process.
-const PEER_SOCKET: &str = "ATLAS_TRANSPORT_PEER_SOCKET";
+const PEER_SOCKET: &str = "BACKSTAGE_TRANSPORT_PEER_SOCKET";
 
 #[tokio::test]
 async fn a_lane_trusts_only_the_expected_account_and_process() {

@@ -1,6 +1,6 @@
 use super::*;
 use crate::native::ax::batch::BATCH;
-use atlas_core::screen::select::ElementFilter;
+use backstage_core::screen::select::ElementFilter;
 use objc2_core_foundation::{CFBoolean, CFNumber, CFString, Type};
 
 #[test]

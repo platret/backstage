@@ -2,7 +2,7 @@
 use super::*;
 use crate::host_session::record::Record as SessionRecord;
 use crate::task::record::Record as TaskRecord;
-use atlas_core::record_folder::CLEANUP_ENTRIES;
+use backstage_core::record_folder::CLEANUP_ENTRIES;
 
 fn finished_plan(place: &Place, key: &Key, plan: &Token, state: StepState) -> Receipt {
     let mut entry = Entry::new(1, Step::UndoPlan { plan: plan.clone() });

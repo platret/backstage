@@ -8,8 +8,8 @@
 //! left, and the input goes then too.
 use super::{Actor, Client, live::read_header};
 use crate::before::{self, Raw};
-use atlas_control::Visible;
-use atlas_core::{
+use backstage_control::Visible;
+use backstage_core::{
     actions::Action,
     error::{Code, Error, Result},
     protocol::SessionPin,
@@ -310,7 +310,7 @@ async fn frame(
             read_header(&mut socket).await?
         }
     };
-    let at = atlas_core::time::timestamp();
+    let at = backstage_core::time::timestamp();
     let invalid = || Error::new(Code::Capture, "The picture's header is invalid");
     let side = |key: &str| {
         header[key]

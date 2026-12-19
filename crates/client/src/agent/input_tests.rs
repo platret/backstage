@@ -1,6 +1,6 @@
 use super::*;
 use crate::agent::tests::display;
-use atlas_core::actions::Batch;
+use backstage_core::actions::Batch;
 use std::time::Duration;
 
 #[test]
@@ -458,7 +458,7 @@ async fn typing_stopped_at_a_later_batch_reports_how_far_it_got_and_is_never_typ
         client
             .controller
             .asks()
-            .open(atlas_core::time::now_ms())
+            .open(backstage_core::time::now_ms())
             .len(),
         1
     );

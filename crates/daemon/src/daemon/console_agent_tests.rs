@@ -1305,9 +1305,9 @@ fn mac() -> Mac {
 
 /// A child that sleeps, killed and reaped when dropped, whatever its test
 /// came to.
-fn sleeper() -> (atlas_core::test_support::TestChild, i32) {
+fn sleeper() -> (backstage_core::test_support::TestChild, i32) {
     let mut sleep = std::process::Command::new("/bin/sleep");
-    let child = atlas_core::test_support::TestChild::spawn(sleep.arg("30"));
+    let child = backstage_core::test_support::TestChild::spawn(sleep.arg("30"));
     let pid = child.process.id() as i32;
     (child, pid)
 }

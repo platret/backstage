@@ -389,7 +389,7 @@ fn personal_input_after_a_pause_remains_separate() {
 
 #[test]
 fn personal_input_at_local_midnight_stays_separate_across_rotation() {
-    if !atlas_core::test_support::in_timezone(
+    if !backstage_core::test_support::in_timezone(
         "activity_log::tests::personal_input_at_local_midnight_stays_separate_across_rotation",
         "Asia/Tbilisi",
     ) {

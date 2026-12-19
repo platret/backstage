@@ -5,8 +5,8 @@ pub(crate) use sessions::service_blocker;
 pub(crate) use sessions::service_blocker_with;
 
 use super::Client;
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Holder, Result},
     protocol::{JobState, Shown},
@@ -67,7 +67,7 @@ impl Client {
         })
         .await
         .map_err(|cause| {
-            busy("Atlas could not check which sessions are active.").with_source(cause)
+            busy("Backstage could not check which sessions are active.").with_source(cause)
         })??;
         if let Some(message) = blocker {
             return Err(busy(message));
@@ -91,7 +91,7 @@ impl Client {
             Ok(Ok(jobs)) => jobs,
             Ok(Err(error)) => {
                 return Err(busy(format!(
-                    "Atlas could not check background jobs: {}",
+                    "Backstage could not check background jobs: {}",
                     error.error
                 ))
                 .with_source(error));
@@ -110,15 +110,14 @@ impl Client {
     }
 }
 
-/// The first job that has not ended, including a record Atlas cannot read.
+/// The first job that has not ended, including a record Backstage cannot read.
 fn job_blocker(jobs: &[Shown]) -> Option<String> {
     jobs.iter()
         .find(|job| job.state() != Some(JobState::Ended))
         .map(|job| match job.job() {
             Some(job) => format!("Background job {} is active in the helper.", job.name),
-            None => {
-                "A background job may still be running, but Atlas cannot read its record.".into()
-            }
+            None => "A background job may still be running, but Backstage cannot read its record."
+                .into(),
         })
 }
 

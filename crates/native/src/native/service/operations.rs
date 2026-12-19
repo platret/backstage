@@ -1,6 +1,6 @@
 //! Registered work, connection outcomes and the cleanup boundary.
 use super::{Gate, Perform};
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use std::{
     collections::HashMap,
     error::Error as StdError,

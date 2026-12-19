@@ -1,9 +1,9 @@
 use super::*;
-use atlas_core::error::Code;
+use backstage_core::error::Code;
 
 #[test]
 fn replacing_a_job_keeps_its_executor_claim_after_the_caller_dies() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::setup::job::tests::replacing_a_job_keeps_its_executor_claim_after_the_caller_dies",
     ) {
         return;
@@ -26,20 +26,20 @@ async fn helper_installation_and_restarts_defer_before_dispatching_active_work()
     Store::at(client.output_dir().unwrap())
         .update(
             &host,
-            atlas_core::time::now_ms(),
+            backstage_core::time::now_ms(),
             &client.controller,
             |_| {},
         )
         .unwrap();
-    let helper = atlas_core::account::Account {
+    let helper = backstage_core::account::Account {
         uid: 7001,
         name: "helper".into(),
         home: directory.path().join("home"),
     };
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
-    let agent = atlas_daemon::user::setup::Agent {
-        label: atlas_daemon::user::setup::LABEL.into(),
-        program: directory.path().join("atlas"),
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let agent = backstage_daemon::user::setup::Agent {
+        label: backstage_daemon::user::setup::LABEL.into(),
+        program: directory.path().join("backstage"),
         uid: helper.uid,
         controller_uid: nix::unistd::getuid().as_raw(),
         socket: layout.paths().socket(),
@@ -71,7 +71,7 @@ async fn helper_installation_and_restarts_defer_before_dispatching_active_work()
 
 #[test]
 fn preparing_and_installing_a_helper_excludes_teardown_after_the_caller_dies() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::setup::job::tests::preparing_and_installing_a_helper_excludes_teardown_after_the_caller_dies",
     ) {
         return;
@@ -87,52 +87,55 @@ fn preparing_and_installing_a_helper_excludes_teardown_after_the_caller_dies() {
 /// A subprocess entry point; all effects stay in its explicit temporary directory.
 #[tokio::test]
 async fn a_job_installation_test_caller() {
-    let Some(directory) = atlas_core::test_support::directory() else {
+    let Some(directory) = backstage_core::test_support::directory() else {
         return;
     };
     let client = crate::test_support::client(&directory);
-    let helper = atlas_core::account::Account {
+    let helper = backstage_core::account::Account {
         uid: 7001,
         name: "helper".into(),
         home: directory.join("home"),
     };
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
-    let agent = atlas_daemon::user::setup::Agent {
-        label: atlas_daemon::user::setup::LABEL.into(),
-        program: directory.join("atlas"),
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let agent = backstage_daemon::user::setup::Agent {
+        label: backstage_daemon::user::setup::LABEL.into(),
+        program: directory.join("backstage"),
         uid: helper.uid,
         controller_uid: nix::unistd::getuid().as_raw(),
         socket: layout.paths().socket(),
     };
-    let mode = std::env::var("ATLAS_MUTATION_TEST_MODE").unwrap();
+    let mode = std::env::var("BACKSTAGE_MUTATION_TEST_MODE").unwrap();
     let paused = mode.clone();
-    let run = move |request: &atlas_daemon::user::setup::Request| {
+    let run = move |request: &backstage_daemon::user::setup::Request| {
         let pause = matches!(
             (paused.as_str(), request),
-            ("retire", atlas_daemon::user::setup::Request::Retire { .. })
-                | (
-                    "install" | "fresh-install",
-                    atlas_daemon::user::setup::Request::Install { .. }
-                )
-                | (
-                    "restore",
-                    atlas_daemon::user::setup::Request::Restore { .. }
-                )
-                | (
-                    "prepare",
-                    atlas_daemon::user::setup::Request::Prepare { .. }
-                )
+            (
+                "retire",
+                backstage_daemon::user::setup::Request::Retire { .. }
+            ) | (
+                "install" | "fresh-install",
+                backstage_daemon::user::setup::Request::Install { .. }
+            ) | (
+                "restore",
+                backstage_daemon::user::setup::Request::Restore { .. }
+            ) | (
+                "prepare",
+                backstage_daemon::user::setup::Request::Prepare { .. }
+            )
         );
         if pause {
             crate::test_support::pause_executor(&directory, crate::test_support::WORKER);
         }
         if paused == "restore"
-            && matches!(request, atlas_daemon::user::setup::Request::Install { .. })
+            && matches!(
+                request,
+                backstage_daemon::user::setup::Request::Install { .. }
+            )
         {
             return Err(setup::problem("installation was refused"));
         }
         Ok(
-            json!({"ok": true, "jobs": {atlas_daemon::user::setup::LABEL: {"plistSha256": "b".repeat(64)}}}),
+            json!({"ok": true, "jobs": {backstage_daemon::user::setup::LABEL: {"plistSha256": "b".repeat(64)}}}),
         )
     };
     if matches!(mode.as_str(), "prepare" | "fresh-install") {
@@ -145,7 +148,7 @@ async fn a_job_installation_test_caller() {
 
 #[test]
 fn installation_acknowledgements_settle_only_their_own_setup_mutations() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::setup::job::tests::installation_acknowledgements_settle_only_their_own_setup_mutations",
     ) {
         return;
@@ -169,32 +172,32 @@ use setup::executor::setup_transaction;
 /// restored when the new one cannot go in.
 #[test]
 fn an_earlier_job_is_set_aside_and_restored_on_failure() {
-    let agent = atlas_daemon::user::setup::Agent {
-        label: atlas_daemon::user::setup::LABEL.to_owned(),
-        program: "/Applications/Atlas.app/Contents/MacOS/atlas".into(),
+    let agent = backstage_daemon::user::setup::Agent {
+        label: backstage_daemon::user::setup::LABEL.to_owned(),
+        program: "/Applications/Backstage.app/Contents/MacOS/backstage".into(),
         uid: 503,
         controller_uid: 501,
-        socket: "/Users/atlas/.atlas/helper/503.sock".into(),
+        socket: "/Users/backstage/.backstage/helper/503.sock".into(),
     };
-    let logs = Path::new("/Users/atlas/.atlas/logs");
+    let logs = Path::new("/Users/backstage/.backstage/logs");
     let ours = agent.plist_sha256(logs);
 
     let attempt_with = |earlier: Option<&str>, install_fails: bool, restore_fails: bool| {
         let actions = std::cell::RefCell::new(Vec::new());
-        let run = |request: &atlas_daemon::user::setup::Request| -> Result<Value> {
+        let run = |request: &backstage_daemon::user::setup::Request| -> Result<Value> {
             let action = serde_json::to_value(request).unwrap()["action"].clone();
             actions
                 .borrow_mut()
                 .push(action.as_str().unwrap().to_owned());
 
             match request {
-                atlas_daemon::user::setup::Request::Inspect { .. } => Ok(
-                    json!({"ok": true, "jobs": {atlas_daemon::user::setup::LABEL: {"plistSha256": earlier}}}),
+                backstage_daemon::user::setup::Request::Inspect { .. } => Ok(
+                    json!({"ok": true, "jobs": {backstage_daemon::user::setup::LABEL: {"plistSha256": earlier}}}),
                 ),
-                atlas_daemon::user::setup::Request::Install { .. } if install_fails => {
+                backstage_daemon::user::setup::Request::Install { .. } if install_fails => {
                     Err(setup::problem("refused"))
                 }
-                atlas_daemon::user::setup::Request::Restore { .. } if restore_fails => {
+                backstage_daemon::user::setup::Request::Restore { .. } if restore_fails => {
                     Err(setup::problem("no backup"))
                 }
                 _ => Ok(json!({"ok": true})),
@@ -254,19 +257,19 @@ fn an_earlier_job_is_set_aside_and_restored_on_failure() {
 fn test_agent(
     directory: &Path,
 ) -> (
-    atlas_core::account::Account,
-    atlas_daemon::user::setup::Agent,
-    atlas_daemon::user::setup::Layout,
+    backstage_core::account::Account,
+    backstage_daemon::user::setup::Agent,
+    backstage_daemon::user::setup::Layout,
 ) {
-    let helper = atlas_core::account::Account {
+    let helper = backstage_core::account::Account {
         uid: 7001,
         name: "helper".into(),
         home: directory.join("home"),
     };
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
-    let agent = atlas_daemon::user::setup::Agent {
-        label: atlas_daemon::user::setup::LABEL.into(),
-        program: directory.join("atlas"),
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let agent = backstage_daemon::user::setup::Agent {
+        label: backstage_daemon::user::setup::LABEL.into(),
+        program: directory.join("backstage"),
         uid: helper.uid,
         controller_uid: nix::unistd::getuid().as_raw(),
         socket: layout.paths().socket(),
@@ -284,7 +287,7 @@ fn held_at(
     actions: &std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     entered: std::sync::mpsc::Sender<()>,
     released: std::sync::mpsc::Receiver<()>,
-) -> impl Fn(&atlas_daemon::user::setup::Request) -> Result<Value> + Send + 'static {
+) -> impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value> + Send + 'static {
     let actions = std::sync::Arc::clone(actions);
     let held = std::sync::atomic::AtomicBool::new(false);
     move |request| {
@@ -298,10 +301,10 @@ fn held_at(
             let _ = released.recv();
         }
         match request {
-            atlas_daemon::user::setup::Request::Inspect { .. } => Ok(
-                json!({"ok": true, "jobs": {atlas_daemon::user::setup::LABEL: {"plistSha256": "0".repeat(64)}}}),
+            backstage_daemon::user::setup::Request::Inspect { .. } => Ok(
+                json!({"ok": true, "jobs": {backstage_daemon::user::setup::LABEL: {"plistSha256": "0".repeat(64)}}}),
             ),
-            atlas_daemon::user::setup::Request::Install { .. } if !installs => {
+            backstage_daemon::user::setup::Request::Install { .. } if !installs => {
                 Err(setup::problem("installation was refused"))
             }
             _ => Ok(json!({"ok": true})),
@@ -310,7 +313,7 @@ fn held_at(
 }
 
 /// Whether another controller is refused because this one holds control.
-fn excluded(controller: &atlas_control::Controller) -> bool {
+fn excluded(controller: &backstage_control::Controller) -> bool {
     controller.acquire(false).err().map(|error| error.code) == Some(Code::Busy)
 }
 
@@ -318,7 +321,7 @@ const ROLLED_BACK: [&str; 5] = ["inspect", "retire", "install", "retire", "resto
 
 /// The client of a helper whose daemon is a stand-in at its socket, and
 /// that client's controller. Active work is not checked for.
-fn answered_client(directory: &Path) -> (Client, atlas_control::Controller) {
+fn answered_client(directory: &Path) -> (Client, backstage_control::Controller) {
     let mut client = crate::test_support::client(directory);
     client.allow_disrupt = true;
     client.transport.peer_uid = nix::unistd::getuid().as_raw();
@@ -377,7 +380,7 @@ fn daemon(pid: u32) -> Value {
 
 /// Whether another controller, once nobody holds control, is refused until
 /// recovery settles an unknown outcome.
-fn needs_recovery(controller: &atlas_control::Controller) -> bool {
+fn needs_recovery(controller: &backstage_control::Controller) -> bool {
     controller
         .clone()
         .waiting(crate::test_support::WATCHDOG)
@@ -574,7 +577,7 @@ fn a_replacement_abandoned_while_installing_or_awaiting_its_daemon_keeps_control
         let requester = Requester::start(move || async move {
             replace_job(&client, &helper, agent, &layout, run).await
         });
-        let owned = |controller: &atlas_control::Controller| {
+        let owned = |controller: &backstage_control::Controller| {
             excluded(controller) && controller.unresolved().unwrap().is_empty()
         };
 

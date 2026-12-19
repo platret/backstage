@@ -6,8 +6,8 @@ use super::{
     record::{NOT_RECORDED, recorded_code},
     run::RUN_MARGIN,
 };
-use atlas_control::{Lease, Ownership, Pending, SharedLease};
-use atlas_core::{
+use backstage_control::{Lease, Ownership, Pending, SharedLease};
+use backstage_core::{
     actions::{Batch, Expect, Verification},
     error::{Code, Error, Result},
     files::Token,
@@ -364,7 +364,7 @@ impl Client {
                 // referenced element: then the screen is taken afresh.
                 let prepared = expect.is_some()
                     || actions.actions().iter().any(|action| {
-                        matches!(action, atlas_core::actions::Action::Reference { .. })
+                        matches!(action, backstage_core::actions::Action::Reference { .. })
                     });
                 if crate::asking::asks_person(&reply) && !prepared {
                     self.keep_for_ask(picture, admitted);
@@ -432,7 +432,7 @@ impl Client {
         transport
             .connect()
             .await
-            .map_err(atlas_core::context::context(
+            .map_err(backstage_core::context::context(
                 "Connect mutation service",
                 &transport.path,
             ))
@@ -634,7 +634,7 @@ impl Client {
                 self.controller.keep_unrecorded_run(claim, group);
             }
             warnings.push(format!(
-                "The command finished, but what it left running could not be noted, so Atlas \
+                "The command finished, but what it left running could not be noted, so Backstage \
                  treats its outcome as unknown until it can: {error}"
             ));
         }

@@ -1,7 +1,7 @@
 //! Asking the person for the helper's permissions when they arrive in it,
 //! and restarting for a Screen Recording grant only a new process can use.
 use super::{facts::console_state, sound::Sound};
-use atlas_native::native::{accessibility_trusted as accessibility, audio, capture};
+use backstage_native::native::{accessibility_trusted as accessibility, audio, capture};
 use objc2_application_services::AXIsProcessTrustedWithOptions;
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFString};
 use serde_json::Value;
@@ -49,14 +49,14 @@ fn request_accessibility() {
 /// once per app, so the requests come one by one: Accessibility first,
 /// waiting until it is on (macOS reports that at once), then Screen
 /// Recording, with its System Settings page opened so its switch is there
-/// even when macOS shows no prompt. While Atlas's setup window is open, it
+/// even when macOS shows no prompt. While Backstage's setup window is open, it
 /// guides the person instead and this only watches. Nothing is granted
 /// here; the person decides, in the normal way.
 ///
 /// With nothing to ask right after the person logged in (after a restart
 /// or a log-out), they are told they can switch back to `controller`.
 ///
-/// Once both are on, Atlas asks to record the helper's audio when the
+/// Once both are on, Backstage asks to record the helper's audio when the
 /// person wants its apps silent and never answered; leaving the helper has
 /// `sound` read the answer again.
 pub(super) async fn request_consent_on_arrival(controller: u32, restart: impl Fn(), sound: Sound) {
@@ -102,7 +102,7 @@ const FRESH_LOGIN: Duration = Duration::from_secs(90);
 /// runtime).
 async fn just_logged_in() -> bool {
     let uid = nix::unistd::getuid().as_raw();
-    tokio::task::spawn_blocking(move || atlas_core::user::logins::login(uid))
+    tokio::task::spawn_blocking(move || backstage_core::user::logins::login(uid))
         .await
         .ok()
         .flatten()
@@ -114,7 +114,7 @@ async fn just_logged_in() -> bool {
 enum Nudge {
     /// Nothing now: keep watching.
     Wait,
-    /// Ask macOS for it: its prompt, which also lists Atlas in System
+    /// Ask macOS for it: its prompt, which also lists Backstage in System
     /// Settings.
     Request,
     /// Open its System Settings page.
@@ -144,9 +144,9 @@ struct Asking {
 }
 
 impl Asking {
-    /// What to do on this pass, and count it. While Atlas's setup window
+    /// What to do on this pass, and count it. While Backstage's setup window
     /// guides the person (`guided`), only it does: macOS's prompt would
-    /// cover it, and asking lists Atlas switched off, where dragging Atlas
+    /// cover it, and asking lists Backstage switched off, where dragging Backstage
     /// in may no longer turn it on. Otherwise, after [`QUIET_PASSES`]
     /// without it, ask once, then open the page once `settings_after`
     /// passes went by since asking.
@@ -177,13 +177,13 @@ impl Asking {
     }
 }
 
-/// Whether Atlas's setup window guides the person through the permissions
+/// Whether Backstage's setup window guides the person through the permissions
 /// in this account now: it is open, or the opener waits to open it (asked
 /// off the runtime: it runs `ps`).
 async fn guided() -> bool {
     tokio::task::spawn_blocking(|| {
         let uid = nix::unistd::getuid().as_raw();
-        atlas_core::config::home().is_ok_and(|home| {
+        backstage_core::config::home().is_ok_and(|home| {
             crate::user::setup::pairing::window_open(&home)
                 || crate::user::setup::first_login::opener_waiting(&crate::user::setup::Layout {
                     uid,
@@ -197,7 +197,7 @@ async fn guided() -> bool {
 }
 
 /// How often the daemon looks for a Screen Recording grant it cannot use
-/// yet, while Atlas's setup window guides the person: every 2 s.
+/// yet, while Backstage's setup window guides the person: every 2 s.
 const RECORDING_WATCH: Duration = Duration::from_secs(2);
 
 /// The least time between two restarts for Screen Recording: 60 s, so a
@@ -205,7 +205,7 @@ const RECORDING_WATCH: Duration = Duration::from_secs(2);
 /// over and over.
 const RECORDING_RESTART_GAP: Duration = Duration::from_secs(60);
 
-/// While Atlas's setup window guides the person, restart this process as
+/// While Backstage's setup window guides the person, restart this process as
 /// soon as a new one may use Screen Recording and this one may not. Only a
 /// new process gets the grant, and the window reads it from this one, so the
 /// window sees the switch on at once, whichever permission the person turned
@@ -246,7 +246,7 @@ async fn watch_recording<Pause, Probe>(
     }
 }
 
-/// Whether this watcher restarted Atlas less than [`RECORDING_RESTART_GAP`]
+/// Whether this watcher restarted Backstage less than [`RECORDING_RESTART_GAP`]
 /// ago; when not, now is noted as its latest restart. The note outlives the
 /// restart, as the asked mark does.
 fn restarted_lately() -> bool {
@@ -273,7 +273,7 @@ fn within(age: Option<Duration>, gap: Duration) -> bool {
 }
 
 /// One arrival's requests, given up as soon as the helper leaves the screen.
-/// When the person has turned on what was asked for, Atlas says so here, so
+/// When the person has turned on what was asked for, Backstage says so here, so
 /// they know to switch back, and restarts this process if it cannot yet use
 /// Screen Recording (macOS applies that grant to new processes only). While
 /// the setup window is open, it guides the person and this only watches
@@ -409,14 +409,14 @@ async fn recording_granted(shown: &impl Fn() -> bool) -> bool {
     }
 }
 
-/// Whether Screen Recording is allowed now, as a fresh Atlas process sees it
+/// Whether Screen Recording is allowed now, as a fresh Backstage process sees it
 /// (never waiting more than a few seconds for it).
 async fn screen_recording_now() -> bool {
     let Ok(executable) = std::env::current_exe() else {
         return false;
     };
 
-    let run = atlas_core::spawn::output_async(
+    let run = backstage_core::spawn::output_async(
         tokio::process::Command::new(executable)
             .arg("permissions-info")
             .stdin(Stdio::null())
@@ -430,7 +430,7 @@ async fn screen_recording_now() -> bool {
     }
 }
 
-/// Remember (`true`) that Atlas asked the person for a permission, or forget
+/// Remember (`true`) that Backstage asked the person for a permission, or forget
 /// it (`false`), returning whether it was remembered. It outlives this
 /// process, which macOS's Quit & Reopen restarts mid-way.
 fn asked(remember: bool) -> bool {
@@ -460,22 +460,23 @@ enum Arrival {
 }
 
 /// Tell the person `arrival`, with a button that switches back to
-/// `controller` when that account is known. Without it, that Atlas runs here
+/// `controller` when that account is known. Without it, that Backstage runs here
 /// again goes unsaid.
 fn arrival_notice(controller: u32, arrival: Arrival) {
-    let account = atlas_core::account::account_with_uid(controller)
+    let account = backstage_core::account::account_with_uid(controller)
         .ok()
         .flatten();
     let title = account.as_ref().map(|account| {
-        atlas_core::user::account::real_name(&account.name).unwrap_or_else(|| account.name.clone())
+        backstage_core::user::account::real_name(&account.name)
+            .unwrap_or_else(|| account.name.clone())
     });
     let (heading, message) = match arrival {
-        Arrival::SetUp => ("Atlas is set up", done_message(title.as_deref())),
+        Arrival::SetUp => ("Backstage is set up", done_message(title.as_deref())),
         Arrival::Running => {
             let Some(title) = title else {
                 return;
             };
-            ("Atlas is running here again", switch_back(&title))
+            ("Backstage is running here again", switch_back(&title))
         }
     };
     notice(
@@ -496,7 +497,7 @@ fn done_message(title: Option<&str>) -> String {
 
 /// The sentence that sends the person back to `title`'s account.
 fn switch_back(title: &str) -> String {
-    format!("Switch back to {title} — Atlas keeps running there.")
+    format!("Switch back to {title} — Backstage keeps running there.")
 }
 
 /// Where the login a notice was last shown in is kept: a daemon restarted
@@ -521,7 +522,7 @@ fn notice(title: &str, message: &str, switch_back: Option<&str>) {
     };
 
     let login =
-        atlas_core::user::logins::login(nix::unistd::getuid().as_raw()).map(|login| login.pid);
+        backstage_core::user::logins::login(nix::unistd::getuid().as_raw()).map(|login| login.pid);
     // The onboarding window, when open here, tells the person itself.
     if crate::user::setup::pairing::window_open(&home)
         || login.is_some_and(|pid| shown_in(&home, pid))
@@ -529,7 +530,7 @@ fn notice(title: &str, message: &str, switch_back: Option<&str>) {
         return;
     }
 
-    let Ok(Some(app)) = atlas_core::app_bundle::shipped_app() else {
+    let Ok(Some(app)) = backstage_core::app_bundle::shipped_app() else {
         return;
     };
 
@@ -542,7 +543,7 @@ fn notice(title: &str, message: &str, switch_back: Option<&str>) {
     // Its own process group: restarting this daemon (to pick up Screen
     // Recording) must not close the notice the person is reading.
     let shown =
-        atlas_core::spawn::spawn(silent(Command::new(app).process_group(0).args(arguments)));
+        backstage_core::spawn::spawn(silent(Command::new(app).process_group(0).args(arguments)));
     if let Ok(mut child) = shown {
         if let Some(pid) = login {
             let _ = std::fs::write(notice_record(&home), pid.to_string());
@@ -558,7 +559,7 @@ fn notice(title: &str, message: &str, switch_back: Option<&str>) {
 /// (asked of `ps`, off the runtime).
 async fn setting_up() -> bool {
     let uid = nix::unistd::getuid().as_raw().to_string();
-    let listed = atlas_core::spawn::output_async(
+    let listed = backstage_core::spawn::output_async(
         tokio::process::Command::new("/bin/ps")
             .args(["-axo", "uid=,comm="])
             .stdin(Stdio::null())
@@ -585,7 +586,7 @@ fn open_settings(page: &str) {
     command.arg(format!(
         "x-apple.systempreferences:com.apple.preference.security?{page}"
     ));
-    let _ = atlas_core::spawn::status(silent(&mut command));
+    let _ = backstage_core::spawn::status(silent(&mut command));
 }
 
 #[cfg(test)]

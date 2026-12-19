@@ -44,7 +44,7 @@ pub(crate) fn refused(reply: Value, request: &str) -> Result<Value> {
         Some(error) => Err(Error::new(
             error["code"]
                 .as_str()
-                .and_then(atlas_core::error::Code::parse)
+                .and_then(backstage_core::error::Code::parse)
                 .unwrap_or(Code::Environment),
             error["error"]
                 .as_str()

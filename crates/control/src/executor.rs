@@ -3,8 +3,8 @@
 //! that process can still act after its caller is gone, and never for a
 //! process that reused its PID.
 use super::Pending;
-pub(super) use atlas_core::process::{boot as executor_boot, start as executor_start};
-use atlas_core::{
+pub(super) use backstage_core::process::{boot as executor_boot, start as executor_start};
+use backstage_core::{
     context::context,
     error::{Code, Error, Result},
     files::token,

@@ -1,5 +1,5 @@
 use super::{source::Acquire, *};
-use atlas_core::frame_pipe::{
+use backstage_core::frame_pipe::{
     budget::{BROKER_PIXELS, Budget},
     model::{
         Attached, ClientKind, Demand, Hex32, Longest, Measure, Right, Role, Source, UpdateKind,
@@ -34,7 +34,7 @@ fn epoch(session: u64) -> Epoch {
     Epoch {
         uid: 501,
         capture_pid: 1,
-        display: atlas_core::session::Display {
+        display: backstage_core::session::Display {
             width: 4.0,
             height: 2.0,
             scale: 1.0,
@@ -88,8 +88,8 @@ struct Running {
     witnessed: Arc<Mutex<Vec<(String, u64)>>>,
     /// Whose screen privacy the broker serves by, and the person's lease
     /// that hides it during a sign-in.
-    controller: atlas_control::Controller,
-    lease: Mutex<atlas_control::Lease>,
+    controller: backstage_control::Controller,
+    lease: Mutex<backstage_control::Lease>,
     /// Whether every observer is shown every picture, as the app is.
     exempt: Arc<AtomicBool>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
@@ -114,7 +114,7 @@ impl Running {
             vec![Right::Observe],
             vec![UpdateKind::Full],
         );
-        let controller = atlas_control::Controller::at(505, &folder.path().join("state"));
+        let controller = backstage_control::Controller::at(505, &folder.path().join("state"));
         let seen = controller.clone();
         let exempt = Arc::new(AtomicBool::new(false));
         let excused = exempt.clone();
@@ -150,7 +150,7 @@ impl Running {
             source,
             witnessed,
             controller,
-            lease: Mutex::new(atlas_control::Lease::new(Duration::from_secs(30))),
+            lease: Mutex::new(backstage_control::Lease::new(Duration::from_secs(30))),
             exempt,
             stop: Some(stop),
             task,
@@ -161,9 +161,9 @@ impl Running {
     fn hide(&self) {
         let mut lease = self.lease.lock().unwrap();
         let token = lease.acquire(&self.controller).unwrap();
-        let hold = atlas_control::PrivateHold {
+        let hold = backstage_control::PrivateHold {
             site: "github.com".to_owned(),
-            kind: atlas_control::HoldKind::SignIn,
+            kind: backstage_control::HoldKind::SignIn,
         };
         lease.hide_screen(&self.controller, &token, &hold).unwrap();
     }
@@ -752,7 +752,7 @@ async fn a_credit_after_a_profile_change_is_retired_and_the_pair_lives_on() {
 #[tokio::test]
 async fn a_picture_committed_after_its_freshness_names_no_input() {
     let folder = tempfile::tempdir().unwrap();
-    let controller = atlas_control::Controller::at(505, &folder.path().join("state"));
+    let controller = backstage_control::Controller::at(505, &folder.path().join("state"));
     let privacy = Privacy {
         visible: Arc::new(move || controller.screen_visible().ok()),
         exempt: Arc::new(|_| false),

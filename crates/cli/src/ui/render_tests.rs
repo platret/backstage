@@ -1,7 +1,7 @@
 //! Each view against the JSON its command returns (shapes taken from real
 //! helper replies), with colour off.
 use super::*;
-use atlas_client::capability;
+use backstage_client::capability;
 use serde_json::json;
 
 fn show(view: View, value: Value) -> Rendered {
@@ -47,7 +47,7 @@ fn a_cursor_change_names_its_reload_without_a_claude_instruction() {
 }
 
 /// Errors, steps and warnings can carry the helper's text: it never drives
-/// the terminal, while the lines Atlas wrote stay lines.
+/// the terminal, while the lines Backstage wrote stay lines.
 #[test]
 fn helper_text_in_errors_and_steps_is_made_safe() {
     let shown = show(
@@ -78,13 +78,13 @@ fn a_ready_doctor_is_one_line() {
         "ok": true, "ready": true,
         "checks": [{"name": "Helper running", "ok": true}],
         "nextSteps": [], "warnings": [],
-        "helper": {"name": "atlas", "uid": 502},
+        "helper": {"name": "backstage", "uid": 502},
         "display": {"width": 2560.0, "height": 1440.0, "scale": 1.0},
     });
 
     assert_eq!(
         show(View::Doctor { verbose: false }, report).out,
-        "✓ Atlas is ready  helper atlas · 2560 × 1440"
+        "✓ Backstage is ready  helper backstage · 2560 × 1440"
     );
 }
 
@@ -93,7 +93,7 @@ fn a_doctor_in_the_terminal_says_what_the_helper_can_open_in_the_home_folder() {
     let report = |files: Value| {
         json!({
             "ok": true, "ready": true, "checks": [], "nextSteps": [], "warnings": [],
-            "helper": {"name": "atlas", "uid": 502},
+            "helper": {"name": "backstage", "uid": 502},
             "files": files,
         })
     };
@@ -105,7 +105,7 @@ fn a_doctor_in_the_terminal_says_what_the_helper_can_open_in_the_home_folder() {
     assert!(
         open.ends_with(
             "Your files: the helper can open 6 folders in your home (dev, .config and 4 more).\n  \
-             Make them private in Atlas › Settings › Privacy."
+             Make them private in Backstage › Settings › Privacy."
         ),
         "{open}"
     );
@@ -124,7 +124,7 @@ fn a_doctor_in_the_terminal_says_what_the_helper_can_open_in_the_home_folder() {
         Value::Null,
     ] {
         let out = show(View::Doctor { verbose: false }, report(quiet)).out;
-        assert_eq!(out, "✓ Atlas is ready  helper atlas");
+        assert_eq!(out, "✓ Backstage is ready  helper backstage");
     }
 }
 
@@ -133,7 +133,7 @@ fn a_doctor_in_the_terminal_lists_the_helpers_accounts() {
     let report = |accounts: Value| {
         json!({
             "ok": true, "ready": true, "checks": [], "nextSteps": [], "warnings": [],
-            "helper": {"name": "atlas", "uid": 502},
+            "helper": {"name": "backstage", "uid": 502},
             "accounts": accounts,
         })
     };
@@ -144,11 +144,11 @@ fn a_doctor_in_the_terminal_lists_the_helpers_accounts() {
     .out;
     assert_eq!(
         listed,
-        "✓ Atlas is ready  helper atlas\n✓ Accounts: github.com, Slack"
+        "✓ Backstage is ready  helper backstage\n✓ Accounts: github.com, Slack"
     );
     for none in [json!([]), Value::Null] {
         let out = show(View::Doctor { verbose: false }, report(none)).out;
-        assert_eq!(out, "✓ Atlas is ready  helper atlas");
+        assert_eq!(out, "✓ Backstage is ready  helper backstage");
     }
 }
 
@@ -167,7 +167,7 @@ fn a_doctor_that_is_not_ready_lists_checks_and_fixes() {
 
     assert_eq!(
         show(View::Doctor { verbose: false }, report).out,
-        "✗ Atlas is not ready\n\n  ✓ Helper running\n  ✗ Helper in the background\n  – Input service\n\nTo fix:\n  1. Switch back to your own account.\n! The input service is from an older build."
+        "✗ Backstage is not ready\n\n  ✓ Helper running\n  ✗ Helper in the background\n  – Input service\n\nTo fix:\n  1. Switch back to your own account.\n! The input service is from an older build."
     );
 }
 
@@ -178,11 +178,11 @@ fn errors_say_what_happened_and_what_to_do() {
     let plain = Error::new(Code::OnConsole, "The helper is on screen right now");
     assert_eq!(
         error(&plain),
-        "✗ The helper is on screen right now\n  → Switch back to your own account. Atlas works while the helper is in the background."
+        "✗ The helper is on screen right now\n  → Switch back to your own account. Backstage works while the helper is in the background."
     );
 
-    let says = Error::new(Code::Config, "No configuration; run atlas init");
-    assert_eq!(error(&says), "✗ No configuration; run atlas init");
+    let says = Error::new(Code::Config, "No configuration; run backstage init");
+    assert_eq!(error(&says), "✗ No configuration; run backstage init");
 
     let unsure = Error::new(Code::Transport, "The helper stopped answering").uncertain();
     assert!(error(&unsure).contains("don't repeat it"));
@@ -380,7 +380,7 @@ fn agents_are_a_table_with_a_way_to_connect() {
     );
     assert!(shown.out.contains("Claude Code  2.1.296  ✓ connected"));
     assert!(shown.out.contains("Codex        0.162.0  – not connected"));
-    assert!(shown.out.ends_with("To connect: atlas agents install"));
+    assert!(shown.out.ends_with("To connect: backstage agents install"));
 }
 
 #[test]
@@ -389,11 +389,11 @@ fn an_update_is_one_line_or_says_where_it_stopped() {
         View::Update,
         json!({"ok": true, "updated": false, "version": "0.1.0"}),
     );
-    assert_eq!(current.out, "✓ Atlas 0.1.0 is up to date");
+    assert_eq!(current.out, "✓ Backstage 0.1.0 is up to date");
 
     let stopped = show(
         View::Update,
-        json!({"ok": false, "updated": true, "to": "Atlas-0.3.0-macos.zip",
+        json!({"ok": false, "updated": true, "to": "Backstage-0.3.0-macos.zip",
                "helper": {"ok": false, "failedStep": "restart", "failure": {"error": "No answer"}}}),
     );
     assert!(
@@ -425,12 +425,12 @@ fn results_without_a_view_are_summarised_not_dumped() {
 fn an_update_before_setup_says_to_set_up() {
     let shown = show(
         View::Update,
-        json!({"ok": true, "updated": true, "to": "Atlas-0.3.0-macos.zip",
-               "helper": {"ok": true, "next": "atlas init"}}),
+        json!({"ok": true, "updated": true, "to": "Backstage-0.3.0-macos.zip",
+               "helper": {"ok": true, "next": "backstage init"}}),
     );
     assert_eq!(
         shown.out,
-        "✓ Updated Atlas to 0.3.0\n  Run atlas init to set up the helper."
+        "✓ Updated Backstage to 0.3.0\n  Run backstage init to set up the helper."
     );
 }
 
@@ -439,13 +439,13 @@ fn a_verbose_doctor_shows_the_facts_behind_it() {
     let report = json!({
         "ok": true, "ready": true, "checks": [], "nextSteps": [], "warnings": [],
         "capabilities": {"nativeDialogs": {"state": "unknown", "reason": "Not checked"}},
-        "session": {"user": {"name": "atlas", "uid": 502},
+        "session": {"user": {"name": "backstage", "uid": 502},
                     "display": {"width": 2560.0, "height": 1440.0},
                     "daemon": {"pid": 7, "version": "0.1.0"},
                     "inputService": {"pid": 9, "ready": true}},
     });
     let shown = show(View::Doctor { verbose: true }, report).out;
-    assert!(shown.contains("atlas (uid 502)"));
+    assert!(shown.contains("backstage (uid 502)"));
     assert!(shown.contains("pid 7 · version 0.1.0"));
     assert!(shown.contains("unknown · Not checked"));
 }
@@ -455,7 +455,7 @@ fn a_verbose_doctor_lists_apple_jobs_restarting_in_the_helper() {
     let report = json!({
         "ok": true, "ready": true, "checks": [], "nextSteps": [], "warnings": [],
         "capabilities": {"nativeDialogs": {"state": "unknown", "reason": "Not checked"}},
-        "session": {"user": {"name": "atlas", "uid": 502}},
+        "session": {"user": {"name": "backstage", "uid": 502}},
         "restartingJobs": [{"label": "com.apple.example", "runs": 42}],
     });
     let verbose = show(View::Doctor { verbose: true }, report.clone()).out;
@@ -477,12 +477,12 @@ fn roles_from_helper_apps_are_made_safe() {
 fn status_is_a_short_list_or_says_the_helper_is_silent() {
     let shown = show(
         View::Status,
-        json!({"ok": true, "user": {"name": "atlas"}, "session": {"onConsole": false},
+        json!({"ok": true, "user": {"name": "backstage"}, "session": {"onConsole": false},
                "display": {"width": 2560.0, "height": 1440.0},
                "permissions": {"screenCapture": true, "accessibility": false},
                "inputService": {"ok": true, "ready": true}, "daemon": {"version": "0.1.0"}}),
     );
-    assert!(shown.out.contains("atlas · in the background"));
+    assert!(shown.out.contains("backstage · in the background"));
     assert!(shown.out.contains("Screen Recording ✓  Accessibility ✗"));
     assert!(shown.out.contains("Input     ready"));
 
@@ -497,14 +497,14 @@ fn status_is_a_short_list_or_says_the_helper_is_silent() {
 fn config_names_the_settings_file() {
     let shown = show(
         View::Config,
-        json!({"ok": true, "path": "/etc/atlas.toml", "config": {"helper_uid": 502}}),
+        json!({"ok": true, "path": "/etc/backstage.toml", "config": {"helper_uid": 502}}),
     );
-    assert!(shown.out.starts_with("Settings        /etc/atlas.toml"));
+    assert!(shown.out.starts_with("Settings        /etc/backstage.toml"));
     assert!(shown.out.ends_with("Pictures        before each action"));
 
     let off = show(
         View::Config,
-        json!({"ok": true, "path": "/etc/atlas.toml",
+        json!({"ok": true, "path": "/etc/backstage.toml",
             "config": {"helper_uid": 502, "activity": {"pictures_before_actions": false}}}),
     );
     assert!(off.out.ends_with("Pictures        off"));
@@ -578,7 +578,7 @@ fn a_scan_that_stopped_early_says_why() {
     );
     assert!(
         shown.out.contains(
-            "The scan stopped early (the app has more elements than Atlas reads and it ran out \
+            "The scan stopped early (the app has more elements than Backstage reads and it ran out \
              of time), so some elements may be missing."
         ),
         "{}",
@@ -710,17 +710,21 @@ fn agent_changes_list_each_agent() {
         ]}),
     );
     assert!(shown.out.starts_with("✓ Claude Code connected"));
-    assert!(shown.out.contains("New sessions know how to use Atlas."));
     assert!(
         shown
             .out
-            .ends_with("atlas agents project tells its agents to test with it.")
+            .contains("New sessions know how to use Backstage.")
+    );
+    assert!(
+        shown
+            .out
+            .ends_with("backstage agents project tells its agents to test with it.")
     );
     assert!(shown.err.starts_with("✗ Codex: not installed"));
 }
 
 #[test]
-fn a_project_says_which_files_carry_atlas() {
+fn a_project_says_which_files_carry_backstage() {
     let shown = show(
         View::AgentsProject,
         json!({"ok": true, "files": [
@@ -730,7 +734,7 @@ fn a_project_says_which_files_carry_atlas() {
     );
     assert_eq!(
         shown.out,
-        "✓ Added Atlas to AGENTS.md\n✓ CLAUDE.md already has Atlas\n\
+        "✓ Added Backstage to AGENTS.md\n✓ CLAUDE.md already has Backstage\n\
          Agents working here will now test changes in the helper."
     );
 }
@@ -739,9 +743,9 @@ fn a_project_says_which_files_carry_atlas() {
 fn switching_lists_accounts_or_says_what_to_choose() {
     let list = show(
         View::Switch,
-        json!({"ok": true, "accounts": [{"name": "atlas", "realName": "Helper", "helper": true}]}),
+        json!({"ok": true, "accounts": [{"name": "backstage", "realName": "Helper", "helper": true}]}),
     );
-    assert!(list.out.contains("Helper  atlas    helper"));
+    assert!(list.out.contains("Helper  backstage  helper"));
 
     let none = show(View::Switch, json!({"ok": true, "accounts": []}));
     assert_eq!(none.out, "No other account to switch to.");
@@ -760,8 +764,8 @@ fn switching_lists_accounts_or_says_what_to_choose() {
 fn removal_and_login_read_as_sentences() {
     let removed = show(
         View::Uninstall,
-        json!({"ok": true, "kept": {"helperAccount": "atlas",
-                                     "remove": "sudo sysadminctl -deleteUser atlas"}}),
+        json!({"ok": true, "kept": {"helperAccount": "backstage",
+                                     "remove": "sudo sysadminctl -deleteUser backstage"}}),
     );
     assert!(
         removed.out.contains("To delete the helper account too: ")
@@ -792,7 +796,7 @@ fn the_menu_bar_says_only_that_it_already_runs_and_the_viewer_that_it_opened() {
     );
     assert_eq!(
         running.out,
-        "✓ The menu bar is already running. Click Atlas at the top of the screen; quit it from its menu."
+        "✓ The menu bar is already running. Click Backstage at the top of the screen; quit it from its menu."
     );
     let rendered = show(View::Menubar, json!({"ok": true, "paths": ["/tmp/a.png"]}));
     assert_eq!(rendered, Rendered::default());
@@ -823,12 +827,12 @@ fn readiness_marks_each_item() {
 fn a_fix_is_left_out_only_when_the_message_says_what_to_run() {
     console::set_colors_enabled(false);
 
-    // Naming the helper account (often "atlas") is not a fix.
-    let named = Error::new(Code::Switch, "No account named atlas to switch to");
+    // Naming the helper account (often "backstage") is not a fix.
+    let named = Error::new(Code::Switch, "No account named backstage to switch to");
     assert!(error(&named).contains("→ Use the Apple menu"));
 
-    let says = Error::new(Code::Init, "Run atlas init again.");
-    assert_eq!(error(&says), "✗ Run atlas init again.");
+    let says = Error::new(Code::Init, "Run backstage init again.");
+    assert_eq!(error(&says), "✗ Run backstage init again.");
 
     let stopped = Error::new(Code::Cancelled, "Stopped.");
     assert_eq!(error(&stopped), "– Stopped.");
@@ -847,7 +851,7 @@ fn environment_steps_say_what_changes_and_what_comes_next() {
     assert!(
         preview
             .out
-            .ends_with(&format!("To copy: atlas environment apply {id}"))
+            .ends_with(&format!("To copy: backstage environment apply {id}"))
     );
 
     let applied = show(
@@ -856,11 +860,9 @@ fn environment_steps_say_what_changes_and_what_comes_next() {
                "planId": id, "files": [{"operation": "create", "target": "Notes/note.txt"}]}),
     );
     assert!(applied.out.starts_with("✓ Copied into the helper"));
-    assert!(
-        applied
-            .out
-            .ends_with(&format!("To undo: atlas environment rollback {id} --apply"))
-    );
+    assert!(applied.out.ends_with(&format!(
+        "To undo: backstage environment rollback {id} --apply"
+    )));
 
     let undone = show(
         View::Environment,
@@ -875,7 +877,7 @@ fn environment_steps_say_what_changes_and_what_comes_next() {
                "files": [{"operation": "conflict", "target": "Notes/note.txt"}]}),
     );
     assert!(conflict.err.starts_with(
-        "✗ Nothing was copied: 1 file in the helper already exists or changed there since Atlas copied it."
+        "✗ Nothing was copied: 1 file in the helper already exists or changed there since Backstage copied it."
     ));
 
     let stopped = show(
@@ -891,7 +893,7 @@ fn environment_steps_say_what_changes_and_what_comes_next() {
     assert!(
         stopped
             .err
-            .ends_with(&format!("To finish: atlas environment apply {id}"))
+            .ends_with(&format!("To finish: backstage environment apply {id}"))
     );
 }
 
@@ -918,11 +920,9 @@ fn an_undo_names_the_files_it_keeps_and_a_stuck_copy_says_to_undo_it() {
             .out
             .starts_with("✓ No files change back in the helper\nIt keeps 1 file")
     );
-    assert!(
-        preview
-            .out
-            .ends_with(&format!("To undo: atlas environment rollback {id} --apply"))
-    );
+    assert!(preview.out.ends_with(&format!(
+        "To undo: backstage environment rollback {id} --apply"
+    )));
 
     let stuck = show(
         View::Environment,
@@ -935,7 +935,7 @@ fn an_undo_names_the_files_it_keeps_and_a_stuck_copy_says_to_undo_it() {
             .starts_with("✗ Copying stopped part way: a changed")
     );
     assert!(stuck.err.ends_with(&format!(
-        "To finish: atlas environment rollback {id} --apply"
+        "To finish: backstage environment rollback {id} --apply"
     )));
 }
 
@@ -956,11 +956,11 @@ fn closing_everything_names_what_it_quit() {
     let partly = show(
         View::Close,
         json!({"ok": true, "closed": true, "apps": ["Notes"], "skipped": ["Safari"],
-               "removed": ["/Users/Shared/Atlas/handoff/x"]}),
+               "removed": ["/Users/Shared/Backstage/handoff/x"]}),
     );
     assert_eq!(
         partly.out,
-        "✓ Closed Notes · removed Atlas's copies\n! Left Safari: it changed before it could be quit"
+        "✓ Closed Notes · removed Backstage's copies\n! Left Safari: it changed before it could be quit"
     );
 
     let one = show(
@@ -1060,7 +1060,7 @@ fn a_close_says_which_copies_it_kept_and_which_it_could_not_remove() {
     let shown = show(
         View::Close,
         json!({"ok": true, "closed": true, "app": "TextEdit", "removed": [], "keptOthers": 2,
-               "failed": [{"path": "/Users/Shared/Atlas/Open/x/notes.rtf", "error": "Permission denied"}]}),
+               "failed": [{"path": "/Users/Shared/Backstage/Open/x/notes.rtf", "error": "Permission denied"}]}),
     );
     assert_eq!(
         shown.out,
@@ -1072,7 +1072,7 @@ fn a_close_says_which_copies_it_kept_and_which_it_could_not_remove() {
 /// says where the copy went, since close is what removes it.
 #[test]
 fn an_open_names_its_copy_whether_or_not_it_launched() {
-    let copied = json!(["/Users/Shared/Atlas/Open/abc/App.app"]);
+    let copied = json!(["/Users/Shared/Backstage/Open/abc/App.app"]);
     let opened = show(
         View::Open("App.app".into()),
         json!({"ok": true, "opened": true, "copied": copied}),
@@ -1109,7 +1109,7 @@ fn the_last_login_reads_one_step_a_line() {
         View::LoginTiming,
         json!({"ok": true, "found": true,
                "steps": {"passwordToUpdater": 0.5, "updater": 0.4, "setupAssistant": false,
-                         "loginCompleteToDesktop": 1.0, "desktopToAtlas": 2.5,
+                         "loginCompleteToDesktop": 1.0, "desktopToBackstage": 2.5,
                          "passwordToDesktop": 4.0},
                "slowestPlugin": {"plugin": "com.apple.dock.DockUpdater", "phase": "User",
                                  "seconds": 0.3},
@@ -1141,8 +1141,8 @@ fn the_last_login_reads_one_step_a_line() {
 #[test]
 fn a_refusal_names_the_session_it_is_about_in_words() {
     console::set_colors_enabled_stderr(false);
-    let held = Error::new(Code::Busy, "Another Atlas command kept control.")
-        .held_by(atlas_core::error::Holder::Agent)
+    let held = Error::new(Code::Busy, "Another Backstage command kept control.")
+        .held_by(backstage_core::error::Holder::Agent)
         .with(
             "heldBy",
             json!({"session": "c71d0e5a9b28", "name": "Codex · right"}),
@@ -1236,14 +1236,16 @@ fn activity_gives_the_restart_step_only_when_the_reply_does() {
         let mut value = json!({"ok": true, "session": {"name": "Claude Code · left", "this": this},
             "counts": {}, "recent": [], "copies": [], "plans": [], "uncertain": 1});
         if next {
-            value["next"] = json!(atlas_core::error::advice::UNKNOWN_OWN);
+            value["next"] = json!(backstage_core::error::advice::UNKNOWN_OWN);
         }
         show(View::Activity, value).out
     };
 
     let own = unknown(true, true);
     assert!(
-        own.contains("1 unknown action of this session: take a screenshot, then run atlas restart"),
+        own.contains(
+            "1 unknown action of this session: take a screenshot, then run backstage restart"
+        ),
         "{own}"
     );
     let shared = unknown(true, false);
@@ -1270,7 +1272,7 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
             "left": [{"app": "TextEdit", "why": "opened by name"}]}),
     );
     assert!(
-        preview.out.contains("atlas cleanup --apply"),
+        preview.out.contains("backstage cleanup --apply"),
         "{}",
         preview.out
     );
@@ -1295,9 +1297,9 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
         View::Cleanup,
         json!({"ok": false, "code": "cleanup", "uncertain": false, "state": "incomplete",
             "error": "Cleanup is not finished: 1 step failed.", "steps": [
-            {"n": 1, "do": "remove-copy", "path": "/Users/Shared/Atlas/Open/9c1e", "state": "kept",
+            {"n": 1, "do": "remove-copy", "path": "/Users/Shared/Backstage/Open/9c1e", "state": "kept",
              "reason": "another-session"},
-            {"n": 2, "do": "remove-copy", "path": "/Users/Shared/Atlas/Open/4d2a", "state": "failed",
+            {"n": 2, "do": "remove-copy", "path": "/Users/Shared/Backstage/Open/4d2a", "state": "failed",
              "reason": "in-use", "retry": true}], "left": []}),
     );
     assert!(
@@ -1321,7 +1323,7 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
 
 #[test]
 fn a_cleanup_says_where_an_install_is_held_and_when_one_was_already_gone() {
-    let held = "/Users/atlas/.config/atlas/installs/held/9c1e/Probe.app";
+    let held = "/Users/backstage/.config/backstage/installs/held/9c1e/Probe.app";
     let run = show(
         View::Cleanup,
         json!({"ok": true, "preview": false, "state": "complete", "steps": [
@@ -1357,18 +1359,18 @@ fn an_install_says_where_it_went_and_only_when_macos_has_not_registered_it() {
         show(
             View::InstallApp,
             json!({"ok": true, "installed": true, "app": "Probe",
-                "path": "/Users/atlas/Applications/Probe.app", "registered": registered}),
+                "path": "/Users/backstage/Applications/Probe.app", "registered": registered}),
         )
         .out
     };
 
     let registered = installed(true);
     assert!(
-        registered.contains("Installed Probe at /Users/atlas/Applications/Probe.app"),
+        registered.contains("Installed Probe at /Users/backstage/Applications/Probe.app"),
         "{registered}"
     );
     assert!(
-        registered.contains("atlas cleanup --apply moves it aside"),
+        registered.contains("backstage cleanup --apply moves it aside"),
         "{registered}"
     );
     assert!(!registered.contains("not registered"), "{registered}");
@@ -1407,7 +1409,7 @@ fn a_stopped_job_says_what_it_left_running() {
         ]}),
     );
     assert!(
-        shown.out.contains("Atlas signalled nothing"),
+        shown.out.contains("Backstage signalled nothing"),
         "{}",
         shown.out
     );
@@ -1443,7 +1445,7 @@ fn a_blocked_cleanup_step_says_why_and_what_it_kept() {
         "error": "Cleanup is not finished", "uncertain": false, "left": [],
         "steps": [
             {"n": 1, "do": "check-outputs", "state": "failed", "reason": "output-not-kept",
-                "notKept": [{"source": "/Users/atlas/a.pdf"}]},
+                "notKept": [{"source": "/Users/backstage/a.pdf"}]},
             {"n": 2, "do": "stop-job", "id": "7c2e91a04b3f", "name": "web", "state": "done",
                 "left": [{"pid": 77, "name": "sleep"}]},
             {"n": 3, "do": "undo-plan", "planId": "p", "state": "blocked",
@@ -1452,7 +1454,9 @@ fn a_blocked_cleanup_step_says_why_and_what_it_kept() {
         ]}),
     );
     assert!(
-        shown.out.contains("kept in the helper: /Users/atlas/a.pdf"),
+        shown
+            .out
+            .contains("kept in the helper: /Users/backstage/a.pdf"),
         "{}",
         shown.out
     );
@@ -1472,17 +1476,20 @@ fn a_blocked_cleanup_step_says_why_and_what_it_kept() {
 
 #[test]
 fn a_doctor_warns_about_panels_and_webkit_once_in_each_format() {
-    let web = atlas_client::test_support::WEB_CONTENT;
+    let web = backstage_client::test_support::WEB_CONTENT;
     for (state, native) in [
         (
             "unknown",
-            "Native Save/Open is unqualified; use atlas run or atlas open.",
+            "Native Save/Open is unqualified; use backstage run or backstage open.",
         ),
         (
             "stale",
-            "Native Save/Open's check is stale; use atlas run or atlas open.",
+            "Native Save/Open's check is stale; use backstage run or backstage open.",
         ),
-        ("failed", atlas_client::test_support::NATIVE_DIALOGS_FAILED),
+        (
+            "failed",
+            backstage_client::test_support::NATIVE_DIALOGS_FAILED,
+        ),
         (
             "passed",
             "Native Save/Open passed a dated check, not a connection check.",
@@ -1522,7 +1529,7 @@ fn a_listing_of_values_says_each_elements_state_and_which_names_matched_nothing(
         json!({"ok": true, "pid": 9, "scanned": 5, "matching": 2, "more": 0,
         "scanIncomplete": false, "look": "8123abc", "unmatched": ["Nope"],
         "elements": [
-            {"index": 3, "role": "AXTextField", "name": "Project", "value": "Atlas",
+            {"index": 3, "role": "AXTextField", "name": "Project", "value": "Backstage",
              "focused": true},
             {"index": 4, "role": "AXButton", "name": "Submit", "disabled": true},
             {"index": 5, "role": "AXMenuItem", "name": "Bold", "menu": true, "mark": "✓"},
@@ -1581,10 +1588,10 @@ fn the_helpers_sound_reads_as_muted_heard_or_why_not() {
     let unavailable = show(
         View::Sound,
         json!({"ok": true, "helperSound": "unavailable",
-            "reason": "Switch to the helper and allow Atlas when macOS asks."}),
+            "reason": "Switch to the helper and allow Backstage when macOS asks."}),
     );
     assert_eq!(
         unavailable.out,
-        "✗ Switch to the helper and allow Atlas when macOS asks."
+        "✗ Switch to the helper and allow Backstage when macOS asks."
     );
 }

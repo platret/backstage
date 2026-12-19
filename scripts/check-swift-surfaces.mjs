@@ -1,7 +1,7 @@
-// Fails on glass or a material anywhere Atlas draws: every surface is an
+// Fails on glass or a material anywhere Backstage draws: every surface is an
 // opaque fill, so nothing behind it shows through and Reduce Transparency has
 // nothing to change. node scripts/check-swift-rules.mjs --rule surfaces [FOLDER...], over
-// AtlasUI's and AtlasApp's sources by default.
+// BackstageUI's and BackstageApp's sources by default.
 //
 // On the source with comments and string contents blanked, it reports
 // - SwiftUI's glass: `glassEffect`, `GlassEffectContainer`, `glassEffectID`,

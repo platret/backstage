@@ -8,7 +8,7 @@
 //! switch between logins, as to and from the helper, can lose that timer.
 //! The record then stops until secure typing next turns off in the login on
 //! the screen, so the person's apps think they are away while they type
-//! (see [`atlas_native::native::idle`]).
+//! (see [`backstage_native::native::idle`]).
 //!
 //! The login's own idle time and the hardware's do not go through that
 //! copy, so the record has stopped when both show input and it does not,
@@ -17,8 +17,8 @@
 //! restarts the record. While one does, only that app letting go restarts
 //! it, so the person is told which app it is.
 use crate::console_user::Login;
-use atlas_core::files::{self, Lock};
-use atlas_native::native::{
+use backstage_core::files::{self, Lock};
+use backstage_native::native::{
     apps,
     idle::{self, Idle, SecureTyping},
 };
@@ -39,14 +39,14 @@ const STOPPED: f64 = 30.0;
 /// How long a working record can take to catch up with input: the window
 /// server copies it every half second while secure typing is on.
 const CATCH_UP: Duration = Duration::from_secs(1);
-/// How often Atlas tries to restart the record, at most, across every
+/// How often Backstage tries to restart the record, at most, across every
 /// process of the account.
 const RESET_EVERY: Duration = Duration::from_secs(60);
 /// The login window's bundle identifier: it keeps secure typing on behind
 /// the lock screen.
 const LOGIN_WINDOW: &str = "com.apple.loginwindow";
 
-/// What Atlas finds of the idle time apps read in this login.
+/// What Backstage finds of the idle time apps read in this login.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum IdleTime {
@@ -282,10 +282,10 @@ fn stopped(idle: &Idle) -> Option<bool> {
 }
 
 /// The folder where every process of this account keeps the record of its
-/// last restart, with Atlas's other records in the account's home.
+/// last restart, with Backstage's other records in the account's home.
 fn allowance() -> Option<PathBuf> {
-    let home = atlas_core::config::home().ok()?;
-    Some(home.join("Library/Application Support/Atlas"))
+    let home = backstage_core::config::home().ok()?;
+    Some(home.join("Library/Application Support/Backstage"))
 }
 
 /// The lock every restart is made under, in the allowance's folder.
@@ -307,7 +307,7 @@ fn restart_when_due(
     ready: &mut dyn FnMut() -> bool,
     reset: impl FnOnce() -> bool,
 ) -> bool {
-    // The folder is made private when missing, as Atlas's other records.
+    // The folder is made private when missing, as Backstage's other records.
     if std::fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -347,7 +347,7 @@ fn restart_when_due(
         // left as it is, it only delays the next one.
         let _ = match noted {
             Some(nanoseconds) => files::save_private(&path, nanoseconds.to_string().as_bytes()),
-            None => std::fs::remove_file(&path).map_err(atlas_core::error::Error::from),
+            None => std::fs::remove_file(&path).map_err(backstage_core::error::Error::from),
         };
         return false;
     }
@@ -366,14 +366,14 @@ fn restart_when_due(
 
 /// Note `at` at `path`, in nanoseconds since 1970, replacing the last note
 /// whole.
-fn note(path: &Path, at: SystemTime) -> atlas_core::error::Result<()> {
+fn note(path: &Path, at: SystemTime) -> backstage_core::error::Result<()> {
     let nanoseconds = at
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|since| u64::try_from(since.as_nanos()).ok())
         .ok_or_else(|| {
-            atlas_core::error::Error::new(
-                atlas_core::error::Code::State,
+            backstage_core::error::Error::new(
+                backstage_core::error::Code::State,
                 "a time before 1970 or past 2554",
             )
         })?;

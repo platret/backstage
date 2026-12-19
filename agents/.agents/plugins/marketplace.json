@@ -1,10 +1,10 @@
 {
-  "name": "atlas",
-  "interface": { "displayName": "Atlas" },
+  "name": "backstage",
+  "interface": { "displayName": "Backstage" },
   "plugins": [
     {
-      "name": "atlas",
-      "source": { "source": "local", "path": "./atlas" },
+      "name": "backstage",
+      "source": { "source": "local", "path": "./backstage" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"
     }

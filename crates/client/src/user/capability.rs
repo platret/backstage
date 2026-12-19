@@ -11,7 +11,7 @@
 pub mod canary;
 
 use crate::capability::{Doctor, NativeState, with_capabilities};
-use atlas_core::{
+use backstage_core::{
     config::home,
     error::{Code, Error, Result},
     session::{Display, Epoch, Observation},
@@ -110,7 +110,7 @@ fn problem(message: impl Into<String>) -> Error {
 
 fn record_path(uid: u32) -> Result<PathBuf> {
     Ok(home()?
-        .join("Library/Application Support/Atlas")
+        .join("Library/Application Support/Backstage")
         .join(format!("native-{uid}.json")))
 }
 
@@ -164,17 +164,17 @@ fn assessment(evidence: &Evidence, current: Option<&Generation>, at: u64) -> (Na
         Evidence::Present(record) => record,
         Evidence::Missing => {
             let reason = "Native Save/Open has no recorded check. Panels can be inert without \
-                          authenticated Screen Sharing; use atlas run or atlas open instead.";
+                          authenticated Screen Sharing; use backstage run or backstage open instead.";
             return (Unknown, json!({"state": Unknown, "reason": reason}));
         }
         Evidence::Unreadable => {
             let reason = "Native Save/Open's recorded check could not be read; \
-                          use atlas run or atlas open instead.";
+                          use backstage run or backstage open instead.";
             return (Unknown, json!({"state": Unknown, "reason": reason}));
         }
         Evidence::Invalid => {
             let reason = "Native Save/Open's recorded check is malformed and was ignored; \
-                          use atlas run or atlas open instead.";
+                          use backstage run or backstage open instead.";
             return (Unknown, json!({"state": Unknown, "reason": reason}));
         }
     };
@@ -236,14 +236,14 @@ fn read_record(path: Result<PathBuf>) -> Evidence {
 
 /// Doctor's report of the second login `login` from its `status`, with the
 /// recorded native-dialog observation in place of the default unknown.
-pub fn doctor(status: Value, login: &atlas_core::user::User) -> Value {
+pub fn doctor(status: Value, login: &backstage_core::user::User) -> Value {
     doctor_report(status, login).diagnosis.value
 }
 
 /// [`doctor`], with what the native-dialog evidence came to. The evidence
 /// is kept on this disk by the second login's account, and judged against
 /// this Mac's boot.
-pub fn doctor_report(status: Value, login: &atlas_core::user::User) -> Doctor {
+pub fn doctor_report(status: Value, login: &backstage_core::user::User) -> Doctor {
     let uid = login.uid;
     let evidence = read_record(record_path(uid));
     let observation = Observation::decode(&status);

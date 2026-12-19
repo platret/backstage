@@ -1,25 +1,25 @@
 //! Shared application-selection policy for close-all and held logout.
 use crate::client::{AppList, AppRow};
-use atlas_core::{
+use backstage_core::{
     desktop::{Desktop, Kind},
     name::same_text,
 };
 use serde_json::{Value, json};
 
-/// Whether a running app (as `apps` lists it) belongs to macOS or to Atlas
-/// itself; neither is ever closed. Atlas is known by its bundle identifier
+/// Whether a running app (as `apps` lists it) belongs to macOS or to Backstage
+/// itself; neither is ever closed. Backstage is known by its bundle identifier
 /// too, so a development build never closes the installed app.
-fn protected(running: &AppRow, atlas: Option<&str>) -> bool {
+fn protected(running: &AppRow, backstage: Option<&str>) -> bool {
     let executable = running.executable().unwrap_or("");
     (["/System/Library/", "/usr/", "/Library/Apple/"]
         .iter()
         .any(|system| executable.starts_with(system))
         && !executable.starts_with("/usr/local/"))
-        || atlas.is_some_and(|bundle| executable.starts_with(bundle))
+        || backstage.is_some_and(|bundle| executable.starts_with(bundle))
         || running.bundle_id().is_some_and(|id| {
-            id == atlas_core::app_bundle::IDENTIFIER
+            id == backstage_core::app_bundle::IDENTIFIER
                 || id
-                    .strip_prefix(atlas_core::app_bundle::IDENTIFIER)
+                    .strip_prefix(backstage_core::app_bundle::IDENTIFIER)
                     .is_some_and(|rest| rest.starts_with('.'))
         })
 }
@@ -48,11 +48,11 @@ fn app_program(executable: &str) -> bool {
         .any(|inside| bundle.contains(inside))
 }
 
-/// Atlas's own app bundle in `desktop`, whose processes `close` leaves
+/// Backstage's own app bundle in `desktop`, whose processes `close` leaves
 /// alone.
-pub(crate) fn atlas_bundle_in(desktop: &Desktop) -> Option<String> {
+pub(crate) fn backstage_bundle_in(desktop: &Desktop) -> Option<String> {
     match desktop.kind() {
-        Kind::User(login) => crate::user::shared::atlas_bundle(login),
+        Kind::User(login) => crate::user::shared::backstage_bundle(login),
     }
 }
 
@@ -69,7 +69,7 @@ pub fn installed(desktop: &Desktop, name: &str) -> bool {
 pub enum Closing<'a> {
     /// Every process of the app with this name.
     App(&'a str),
-    /// Every app that is not part of macOS or of Atlas: what earlier
+    /// Every app that is not part of macOS or of Backstage: what earlier
     /// sessions left open.
     All,
 }
@@ -80,7 +80,7 @@ pub(crate) struct Process {
     pub(crate) pid: u64,
     pub(crate) executable: String,
     pub(crate) name: String,
-    /// Part of macOS or of Atlas, so never closed.
+    /// Part of macOS or of Backstage, so never closed.
     pub(crate) protected: bool,
     /// The folder it must still run from when it is signalled, by the node
     /// that folder had when it was proven to be the one a cleanup owns;
@@ -97,7 +97,7 @@ pub(crate) struct Within {
 }
 
 /// The running apps `closing` selects.
-pub(crate) fn selected(apps: &AppList, closing: Closing, atlas: Option<&str>) -> Vec<Process> {
+pub(crate) fn selected(apps: &AppList, closing: Closing, backstage: Option<&str>) -> Vec<Process> {
     apps.rows()
         .iter()
         .filter(|running| match closing {
@@ -114,7 +114,7 @@ pub(crate) fn selected(apps: &AppList, closing: Closing, atlas: Option<&str>) ->
                     .is_some_and(|id| id.starts_with("com.apple."));
 
                 app_program(executable)
-                    && !protected(running, atlas)
+                    && !protected(running, backstage)
                     && match running.policy() {
                         Some("regular") => true,
                         Some("accessory") => !apple && !executable.starts_with("/System/"),
@@ -126,7 +126,7 @@ pub(crate) fn selected(apps: &AppList, closing: Closing, atlas: Option<&str>) ->
             pid: running.pid(),
             executable: running.executable().unwrap_or("").to_owned(),
             name: running.name().unwrap_or("").to_owned(),
-            protected: protected(running, atlas),
+            protected: protected(running, backstage),
             within: None,
         })
         .collect()
@@ -135,14 +135,14 @@ pub(crate) fn selected(apps: &AppList, closing: Closing, atlas: Option<&str>) ->
 /// The apps someone opened in `desktop` and left open, by name: what
 /// `close --all` would quit.
 pub(crate) fn left_open(apps: &AppList, desktop: &Desktop) -> Vec<String> {
-    selected(apps, Closing::All, atlas_bundle_in(desktop).as_deref())
+    selected(apps, Closing::All, backstage_bundle_in(desktop).as_deref())
         .into_iter()
         .filter(|process| !process.protected)
         .map(|process| process.name)
         .collect()
 }
 
-/// The helper's `apps` reply as `atlas apps` shows it: apps with a Dock
+/// The helper's `apps` reply as `backstage apps` shows it: apps with a Dock
 /// icon and menu bar apps that are not part of macOS, unless `all`, with
 /// `more` saying how many processes were left out.
 pub fn listed(mut reply: Value, all: bool) -> Value {

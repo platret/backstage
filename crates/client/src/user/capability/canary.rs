@@ -3,8 +3,8 @@ use super::{
     record_path,
 };
 use crate::client::{Client, Run, timestamp};
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     error::{Code, Error, Result},
     files::write_private,
     screen::windows::{Bounds, Screen, Shown, Window, frontmost_pid, unobstructed, visible_point},
@@ -22,9 +22,9 @@ use std::{
 
 // Explicit escapes: the fixture's Open file ends in a decomposed e + U+0301,
 // which renders like the precomposed U+00E9 typed for Save but differs in bytes.
-const SAVE_TEXT: &str = "Atlas native Save \u{2014} \u{10e5}\u{10d0}\u{10e0}\u{10d7}\u{10e3}\u{10da}\u{10d8} \u{65e5}\u{672c}\u{8a9e} \u{1f9d1}\u{1f3fd}\u{200d}\u{1f4bb} \u{e9}";
+const SAVE_TEXT: &str = "Backstage native Save \u{2014} \u{10e5}\u{10d0}\u{10e0}\u{10d7}\u{10e3}\u{10da}\u{10d8} \u{65e5}\u{672c}\u{8a9e} \u{1f9d1}\u{1f3fd}\u{200d}\u{1f4bb} \u{e9}";
 
-const OPEN_TEXT: &str = "Atlas native Open \u{2014} \u{10e5}\u{10d0}\u{10e0}\u{10d7}\u{10e3}\u{10da}\u{10d8} \u{65e5}\u{672c}\u{8a9e} \u{1f9d1}\u{1f3fd}\u{200d}\u{1f4bb} e\u{301}\n";
+const OPEN_TEXT: &str = "Backstage native Open \u{2014} \u{10e5}\u{10d0}\u{10e0}\u{10d7}\u{10e3}\u{10da}\u{10d8} \u{65e5}\u{672c}\u{8a9e} \u{1f9d1}\u{1f3fd}\u{200d}\u{1f4bb} e\u{301}\n";
 
 struct Fixture {
     pid: u32,
@@ -139,7 +139,7 @@ fn read_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
         ));
     }
 
-    let bytes = atlas_core::files::read_up_to(file, limit + 1)?;
+    let bytes = backstage_core::files::read_up_to(file, limit + 1)?;
 
     if bytes.len() as u64 > limit {
         return Err(std::io::Error::new(
@@ -168,7 +168,7 @@ impl Fixture {
     /// The panel observer's latest scan of `attempt`, if it is fresh.
     fn observed(&self, attempt: &str) -> Option<PanelScan> {
         let observed = self.read("panel-observer.json")?;
-        let ms = atlas_core::time::now_ms();
+        let ms = backstage_core::time::now_ms();
         let finished = observed["finishedAt"].as_f64()? as u64;
 
         (observed["attemptID"] == attempt
@@ -236,7 +236,7 @@ fn launched(output: &str) -> Option<(u32, PathBuf)> {
     let suffix = directory
         .file_name()?
         .to_str()?
-        .strip_prefix("atlas-canary.")?;
+        .strip_prefix("backstage-canary.")?;
     let canary = directory.parent() == Some(Path::new("/private/tmp"))
         && !suffix.is_empty()
         && suffix.bytes().all(|c| c.is_ascii_alphanumeric());
@@ -277,7 +277,7 @@ impl Canary<'_> {
         self.client
             .input_owned(
                 self.ownership,
-                atlas_core::actions::Batch::decode(&actions),
+                backstage_core::actions::Batch::decode(&actions),
                 Some((&self.epoch, std::time::Instant::now())),
                 None,
             )
@@ -488,7 +488,7 @@ impl Canary<'_> {
     }
 
     async fn save(&mut self) -> Result<()> {
-        let expected = self.fixture.directory.join("atlas-fixture.txt");
+        let expected = self.fixture.directory.join("backstage-fixture.txt");
         self.at("fixture text receives focus and input");
         let state = self.fixture.state();
         let x = state.window_x.unwrap_or_default() + 100.0;
@@ -537,7 +537,7 @@ impl Canary<'_> {
     }
 
     async fn open(&mut self) -> Result<()> {
-        let expected = self.fixture.directory.join("atlas-open-fixture.txt");
+        let expected = self.fixture.directory.join("backstage-open-fixture.txt");
         self.at("open fixture file prepared");
         if fixture_text(&expected).as_deref() != Some(OPEN_TEXT) {
             return Err(problem("The fixture did not prepare its Open file"));
@@ -616,8 +616,8 @@ impl Canary<'_> {
             "events.jsonl",
             "panel-observer.json",
             "fixture.log",
-            "atlas-fixture.txt",
-            "atlas-open-fixture.txt",
+            "backstage-fixture.txt",
+            "backstage-open-fixture.txt",
         ] {
             match read_bounded(&self.fixture.directory.join(name), MAX_ARCHIVED) {
                 Ok(bytes) => write_private(&directory.join(name), &bytes)?,
@@ -646,7 +646,7 @@ impl Canary<'_> {
             "i=$((i+1)); [ $i -gt 50 ] && exit 4; sleep 0.1; done; ",
             "fi; ",
             "[ \"$4\" = remove ] || exit 0; ",
-            "case \"$3\" in /private/tmp/atlas-canary.?*) /bin/rm -rf -- \"$3\";; ",
+            "case \"$3\" in /private/tmp/backstage-canary.?*) /bin/rm -rf -- \"$3\";; ",
             "*) exit 5;; esac",
         );
 
@@ -676,7 +676,7 @@ impl Canary<'_> {
 /// a slow or outdated fixture is still cleaned up.
 async fn launch(client: &Client, ownership: &Ownership, program: &Path) -> Result<Fixture> {
     let script = concat!(
-        "d=$(/usr/bin/mktemp -d /private/tmp/atlas-canary.XXXXXX) || exit 1; ",
+        "d=$(/usr/bin/mktemp -d /private/tmp/backstage-canary.XXXXXX) || exit 1; ",
         "/bin/chmod 755 \"$d\" || exit 1; umask 022; ",
         "nohup \"$1\" \"$d\" >\"$d/fixture.log\" 2>&1 </dev/null & ",
         "echo \"$! $d\"",
@@ -720,7 +720,7 @@ pub async fn verify(client: &Client, fixture: &Path) -> Result<Value> {
     // A development check: its test app is built from a checkout, never shipped.
     if !fixture.is_file() {
         return Err(problem(format!(
-            "verify-native is a development check: it needs Atlas's test app at {}, built from \
+            "verify-native is a development check: it needs Backstage's test app at {}, built from \
              tests/live/DesktopFixture.swift in a checkout.",
             fixture.display()
         )));
@@ -732,7 +732,7 @@ pub async fn verify(client: &Client, fixture: &Path) -> Result<Value> {
         ready_epoch(&Observation::decode(&client.status().await), uid).ok_or_else(|| {
             Error::new(
                 Code::Permission,
-                "verify-native needs a hidden helper with ready input; see atlas doctor",
+                "verify-native needs a hidden helper with ready input; see backstage doctor",
             )
         })?;
 

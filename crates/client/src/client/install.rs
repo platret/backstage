@@ -1,7 +1,7 @@
-//! The shared Atlas command the helper runs, installed by the desktop's
+//! The shared Backstage command the helper runs, installed by the desktop's
 //! kind, and the build installed there, hashed only when it changes.
 use super::Client;
-use atlas_core::{desktop::Kind, error::Result};
+use backstage_core::{desktop::Kind, error::Result};
 use serde_json::Value;
 
 impl Client {

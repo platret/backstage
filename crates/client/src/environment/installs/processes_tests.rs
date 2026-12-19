@@ -20,7 +20,7 @@ fn a_translocated_process_that_may_be_the_installs_keeps_it_and_is_never_proven(
     let traced = |_: &Path| Some(destination.to_path_buf());
     let elsewhere = |_: &Path| Some(PathBuf::from("/Users/helper/Downloads/Probe.app"));
     let untraced = |_: &Path| None;
-    let ours = |_: &Path| Some("test.atlas.install-probe".to_owned());
+    let ours = |_: &Path| Some("test.backstage.install-probe".to_owned());
     let theirs = |_: &Path| Some("com.example.other".to_owned());
     let processes = vec![
         (1, format!("{}/Contents/MacOS/Probe", destination.display())),
@@ -31,7 +31,7 @@ fn a_translocated_process_that_may_be_the_installs_keeps_it_and_is_never_proven(
             format!("{}-old/Contents/MacOS/Probe", destination.display()),
         ),
     ];
-    let id = Some("test.atlas.install-probe");
+    let id = Some("test.backstage.install-probe");
     let pids = |looks: &Looks| -> Vec<(u32, Runs)> {
         running_from(looks, &processes, destination, id)
             .into_iter()

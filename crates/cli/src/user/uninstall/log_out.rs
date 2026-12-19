@@ -1,17 +1,17 @@
 //! Logging the helper out for uninstall, gentlest way first, until its login
 //! is known to be gone.
 use crate::uninstall::{Progress, Question, still_logged_in};
-use atlas_client::client::Client;
-use atlas_control::Ownership;
-use atlas_core::error::{Code, Result};
-use atlas_daemon::identity::{Identity, Standing};
+use backstage_client::client::Client;
+use backstage_control::Ownership;
+use backstage_core::error::{Code, Result};
+use backstage_daemon::identity::{Identity, Standing};
 
 /// One way of logging the helper out, gentlest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Way {
-    /// Through the helper's Atlas, as Log Out does: an app may hold it up.
+    /// Through the helper's Backstage, as Log Out does: an app may hold it up.
     Ask,
-    /// Through the helper's Atlas, ending the login at once: the helper
+    /// Through the helper's Backstage, ending the login at once: the helper
     /// ends its own login, with no administrator rights.
     Force,
     /// As root, under the sudo uninstall asks for: launchd ends the login.
@@ -25,7 +25,7 @@ enum Came {
     Gone,
     /// An app in the helper holds the log-out up.
     Held,
-    /// The helper is still logged in: its Atlas did not answer, refused,
+    /// The helper is still logged in: its Backstage did not answer, refused,
     /// or could not end it.
     Stayed,
 }
@@ -44,7 +44,7 @@ enum Next {
 }
 
 /// What to do after `way` came to `came`. Root acts only once the helper's
-/// own Atlas could not log it out; forcing past an app needs `yes` or the
+/// own Backstage could not log it out; forcing past an app needs `yes` or the
 /// person's word.
 fn after(way: Way, came: Came, yes: bool) -> Next {
     match (way, came) {
@@ -83,7 +83,7 @@ pub(super) async fn log_out_helper(
             },
             Way::Root => {
                 progress(Progress::Say(
-                    "The helper's Atlas could not log it out; macOS may ask for your password.",
+                    "The helper's Backstage could not log it out; macOS may ask for your password.",
                 ));
                 root_log_out(client, ownership, target.clone(), progress)
             }
@@ -116,9 +116,9 @@ pub(super) async fn log_out_helper(
 
 /// The helper whose job is retired, from what is known of the account with
 /// its user ID (`known`, `None` when it was gone): only the helper as
-/// recorded. Another account's is never touched, only Atlas's own records
+/// recorded. Another account's is never touched, only Backstage's own records
 /// of the helper go; one never recorded is not taken for the helper, and
-/// its account and job stay while Atlas itself can be removed.
+/// its account and job stay while Backstage itself can be removed.
 pub(super) fn retiring(known: Option<&Standing>) -> Option<&Identity> {
     match known {
         Some(Standing::Same(identity)) => Some(identity),
@@ -131,7 +131,7 @@ pub(super) fn retiring(known: Option<&Standing>) -> Option<&Identity> {
 pub(super) fn logged_out_twice(uid: u32) -> bool {
     (0..2).all(|_| {
         std::thread::sleep(std::time::Duration::from_millis(500));
-        atlas_core::user::logins::logged_out(uid) == Some(true)
+        backstage_core::user::logins::logged_out(uid) == Some(true)
     })
 }
 
@@ -161,11 +161,11 @@ fn root_log_out(
     let me = nix::unistd::getuid().as_raw();
     let Some(target) = target else {
         progress(Progress::Say(
-            "Atlas can't tell that the account with the helper's user ID is still its helper.",
+            "Backstage can't tell that the account with the helper's user ID is still its helper.",
         ));
         return Came::Stayed;
     };
-    if uid == me || atlas_core::user::logins::console_owner() == Some(uid) {
+    if uid == me || backstage_core::user::logins::console_owner() == Some(uid) {
         return Came::Stayed;
     }
 

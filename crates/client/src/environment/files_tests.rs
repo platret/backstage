@@ -23,8 +23,8 @@ fn unsupported_metadata_and_links_are_refused_without_modification() {
 #[test]
 fn aliases_reserved_state_and_special_files_are_rejected() {
     for target in [
-        ".config//atlas/provisioning/lock",
-        ".CONFIG/atlas/./PROVISIONING/files.json",
+        ".config//backstage/provisioning/lock",
+        ".CONFIG/backstage/./PROVISIONING/files.json",
         "../escape",
     ] {
         assert!(unique_targets([Path::new(target)].into_iter()).is_err());
@@ -57,7 +57,7 @@ fn an_existing_acl_is_refused_without_removing_its_entries() {
     atomic_write(&path, b"owned test data", 0o600).unwrap();
 
     assert!(
-        atlas_core::spawn::status(
+        backstage_core::spawn::status(
             std::process::Command::new("/bin/chmod")
                 .args(["+a", "everyone allow read"])
                 .arg(&path)
@@ -80,7 +80,7 @@ fn an_inherited_folder_acl_is_cleared() {
     fs::create_dir(&folder).unwrap();
 
     assert!(
-        atlas_core::spawn::status(
+        backstage_core::spawn::status(
             std::process::Command::new("/bin/chmod")
                 .args(["+a", "everyone allow read"])
                 .arg(&folder)
@@ -112,6 +112,6 @@ fn provenance_is_never_restored_or_compared() {
 
     written_by_an_app
         .xattrs
-        .insert("user.atlas-test".into(), STANDARD.encode([1_u8]));
+        .insert("user.backstage-test".into(), STANDARD.encode([1_u8]));
     assert_ne!(own, written_by_an_app, "other attributes still count");
 }

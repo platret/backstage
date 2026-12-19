@@ -250,12 +250,12 @@ async function checkPanel(kind) {
   const directory = fs.realpathSync(setup.logDirectory);
   const expectedPath = path.join(
     directory,
-    kind === 'save' ? 'atlas-fixture.txt' : 'atlas-open-fixture.txt',
+    kind === 'save' ? 'backstage-fixture.txt' : 'backstage-open-fixture.txt',
   );
   const expectedText =
     kind === 'save'
-      ? 'Atlas native Save — ქართული 日本語 🧑🏽‍💻 é'
-      : 'Atlas native Open — ქართული 日本語 🧑🏽‍💻 é\n';
+      ? 'Backstage native Save — ქართული 日本語 🧑🏽‍💻 é'
+      : 'Backstage native Open — ქართული 日本語 🧑🏽‍💻 é\n';
   const result = {
     kind,
     expectedPath,

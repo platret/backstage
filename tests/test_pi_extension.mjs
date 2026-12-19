@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { afterEach } from 'node:test';
 import { execFileSync } from 'node:child_process';
-const originalPid = process.env.ATLAS_PI_PID;
+const originalPid = process.env.BACKSTAGE_PI_PID;
 afterEach(() => {
-  if (originalPid === undefined) delete process.env.ATLAS_PI_PID;
-  else process.env.ATLAS_PI_PID = originalPid;
+  if (originalPid === undefined) delete process.env.BACKSTAGE_PI_PID;
+  else process.env.BACKSTAGE_PI_PID = originalPid;
 });
-import extension from '../agents/atlas/pi/atlas.ts';
+import extension from '../agents/backstage/pi/backstage.ts';
 
-function host(exec = async () => ({ code: 0, stdout: 'Atlas: ready.\n' })) {
+function host(exec = async () => ({ code: 0, stdout: 'Backstage: ready.\n' })) {
   const hooks = new Map();
   const servers = new Map();
   const calls = [];
@@ -24,17 +24,17 @@ function host(exec = async () => ({ code: 0, stdout: 'Atlas: ready.\n' })) {
   return { hooks, servers, calls };
 }
 
-test('Pi exposes Atlas tools directly and loads only the Atlas skill', () => {
+test('Pi exposes Backstage tools directly and loads only the Backstage skill', () => {
   const { servers } = host();
-  const server = servers.get('atlas');
+  const server = servers.get('backstage');
   assert.equal(server.exposure, 'hidden');
-  assert.ok(server.command.endsWith('/agents/atlas/scripts/atlas'));
+  assert.ok(server.command.endsWith('/agents/backstage/scripts/backstage'));
   assert.deepEqual(server.args, ['mcp']);
   const manifest = JSON.parse(
-    readFileSync(new URL('../agents/atlas/package.json', import.meta.url)),
+    readFileSync(new URL('../agents/backstage/package.json', import.meta.url)),
   );
-  assert.deepEqual(manifest.pi.skills, ['./skills/atlas']);
-  assert.deepEqual(manifest.pi.extensions, ['./pi/atlas.ts']);
+  assert.deepEqual(manifest.pi.skills, ['./skills/backstage']);
+  assert.deepEqual(manifest.pi.extensions, ['./pi/backstage.ts']);
 });
 
 test('Pi exposes every model-facing catalog tool and keeps app-only tools hidden', () => {
@@ -48,7 +48,7 @@ test('Pi exposes every model-facing catalog tool and keeps app-only tools hidden
       ? visibility.includes('model')
       : tool._meta?.['openai/visibility'] !== 'private';
   });
-  const server = host().servers.get('atlas');
+  const server = host().servers.get('backstage');
   assert.equal(server.exposure, 'hidden');
   assert.deepEqual(
     server.toolExposure,
@@ -65,7 +65,7 @@ test('the brief is shared by concurrent turns and refreshed for a new session', 
   for (const event of events) {
     assert.deepEqual(event.systemPromptOptions.sections, {
       other: 'Keep me',
-      atlas: 'Atlas: ready.',
+      backstage: 'Backstage: ready.',
     });
   }
   hooks.get('session_start')();
@@ -92,17 +92,20 @@ test('a failed or timed out brief leaves the host prompt intact', async () => {
 test('Pi refuses shell actor overrides while allowing ordinary helper commands and file edits', () => {
   const guard = host().hooks.get('tool_call');
   for (const toolName of ['bash', 'powershell']) {
-    assert.equal(guard({ toolName, input: { command: 'atlas doctor' } }), undefined);
-    const result = guard({ toolName, input: { command: 'ATLAS_ACTOR=viewer atlas resume' } });
+    assert.equal(guard({ toolName, input: { command: 'backstage doctor' } }), undefined);
+    const result = guard({
+      toolName,
+      input: { command: 'BACKSTAGE_ACTOR=viewer backstage resume' },
+    });
     assert.equal(result.block, true);
     assert.match(result.reason, /Only the person/);
   }
-  assert.equal(guard({ toolName: 'write', input: { content: 'ATLAS_ACTOR' } }), undefined);
+  assert.equal(guard({ toolName: 'write', input: { content: 'BACKSTAGE_ACTOR' } }), undefined);
 });
 
 test('Pi passes its own pid to brief and shell children', async () => {
   const childHint = () =>
-    execFileSync(process.execPath, ['-e', 'process.stdout.write(process.env.ATLAS_PI_PID)'], {
+    execFileSync(process.execPath, ['-e', 'process.stdout.write(process.env.BACKSTAGE_PI_PID)'], {
       encoding: 'utf8',
       timeout: 2000,
     });
@@ -111,7 +114,7 @@ test('Pi passes its own pid to brief and shell children', async () => {
     return { code: 0, stdout: 'ready' };
   });
   assert.equal(childHint(), String(process.pid));
-  process.env.ATLAS_PI_PID = 'unrelated';
+  process.env.BACKSTAGE_PI_PID = 'unrelated';
   hooks.get('session_start')();
   await hooks.get('before_agent_start')({ systemPromptOptions: { sections: {} } });
   assert.equal(childHint(), String(process.pid));

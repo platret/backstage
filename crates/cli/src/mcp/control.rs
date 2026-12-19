@@ -4,15 +4,15 @@ use super::{
     presentation::{add_points, tool_result},
 };
 use crate::viewer::{LeaseRefusal, SharedFrame};
-use atlas_client::helper_info::FRAME_LIMIT;
-use atlas_core::error::{Code, Error, Result};
+use backstage_client::helper_info::FRAME_LIMIT;
+use backstage_core::error::{Code, Error, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 /// How long a frame's key names it in control requests: the viewer keeps
 /// its last 24 frames for eight seconds, and a key it no longer keeps ends
-/// control, so only a recent one is named even while Atlas's own viewer
+/// control, so only a recent one is named even while Backstage's own viewer
 /// window takes frames quickly.
 const KEY_REUSE: Duration = Duration::from_secs(1);
 /// How long the viewer's control lasts unless it is kept.
@@ -56,7 +56,7 @@ async fn off_runtime<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(work).await.map_err(|error| {
-        Error::new(Code::Menubar, "Atlas's menu bar didn't answer").with_source(error)
+        Error::new(Code::Menubar, "Backstage's menu bar didn't answer").with_source(error)
     })?
 }
 
@@ -308,8 +308,8 @@ pub(super) fn checked(actions: &Value) -> Result<&[Value]> {
         .ok_or_else(|| Error::new(Code::Input, "Send 1 to 32 actions"))?;
 
     if list.iter().any(|action| {
-        !atlas_core::actions::Kind::deserialize(action)
-            .is_ok_and(atlas_core::actions::Kind::personal)
+        !backstage_core::actions::Kind::deserialize(action)
+            .is_ok_and(backstage_core::actions::Kind::personal)
     }) {
         return Err(Error::new(
             Code::Input,

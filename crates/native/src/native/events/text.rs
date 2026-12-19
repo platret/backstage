@@ -1,7 +1,7 @@
 //! Match text to the helper's current keyboard layout as well as its Unicode
 //! payload. Some app frameworks retranslate physical key codes and ignore the
 //! Unicode override; key code zero for every character therefore types "a".
-use atlas_core::actions::SHIFT;
+use backstage_core::actions::SHIFT;
 use std::{collections::HashMap, sync::Arc};
 
 type Mapping = HashMap<Vec<u16>, (u16, u64)>;

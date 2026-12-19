@@ -1,11 +1,11 @@
 #[test]
 fn removing_a_secondary_opener_keeps_control_and_pending_work_after_interruption() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "uninstall::tests::removing_a_secondary_opener_keeps_control_and_pending_work_after_interruption",
     ) {
         return;
     }
-    let directory = atlas_client::test_support::interrupted_executor(
+    let directory = backstage_client::test_support::interrupted_executor(
         "uninstall::tests::an_opener_removal_test_caller",
         "opener",
     );
@@ -40,12 +40,12 @@ fn removing_a_secondary_opener_keeps_control_and_pending_work_after_interruption
 /// A separate caller with an executor that removes only a temporary opener.
 #[test]
 fn an_opener_removal_test_caller() {
-    let Some(directory) = atlas_core::test_support::directory() else {
+    let Some(directory) = backstage_core::test_support::directory() else {
         return;
     };
     let controller = Controller::at(7001, &directory.join("state"));
     let _ = setup::executor::setup_transaction(&controller, || {
-        atlas_client::test_support::pause_executor(
+        backstage_client::test_support::pause_executor(
             &directory,
             "user::onboarding::tests::an_executor_test_worker",
         );
@@ -57,10 +57,10 @@ fn an_opener_removal_test_caller() {
 fn input_shutdown_stays_pending_when_its_caller_dies_after_dispatch() {
     use std::{process::Stdio, time::Duration};
     let directory = tempfile::tempdir().unwrap();
-    let mut caller = atlas_core::spawn::spawn(
-        atlas_core::test_support::rerun("uninstall::tests::an_input_shutdown_test_caller")
+    let mut caller = backstage_core::spawn::spawn(
+        backstage_core::test_support::rerun("uninstall::tests::an_input_shutdown_test_caller")
             .arg("--nocapture")
-            .env("ATLAS_MUTATION_TEST_DIRECTORY", directory.path())
+            .env("BACKSTAGE_MUTATION_TEST_DIRECTORY", directory.path())
             .stdout(Stdio::null())
             .stderr(Stdio::null()),
     )
@@ -87,7 +87,7 @@ fn input_shutdown_stays_pending_when_its_caller_dies_after_dispatch() {
 /// A shutdown dispatch stand-in that deliberately never acknowledges completion.
 #[tokio::test]
 async fn an_input_shutdown_test_caller() {
-    let Some(directory) = atlas_core::test_support::directory() else {
+    let Some(directory) = backstage_core::test_support::directory() else {
         return;
     };
     let controller = Controller::at(7001, &directory.join("state"));
@@ -168,7 +168,7 @@ async fn an_unrecorded_helper_never_uses_its_daemons_word_to_adopt_an_account() 
         helper_uid: 7001,
         socket_path: dir.path().join("no-daemon.sock"),
         input_socket: dir.path().join("no-input.sock"),
-        identity_probe: dir.path().join("atlas"),
+        identity_probe: dir.path().join("backstage"),
         output_dir: dir.path().join("runs"),
         activity: Default::default(),
     })
@@ -180,8 +180,8 @@ async fn an_unrecorded_helper_never_uses_its_daemons_word_to_adopt_an_account() 
     // A surviving daemon only proves its numeric user ID, even when the
     // current directory entry has the same name as the deleted helper.
     let found = Found {
-        app: dir.path().join("Atlas.app"),
-        executable: dir.path().join("atlas"),
+        app: dir.path().join("Backstage.app"),
+        executable: dir.path().join("backstage"),
         client: Some(client),
         unloaded: None,
         helper: Some("helper".into()),
@@ -218,7 +218,7 @@ async fn an_unrecorded_helper_never_uses_its_daemons_word_to_adopt_an_account() 
     assert!(hint.contains("System Settings > Users & Groups"));
 }
 
-/// What a teardown would remove: Atlas.app and its data, in `dir`, with
+/// What a teardown would remove: Backstage.app and its data, in `dir`, with
 /// settings that load (and keep the menu bar's records in `runs`) or don't.
 fn removable(dir: &Path, loaded: bool) -> Found {
     use std::os::unix::fs::PermissionsExt;
@@ -229,14 +229,14 @@ fn removable(dir: &Path, loaded: bool) -> Found {
         helper_uid: 7001,
         socket_path: dir.join("no-daemon.sock"),
         input_socket: dir.join("no-input.sock"),
-        identity_probe: dir.join("atlas"),
+        identity_probe: dir.join("backstage"),
         output_dir: output,
         activity: Default::default(),
     })
     .unwrap();
     let found = Found {
-        app: dir.join("Atlas.app"),
-        executable: dir.join("atlas"),
+        app: dir.join("Backstage.app"),
+        executable: dir.join("backstage"),
         client: loaded.then_some(client),
         unloaded: (!loaded).then(|| "The settings do not load".to_owned()),
         helper: None,
@@ -291,8 +291,8 @@ fn uninstall_retains_the_app_and_settings_while_menu_bar_shutdown_is_unconfirmed
     let error = outcome.unwrap_err();
     assert!(
         error.error.ends_with(
-            "can't be read, so Atlas.app and its settings were kept. Quit the menu bar, then \
-             run atlas uninstall again."
+            "can't be read, so Backstage.app and its settings were kept. Quit the menu bar, then \
+             run backstage uninstall again."
         ),
         "{}",
         error.error
@@ -304,7 +304,7 @@ fn uninstall_retains_the_app_and_settings_while_menu_bar_shutdown_is_unconfirmed
 
 #[test]
 fn uninstall_with_unloadable_settings_keeps_the_app_while_a_menu_bar_may_run() {
-    use atlas_core::process::{Info, Instance};
+    use backstage_core::process::{Info, Instance};
     let exe = std::env::current_exe().unwrap();
     let name = exe.file_name().unwrap().to_str().unwrap();
     let process = |pid: i32, ppid: i32| Info {
@@ -323,7 +323,7 @@ fn uninstall_with_unloadable_settings_keeps_the_app_while_a_menu_bar_may_run() {
         crate::menubar::LISTED.with(|listing| *listing.borrow_mut() = Some(listed));
     };
 
-    // Only this very process runs Atlas: no menu bar can run.
+    // Only this very process runs Backstage: no menu bar can run.
     listing(vec![process(me, 1)]);
     let dir = tempfile::tempdir().unwrap();
     let found = removable(dir.path(), false);
@@ -331,7 +331,7 @@ fn uninstall_with_unloadable_settings_keeps_the_app_while_a_menu_bar_may_run() {
     assert!(outcome.is_ok());
     assert_eq!(reached, EVERY_EFFECT);
 
-    // Another Atlas process may be the menu bar, its records unknown.
+    // Another Backstage process may be the menu bar, its records unknown.
     listing(vec![process(me, 1), process(me + 100_000, 1)]);
     let dir = tempfile::tempdir().unwrap();
     let found = removable(dir.path(), false);
@@ -339,9 +339,9 @@ fn uninstall_with_unloadable_settings_keeps_the_app_while_a_menu_bar_may_run() {
     crate::menubar::LISTED.with(|listing| listing.borrow_mut().take());
     let error = outcome.unwrap_err();
     assert!(
-        error
-            .error
-            .starts_with("Atlas can't find the menu bar's record while Atlas runs as process"),
+        error.error.starts_with(
+            "Backstage can't find the menu bar's record while Backstage runs as process"
+        ),
         "{}",
         error.error
     );
@@ -354,10 +354,10 @@ fn uninstall_with_unloadable_settings_keeps_the_app_while_a_menu_bar_may_run() {
 fn a_linked_cache_is_refused_without_unlinking_control_state() {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("state");
-    let controller = atlas_control::Controller::at(7001, &target);
+    let controller = backstage_control::Controller::at(7001, &target);
     let held = controller.acquire(true).unwrap();
     let claim = controller.quarantine().unwrap();
-    let caches = dir.path().join("Atlas");
+    let caches = dir.path().join("Backstage");
     std::os::unix::fs::symlink(&target, &caches).unwrap();
     let error = remove_caches(&caches, &mut Vec::new(), &silent).unwrap_err();
     assert!(error.error.contains("symbolic link"));
@@ -369,7 +369,7 @@ fn a_linked_cache_is_refused_without_unlinking_control_state() {
     );
     assert_eq!(controller.pending().unwrap(), [claim.generation()]);
     assert!(
-        atlas_control::Controller::at(7001, &caches)
+        backstage_control::Controller::at(7001, &caches)
             .acquire(true)
             .is_err()
     );
@@ -379,8 +379,8 @@ fn a_linked_cache_is_refused_without_unlinking_control_state() {
 }
 
 use super::*;
-use atlas_client::setup;
-use atlas_daemon::identity::Identity;
+use backstage_client::setup;
+use backstage_daemon::identity::Identity;
 fn silent(_: Progress<'_>) {}
 fn agree(_: Question) -> Result<bool> {
     Ok(true)
@@ -390,7 +390,7 @@ fn agree(_: Question) -> Result<bool> {
 fn only_links_to_the_app_are_removed() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let executable = root.join("Atlas.app/Contents/MacOS/atlas");
+    let executable = root.join("Backstage.app/Contents/MacOS/backstage");
     fs::create_dir_all(executable.parent().unwrap()).unwrap();
     fs::write(&executable, b"").unwrap();
 
@@ -415,7 +415,7 @@ fn only_links_to_the_app_are_removed() {
 #[test]
 fn only_an_empty_folder_of_this_accounts_is_removed() {
     let dir = tempfile::tempdir().unwrap();
-    let folder = dir.path().join("Atlas");
+    let folder = dir.path().join("Backstage");
 
     assert!(!remove_own_empty_folder(&folder), "nothing there");
 
@@ -451,7 +451,7 @@ fn only_an_empty_folder_of_this_accounts_is_removed() {
 #[test]
 fn caches_go_and_a_link_there_is_not_followed() {
     let dir = tempfile::tempdir().unwrap();
-    let caches = dir.path().join("Caches/Atlas");
+    let caches = dir.path().join("Caches/Backstage");
     let mut removed = Vec::new();
 
     remove_caches(&caches, &mut removed, &silent).unwrap();
@@ -473,21 +473,21 @@ fn caches_go_and_a_link_there_is_not_followed() {
 
 #[test]
 fn a_helper_held_while_its_caches_go_stays_held() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "uninstall::tests::a_helper_held_while_its_caches_go_stays_held",
     ) {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let caches = dir.path().join("Caches/Atlas");
-    let controller = atlas_control::Controller::at(60001, &caches);
+    let caches = dir.path().join("Caches/Backstage");
+    let controller = backstage_control::Controller::at(60001, &caches);
     let held = controller.acquire(true).unwrap();
     fs::create_dir_all(caches.join("update/staging")).unwrap();
-    fs::write(caches.join("update/staging/Atlas.zip"), b"").unwrap();
+    fs::write(caches.join("update/staging/Backstage.zip"), b"").unwrap();
 
     assert!(!remove_caches(&caches, &mut Vec::new(), &silent).unwrap());
     assert!(!caches.join("update").exists(), "the scratch goes");
-    let other = atlas_control::Controller::at(60001, &caches);
+    let other = backstage_control::Controller::at(60001, &caches);
     assert_eq!(
         other.acquire(true).unwrap_err().code,
         "busy",
@@ -500,8 +500,8 @@ fn a_helper_held_while_its_caches_go_stays_held() {
 #[test]
 fn an_action_of_unknown_outcome_keeps_its_record_through_uninstall() {
     let dir = tempfile::tempdir().unwrap();
-    let caches = dir.path().join("Caches/Atlas");
-    let controller = atlas_control::Controller::at(60001, &caches);
+    let caches = dir.path().join("Caches/Backstage");
+    let controller = backstage_control::Controller::at(60001, &caches);
     // One cut short, and one still being carried out.
     let lost = controller.quarantine().unwrap();
     let generation = lost.generation().to_owned();
@@ -541,7 +541,7 @@ fn only_this_accounts_own_files_are_removed() {
 
 /// An unknown outcome blocks uninstall while the helper could settle
 /// it: its account exists and it is not known to be logged out, even
-/// when Atlas does not answer there now.
+/// when Backstage does not answer there now.
 #[test]
 fn a_helper_that_could_answer_again_must_settle_an_unknown_outcome() {
     assert_eq!(cannot_settle(true, Some(true)), None);
@@ -651,7 +651,7 @@ fn nothing_happens_while_the_helper_is_on_screen() {
     assert_eq!(error.code, Code::Uninstall);
     assert_eq!(
         error.error,
-        "Switch back to your own account first, then run atlas uninstall again."
+        "Switch back to your own account first, then run backstage uninstall again."
     );
 }
 
@@ -692,7 +692,7 @@ fn another_account_given_the_helpers_user_id_is_left_alone() {
 struct Script {
     looks: std::collections::VecDeque<bool>,
     steps: Vec<String>,
-    controller: atlas_control::Controller,
+    controller: backstage_control::Controller,
     state: PathBuf,
     held: Option<Ownership>,
     shutdown: Option<Result<()>>,
@@ -705,7 +705,7 @@ impl Script {
         Self {
             looks: looks.iter().copied().collect(),
             steps: Vec::new(),
-            controller: atlas_control::Controller::at(60001, &state),
+            controller: backstage_control::Controller::at(60001, &state),
             state,
             held: None,
             shutdown: None,
@@ -716,7 +716,7 @@ impl Script {
     /// Note `step`, and whether another controller found the helper
     /// taken while it ran.
     fn note(&mut self, step: &str) {
-        let other = atlas_control::Controller::at(60001, &self.state);
+        let other = backstage_control::Controller::at(60001, &self.state);
         let taken = other.acquire(true).is_err();
         self.steps
             .push(format!("{step}{}", if taken { "" } else { " (free)" }));
@@ -785,7 +785,7 @@ impl Teardown for Script {
 }
 
 #[tokio::test]
-async fn an_unrecorded_account_is_kept_while_atlas_and_its_caches_are_removed() {
+async fn an_unrecorded_account_is_kept_while_backstage_and_its_caches_are_removed() {
     let dir = tempfile::tempdir().unwrap();
     let facts = Facts {
         other: true,
@@ -816,21 +816,21 @@ async fn an_unrecorded_account_is_kept_while_atlas_and_its_caches_are_removed() 
 
 #[tokio::test]
 async fn unsupported_or_vanished_input_still_reaches_verified_logout_and_teardown() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "uninstall::tests::unsupported_or_vanished_input_still_reaches_verified_logout_and_teardown",
     ) {
         return;
     }
     for outcome in [
-        Err(atlas_core::error::Error::new(
+        Err(backstage_core::error::Error::new(
             Code::Input,
             "Unknown native operation",
         )),
-        Err(atlas_core::error::Error::new(
+        Err(backstage_core::error::Error::new(
             Code::Io,
             "No such file or directory",
         )),
-        Err(atlas_core::error::Error::new(Code::Uncertain, "Shutdown reply lost").uncertain()),
+        Err(backstage_core::error::Error::new(Code::Uncertain, "Shutdown reply lost").uncertain()),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let uncertain = outcome.as_ref().is_err_and(|error| error.uncertain);
@@ -865,7 +865,7 @@ async fn unsupported_or_vanished_input_still_reaches_verified_logout_and_teardow
     }
     let dir = tempfile::tempdir().unwrap();
     let mut script = Script::new(dir.path(), &[false, false]);
-    script.shutdown = Some(Err(atlas_core::error::Error::new(
+    script.shutdown = Some(Err(backstage_core::error::Error::new(
         Code::Input,
         "Unknown native operation",
     )));
@@ -942,7 +942,7 @@ async fn a_helper_logged_in_again_before_its_deletion_keeps_its_account() {
 
 #[tokio::test]
 async fn no_other_controller_takes_the_helper_until_the_caches_are_gone() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "uninstall::tests::no_other_controller_takes_the_helper_until_the_caches_are_gone",
     ) {
         return;
@@ -971,16 +971,16 @@ async fn no_other_controller_takes_the_helper_until_the_caches_are_gone() {
     }
 }
 
-/// Agents whose marketplace named atlas is someone else's are named.
+/// Agents whose marketplace named backstage is someone else's are named.
 #[test]
 fn agents_left_alone_are_named_with_their_marketplace() {
     let reply = json!({"ok": true, "agents": [
         {"agent": "claude", "ok": true, "changed": true},
-        {"agent": "codex", "ok": true, "changed": false, "kept": "someone/atlas"},
+        {"agent": "codex", "ok": true, "changed": false, "kept": "someone/backstage"},
     ]});
     assert_eq!(
         kept_agents(&reply),
-        vec![("Codex".to_owned(), "someone/atlas".to_owned())]
+        vec![("Codex".to_owned(), "someone/backstage".to_owned())]
     );
     assert!(kept_agents(&json!({"ok": true, "agents": []})).is_empty());
 }

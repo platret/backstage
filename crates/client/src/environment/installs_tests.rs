@@ -1,7 +1,7 @@
 use super::{print::print as print_path, *};
 use std::os::unix::fs::{PermissionsExt, symlink};
 
-const BUNDLE_ID: &str = "test.atlas.install-probe";
+const BUNDLE_ID: &str = "test.backstage.install-probe";
 
 /// A helper home, and a place outside it apps are installed from.
 struct Homes {
@@ -153,7 +153,7 @@ fn bundle(path: &Path) -> PathBuf {
 }
 
 fn id() -> String {
-    atlas_core::files::token()
+    backstage_core::files::token()
 }
 
 /// The real move.
@@ -285,7 +285,7 @@ fn an_install_removed_by_hand_is_already_gone() {
 
     // Removed by hand once it was being moved aside, before it got there.
     let holding = Homes::new();
-    let cut = atlas_core::files::token();
+    let cut = backstage_core::files::token();
     holding.install(&cut, "Probe.app").unwrap();
     holding.cut(&cut, InstallPhase::Holding);
     fs::remove_dir_all(holding.destination("Probe.app")).unwrap();
@@ -323,7 +323,7 @@ fn a_placed_install_is_registered_with_launch_services() {
 
     let refused = install_moving(
         &homes.home,
-        &atlas_core::files::token(),
+        &backstage_core::files::token(),
         &source,
         "Probe.app",
         &|| Ok(()),
@@ -405,7 +405,7 @@ fn a_replaced_bundle_is_kept() {
     let id = id();
     homes.install(&id, "Probe.app").unwrap();
     let destination = homes.destination("Probe.app");
-    // The bundle Atlas placed is kept under another name, so the one made
+    // The bundle Backstage placed is kept under another name, so the one made
     // in its place cannot reuse its node.
     fs::rename(&destination, homes.destination("Probe.app.original")).unwrap();
     bundle(&destination);
@@ -437,14 +437,14 @@ fn attributes_macos_adds_on_first_launch_do_not_count_as_changes() {
     homes.install(&id, "Probe.app").unwrap();
     let destination = homes.destination("Probe.app");
     for (name, value) in [
-        ("com.apple.quarantine", "0081;00000000;Atlas;"),
+        ("com.apple.quarantine", "0081;00000000;Backstage;"),
         ("com.apple.provenance", "01"),
     ] {
         for path in [
             destination.clone(),
             destination.join("Contents/MacOS/Probe"),
         ] {
-            let written = atlas_core::spawn::status(
+            let written = backstage_core::spawn::status(
                 Command::new("/usr/bin/xattr")
                     .args(["-w", name, value])
                     .arg(&path),
@@ -453,7 +453,7 @@ fn attributes_macos_adds_on_first_launch_do_not_count_as_changes() {
             assert!(written.success());
         }
     }
-    let touched = atlas_core::spawn::status(
+    let touched = backstage_core::spawn::status(
         Command::new("/usr/bin/touch")
             .arg(&destination)
             .arg(destination.join("Contents")),
@@ -476,7 +476,7 @@ fn an_install_cut_at_each_step_is_finished_without_deleting_it() {
     };
     let homes = Homes::new();
 
-    // Cut after copying: only Atlas's own staged copy, never placed.
+    // Cut after copying: only Backstage's own staged copy, never placed.
     let cut = id();
     homes.install(&cut, "Probe.app").unwrap();
     fs::rename(homes.destination("Probe.app"), staged(&homes, &cut)).unwrap();
@@ -577,7 +577,7 @@ fn an_install_whose_holding_folder_is_on_another_volume_is_kept_never_copied() {
 
     // The move says so.
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     homes.install(&id, "Probe.app").unwrap();
     let crossing = |_: &fs::File, _: &FileName, _: &fs::File, _: &FileName| {
         Err(std::io::Error::from_raw_os_error(libc::EXDEV))
@@ -720,7 +720,7 @@ fn a_placement_not_written_through_stays_placing() {
 }
 
 #[test]
-fn a_record_atlas_cannot_read_is_kept_untouched_and_never_acted_on() {
+fn a_record_backstage_cannot_read_is_kept_untouched_and_never_acted_on() {
     let homes = Homes::new();
     let id = id();
     homes.install(&id, "Probe.app").unwrap();
@@ -987,7 +987,7 @@ fn the_install_replies_keep_their_wire_shape() {
         original: &|_| None,
         bundle_id: &ours,
     };
-    let missing = atlas_core::files::token();
+    let missing = backstage_core::files::token();
     let read = states(
         &homes.home,
         &[id.clone(), missing.clone()],
@@ -1009,7 +1009,7 @@ fn the_install_replies_keep_their_wire_shape() {
     said.push(shape(&homes.remove(&missing), &homes, &missing, None));
 
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     homes.install(&id, "Probe.app").unwrap();
     fs::write(
         homes.destination("Probe.app/Contents/Resources/strings.txt"),
@@ -1019,7 +1019,7 @@ fn the_install_replies_keep_their_wire_shape() {
     said.push(shape(&homes.remove(&id), &homes, &id, None));
 
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     homes.install(&id, "Probe.app").unwrap();
     let destination = homes.destination("Probe.app");
     fs::rename(&destination, homes.destination("Probe.app.original")).unwrap();
@@ -1027,7 +1027,7 @@ fn the_install_replies_keep_their_wire_shape() {
     said.push(shape(&homes.remove(&id), &homes, &id, None));
 
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     homes.install(&id, "Probe.app").unwrap();
     let crossing = |_: &fs::File, _: &FileName, _: &fs::File, _: &FileName| {
         Err(std::io::Error::from_raw_os_error(libc::EXDEV))
@@ -1037,7 +1037,7 @@ fn the_install_replies_keep_their_wire_shape() {
     said.push(shape(&homes.remove(&id), &homes, &id, None));
 
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     homes.install(&id, "Probe.app").unwrap();
     fs::remove_dir_all(homes.destination("Probe.app")).unwrap();
     said.push(shape(&homes.remove(&id), &homes, &id, None));
@@ -1048,7 +1048,7 @@ fn the_install_replies_keep_their_wire_shape() {
     said.push(shape(&read, &homes, &id, None));
 
     let homes = Homes::new();
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let source = homes.app("Probe.app");
     let unsynced = |from: &fs::File, a: &FileName, to: &fs::File, b: &FileName| {
         moved(from, a, to, b).map(|_| Moved::Unsynced(std::io::Error::other("no sync")))
@@ -1068,11 +1068,11 @@ fn the_install_replies_keep_their_wire_shape() {
     assert_eq!(
         said,
         [
-            r#"{"app":"Probe","bundleId":"test.atlas.install-probe","installId":"ID","installed":true,"ok":true,"path":"HOME/Applications/Probe.app","registered":true,"version":"1.0 (1)"}"#,
-            r#"{"installs":[{"app":"Probe","bundleId":"test.atlas.install-probe","installId":"ID","path":"HOME/Applications/Probe.app","phase":"installed","present":true,"processes":[{"executable":"HOME/Applications/Probe.app/Contents/MacOS/Probe","pid":812}],"root":"ROOT","unchanged":true,"unproven":[{"executable":"/private/var/folders/x/T/AppTranslocation/1F2E/d/Probe.app/Contents/MacOS/Probe","pid":900}],"verified":true},{"installId":"MISSING","phase":"missing"}],"ok":true}"#,
+            r#"{"app":"Probe","bundleId":"test.backstage.install-probe","installId":"ID","installed":true,"ok":true,"path":"HOME/Applications/Probe.app","registered":true,"version":"1.0 (1)"}"#,
+            r#"{"installs":[{"app":"Probe","bundleId":"test.backstage.install-probe","installId":"ID","path":"HOME/Applications/Probe.app","phase":"installed","present":true,"processes":[{"executable":"HOME/Applications/Probe.app/Contents/MacOS/Probe","pid":812}],"root":"ROOT","unchanged":true,"unproven":[{"executable":"/private/var/folders/x/T/AppTranslocation/1F2E/d/Probe.app/Contents/MacOS/Probe","pid":900}],"verified":true},{"installId":"MISSING","phase":"missing"}],"ok":true}"#,
             r#"{"app":"Probe","installId":"ID","ok":true,"outcome":"inUse","sideEffects":{"kept":[]}}"#,
-            r#"{"app":"Probe","heldPath":"HOME/.config/atlas/installs/held/ID/Probe.app","installId":"ID","ok":true,"outcome":"held","sideEffects":{"kept":[{"existedBefore":false,"path":"Library/Preferences/test.atlas.install-probe.plist"}]}}"#,
-            r#"{"installs":[{"app":"Probe","bundleId":"test.atlas.install-probe","installId":"ID","phase":"held","verified":false}],"ok":true}"#,
+            r#"{"app":"Probe","heldPath":"HOME/.config/backstage/installs/held/ID/Probe.app","installId":"ID","ok":true,"outcome":"held","sideEffects":{"kept":[{"existedBefore":false,"path":"Library/Preferences/test.backstage.install-probe.plist"}]}}"#,
+            r#"{"installs":[{"app":"Probe","bundleId":"test.backstage.install-probe","installId":"ID","phase":"held","verified":false}],"ok":true}"#,
             r#"{"installId":"ID","ok":true,"outcome":"alreadyGone"}"#,
             r#"{"app":"Probe","installId":"ID","ok":true,"outcome":"kept","reason":"changed","sideEffects":{"kept":[]}}"#,
             r#"{"app":"Probe","installId":"ID","ok":true,"outcome":"kept","reason":"replaced","sideEffects":{"kept":[]}}"#,

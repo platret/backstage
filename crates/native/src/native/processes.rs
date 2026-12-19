@@ -1,5 +1,5 @@
 //! Process identities attached to app and window snapshots inside the helper.
-use atlas_core::{
+use backstage_core::{
     error::Result,
     process::{self, Instance, Start},
 };

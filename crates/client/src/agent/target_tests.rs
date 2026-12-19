@@ -33,7 +33,7 @@ fn window_snapshot_identities_are_read_but_never_appear_in_the_public_window_row
     let reply = json!({
         "ok":true,"starts":{"812":[123,456]},"windows":[window(42,812,"Editor",0)]
     });
-    let snapshot = atlas_core::screen::windows::from_reply(&reply).unwrap();
+    let snapshot = backstage_core::screen::windows::from_reply(&reply).unwrap();
     let expect = snapshot_expect(snapshot.windows[0].pid, &snapshot.starts).unwrap();
     assert_eq!(
         serde_json::to_value(expect).unwrap(),
@@ -82,9 +82,9 @@ fn apps_resolve_to_exactly_one_process() {
     );
     assert!(app_pid(&windows, &name("Preview")).is_err());
 
-    let alert = [window(3, 5, "Atlas", 8), window(1, 7, "Dock", 20)];
+    let alert = [window(3, 5, "Backstage", 8), window(1, 7, "Dock", 20)];
     assert_eq!(
-        app_pid(&alert, &name("Atlas")).unwrap(),
+        app_pid(&alert, &name("Backstage")).unwrap(),
         5,
         "a floating alert"
     );
@@ -145,14 +145,14 @@ fn target_selection_pins_the_listed_process_start() {
     assert_eq!(expect.pid(), 812);
     assert_eq!(
         expect.instance(),
-        Some(atlas_core::process::Instance::new(812, [123, 456]))
+        Some(backstage_core::process::Instance::new(812, [123, 456]))
     );
 }
 
 #[tokio::test]
 async fn app_targets_keep_valid_process_identities_and_refuse_absent_or_malformed_ones() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     for target in [Target::Pid(812), Target::Name("Editor".into())] {
@@ -183,7 +183,7 @@ async fn app_targets_keep_valid_process_identities_and_refuse_absent_or_malforme
                 Some(value) if value == json!({"812": [123, 456]}) => {
                     assert_eq!(
                         result.unwrap().instance(),
-                        Some(atlas_core::process::Instance::new(812, [123, 456]))
+                        Some(backstage_core::process::Instance::new(812, [123, 456]))
                     );
                 }
                 Some(value) if value == json!({}) || value == json!({"812": [0, 0]}) => {

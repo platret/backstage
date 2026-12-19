@@ -4,13 +4,13 @@ use super::resources::{
     APP_MIME, FRAME_META, SCREEN, SCREEN_SCRIPT, STATUS_META, TILES_META, VERSIONS,
 };
 use super::*;
-use atlas_core::host::Key;
+use backstage_core::host::Key;
 use std::collections::BTreeMap;
 
 pub(super) fn server(dir: &std::path::Path) -> Server {
     // The controller's notes (a Stop among them) stay in this test's folder.
     Server::new(
-        atlas_client::test_support::client_in(dir),
+        backstage_client::test_support::client_in(dir),
         dir.join("u.toml"),
         1,
         false,
@@ -107,7 +107,7 @@ async fn cursor_imported_connections_require_private_authority_without_a_launche
         assert_eq!(
             names(&ask(&server, "tools/list", json!({})).await),
             [
-                "atlas_status",
+                "backstage_status",
                 "show_screen",
                 "take_screenshot",
                 "screen_frame"
@@ -154,7 +154,7 @@ async fn an_older_initialize_answer_cannot_restore_capabilities_removed_by_newer
             assert_eq!(
                 listed,
                 [
-                    "atlas_status",
+                    "backstage_status",
                     "show_screen",
                     "take_screenshot",
                     "screen_frame"
@@ -205,7 +205,7 @@ async fn it_answers_in_the_clients_protocol_version_when_it_speaks_it() {
     .await;
     assert_eq!(known["id"], 7);
     assert_eq!(known["result"]["protocolVersion"], "2025-11-25");
-    assert_eq!(known["result"]["serverInfo"]["name"], "atlas");
+    assert_eq!(known["result"]["serverInfo"]["name"], "backstage");
     assert!(known["result"]["capabilities"]["tools"].is_object());
 
     let newer = ask(
@@ -257,7 +257,7 @@ async fn a_read_only_server_offers_only_what_looks() {
     assert_eq!(
         names(&listed),
         [
-            "atlas_status",
+            "backstage_status",
             "show_screen",
             "take_screenshot",
             "screen_frame",
@@ -316,7 +316,7 @@ async fn result_flags_match_offered_tools_on_successful_and_failed_calls() {
         .unwrap();
         let app = Router::new()
             .route("/viewer/", get(|| async {
-                Json(json!({"service": "atlas-viewer", "pid": std::process::id()}))
+                Json(json!({"service": "backstage-viewer", "pid": std::process::id()}))
             }))
             .route("/viewer/status.json", get(|| async {
                 Json(json!({"overview": {"state": "idle", "label": "Idle", "headline": "Waiting"}}))
@@ -329,7 +329,7 @@ async fn result_flags_match_offered_tools_on_successful_and_failed_calls() {
                 std::fs::write(&blocked, b"not a directory").unwrap();
                 server.client.config.output_dir = blocked;
             }
-            let called = ask(&server, "tools/call", json!({"name": "atlas_status"})).await;
+            let called = ask(&server, "tools/call", json!({"name": "backstage_status"})).await;
             let result = &called["result"];
             assert_eq!(result["isError"] == true, failed);
             if failed {
@@ -359,7 +359,7 @@ async fn the_model_sees_the_status_and_the_view_and_only_the_view_calls_the_rest
     };
 
     assert_eq!(
-        visibility("atlas_status"),
+        visibility("backstage_status"),
         Value::Null,
         "the model's by default"
     );
@@ -419,7 +419,7 @@ async fn the_view_is_one_page_with_its_script_inline() {
     let missing = ask(
         &server,
         "resources/read",
-        json!({"uri": "ui://atlas/other"}),
+        json!({"uri": "ui://backstage/other"}),
     )
     .await;
     assert_eq!(missing["error"]["code"], -32002);
@@ -466,8 +466,8 @@ async fn a_status_read_that_began_earlier_never_replaces_a_later_one() {
 
 #[tokio::test]
 async fn a_screen_sends_its_tiles_once_then_only_what_changed() {
-    use atlas_client::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_client::test_support::Helper;
+    use backstage_core::test_support::UID;
     use base64::{Engine, engine::general_purpose::STANDARD};
 
     let dir = tempfile::tempdir().unwrap();
@@ -475,7 +475,7 @@ async fn a_screen_sends_its_tiles_once_then_only_what_changed() {
     let (client, helper) = Helper::client(dir.path(), UID);
     server.client = client;
     *server.last.lock().await = Some((Instant::now() + Duration::from_secs(60), json!({})));
-    let png = atlas_native::native::capture::sample_png(640, 360);
+    let png = backstage_native::native::capture::sample_png(640, 360);
     let answer = |png: &[u8]| {
         Some(json!({"ok": true, "width": 640, "height": 360, "png": STANDARD.encode(png)}))
     };
@@ -522,7 +522,7 @@ fn a_view_is_sent_its_own_size_in_steps_within_what_the_service_gives() {
 
 #[test]
 fn the_model_sees_session_names_only_when_two_sessions_acted() {
-    use atlas_core::host::Host;
+    use backstage_core::host::Host;
     let (claude, codex) = (Key::of(Host::Claude, "left"), Key::of(Host::Codex, "right"));
     let named = BTreeMap::from([
         (claude.clone(), "Claude Code · left".to_owned()),
@@ -564,7 +564,7 @@ fn the_model_sees_session_names_only_when_two_sessions_acted() {
 
 #[test]
 fn the_models_text_is_unchanged_by_sessions() {
-    use atlas_core::host::Host;
+    use backstage_core::host::Host;
     let (claude, codex) = (Key::of(Host::Claude, "left"), Key::of(Host::Codex, "right"));
     let named = BTreeMap::from([
         (claude.clone(), "Claude Code · left".to_owned()),
@@ -612,7 +612,7 @@ fn the_models_text_is_unchanged_by_sessions() {
 
 #[test]
 fn rows_are_named_from_the_status_they_came_with_and_never_taken_for_terminal() {
-    use atlas_core::host::Host;
+    use backstage_core::host::Host;
     let (first, gone) = (Key::of(Host::Codex, "first"), Key::of(Host::Pi, "gone"));
     let status = json!({"overview": {"sessionsShown": true, "activity": [
         {"says": "opened Notes", "actor": "agent", "ok": true, "ageSeconds": 1, "session": first},
@@ -633,8 +633,8 @@ fn rows_are_named_from_the_status_they_came_with_and_never_taken_for_terminal() 
 
 #[test]
 fn the_view_learns_its_own_session_only_when_certain() {
-    use atlas_client::host_session::record::Record;
-    use atlas_core::{
+    use backstage_client::host_session::record::Record;
+    use backstage_core::{
         host::{Host, HostSession},
         process::Instance,
     };
@@ -644,7 +644,7 @@ fn the_view_learns_its_own_session_only_when_certain() {
         let session = HostSession::new(host, id).unwrap();
         let mut record = Record::new(&session, last_seen, None);
         record.host_process = process;
-        atlas_client::host_session::record::Seen {
+        backstage_client::host_session::record::Seen {
             record,
             copies_left: 0,
         }
@@ -723,7 +723,7 @@ fn mcp_actions_are_recorded_without_a_session() {
     let mut acting = server
         .client
         .clone()
-        .doing(atlas_client::doing::Doing::new("input"));
+        .doing(backstage_client::doing::Doing::new("input"));
     acting.actor = Actor::Viewer;
     acting.record_for_test(
         &json!({"op": "input", "actions": [{}]}),
@@ -734,7 +734,7 @@ fn mcp_actions_are_recorded_without_a_session() {
             .client
             .output_dir()
             .unwrap()
-            .join(atlas_client::activity_log::FILE),
+            .join(backstage_client::activity_log::FILE),
     )
     .unwrap();
     assert!(!log.contains("session"), "{log}");
@@ -747,7 +747,7 @@ fn a_status_reads_in_a_line_for_the_model_and_whole_for_the_view() {
             "state": "working",
             "label": "Working",
             "headline": "Clicked Save in TextEdit",
-            "accountName": "Atlas",
+            "accountName": "Backstage",
             "activity": [
                 {"says": "clicked Save in TextEdit", "actor": "agent", "ok": true, "ageSeconds": 1, "verb": "click"},
                 {"says": "sent 1 action", "actor": "viewer", "ok": true, "ageSeconds": 2},
@@ -757,7 +757,7 @@ fn a_status_reads_in_a_line_for_the_model_and_whole_for_the_view() {
         &BTreeMap::new(),
         None,
     );
-    assert_eq!(status["helper"], "Atlas");
+    assert_eq!(status["helper"], "Backstage");
     assert_eq!(
         status["activity"][0].get("verb"),
         None,
@@ -765,19 +765,19 @@ fn a_status_reads_in_a_line_for_the_model_and_whole_for_the_view() {
     );
 
     let step = summary(
-        &json!({"overview": {"headline": "Run atlas start-input"}}),
+        &json!({"overview": {"headline": "Run backstage start-input"}}),
         &BTreeMap::new(),
         None,
     );
     assert_eq!(
-        step["headline"], "The helper isn't ready. Open Atlas to see why",
+        step["headline"], "The helper isn't ready. Open Backstage to see why",
         "no commands for the person"
     );
 
     let result = said(&status);
     assert_eq!(
         result["content"][0]["text"],
-        "Atlas: Working. Clicked Save in TextEdit. Recent: clicked Save in TextEdit; opened TextEdit."
+        "Backstage: Working. Clicked Save in TextEdit. Recent: clicked Save in TextEdit; opened TextEdit."
     );
     assert_eq!(result["structuredContent"]["status"]["state"], "working");
     assert!(
@@ -809,7 +809,7 @@ fn a_line_that_ends_with_an_ellipsis_gets_no_full_stop_after_it() {
     });
     assert_eq!(
         said(&status)["content"][0]["text"],
-        "Atlas: Working. Running a command… Recent: running a command…; opened TextEdit."
+        "Backstage: Working. Running a command… Recent: running a command…; opened TextEdit."
     );
 
     let last = json!({
@@ -819,11 +819,11 @@ fn a_line_that_ends_with_an_ellipsis_gets_no_full_stop_after_it() {
     });
     assert_eq!(
         said(&last)["content"][0]["text"],
-        "Atlas: Working. Clicked Save. Recent: running a command…"
+        "Backstage: Working. Clicked Save. Recent: running a command…"
     );
 
     let quiet = json!({"label": "Idle", "headline": "", "activity": []});
-    assert_eq!(said(&quiet)["content"][0]["text"], "Atlas: Idle.");
+    assert_eq!(said(&quiet)["content"][0]["text"], "Backstage: Idle.");
 }
 
 #[test]
@@ -841,7 +841,7 @@ fn a_running_command_keeps_its_ellipsis_through_the_status_summary() {
     let reply = said(&status);
     assert_eq!(
         reply["content"][0]["text"],
-        "Atlas: Working. Running a command… Recent: running a command…"
+        "Backstage: Working. Running a command… Recent: running a command…"
     );
     assert_eq!(reply["_meta"][STATUS_META], status);
     assert_eq!(
@@ -948,7 +948,7 @@ async fn a_picture_is_read_only_by_a_name_a_capture_or_a_step_wrote_and_opens_as
     let server = server(dir.path());
     let output = server.client.output_dir().unwrap().to_path_buf();
     std::fs::create_dir_all(&output).unwrap();
-    let png = atlas_native::native::capture::sample_png(1280, 800);
+    let png = backstage_native::native::capture::sample_png(1280, 800);
     std::fs::write(output.join("5-capture.png"), &png).unwrap();
     std::os::unix::fs::symlink(output.join("5-capture.png"), output.join("6-capture.png")).unwrap();
 
@@ -1014,7 +1014,7 @@ async fn taking_control_says_the_display_size_and_input_names_the_frame_taken_wi
 
     let dir = tempfile::tempdir().unwrap();
     let server = server(dir.path());
-    let png = atlas_native::native::capture::sample_png(640, 360);
+    let png = backstage_native::native::capture::sample_png(640, 360);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/viewer/", listener.local_addr().unwrap());
     let received = Arc::new(Mutex::new(Value::Null));
@@ -1107,7 +1107,10 @@ async fn a_late_failure_on_older_control_never_ends_control_taken_since() {
         server.held.lock().await.is_some(),
         "a busy helper ends nothing"
     );
-    let unanswered = Err(Error::new(Code::Menubar, "Atlas's menu bar didn't answer"));
+    let unanswered = Err(Error::new(
+        Code::Menubar,
+        "Backstage's menu bar didn't answer",
+    ));
     server
         .settle(&held("b", now), &unanswered, LeaseRequest::Renew)
         .await;
@@ -1308,7 +1311,7 @@ fn status_rows(rows: usize) -> Value {
         .map(|index| {
             json!({
                 "actor": if index % 3 == 0 { "viewer" } else { "agent" },
-                "says": atlas_core::test_support::reply_cost_text(index),
+                "says": backstage_core::test_support::reply_cost_text(index),
                 "ok": index % 2 == 0,
                 "ageSeconds": index,
                 "nothingSent": index == 1,
@@ -1319,7 +1322,7 @@ fn status_rows(rows: usize) -> Value {
     json!({"overview": {
         "state": "idle",
         "label": "Idle",
-        "headline": atlas_core::test_support::reply_cost_text(0),
+        "headline": backstage_core::test_support::reply_cost_text(0),
         "accountName": "Helper 東京",
         "display": {"width": 2560, "height": 1440, "scale": 1},
         "pending": 0,
@@ -1340,7 +1343,7 @@ fn activity_rows(rows: usize) -> Value {
                 "ok": index % 2 == 0,
                 "actor": "agent",
                 "verb": "click",
-                "app": atlas_core::test_support::reply_cost_text(index),
+                "app": backstage_core::test_support::reply_cost_text(index),
                 "label": "Save \"東京\"",
                 "started": false,
                 "partial": false,
@@ -1363,12 +1366,12 @@ fn cost_activity(server: &Server, fixture: &Value) {
         .iter()
         .map(|row| format!("{row}\n"))
         .collect::<String>();
-    std::fs::write(output.join(atlas_client::activity_log::FILE), rows).unwrap();
+    std::fs::write(output.join(backstage_client::activity_log::FILE), rows).unwrap();
 }
 
 #[test]
 fn reply_cost_counts_utf8_bytes_and_escaping() {
-    for fixture in atlas_core::test_support::reply_cost_fixtures(
+    for fixture in backstage_core::test_support::reply_cost_fixtures(
         include_str!("../../../tests/fixtures/reply-cost/status.json"),
         status_rows,
     ) {
@@ -1380,14 +1383,14 @@ fn reply_cost_counts_utf8_bytes_and_escaping() {
             assert!(serialized.contains("\\\"draft\\\""));
             assert!(serialized.contains("\\\\"));
         }
-        atlas_core::test_support::reply_cost(&reply, &fixture);
-        atlas_core::test_support::reply_cost(&status, &fixture["summaryCost"]);
+        backstage_core::test_support::reply_cost(&reply, &fixture);
+        backstage_core::test_support::reply_cost(&status, &fixture["summaryCost"]);
     }
 }
 
 #[test]
 fn reply_cost_refuses_larger_bytes_rows_and_duplicate_content() {
-    let fixture = &atlas_core::test_support::reply_cost_fixtures(
+    let fixture = &backstage_core::test_support::reply_cost_fixtures(
         include_str!("../../../tests/fixtures/reply-cost/status.json"),
         status_rows,
     )[1];
@@ -1397,7 +1400,7 @@ fn reply_cost_refuses_larger_bytes_rows_and_duplicate_content() {
         changed[field] = json!(fixture[field].as_u64().unwrap() + 1);
         assert!(
             std::panic::catch_unwind(|| {
-                atlas_core::test_support::reply_cost(&reply, &changed);
+                backstage_core::test_support::reply_cost(&reply, &changed);
             })
             .is_err()
         );
@@ -1409,7 +1412,7 @@ fn reply_cost_refuses_larger_bytes_rows_and_duplicate_content() {
         .push(reply["content"][0].clone());
     assert!(
         std::panic::catch_unwind(|| {
-            atlas_core::test_support::reply_cost(&duplicated, fixture);
+            backstage_core::test_support::reply_cost(&duplicated, fixture);
         })
         .is_err()
     );
@@ -1417,7 +1420,7 @@ fn reply_cost_refuses_larger_bytes_rows_and_duplicate_content() {
 
 #[tokio::test]
 async fn reply_cost_counts_the_complete_serialized_envelope() {
-    let activity = atlas_core::test_support::reply_cost_fixtures(
+    let activity = backstage_core::test_support::reply_cost_fixtures(
         include_str!("../../../tests/fixtures/reply-cost/activity.json"),
         activity_rows,
     );
@@ -1434,21 +1437,21 @@ async fn reply_cost_counts_the_complete_serialized_envelope() {
             );
         }
         let mut reply = server.answer(&fixture["request"]).await.unwrap();
-        atlas_core::test_support::reply_cost(&reply.value, &fixture);
+        backstage_core::test_support::reply_cost(&reply.value, &fixture);
         reply.delivered();
     }
 }
 
 #[tokio::test]
 async fn activity_reply_cost_keeps_empty_and_populated_rows() {
-    for fixture in atlas_core::test_support::reply_cost_fixtures(
+    for fixture in backstage_core::test_support::reply_cost_fixtures(
         include_str!("../../../tests/fixtures/reply-cost/activity.json"),
         activity_rows,
     ) {
         let dir = tempfile::tempdir().unwrap();
         let server = server(dir.path());
         cost_activity(&server, &fixture);
-        atlas_core::test_support::reply_cost(&server.activity(None).await.unwrap(), &fixture);
+        backstage_core::test_support::reply_cost(&server.activity(None).await.unwrap(), &fixture);
     }
 }
 
@@ -1486,7 +1489,7 @@ async fn reply_cost_preserves_uncertain_input_and_its_retained_control() {
     });
     let mut reply = server.answer(&fixture["request"]).await.unwrap();
     serving.abort();
-    atlas_core::test_support::reply_cost(&reply.value, &fixture);
+    backstage_core::test_support::reply_cost(&reply.value, &fixture);
     assert_eq!(
         json!(calls.load(Ordering::Relaxed)),
         fixture["viewerRequests"]
@@ -1497,8 +1500,8 @@ async fn reply_cost_preserves_uncertain_input_and_its_retained_control() {
 
 #[tokio::test]
 async fn reply_cost_includes_the_private_tiles_in_the_outgoing_envelope() {
-    use atlas_client::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_client::test_support::Helper;
+    use backstage_core::test_support::UID;
     use base64::{Engine, engine::general_purpose::STANDARD};
 
     let fixture: Value = serde_json::from_str(include_str!(
@@ -1510,7 +1513,7 @@ async fn reply_cost_includes_the_private_tiles_in_the_outgoing_envelope() {
     server.views.store(true, Ordering::Relaxed);
     let (client, helper) = Helper::client(dir.path(), UID);
     server.client = client;
-    let png = atlas_native::native::capture::sample_png(640, 360);
+    let png = backstage_native::native::capture::sample_png(640, 360);
     *server.last.lock().await = Some((
         Instant::now() + Duration::from_secs(60),
         fixture["status"].clone(),
@@ -1545,7 +1548,7 @@ async fn reply_cost_includes_the_private_tiles_in_the_outgoing_envelope() {
         )
         .await
         .unwrap();
-    atlas_core::test_support::reply_cost(&reply.value, &fixture);
+    backstage_core::test_support::reply_cost(&reply.value, &fixture);
     assert_eq!(json!(operations), fixture["helperOperations"]);
     assert_eq!(json!(helper.proofs()), fixture["helperProofs"]);
     assert_eq!(json!(helper.requests()), fixture["helperRequests"]);
@@ -1595,7 +1598,7 @@ pub(super) const VIEW_ONLY: [&str; 9] = [
 ];
 /// The tools that only look, all a read-only server offers.
 pub(super) const LOOKING: [&str; 6] = [
-    "atlas_status",
+    "backstage_status",
     "show_screen",
     "take_screenshot",
     "screen_frame",
@@ -1608,18 +1611,18 @@ async fn the_views_screen_is_refused_while_the_person_signs_in() {
     let dir = tempfile::tempdir().unwrap();
     let server = server(dir.path());
     *server.last.lock().await = Some((Instant::now(), json!({"state": "control"})));
-    let mut lease = atlas_control::Lease::default();
+    let mut lease = backstage_control::Lease::default();
     let controller = server.client.controller.clone();
     let token = lease.acquire(&controller).unwrap();
-    let hold = atlas_control::PrivateHold {
+    let hold = backstage_control::PrivateHold {
         site: "github.com".to_owned(),
-        kind: atlas_control::HoldKind::SignIn,
+        kind: backstage_control::HoldKind::SignIn,
     };
     lease.hide_screen(&controller, &token, &hold).unwrap();
 
     let refused = server.screen(None, None).await.unwrap_err();
     assert_eq!(refused.code, "busy");
-    assert_eq!(refused.holder, Some(atlas_core::error::Holder::Person));
+    assert_eq!(refused.holder, Some(backstage_core::error::Holder::Person));
     controller.end_private().unwrap();
     lease.release();
 }

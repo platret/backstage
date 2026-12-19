@@ -1,6 +1,6 @@
 //! Only held input is journaled, never text or screenshots. A new service can
 //! release an interrupted press before accepting another controller.
-use atlas_core::{
+use backstage_core::{
     actions::Button,
     context::context,
     error::{Code, Error, Result},
@@ -129,7 +129,7 @@ fn read(path: &Path, uid: u32) -> Result<Option<Vec<u8>>> {
         return Err(foreign());
     }
 
-    let bytes = atlas_core::files::read_up_to(file, 4097)
+    let bytes = backstage_core::files::read_up_to(file, 4097)
         .map_err(context("Read held-input journal", path))?;
 
     if bytes.len() > 4096 {

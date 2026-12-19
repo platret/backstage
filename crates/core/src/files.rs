@@ -1,4 +1,4 @@
-//! Atlas's own files: each written private to this account, read only
+//! Backstage's own files: each written private to this account, read only
 //! when it is a plain file (and this account's, where that matters), and
 //! named by random tokens no person chose.
 use crate::{
@@ -26,11 +26,11 @@ pub fn token() -> String {
 }
 
 name_type! {
-    /// A name shaped as a [`token`] makes it: Atlas's own random name for a
+    /// A name shaped as a [`token`] makes it: Backstage's own random name for a
     /// copy folder or an environment plan, never one a person chose.
     #[derive(Hash, PartialOrd, Ord)]
     pub struct Token;
-    refused(text) = format!("{text} is not one of Atlas's tokens");
+    refused(text) = format!("{text} is not one of Backstage's tokens");
     display
 }
 

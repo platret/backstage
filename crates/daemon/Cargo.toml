@@ -1,9 +1,9 @@
 [package]
-name = "atlas-daemon"
+name = "backstage-daemon"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "The daemon Atlas runs inside the helper login and its setup there"
+description = "The daemon Backstage runs inside the helper login and its setup there"
 license.workspace = true
 repository.workspace = true
 
@@ -12,8 +12,8 @@ repository.workspace = true
 test-support = ["dep:tempfile"]
 
 [dependencies]
-atlas-core.workspace = true
-atlas-native.workspace = true
+backstage-core.workspace = true
+backstage-native.workspace = true
 base64.workspace = true
 libc.workspace = true
 nix = { workspace = true, features = ["fs", "process", "signal", "socket", "user"] }
@@ -24,8 +24,8 @@ tempfile = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
-atlas-core = { workspace = true, features = ["test-support"] }
-atlas-native = { workspace = true, features = ["test-support"] }
+backstage-core = { workspace = true, features = ["test-support"] }
+backstage-native = { workspace = true, features = ["test-support"] }
 nix = { workspace = true, features = ["socket"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

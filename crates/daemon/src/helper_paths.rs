@@ -2,8 +2,8 @@
 //! and the input service read and write as they run.
 use std::path::PathBuf;
 
-/// Private Atlas directory in the helper home and its entries.
-pub const ROOT: &str = ".atlas";
+/// Private Backstage directory in the helper home and its entries.
+pub const ROOT: &str = ".backstage";
 /// Where the helper daemon's socket lives.
 const DAEMON: &str = "helper";
 const INPUT: &str = "input";

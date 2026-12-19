@@ -132,7 +132,7 @@ impl Stop {
     pub(crate) fn said(self) -> &'static str {
         match self {
             Stop::Time => "it ran out of time",
-            Stop::Count => "the app has more elements than Atlas reads",
+            Stop::Count => "the app has more elements than Backstage reads",
             Stop::Depth => "some elements are nested too deep",
             Stop::Unread => "part of the app could not be read",
             Stop::Withheld => {
@@ -239,7 +239,7 @@ fn decimal<T: std::str::FromStr>(digits: &str) -> Option<T> {
     written.then(|| digits.parse().ok()).flatten()
 }
 
-/// One element of one look: the `look` an `atlas elements` listing names,
+/// One element of one look: the `look` a `backstage elements` listing names,
 /// a dot, and the element's `index` in it, such as `8123qfc.12`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reference {
@@ -281,7 +281,7 @@ impl<'de> Deserialize<'de> for Reference {
 }
 
 /// What an agent does about a reference that names nothing it can click.
-pub const LOOK_AGAIN: &str = "Run atlas elements again.";
+pub const LOOK_AGAIN: &str = "Run backstage elements again.";
 
 /// The refusal of a reference that is malformed, no longer kept, or whose
 /// element changed: `why`, and to look again. Nothing was sent.

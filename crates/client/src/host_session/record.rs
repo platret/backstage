@@ -1,9 +1,9 @@
 //! What a host session's record says of it, and what it left in the helper.
-//! Every name a record keeps is typed as Atlas writes it, so a record that
+//! Every name a record keeps is typed as Backstage writes it, so a record that
 //! holds anything else does not read at all.
 use super::{Host, HostId, HostSession, Instance, Key};
 use crate::{environment::Phase, helper_info::Capture};
-use atlas_core::files::Token;
+use backstage_core::files::Token;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration};
 
@@ -38,10 +38,10 @@ pub struct Record {
     pub(crate) folder: Option<String>,
     #[serde(default)]
     pub(crate) folder_from_host: bool,
-    /// The session's first recorded Atlas command, in milliseconds since
+    /// The session's first recorded Backstage command, in milliseconds since
     /// 1970; not when the host started it.
     pub started: u64,
-    /// Its last Atlas command, in milliseconds since 1970: within
+    /// Its last Backstage command, in milliseconds since 1970: within
     /// [`SEEN_WITHIN`] for one that only looked.
     pub last_seen: u64,
     #[serde(default)]
@@ -106,7 +106,7 @@ impl Record {
     pub(crate) fn ended_at(&self) -> Option<u64> {
         self.ended.or_else(|| {
             self.host_process
-                .filter(|process| process.state() == atlas_core::process::State::Gone)
+                .filter(|process| process.state() == backstage_core::process::State::Gone)
                 .map(|_| self.last_seen)
         })
     }
@@ -114,7 +114,7 @@ impl Record {
     /// Whether the session has not ended and ran a command within
     /// [`ACTIVE_FOR`] of `now`.
     pub(crate) fn active(&self, now: u64) -> bool {
-        let within = atlas_core::time::ms(ACTIVE_FOR);
+        let within = backstage_core::time::ms(ACTIVE_FOR);
         self.ended_at().is_none() && now.saturating_sub(self.last_seen) <= within
     }
 
@@ -156,7 +156,7 @@ impl Record {
         let mut changed = false;
         if self.host_process != Some(process) {
             if self.host_process.is_some_and(|old| {
-                session.replaces != Some(old) && old.state() != atlas_core::process::State::Gone
+                session.replaces != Some(old) && old.state() != backstage_core::process::State::Gone
             }) {
                 return false;
             }
@@ -185,7 +185,7 @@ impl Record {
         now: u64,
     ) -> bool {
         let changed = self.attach(session, ancestor, now);
-        let within = atlas_core::time::ms(SEEN_WITHIN);
+        let within = backstage_core::time::ms(SEEN_WITHIN);
         if self.ended.is_none() && now.saturating_sub(self.last_seen) > within {
             self.last_seen = now;
             return true;

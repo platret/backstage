@@ -65,7 +65,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
             .parent()
             .ok_or_else(|| problem("A destination needs a folder"))?;
         Ok(folder.join(format!(
-            ".atlas-{}-{index}-{}",
+            ".backstage-{}-{index}-{}",
             self.transaction.plan.id,
             if rollback { "restore" } else { "install" }
         )))
@@ -116,7 +116,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
 
         Err(problem(format!(
             "{} changed in the helper {when} this plan copied it; it was kept. \
-             To finish, run atlas environment rollback {} --apply",
+             To finish, run backstage environment rollback {} --apply",
             self.file(index).payload.target.display(),
             self.transaction.plan.id,
         )))

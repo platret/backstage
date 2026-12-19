@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "backstage": {
+      "command": "/bin/sh",
+      "args": [
+        "-c",
+        "a=$(command -v backstage 2>/dev/null); [ -n \"$a\" ] || a=\"$HOME/.local/bin/backstage\"; exec \"$a\" mcp"
+      ]
+    }
+  }
+}

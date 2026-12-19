@@ -1,7 +1,7 @@
 use super::*;
 use crate::test_support::Helper;
-use atlas_core::test_support::UID;
-use atlas_core::{
+use backstage_core::test_support::UID;
+use backstage_core::{
     protocol::SESSION_PIN,
     screen::windows::HitWindow,
     session::{Display, Epoch, Observation, Session},
@@ -14,8 +14,8 @@ fn an_older_daemon_tells_the_person_to_restart_before_listing_windows() {
         window_list(json!({"ok": false, "code": "bad-request", "error": "unknown op 'windows'"}))
             .unwrap_err();
     assert_eq!(error.code, Code::Daemon);
-    assert!(error.error.contains("older Atlas"));
-    assert!(error.error.contains("atlas restart"));
+    assert!(error.error.contains("older Backstage"));
+    assert!(error.error.contains("backstage restart"));
     assert!(!error.uncertain);
 }
 
@@ -84,7 +84,7 @@ async fn a_window_read_keeps_its_deadline_and_never_leaves_an_uncertain_mutation
 #[tokio::test]
 async fn a_missing_window_endpoint_preserves_memory_without_starting_the_look() {
     use crate::host_session::{Host, HostSession};
-    use atlas_core::screen::windows::Bounds;
+    use backstage_core::screen::windows::Bounds;
     use std::cell::Cell;
 
     let directory = tempfile::tempdir().unwrap();

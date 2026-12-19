@@ -5,7 +5,7 @@ use super::{
     graphics::{self, Layout},
     input,
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     screen::png::png_dimensions,
 };
@@ -74,7 +74,7 @@ fn probe() -> Result<bool> {
     if !query(graphics::query, graphics::supported, Duration::from_secs(2))? {
         return Err(Error::new(
             Code::Usage,
-            "This terminal did not confirm Kitty graphics support. Use Rex, Kitty or another compatible terminal, or atlas monitor for the native viewer.",
+            "This terminal did not confirm Kitty graphics support. Use Rex, Kitty or another compatible terminal, or backstage monitor for the native viewer.",
         ));
     }
     // Root-frame edits are optional. Keep a complete-frame fallback on
@@ -233,7 +233,7 @@ fn render(
             if size.width == 0 || size.height == 0 {
                 return Err(Error::new(
                     Code::Usage,
-                    "The terminal did not report its pixel size. Use a Rex pane with pixel geometry, or atlas monitor for the native viewer.",
+                    "The terminal did not report its pixel size. Use a Rex pane with pixel geometry, or backstage monitor for the native viewer.",
                 ));
             }
             let projection = snapshot.frame.as_ref().and_then(|frame| {

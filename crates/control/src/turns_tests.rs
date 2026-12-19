@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::process::Instance;
+use backstage_core::process::Instance;
 
 #[test]
 fn waiters_with_equal_timestamps_use_their_names_to_order() {
@@ -17,7 +17,7 @@ fn waiters_with_equal_timestamps_use_their_names_to_order() {
 /// A waiting note in `folder` for `process`, begun `since`.
 fn noted(folder: &Path, process: Instance, since: u64) -> PathBuf {
     make_folder(folder).unwrap();
-    let mut name = atlas_core::files::token();
+    let mut name = backstage_core::files::token();
     name.truncate(NAME_LEN);
     let path = folder.join(format!("{name}.json"));
     let note = Note {
@@ -78,12 +78,15 @@ fn a_suspended_waiter_is_passed_over_at_once_and_kept() {
 
     let directory = tempfile::tempdir().unwrap();
     let folder = directory.path().join("waiting");
-    let mut child = atlas_core::test_support::TestChild::spawn(
-        std::process::Command::new("/bin/sh").args(["-c", "echo atlas-test:ready; read -r permit"]),
+    let mut child = backstage_core::test_support::TestChild::spawn(
+        std::process::Command::new("/bin/sh")
+            .args(["-c", "echo backstage-test:ready; read -r permit"]),
     );
     child.expect("ready");
     let pid = i32::try_from(child.process.id()).unwrap();
-    let suspended = atlas_core::host::ancestry::process(pid).unwrap().instance;
+    let suspended = backstage_core::host::ancestry::process(pid)
+        .unwrap()
+        .instance;
     let path = noted(&folder, suspended, now_ms() - 1000);
     assert!(queued(&folder), "a running waiter is in line");
 
@@ -149,7 +152,7 @@ fn display_candidates_require_recent_notes_and_recent_touches() {
     let process = Instance::new(i32::MAX, [1, 0]);
     let now_ms = 1_761_660_429_000;
     let now = SystemTime::UNIX_EPOCH + Duration::from_millis(now_ms);
-    let oldest = now_ms - atlas_core::time::ms(STALE);
+    let oldest = now_ms - backstage_core::time::ms(STALE);
     let fresh = noted(&folder, process, oldest);
     let quiet = noted(&folder, process, now_ms);
     let stale = noted(&folder, process, oldest - 1);
@@ -169,7 +172,11 @@ fn tidying_removes_dead_waiters_even_when_their_notes_are_old_or_quiet() {
     let folder = directory.path().join("waiting");
     let gone = Instance::new(i32::MAX, [1, 0]);
     assert_eq!(gone.state(), State::Gone);
-    let stale = noted(&folder, gone, now_ms() - atlas_core::time::ms(STALE) - 1000);
+    let stale = noted(
+        &folder,
+        gone,
+        now_ms() - backstage_core::time::ms(STALE) - 1000,
+    );
     let quiet = noted(&folder, gone, now_ms());
     OpenOptions::new()
         .write(true)
@@ -220,7 +227,7 @@ fn expired_unknown_waiters_do_not_prevent_service_replacement() {
     let path = noted(
         &folder,
         other,
-        now_ms() - atlas_core::time::ms(STALE) - 1000,
+        now_ms() - backstage_core::time::ms(STALE) - 1000,
     );
     assert!(checked_waiting(&folder).unwrap().is_empty());
     assert!(path.exists(), "a service check does not remove notes");

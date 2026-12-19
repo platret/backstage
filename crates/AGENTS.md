@@ -1,20 +1,20 @@
-# Rust work in Atlas
+# Rust work in Backstage
 
 Read the repository's `AGENTS.md` first. Paths here are relative to `crates/`.
 Each folder is one layer and one package, and each package depends only on the
 layers above it in this list:
 
-| Folder    | Package         | What it holds                                                       |
-| --------- | --------------- | ------------------------------------------------------------------- |
-| `core`    | `atlas-core`    | names, errors, time, wire types, observations, install location     |
-| `native`  | `atlas-native`  | macOS calls and input execution                                     |
-| `daemon`  | `atlas-daemon`  | the helper daemon, and the helper's layout and launchd actions      |
-| `control` | `atlas-control` | exclusion, cancellation, pending mutations and viewer leases        |
-| `client`  | `atlas-client`  | the controller side: verified requests and the work built on them   |
-| `agents`  | `atlas-agents`  | connecting coding agents: plugins, project sections and the guide   |
-| `cli`     | `atlas-cli`     | the `atlas` binary, viewers, MCP server, menu bar, onboarding, `ui` |
+| Folder    | Package             | What it holds                                                           |
+| --------- | ------------------- | ----------------------------------------------------------------------- |
+| `core`    | `backstage-core`    | names, errors, time, wire types, observations, install location         |
+| `native`  | `backstage-native`  | macOS calls and input execution                                         |
+| `daemon`  | `backstage-daemon`  | the helper daemon, and the helper's layout and launchd actions          |
+| `control` | `backstage-control` | exclusion, cancellation, pending mutations and viewer leases            |
+| `client`  | `backstage-client`  | the controller side: verified requests and the work built on them       |
+| `agents`  | `backstage-agents`  | connecting coding agents: plugins, project sections and the guide       |
+| `cli`     | `backstage-cli`     | the `backstage` binary, viewers, MCP server, menu bar, onboarding, `ui` |
 
-Command grammar and attended interaction stay in `cli/src/bin/atlas`, release
+Command grammar and attended interaction stay in `cli/src/bin/backstage`, release
 tooling in `xtask`, which sits above every crate.
 
 ## Crate boundaries
@@ -36,7 +36,7 @@ above need, enabled only through `[dev-dependencies]`. Gate such
 items with `#[cfg(any(test, feature = "test-support"))]`, and any `cfg(test)`
 switch that a test above relies on. A test that reaches a higher layer lives in
 that layer's crate. Shipped builds never carry the feature. `cargo test` does build
-`target/debug/atlas` with it, so run `cargo build` before using that binary.
+`target/debug/backstage` with it, so run `cargo build` before using that binary.
 
 ## Owners and boundaries
 
@@ -60,14 +60,14 @@ that layer's crate. Shipped builds never carry the feature. `cargo test` does bu
   reaches `client`. `client`'s `user::setup` owns the controller's side:
   configuration, migration and requests to the helper; the executor stays
   shared in `client`'s `setup`. `cli`'s `user::onboarding` orchestrates their
-  workflow. Terminal prompts belong in `cli/src/bin/atlas`.
+  workflow. Terminal prompts belong in `cli/src/bin/backstage`.
 - `viewer` owns its HTTP service and personal-control lifetime; `mcp` adapts its
   declared tools; `terminal` draws the viewer in a Kitty graphics terminal and
   sends input only through the viewer's routes. `ui` formats output; domain
   authority must not depend on it.
 - Shared names, errors and time belong in their existing leaf modules; wire
   types in `protocol`, host identity in `host`, accounts in `account`, where
-  Atlas is installed and who signed it in `app_bundle`. A leaf never reaches up
+  Backstage is installed and who signed it in `app_bundle`. A leaf never reaches up
   to `client`, `setup` or a domain owner. Keep observation, wire projections
   and durable recovery models distinct.
 
@@ -77,14 +77,14 @@ A desktop is where agents' apps run; `core`'s `desktop::Kind` names each kind.
 Today there is one, `user`: a hidden user on this Mac, which people know as
 Second Login. Each kind's code lives in one module per target, at its root:
 `user.rs` and `user/` in `core`, `daemon`, `client`, `cli`'s library and
-`cli/src/bin/atlas`. A root declares its children, which hold that desktop's
+`cli/src/bin/backstage`. A root declares its children, which hold that desktop's
 complete operations, grouped by domain; `core`'s also holds `User` and its
 identity and process operations.
 
 Outside the listed exceptions, shared code reaches a kind through an owner: a
 function that matches on the desktop's kind, or on its own private place enum,
 and hands each kind its operation, naming it by its full path
-(`atlas_client::user::…`), never through `use`, a rename or a glob. The kind's
+(`backstage_client::user::…`), never through `use`, a rename or a glob. The kind's
 module may use shared code freely. Types that shared code stores or reads stay
 shared, and `User` is `core`'s, so other crates add functions taking it, never
 methods. `cli/tests/it/desktop_boundaries.rs` guards the kind's names and
@@ -149,8 +149,8 @@ target use. Do not change the compiler minimum or add dependencies to bypass a c
 
 ### CLI helper verb
 
-Edit `cli/src/bin/atlas/cli.rs`, the complete row in `cli/src/bin/atlas/policy.rs::Policy::of`, the dispatch
-arm in `cli/src/bin/atlas/dispatch.rs` and its group in `cli/src/bin/atlas/help.rs`. Call the existing domain
+Edit `cli/src/bin/backstage/cli.rs`, the complete row in `cli/src/bin/backstage/policy.rs::Policy::of`, the dispatch
+arm in `cli/src/bin/backstage/dispatch.rs` and its group in `cli/src/bin/backstage/help.rs`. Call the existing domain
 operation. The policy and dispatch matches are exhaustive; the help grouping and
 activity wording still need review. Test human and JSON results, Stop admission,
 waiting, interruption and task attribution.

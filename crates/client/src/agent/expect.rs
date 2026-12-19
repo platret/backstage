@@ -6,7 +6,7 @@ use crate::{
     client::{Client, Verified, WINDOW_LOOKUP},
     last_capture::Observation,
 };
-use atlas_core::{
+use backstage_core::{
     actions::{self, Expect, Target as ActionTarget},
     error::{Code, Error, Result},
     screen::windows::{DOCK_LAYER, HitWindow, Window},
@@ -216,7 +216,7 @@ impl Expected {
     }
 }
 
-/// The listed window numbered `number`, one of an app's own, as `atlas
+/// The listed window numbered `number`, one of an app's own, as `backstage
 /// windows` lists them.
 pub(super) fn window_owner(listed: &[Window], number: i64) -> Result<&Window> {
     listed
@@ -225,7 +225,9 @@ pub(super) fn window_owner(listed: &[Window], number: i64) -> Result<&Window> {
         .ok_or_else(|| {
             Error::new(
                 Code::Windows,
-                format!("No window {number} is on screen; run atlas windows to see their numbers"),
+                format!(
+                    "No window {number} is on screen; run backstage windows to see their numbers"
+                ),
             )
         })
 }

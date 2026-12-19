@@ -3,7 +3,7 @@
 //! after they stop.
 use super::Server;
 use crate::frame_pipe::client::{LONGEST, Picture, PipeClient};
-use atlas_core::buffer::Buffer;
+use backstage_core::buffer::Buffer;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 

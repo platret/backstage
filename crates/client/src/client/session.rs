@@ -1,8 +1,8 @@
 //! Restarting the helper and logging it out, each under a claim of its own
 //! that stays until the outcome is known.
 use super::{Client, Mutation, service::require_accessibility};
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
     session::{Observation, Session},
@@ -203,7 +203,7 @@ impl Client {
         }
     }
 
-    /// Log the helper out (`atlas logout`) while it is in the background
+    /// Log the helper out (`backstage logout`) while it is in the background
     /// (`identity` refuses it on screen). Its apps quit as at any log-out.
     /// Like a restart, it holds its own claim until the outcome is known:
     /// cleared once the desktop is gone or macOS refused, kept pending when
@@ -234,8 +234,8 @@ impl Client {
 
         // Background jobs are stopped first, so none outlives the login it
         // ran in unsupervised.
-        let jobs = if observation.has_capability(atlas_core::protocol::JOBS) {
-            Some(crate::jobs::stop_every(self, atlas_core::protocol::StopReason::Stopped).await)
+        let jobs = if observation.has_capability(backstage_core::protocol::JOBS) {
+            Some(crate::jobs::stop_every(self, backstage_core::protocol::StopReason::Stopped).await)
         } else {
             None
         };

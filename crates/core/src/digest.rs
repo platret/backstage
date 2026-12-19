@@ -3,7 +3,7 @@ use sha2::{Digest, Sha256};
 use std::{fs, io::Read, path::Path};
 
 /// The executable a shared probe path stands for: the file itself, or the
-/// Atlas.app executable it links to when the link belongs to this
+/// Backstage.app executable it links to when the link belongs to this
 /// account. Any other link is not followed.
 pub fn probe_executable(path: &Path) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::MetadataExt;

@@ -1,14 +1,14 @@
-//! The user desktop's setup steps the Atlas window's onboarding drives, as
-//! `atlas onboarding …` commands that answer in JSON; the person's own
-//! preferences are in [`crate::onboarding`]. They share `atlas init`'s own
-//! helpers, so the terminal and the window set Atlas up the same way, and
+//! The user desktop's setup steps the Backstage window's onboarding drives, as
+//! `backstage onboarding …` commands that answer in JSON; the person's own
+//! preferences are in [`crate::onboarding`]. They share `backstage init`'s own
+//! helpers, so the terminal and the window set Backstage up the same way, and
 //! each step checks before it acts.
 //!
 //! In the person's account the window chooses or creates the helper and
 //! finishes; the helper's Allow records acceptance and opens an unprivileged
-//! worker connection. The requesting Atlas holds its own control state while
+//! worker connection. The requesting Backstage holds its own control state while
 //! driving setup through that connection. Passwords
-//! are never stored, logged or put in a command line: the one Atlas handles
+//! are never stored, logged or put in a command line: the one Backstage handles
 //! (a new account's) goes from the window, through a pipe, straight into
 //! macOS's own password prompt.
 pub mod acceptance;
@@ -16,7 +16,7 @@ pub(crate) mod as_root;
 pub mod status;
 
 use as_root::{Exit, Target};
-use atlas_client::{
+use backstage_client::{
     client::Client,
     setup::{
         self,
@@ -24,16 +24,16 @@ use atlas_client::{
         problem as init_problem,
     },
 };
-use atlas_control::{Controller, Ownership};
-use atlas_core::{
+use backstage_control::{Controller, Ownership};
+use backstage_core::{
     account, app_bundle,
     app_bundle::signed_executable,
     config::{self, Config},
     desktop::Desktop,
     error::{Code, Error, Result},
 };
-use atlas_daemon::identity::Identity;
-use atlas_native::approval::Refusal;
+use backstage_daemon::identity::Identity;
+use backstage_native::approval::Refusal;
 use serde_json::{Value, json};
 use std::{fs, os::unix::fs::MetadataExt, path::Path, time::Duration};
 
@@ -60,13 +60,13 @@ fn settings(config_path: &Path) -> Result<Option<Config>> {
 /// user ID) is recorded.
 fn asked(controller: u32, helper: &account::Account) -> bool {
     requested(controller, helper)
-        || atlas_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
+        || backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
 }
 
 /// Whether the shared request is this account's (`controller`), naming
 /// `helper`.
 fn requested(controller: u32, helper: &account::Account) -> bool {
-    atlas_daemon::user::setup::pairing::request().is_some_and(|pairing| {
+    backstage_daemon::user::setup::pairing::request().is_some_and(|pairing| {
         pairing.controller_uid == controller
             && pairing.helper_uid == helper.uid
             && pairing.helper_name == helper.name
@@ -91,11 +91,11 @@ impl Asked {
     }
 }
 
-/// Whether `helper`'s Atlas folder was prepared for this account, as `atlas
+/// Whether `helper`'s Backstage folder was prepared for this account, as `backstage
 /// init` does just before installing the helper's background job there.
 /// Only the account it was prepared for may look inside it.
 fn prepared(helper: &account::Account) -> bool {
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
 
     fs::metadata(layout.paths().daemon()).is_ok_and(|metadata| metadata.is_dir())
 }
@@ -108,16 +108,16 @@ fn answers(config: &Config) -> bool {
 
 /// Refuse to replace settings that name another helper still in use: one
 /// this account asked, one that answers, or one prepared for this account
-/// (an `atlas init` stopped once it may have installed the helper's job,
+/// (a `backstage init` stopped once it may have installed the helper's job,
 /// which replacing the settings would leave with nothing using it).
 /// Settings for an account that is gone, or one never asked that is silent
-/// (an `atlas init` stopped earlier), give way, as the window offers the
+/// (a `backstage init` stopped earlier), give way, as the window offers the
 /// choice again then.
 fn keep_other_helper(uid: u32, previous: &Config) -> Result<()> {
     match account::account_with_uid(previous.desktop().user().uid)? {
         Some(other) if asked(uid, &other) || answers(previous) || prepared(&other) => {
             Err(problem(format!(
-                "Atlas already uses {} as its helper; choose {} again",
+                "Backstage already uses {} as its helper; choose {} again",
                 other.name, other.name
             )))
         }
@@ -126,8 +126,8 @@ fn keep_other_helper(uid: u32, previous: &Config) -> Result<()> {
 }
 
 /// What choosing any helper needs that does not depend on the account:
-/// this Atlas.app signed by its developer, settings that name no other
-/// helper in use, and `atlas` in a terminal.
+/// this Backstage.app signed by its developer, settings that name no other
+/// helper in use, and `backstage` in a terminal.
 fn ready_to_choose(config_path: &Path, uid: u32, selected: Option<u32>) -> Result<()> {
     let executable = signed_executable()?;
 
@@ -164,7 +164,7 @@ fn choosable(name: &str, controller: u32) -> Result<account::Account> {
         return Err(problem("The helper must be another account than yours"));
     }
 
-    match atlas_core::user::account::administrator(&helper.name) {
+    match backstage_core::user::account::administrator(&helper.name) {
         Some(false) => {}
         Some(true) => {
             return Err(problem(format!(
@@ -178,9 +178,9 @@ fn choosable(name: &str, controller: u32) -> Result<account::Account> {
         }
     }
 
-    if atlas_core::user::logins::sessions(Some(helper.uid)).is_some_and(|sessions| {
+    if backstage_core::user::logins::sessions(Some(helper.uid)).is_some_and(|sessions| {
         !sessions
-            .leftover_uids(atlas_core::user::logins::Kind::HelperLeftover)
+            .leftover_uids(backstage_core::user::logins::Kind::HelperLeftover)
             .is_empty()
     }) {
         return Err(problem(format!(
@@ -205,9 +205,9 @@ fn choosable(name: &str, controller: u32) -> Result<account::Account> {
 }
 
 /// Make `name`, an existing standard account, the helper: readied for its
-/// next login first (macOS asks for one approval, unless Atlas already
+/// next login first (macOS asks for one approval, unless Backstage already
 /// answers there for this account), then the shared executable, the request
-/// Atlas in the helper reads, and the settings. Settings for another helper
+/// Backstage in the helper reads, and the settings. Settings for another helper
 /// in use are never replaced.
 ///
 /// # Errors
@@ -219,20 +219,20 @@ pub fn choose(config_path: &Path, name: &str) -> Result<Value> {
     let helper = choosable(name, uid)?;
     ready_to_choose(config_path, uid, Some(helper.uid))?;
 
-    let expected = atlas_daemon::user::setup::identity::current(&helper)
+    let expected = backstage_daemon::user::setup::identity::current(&helper)
         .ok_or_else(|| problem("macOS could not identify the chosen helper account"))?;
-    // Atlas already answering there needs nothing readied.
+    // Backstage already answering there needs nothing readied.
     let mut readied = true;
     let orphans = orphans_now()?;
     if !orphans.is_empty()
-        || !atlas_client::user::setup::configuration::proposed(&helper)
+        || !backstage_client::user::setup::configuration::proposed(&helper)
             .is_ok_and(|config| answers(&config))
     {
         // Root readies this account only while it is still the one checked.
         match closing_first(helper.uid, &orphans, || as_root::ready(&expected, &orphans))? {
             Ok(()) => {}
             // Without the approval call the account is chosen unreadied:
-            // Atlas is opened there by hand, as the window then says.
+            // Backstage is opened there by hand, as the window then says.
             Err(Refusal::Unavailable) => readied = false,
             Err(Refusal::Cancelled) => {
                 return Err(problem(format!(
@@ -250,19 +250,19 @@ pub fn choose(config_path: &Path, name: &str) -> Result<Value> {
     Ok(chosen)
 }
 
-/// Make `helper` the helper: the shared executable, the request Atlas in
+/// Make `helper` the helper: the shared executable, the request Backstage in
 /// the helper reads, and the settings.
 fn use_helper(config_path: &Path, helper: &account::Account, expected: &Identity) -> Result<Value> {
     let me = this_account()?;
     let executable = signed_executable()?;
     let previous = settings(config_path)?;
-    let fresh = atlas_client::user::setup::configuration::proposed(helper)?;
+    let fresh = backstage_client::user::setup::configuration::proposed(helper)?;
 
-    // As `atlas init` does: the settings for this same helper stay (only
+    // As `backstage init` does: the settings for this same helper stay (only
     // their sockets follow its home); another helper in use is kept.
     let config = match &previous {
         Some(previous) if previous.desktop().user().uid == helper.uid => {
-            atlas_client::user::setup::configuration::in_home(previous, helper)
+            backstage_client::user::setup::configuration::in_home(previous, helper)
         }
         Some(previous) => {
             keep_other_helper(me.uid, previous)?;
@@ -274,28 +274,28 @@ fn use_helper(config_path: &Path, helper: &account::Account, expected: &Identity
     let linked = setup::installed_app::link_command(&executable)?;
 
     // A setup record left by an earlier account with this user ID.
-    atlas_client::user::setup::migrate::archive_foreign(helper.uid, &helper.home)?;
+    backstage_client::user::setup::migrate::archive_foreign(helper.uid, &helper.home)?;
 
     // Which account this is, so nothing later acts on another account that
     // is given its user ID. Unrecorded, nothing later ends a login under
     // its user ID or deletes it.
-    if atlas_daemon::user::setup::identity::current(helper).as_ref() != Some(expected) {
+    if backstage_daemon::user::setup::identity::current(helper).as_ref() != Some(expected) {
         return Err(problem(
-            "The chosen account changed while Atlas waited; choose it again",
+            "The chosen account changed while Backstage waited; choose it again",
         ));
     }
-    atlas_daemon::user::setup::identity::remember_as(helper, expected, true)?;
+    backstage_daemon::user::setup::identity::remember_as(helper, expected, true)?;
 
-    // The shared executable (which also makes /Users/Shared/Atlas) and the
+    // The shared executable (which also makes /Users/Shared/Backstage) and the
     // request first, the settings last: a choice cut short leaves no
     // settings that point at a helper that was never asked.
     Client::new(config.clone())?.bootstrap_probe()?;
 
     let _ownership = controller_of(helper.uid)?.acquire(true)?;
-    atlas_daemon::user::setup::pairing::write_request(
-        Path::new(atlas_daemon::user::setup::pairing::REQUEST),
-        &atlas_daemon::user::setup::pairing::Pairing {
-            ticket: atlas_core::files::token(),
+    backstage_daemon::user::setup::pairing::write_request(
+        Path::new(backstage_daemon::user::setup::pairing::REQUEST),
+        &backstage_daemon::user::setup::pairing::Pairing {
+            ticket: backstage_core::files::token(),
             controller_uid: me.uid,
             controller_name: me.name,
             helper_uid: helper.uid,
@@ -306,12 +306,12 @@ fn use_helper(config_path: &Path, helper: &account::Account, expected: &Identity
 
     match previous {
         Some(previous) if previous == config => {}
-        Some(previous) => atlas_client::user::setup::configuration::replace_config(
+        Some(previous) => backstage_client::user::setup::configuration::replace_config(
             config_path,
             &previous,
             &config,
         )?,
-        None => atlas_client::user::setup::configuration::write_config(config_path, &config)?,
+        None => backstage_client::user::setup::configuration::write_config(config_path, &config)?,
     }
 
     Ok(json!({
@@ -326,8 +326,8 @@ fn use_helper(config_path: &Path, helper: &account::Account, expected: &Identity
 /// creating or readying a helper closes first. Logins that cannot be listed
 /// are never taken for none.
 fn orphans_now() -> Result<Vec<u32>> {
-    atlas_core::user::logins::sessions(None)
-        .map(|sessions| sessions.leftover_uids(atlas_core::user::logins::Kind::Orphan))
+    backstage_core::user::logins::sessions(None)
+        .map(|sessions| sessions.leftover_uids(backstage_core::user::logins::Kind::Orphan))
         .ok_or_else(|| problem("macOS could not list its logins. Try again."))
 }
 
@@ -340,7 +340,7 @@ fn closing_first(
     orphans: &[u32],
     act: impl FnOnce() -> std::result::Result<(), as_root::Unclosed>,
 ) -> Result<std::result::Result<(), Refusal>> {
-    let gone = || orphans.is_empty() || atlas_core::user::logins::confirm_gone(orphans);
+    let gone = || orphans.is_empty() || backstage_core::user::logins::confirm_gone(orphans);
     closing_first_using(helper_uid, orphans, controller_of, act, gone)
 }
 
@@ -402,7 +402,7 @@ fn bootout_commands(uids: &[u32]) -> String {
         .join(" && ")
 }
 
-const CLOSE_PROMPT: &str = "Atlas will close a login left open by a deleted account.";
+const CLOSE_PROMPT: &str = "Backstage will close a login left open by a deleted account.";
 
 /// The logins deleted accounts left open, as root closes them: each
 /// deleted account's login, and one still running under the user ID the
@@ -410,7 +410,7 @@ const CLOSE_PROMPT: &str = "Atlas will close a login left open by a deleted acco
 /// it. Without a verified record of the helper, a login under its user ID
 /// is never closed.
 fn leftover_logins(
-    sessions: &atlas_core::user::logins::Sessions,
+    sessions: &backstage_core::user::logins::Sessions,
     helper: Option<&Identity>,
 ) -> Vec<(u32, std::result::Result<Target, Refusal>)> {
     sessions
@@ -418,22 +418,22 @@ fn leftover_logins(
         .iter()
         .filter_map(|(window, kind)| {
             let target = match kind {
-                atlas_core::user::logins::Kind::Orphan => Ok(Target::Orphan(window.uid)),
-                atlas_core::user::logins::Kind::HelperLeftover => match helper {
+                backstage_core::user::logins::Kind::Orphan => Ok(Target::Orphan(window.uid)),
+                backstage_core::user::logins::Kind::HelperLeftover => match helper {
                     Some(helper) if helper.uid == window.uid => Ok(Target::Leftover {
                         helper: helper.clone(),
                         pid: window.pid,
                     }),
                     _ => Err(Refusal::Failed(
-                        "Atlas can't tell that the account with the helper's user ID is still \
+                        "Backstage can't tell that the account with the helper's user ID is still \
                          its helper"
                             .into(),
                     )),
                 },
-                atlas_core::user::logins::Kind::Mine
-                | atlas_core::user::logins::Kind::OtherPerson
-                | atlas_core::user::logins::Kind::Helper
-                | atlas_core::user::logins::Kind::Picker => return None,
+                backstage_core::user::logins::Kind::Mine
+                | backstage_core::user::logins::Kind::OtherPerson
+                | backstage_core::user::logins::Kind::Helper
+                | backstage_core::user::logins::Kind::Picker => return None,
             };
             Some((window.uid, target))
         })
@@ -441,7 +441,7 @@ fn leftover_logins(
 }
 
 fn leftover_targets(
-    sessions: &atlas_core::user::logins::Sessions,
+    sessions: &backstage_core::user::logins::Sessions,
     helper: Option<&Identity>,
 ) -> std::result::Result<Vec<Target>, Refusal> {
     leftover_logins(sessions, helper)
@@ -484,7 +484,7 @@ fn close_all(
         &controllers_of(&uids, controller_of)?,
         targets,
         |targets| as_root::close(targets, via),
-        atlas_core::user::logins::confirm_gone,
+        backstage_core::user::logins::confirm_gone,
     )
     .map_err(|held| held.into_error(refused))
 }
@@ -503,7 +503,7 @@ fn controllers_of(
 
 /// The controller of the hidden login of user ID `uid`.
 fn controller_of(uid: u32) -> Result<Controller> {
-    Controller::new(&Desktop::from(atlas_core::user::User { uid }))
+    Controller::new(&Desktop::from(backstage_core::user::User { uid }))
 }
 
 /// Create the selected standard account under claims for every affected UID.
@@ -514,10 +514,10 @@ fn controller_of(uid: u32) -> Result<Controller> {
 /// Rejects an invalid or conflicting account name and returns privilege, account-creation
 /// or verification failures. Never retries an unknown creation outcome blindly.
 pub fn create_helper(name: &str, full_name: &str) -> Result<account::Account> {
-    let orphans = atlas_core::user::logins::sessions(None)
-        .map(|sessions| sessions.leftover_uids(atlas_core::user::logins::Kind::Orphan))
+    let orphans = backstage_core::user::logins::sessions(None)
+        .map(|sessions| sessions.leftover_uids(backstage_core::user::logins::Kind::Orphan))
         .ok_or_else(|| init_problem("macOS could not list its logins, so no account was made"))?;
-    let uid = atlas_client::user::setup::account::free_uid()?;
+    let uid = backstage_client::user::setup::account::free_uid()?;
     closing_first(uid, &orphans, || {
         as_root::create_in_terminal(name, uid, full_name, &orphans)
     })?
@@ -538,21 +538,21 @@ pub fn create_helper(name: &str, full_name: &str) -> Result<account::Account> {
 ///
 /// # Errors
 ///
-/// Returns identity, ownership or cleanup failures for the selected account's Atlas
+/// Returns identity, ownership or cleanup failures for the selected account's Backstage
 /// resources. Unrelated or unverifiable resources are retained.
 pub fn close_attended(
     uid: u32,
     helper: Option<&Identity>,
     approve: impl FnOnce() -> Result<()>,
 ) -> Result<bool> {
-    let Some(sessions) = atlas_core::user::logins::sessions(Some(uid)) else {
+    let Some(sessions) = backstage_core::user::logins::sessions(Some(uid)) else {
         return Ok(false);
     };
     let still_open =
-        || init_problem("It's still open. Close it before you switch: run atlas init again.");
+        || init_problem("It's still open. Close it before you switch: run backstage init again.");
     let failed = |refusal| match refusal {
         Refusal::Failed(reason) => init_problem(format!(
-            "macOS didn't close it: {reason}. Restart the Mac to clear it, then run atlas init again."
+            "macOS didn't close it: {reason}. Restart the Mac to clear it, then run backstage init again."
         )),
         Refusal::Cancelled | Refusal::Unavailable => still_open(),
     };
@@ -576,9 +576,9 @@ pub fn close_attended(
 /// resources are not removed.
 pub fn close_leftovers(config_path: &Path) -> Result<Value> {
     let helper = settings(config_path)?.map(|config| config.desktop().user().uid);
-    let sessions = atlas_core::user::logins::sessions(helper)
+    let sessions = backstage_core::user::logins::sessions(helper)
         .ok_or_else(|| problem("macOS could not list its logins. Try again."))?;
-    let identity = helper.and_then(atlas_daemon::user::setup::identity::verified);
+    let identity = helper.and_then(backstage_daemon::user::setup::identity::verified);
     let all: Vec<u32> = leftover_logins(&sessions, identity.as_ref())
         .iter()
         .map(|(uid, _)| *uid)
@@ -593,7 +593,7 @@ pub fn close_leftovers(config_path: &Path) -> Result<Value> {
     Ok(json!({"ok": true, "closed": closed}))
 }
 
-/// Log out the helper whose Atlas is silent, as root under the person's
+/// Log out the helper whose Backstage is silent, as root under the person's
 /// approval, through launchd and without killing anything: only the
 /// configured helper, still the account recorded, logged in with its
 /// desktop up for minutes, off screen, and with nothing answering at its
@@ -609,29 +609,29 @@ pub fn close_helper(config_path: &Path) -> Result<Value> {
     let client = Client::new(config.clone())?;
     let uid = config.desktop().user().uid;
     let me = nix::unistd::getuid().as_raw();
-    let prompt = "Atlas will log out its helper, where Atlas isn't answering.";
+    let prompt = "Backstage will log out its helper, where Backstage isn't answering.";
 
     let checks = || {
-        if uid == me || atlas_core::user::logins::console_owner() == Some(uid) {
+        if uid == me || backstage_core::user::logins::console_owner() == Some(uid) {
             return Err(problem(
                 "The helper is on screen. Switch back to your own account first.",
             ));
         }
         if answers(&config) {
             return Err(problem(
-                "Atlas answers in the helper, so log it out with Log Out instead.",
+                "Backstage answers in the helper, so log it out with Log Out instead.",
             ));
         }
-        if atlas_core::user::logins::stale(uid) != Some(true) {
+        if backstage_core::user::logins::stale(uid) != Some(true) {
             return Err(problem(
                 "The helper isn't logged in, or is still logging in. Try again in a minute.",
             ));
         }
 
-        atlas_daemon::user::setup::identity::verified(uid).ok_or_else(|| {
+        backstage_daemon::user::setup::identity::verified(uid).ok_or_else(|| {
             problem(
-                "Atlas can't tell that the account with the helper's user ID is still its \
-                 helper. Run atlas init, then try again.",
+                "Backstage can't tell that the account with the helper's user ID is still its \
+                 helper. Run backstage init, then try again.",
             )
         })
     };
@@ -640,7 +640,7 @@ pub fn close_helper(config_path: &Path) -> Result<Value> {
         &client.controller,
         checks,
         |helper| as_root::close(&[Target::Helper(helper)], as_root::Via::Approval(prompt)),
-        || atlas_core::user::logins::confirm_gone(&[uid]),
+        || backstage_core::user::logins::confirm_gone(&[uid]),
     )
     .map_err(|held| held.into_error(|refusal| not_closed(refusal, &[uid])))?;
 
@@ -680,7 +680,7 @@ fn close_helper_held(
     end: impl FnOnce(Identity) -> std::result::Result<Vec<u32>, as_root::Unclosed>,
     gone: impl FnOnce() -> bool,
 ) -> std::result::Result<(), Held> {
-    // A log-out is the person's way out of an unknown outcome, as atlas
+    // A log-out is the person's way out of an unknown outcome, as backstage
     // logout --force is: it may run with one pending.
     let ownership = controller.acquire(true)?;
     let helper = checks()?;
@@ -741,8 +741,8 @@ fn claimed<T>(
         .iter()
         .map(|controller| controller.quarantine())
         .collect::<Result<Vec<_>>>()?;
-    let _executors = atlas_control::ExecutorClaims::new(&claims)?;
-    let settle = |claims: &[atlas_control::Pending]| -> Result<()> {
+    let _executors = backstage_control::ExecutorClaims::new(&claims)?;
+    let settle = |claims: &[backstage_control::Pending]| -> Result<()> {
         for (controller, claim) in controllers.iter().zip(claims) {
             controller.clear_if(claim)?;
         }
@@ -793,7 +793,7 @@ fn not_closed(refusal: Refusal, uids: &[u32]) -> Error {
     problem(match refusal {
         Refusal::Cancelled => "It's still open. Close it before you switch.".to_owned(),
         Refusal::Failed(reason) => format!(
-            "macOS didn't close it: {reason}. Restart the Mac to clear it, then open Atlas again."
+            "macOS didn't close it: {reason}. Restart the Mac to clear it, then open Backstage again."
         ),
         Refusal::Unavailable => format!(
             "macOS can't ask for your approval here. In Terminal, run: {}",
@@ -810,7 +810,7 @@ fn not_closed(refusal: Refusal, uids: &[u32]) -> Error {
 ///
 /// # Errors
 ///
-/// Rejects identity or retained-work conflicts and returns failures removing Atlas-owned
+/// Rejects identity or retained-work conflicts and returns failures removing Backstage-owned
 /// onboarding records.
 pub fn forget(config_path: &Path) -> Result<Value> {
     let uid = this_account()?.uid;
@@ -819,14 +819,14 @@ pub fn forget(config_path: &Path) -> Result<Value> {
     let helper = account::account_with_uid(config.desktop().user().uid)?
         .ok_or_else(|| problem("The helper account no longer exists."))?;
 
-    let set_up = atlas_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
+    let set_up = backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
         || answers(&config)
         || prepared(&helper);
     let asked = requested(uid, &helper);
 
     if set_up {
         return Err(problem(format!(
-            "Atlas is already set up in {}, so it stays the helper.",
+            "Backstage is already set up in {}, so it stays the helper.",
             helper.name
         )));
     }
@@ -836,7 +836,7 @@ pub fn forget(config_path: &Path) -> Result<Value> {
         return Ok(json!({"ok": true, "forgotten": null}));
     }
 
-    match fs::remove_file(atlas_daemon::user::setup::pairing::REQUEST) {
+    match fs::remove_file(backstage_daemon::user::setup::pairing::REQUEST) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(error.into()),
@@ -844,7 +844,7 @@ pub fn forget(config_path: &Path) -> Result<Value> {
 
     // Forgetting deletes no account. One whose login is still open must be
     // logged out before anyone deletes it, or its login lives on.
-    let logged_in = atlas_core::user::logins::login(helper.uid).is_some();
+    let logged_in = backstage_core::user::logins::login(helper.uid).is_some();
     Ok(json!({"ok": true, "forgotten": helper.name, "loggedIn": logged_in}))
 }
 
@@ -860,7 +860,7 @@ pub fn forget(config_path: &Path) -> Result<Value> {
 /// Rejects invalid account names or an unsuitable account and returns privileged
 /// account-creation or identity-record failures.
 pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> {
-    atlas_client::user::setup::account::validate_account_name(name).map_err(problem)?;
+    backstage_client::user::setup::account::validate_account_name(name).map_err(problem)?;
 
     if full_name.is_empty()
         || full_name.chars().count() > 64
@@ -882,7 +882,7 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
     ready_to_choose(config_path, uid, None)?;
 
     let password = Secret(read_secret(std::io::stdin())?);
-    let next_uid = atlas_client::user::setup::account::free_uid()?;
+    let next_uid = backstage_client::user::setup::account::free_uid()?;
     let mut readied = true;
     let orphans = orphans_now()?;
     let made = closing_first(next_uid, &orphans, || {
@@ -894,12 +894,13 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
         Err(Refusal::Unavailable) => setup_transaction(&controller_of(next_uid)?, || {
             without_approval(&orphans_now()?, || {
                 readied = false;
-                let mut args =
-                    atlas_client::user::setup::account::add_user_args(name, full_name, next_uid);
+                let mut args = backstage_client::user::setup::account::add_user_args(
+                    name, full_name, next_uid,
+                );
                 args.push("interactive".to_owned());
                 let args: Vec<&str> = args.iter().map(String::as_str).collect();
                 answer_prompts(
-                    atlas_client::user::setup::account::SYSADMINCTL,
+                    backstage_client::user::setup::account::SYSADMINCTL,
                     &args,
                     &password.0,
                     APPROVAL,
@@ -912,7 +913,7 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
             // Made, but not readied: it can be chosen again, which readies it.
             return Err(problem(match account::account_named(name)? {
                 Some(_) => {
-                    format!("{name} was created, but Atlas could not get it ready: {reason}")
+                    format!("{name} was created, but Backstage could not get it ready: {reason}")
                 }
                 None => format!("The account was not created: {reason}"),
             }));
@@ -922,12 +923,12 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
 
     if account.uid != next_uid {
         return Err(problem(format!(
-            "An account named {name} appeared that Atlas did not create"
+            "An account named {name} appeared that Backstage did not create"
         )));
     }
 
     let account = choosable(&account.name, uid)?;
-    let expected = atlas_daemon::user::setup::identity::current(&account)
+    let expected = backstage_daemon::user::setup::identity::current(&account)
         .ok_or_else(|| problem("macOS could not identify the new account"))?;
     let chosen = use_helper(config_path, &account, &expected)?;
     Ok(json!({
@@ -943,7 +944,7 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
 fn created(name: &str) -> Result<account::Account> {
     let account = account::account_named(name)?.ok_or_else(|| problem(NOT_CREATED))?;
 
-    if atlas_core::user::account::administrator(&account.name) != Some(false) {
+    if backstage_core::user::account::administrator(&account.name) != Some(false) {
         return Err(problem(format!(
             "{name} was created, but not as a standard account"
         )));
@@ -968,18 +969,18 @@ pub fn accept(controller_uid: u32, controller_name: &str) -> Result<Value> {
         (controller_uid, controller_name),
         (me.uid, &me.name),
         config::installed_path().is_ok_and(|path| path.exists()),
-        atlas_core::user::account::administrator(&me.name),
-        atlas_daemon::user::setup::pairing::request(),
+        backstage_core::user::account::administrator(&me.name),
+        backstage_daemon::user::setup::pairing::request(),
         acceptance::signal,
     )
 }
 
 fn expected_agent(
-    layout: &atlas_daemon::user::setup::Layout,
+    layout: &backstage_daemon::user::setup::Layout,
     controller_uid: u32,
-) -> Result<atlas_daemon::user::setup::Agent> {
+) -> Result<backstage_daemon::user::setup::Agent> {
     let program = app_bundle::app_executable()?;
-    Ok(atlas_daemon::user::setup::Agent::managed(
+    Ok(backstage_daemon::user::setup::Agent::managed(
         layout,
         program,
         controller_uid,
@@ -995,8 +996,8 @@ fn expected_agent(
 pub fn window(open: bool) -> Result<Value> {
     let path = this_account()?
         .home
-        .join(atlas_daemon::helper_paths::ROOT)
-        .join(atlas_daemon::user::setup::pairing::WINDOW_MARKER);
+        .join(backstage_daemon::helper_paths::ROOT)
+        .join(backstage_daemon::user::setup::pairing::WINDOW_MARKER);
 
     if open {
         if let Some(parent) = path.parent() {
@@ -1016,7 +1017,7 @@ pub fn window(open: bool) -> Result<Value> {
 const BACK_WITHIN: Duration = Duration::from_secs(60);
 
 /// Back in the person's account: start input, record and check the setup
-/// end to end, as `atlas init` does. Nothing starts until the person is
+/// end to end, as `backstage init` does. Nothing starts until the person is
 /// back in this login and settled there: while they are still unlocking
 /// after the switch, this work would land on the switch itself.
 ///
@@ -1029,9 +1030,9 @@ pub async fn finish(config_path: &Path) -> Result<Value> {
     let client = Client::new(config.clone())?;
     client.bootstrap_probe()?;
     ready_to_finish(&client.status().await, config.desktop().user().uid)?;
-    atlas_client::user::switch::until_back(BACK_WITHIN).await?;
+    backstage_client::user::switch::until_back(BACK_WITHIN).await?;
     // Places this check against the switch in a report's unified log.
-    atlas_core::user::login_log::mark("onboarding.finish");
+    backstage_core::user::login_log::mark("onboarding.finish");
     ready_to_finish(&client.status().await, config.desktop().user().uid)?;
 
     if !client.controller.pending()?.is_empty() {
@@ -1039,15 +1040,15 @@ pub async fn finish(config_path: &Path) -> Result<Value> {
     }
 
     if let Some(helper) = account::account_with_uid(config.desktop().user().uid)? {
-        atlas_client::user::setup::migrate::archive_foreign(helper.uid, &helper.home)?;
+        backstage_client::user::setup::migrate::archive_foreign(helper.uid, &helper.home)?;
     }
 
     let doctor =
-        atlas_client::user::setup::migrate::finalize(config_path, &client, Code::Onboarding)
+        backstage_client::user::setup::migrate::finalize(config_path, &client, Code::Onboarding)
             .await?;
     if !doctor.ready {
         return Err(problem(
-            "Atlas is set up but not ready yet. Try again in a moment.",
+            "Backstage is set up but not ready yet. Try again in a moment.",
         ));
     }
 
@@ -1058,7 +1059,7 @@ pub async fn finish(config_path: &Path) -> Result<Value> {
 /// in the background with both permissions on. Read before the check waits
 /// for the person and again after, since either may change meanwhile.
 fn ready_to_finish(status: &Value, uid: u32) -> Result<()> {
-    atlas_core::session::require_hidden(status, uid)?;
+    backstage_core::session::require_hidden(status, uid)?;
     if !setup::missing(status).is_empty() {
         return Err(problem(
             "Screen Recording or Accessibility is still off in the helper",
@@ -1090,18 +1091,18 @@ pub enum HomeChange {
 pub fn files(config_path: &Path, change: Option<HomeChange>, by_person: bool) -> Result<Value> {
     let uid = Config::load(config_path)?.desktop().user().uid;
     let files = match change {
-        None => atlas_client::user::home_privacy::status(uid)?,
-        Some(HomeChange::Private) => atlas_client::user::home_privacy::make_private(uid)?,
-        Some(HomeChange::Open) => atlas_client::user::home_privacy::open(uid, by_person)?,
+        None => backstage_client::user::home_privacy::status(uid)?,
+        Some(HomeChange::Private) => backstage_client::user::home_privacy::make_private(uid)?,
+        Some(HomeChange::Open) => backstage_client::user::home_privacy::open(uid, by_person)?,
         Some(HomeChange::Offered) => {
-            atlas_client::user::home_privacy::mark_offered(uid);
-            atlas_client::user::home_privacy::status(uid)?
+            backstage_client::user::home_privacy::mark_offered(uid);
+            backstage_client::user::home_privacy::status(uid)?
         }
     };
     let mut reply = json!(files);
     reply["ok"] = json!(true);
-    reply["offered"] = json!(atlas_client::user::home_privacy::offered_now(uid));
-    reply["signInCopies"] = json!(atlas_client::sign_in_copies::allowed());
+    reply["offered"] = json!(backstage_client::user::home_privacy::offered_now(uid));
+    reply["signInCopies"] = json!(backstage_client::sign_in_copies::allowed());
     Ok(reply)
 }
 

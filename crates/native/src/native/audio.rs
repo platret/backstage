@@ -4,7 +4,7 @@
 //! has no effect without it. Nothing is ever read from the tap, no device's
 //! volume or mute is touched, and no tap is exclusive or names bundles.
 //!
-//! macOS lets the tap mute only once the person allowed Atlas to record the
+//! macOS lets the tap mute only once the person allowed Backstage to record the
 //! helper's audio. Asking shows a prompt only while the helper is on screen;
 //! an unanswered prompt off screen becomes a lasting denial. So [`access`]
 //! only reads the answer, and nothing here starts IO before it is yes.
@@ -12,7 +12,7 @@
     unsafe_code,
     reason = "FFI: Core Audio taps, aggregate devices and IOProcs, and TCC's preflight, have no safe binding"
 )]
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use block2::{DynBlock, RcBlock};
 use dispatch2::{DispatchQueue, DispatchRetained};
 use objc2::{
@@ -50,7 +50,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Whether the person allowed Atlas to record the helper's audio, which
+/// Whether the person allowed Backstage to record the helper's audio, which
 /// muting it needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -95,7 +95,7 @@ pub fn access() -> Access {
     }
 }
 
-/// Ask the person, with macOS's prompt, to let Atlas record the helper's
+/// Ask the person, with macOS's prompt, to let Backstage record the helper's
 /// audio; `answered` runs once they did. Only ask while the helper is on
 /// screen: off screen the prompt goes unseen and macOS records a denial.
 /// Whether the request could be made.
@@ -147,7 +147,7 @@ pub(crate) fn owned_by(
     Ok(owned)
 }
 
-/// Whether an object Atlas made is still its own, by the UID it was made
+/// Whether an object Backstage made is still its own, by the UID it was made
 /// with: after Core Audio restarts, its ID may name anyone's object.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ownership {
@@ -159,7 +159,7 @@ pub(crate) enum Ownership {
 }
 
 /// What a mute is built from: the audio processes there are now, and a way
-/// to build and end the mute itself. Core Audio in Atlas, a fake in tests.
+/// to build and end the mute itself. Core Audio in Backstage, a fake in tests.
 ///
 /// Every restart of Core Audio starts a new generation. A listing from an
 /// older generation is never built from, and a mute from one is ended
@@ -178,7 +178,7 @@ pub trait Backend {
     /// Returns the failure to list them, which is never an empty list.
     fn objects(&self) -> Result<Vec<AudioObjectID>>;
 
-    /// Whether the person allows Atlas to record the helper's audio now,
+    /// Whether the person allows Backstage to record the helper's audio now,
     /// read afresh without asking: a mute starts IO only when it is yes.
     fn access(&self) -> Access;
 
@@ -260,7 +260,7 @@ struct Leftover<M> {
 /// One mute over the helper's processes, rebuilt whole when they change:
 /// Core Audio refuses to change a tap's processes in place. A new mute is
 /// built before the one it replaces ends, so nothing plays in between.
-/// Nothing Atlas made is let go until it is destroyed or proven gone.
+/// Nothing Backstage made is let go until it is destroyed or proven gone.
 pub struct Engine<B: Backend> {
     backend: B,
     current: Option<Built<B::Mute>>,
@@ -477,7 +477,7 @@ pub struct Tap {
 }
 
 /// A Core Audio function present only on macOS 14.2 and later, resolved at
-/// run time so an older macOS still starts Atlas.
+/// run time so an older macOS still starts Backstage.
 fn core_audio(symbol: &CStr) -> Option<NonNull<c_void>> {
     // SAFETY: the default search handle and a NUL-terminated symbol name.
     NonNull::new(unsafe { libc::dlsym(libc::RTLD_DEFAULT, symbol.as_ptr()) })
@@ -509,7 +509,7 @@ impl CoreAudio {
     fn owned(&self, objects: &[AudioObjectID]) -> Result<Vec<AudioObjectID>> {
         // A process whose real and effective owners differ is nobody's here.
         let owner_of = |pid| {
-            Ok(atlas_core::process::info(pid)?
+            Ok(backstage_core::process::info(pid)?
                 .filter(|info| !info.zombie)
                 .map(|info| {
                     if info.ruid == info.uid {
@@ -534,9 +534,9 @@ impl CoreAudio {
             &[&*CFString::from_str(tap_uid)],
         );
         let taps = CFArray::from_objects(&[&*entry]);
-        let name = CFString::from_static_str("Atlas helper mute");
+        let name = CFString::from_static_str("Backstage helper mute");
         let uid = CFString::from_str(&format!(
-            "com.insanearts.atlas.mute.{}.{built}",
+            "com.platret.backstage.mute.{}.{built}",
             std::process::id()
         ));
         let yes = CFBoolean::new(true);
@@ -675,7 +675,7 @@ impl Backend for CoreAudio {
         if self.generation() != generation {
             return Err(Error::new(
                 Code::Daemon,
-                "Core Audio restarted while Atlas muted the helper",
+                "Core Audio restarted while Backstage muted the helper",
             ));
         }
         let (Some((device, _)), Some((proc_id, _))) = (&mute.device, &mute.io) else {
@@ -895,7 +895,7 @@ fn uid_of(
     }
 }
 
-/// Whether `object` is still the one Atlas made with `uid`.
+/// Whether `object` is still the one Backstage made with `uid`.
 fn ownership(object: AudioObjectID, selector: AudioObjectPropertySelector, uid: &str) -> Ownership {
     match uid_of(object, selector) {
         Ok(Some(now)) if now.to_string() == uid => Ownership::Ours,
@@ -945,7 +945,7 @@ pub struct Listener {
 pub fn listen(changed: impl Fn(Change) + Send + Sync + 'static) -> Result<Listener> {
     let changed = Arc::new(changed);
     let mut listener = Listener {
-        queue: DispatchQueue::new("com.insanearts.atlas.sound", None),
+        queue: DispatchQueue::new("com.platret.backstage.sound", None),
         blocks: Vec::new(),
     };
     for (selector, change) in [

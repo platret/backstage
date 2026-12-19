@@ -16,9 +16,10 @@ fn lint(text: &str) -> Value {
     let path = dir.path().join("x.plist");
     fs::write(&path, text).unwrap();
     let lint =
-        atlas_core::spawn::output(Command::new("/usr/bin/plutil").arg("-lint").arg(&path)).unwrap();
+        backstage_core::spawn::output(Command::new("/usr/bin/plutil").arg("-lint").arg(&path))
+            .unwrap();
     assert!(lint.status.success(), "{text}");
-    let json = atlas_core::spawn::output(
+    let json = backstage_core::spawn::output(
         Command::new("/usr/bin/plutil")
             .args(["-convert", "json", "-o", "-"])
             .arg(&path),
@@ -67,36 +68,36 @@ fn setup_assistant_answers_every_question_for_this_macos() {
 }
 
 #[test]
-fn the_opener_runs_atlas_once_at_login_and_is_named_atlas() {
+fn the_opener_runs_backstage_once_at_login_and_is_named_backstage() {
     let value = lint(&opener_plist(Path::new(
-        "/Applications/A&B.app/Contents/MacOS/atlas",
+        "/Applications/A&B.app/Contents/MacOS/backstage",
     )));
     assert_eq!(value["Label"], OPENER);
     assert_eq!(
         value["ProgramArguments"],
-        json!(["/Applications/A&B.app/Contents/MacOS/atlas"])
+        json!(["/Applications/A&B.app/Contents/MacOS/backstage"])
     );
     assert_eq!(value["RunAtLoad"], true);
     assert_eq!(value["KeepAlive"], false);
     assert_eq!(value["LimitLoadToSessionType"], "Aqua");
     assert_eq!(
         value["AssociatedBundleIdentifiers"],
-        json!([atlas_core::app_bundle::IDENTIFIER])
+        json!([backstage_core::app_bundle::IDENTIFIER])
     );
 }
 
 #[test]
 fn a_staged_worker_records_the_installed_opener_and_passes_the_allow_identity_check() {
     const TEST: &str = "user::setup::first_login::tests::a_staged_worker_records_the_installed_opener_and_passes_the_allow_identity_check";
-    const DIRECTORY: &str = "ATLAS_FIRST_LOGIN_TEST_DIRECTORY";
+    const DIRECTORY: &str = "BACKSTAGE_FIRST_LOGIN_TEST_DIRECTORY";
     let Some(directory) = std::env::var_os(DIRECTORY).map(PathBuf::from) else {
         let dir = tempfile::tempdir().unwrap();
         let worker = dir
             .path()
-            .join("atlas-approved.test/Atlas.app/Contents/MacOS/atlas");
+            .join("backstage-approved.test/Backstage.app/Contents/MacOS/backstage");
         fs::create_dir_all(worker.parent().unwrap()).unwrap();
         fs::copy(std::env::current_exe().unwrap(), &worker).unwrap();
-        let output = atlas_core::spawn::output(
+        let output = backstage_core::spawn::output(
             Command::new(worker)
                 .args(["--exact", TEST, "--nocapture"])
                 .env(DIRECTORY, dir.path()),
@@ -111,16 +112,16 @@ fn a_staged_worker_records_the_installed_opener_and_passes_the_allow_identity_ch
         return;
     };
     let running = std::env::current_exe().unwrap();
-    assert!(running.starts_with(directory.join("atlas-approved.test")));
-    let installed = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    assert!(running.starts_with(directory.join("backstage-approved.test")));
+    let installed = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     // Stand in only for disk reachability and codesign. Resolve paths,
     // write the real plist and apply Allow's actual identity checks.
-    let program = atlas_core::test_support::app_executable_using(|path| {
+    let program = backstage_core::test_support::app_executable_using(|path| {
         assert_eq!(path, installed);
         true
     })
     .unwrap();
-    let program = atlas_core::test_support::signed_executable_using(program, |path| {
+    let program = backstage_core::test_support::signed_executable_using(program, |path| {
         assert_eq!(path, installed);
         true
     })
@@ -131,17 +132,17 @@ fn a_staged_worker_records_the_installed_opener_and_passes_the_allow_identity_ch
     let opened = PathBuf::from(opener["ProgramArguments"][0].as_str().unwrap());
     assert_eq!(opened, installed);
 
-    let (allowed, approvals) = atlas_native::approval::without_authorization(|| {
-        atlas_core::test_support::signed_executable_using(opened, |path| path == installed)
+    let (allowed, approvals) = backstage_native::approval::without_authorization(|| {
+        backstage_core::test_support::signed_executable_using(opened, |path| path == installed)
     });
     assert_eq!(allowed.unwrap(), installed);
     assert_eq!(approvals, 0);
     assert!(
-        atlas_core::test_support::signed_executable_using(program, |_| false).is_err(),
+        backstage_core::test_support::signed_executable_using(program, |_| false).is_err(),
         "the installed app must still pass signature verification"
     );
     assert!(
-        atlas_core::test_support::signed_executable_using(running, |_| true).is_err(),
+        backstage_core::test_support::signed_executable_using(running, |_| true).is_err(),
         "a staged copy is never accepted as the installed identity"
     );
 }
@@ -149,7 +150,7 @@ fn a_staged_worker_records_the_installed_opener_and_passes_the_allow_identity_ch
 #[test]
 fn a_new_account_gets_its_answers_and_the_opener_and_nothing_else() {
     let (_dir, layout) = layout();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     let readied = ready(&layout, false, Some(program), MACOS).unwrap();
 
     assert_eq!(readied.answered.len(), 3);
@@ -220,7 +221,7 @@ fn an_account_that_was_set_up_or_runs_something_keeps_every_question_macos_asks(
     let (_dir, layout) = layout();
     fs::create_dir_all(layout.home.join("Library/Preferences")).unwrap();
     fs::write(layout.home.join(SETUP_ASSISTANT), "theirs").unwrap();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
 
     let readied = ready(&layout, false, Some(program), MACOS).unwrap();
     assert!(readied.answered.is_empty());
@@ -245,7 +246,7 @@ fn a_home_or_folder_others_may_write_to_gets_nothing() {
 
     let (_dir, layout) = layout();
     fs::set_permissions(&layout.home, fs::Permissions::from_mode(0o777)).unwrap();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     assert!(ready(&layout, false, Some(program), MACOS).is_err());
     assert_eq!(names(&layout.home), Vec::<String>::new());
 
@@ -263,13 +264,13 @@ fn a_home_or_folder_others_may_write_to_gets_nothing() {
 #[test]
 fn writable_acls_on_the_home_and_each_login_folder_are_refused() {
     let user = std::env::var("USER").unwrap();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     for relative in ["", "Library", "Library/LaunchAgents"] {
         let (_dir, layout) = layout();
         let folder = layout.home.join(relative);
         fs::create_dir_all(&folder).unwrap();
         assert!(
-            atlas_core::spawn::status(
+            backstage_core::spawn::status(
                 Command::new("/bin/chmod")
                     .args([
                         "+a",
@@ -291,7 +292,7 @@ fn a_new_login_folder_with_an_inherited_writable_acl_is_refused() {
     let (_dir, layout) = layout();
     let user = std::env::var("USER").unwrap();
     assert!(
-        atlas_core::spawn::status(
+        backstage_core::spawn::status(
             Command::new("/bin/chmod")
                 .args([
                     "+a",
@@ -346,7 +347,7 @@ fn links_in_the_home_are_never_followed() {
 #[test]
 fn an_opener_of_another_version_is_replaced_and_a_folder_in_its_place_refused() {
     let (_dir, layout) = layout();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     let path = layout.agent_plist(OPENER);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(&path, "older").unwrap();
@@ -360,21 +361,21 @@ fn an_opener_of_another_version_is_replaced_and_a_folder_in_its_place_refused() 
 }
 
 #[test]
-fn the_opener_opens_atlas_only_for_the_helper_asked_for() {
+fn the_opener_opens_backstage_only_for_the_helper_asked_for() {
     assert!(wanted(true, false), "asked for");
     assert!(!wanted(false, false), "another account was chosen since");
     assert!(
         !wanted(true, true),
-        "this account has Atlas settings of its own"
+        "this account has Backstage settings of its own"
     );
 }
 
 #[test]
-fn an_account_with_its_own_atlas_settings_gets_no_opener() {
+fn an_account_with_its_own_backstage_settings_gets_no_opener() {
     let (_dir, layout) = layout();
     fs::create_dir_all(layout.home.join(".config")).unwrap();
-    fs::write(layout.home.join(atlas_core::config::SETTINGS), "").unwrap();
-    let program = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    fs::write(layout.home.join(backstage_core::config::SETTINGS), "").unwrap();
+    let program = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     assert!(ready(&layout, false, Some(program), MACOS).is_err());
     assert!(!layout.agent_plist(OPENER).exists());
     assert!(

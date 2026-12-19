@@ -1,5 +1,5 @@
 use super::{Child, JOBS, Processes};
-use atlas_core::process;
+use backstage_core::process;
 use nix::{
     sys::signal::{Signal, kill},
     unistd::Pid,
@@ -10,7 +10,7 @@ fn spawn(fixture: &mut Child, mode: &str) -> std::process::Child {
     use std::os::unix::process::CommandExt;
 
     let argv = fixture.argv(mode);
-    let child = atlas_core::spawn::spawn(
+    let child = backstage_core::spawn::spawn(
         std::process::Command::new(&argv[0])
             .args(&argv[1..])
             .process_group(0),

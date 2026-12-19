@@ -12,9 +12,9 @@ fn hello_describes_this_process_in_its_session() {
     );
     assert_eq!(reply["daemon"]["pid"], std::process::id());
     assert_eq!(reply["daemon"]["protocol"], 1);
-    assert!(atlas_core::session::has_capability(
+    assert!(backstage_core::session::has_capability(
         &reply["daemon"],
-        atlas_core::protocol::SESSION_PIN
+        backstage_core::protocol::SESSION_PIN
     ));
     assert!(reply["permissions"]["screenCapture"].is_boolean());
     assert!(

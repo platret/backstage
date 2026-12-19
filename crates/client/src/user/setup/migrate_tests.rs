@@ -9,40 +9,40 @@ fn every_worker_is_given_the_required_identity() {
     };
     let client = Client::new(config()).unwrap();
     for request in [
-        atlas_daemon::user::setup::Request::Inspect {
+        backstage_daemon::user::setup::Request::Inspect {
             uid: 502,
-            labels: vec![atlas_daemon::user::setup::LABEL.into()],
+            labels: vec![backstage_daemon::user::setup::LABEL.into()],
         },
-        atlas_daemon::user::setup::Request::Prepare {
+        backstage_daemon::user::setup::Request::Prepare {
             uid: 502,
             controller: "c".into(),
         },
-        atlas_daemon::user::setup::Request::Install {
-            agent: atlas_daemon::user::setup::Agent {
-                label: atlas_daemon::user::setup::LABEL.into(),
-                program: "/Applications/Atlas.app/Contents/MacOS/Atlas".into(),
+        backstage_daemon::user::setup::Request::Install {
+            agent: backstage_daemon::user::setup::Agent {
+                label: backstage_daemon::user::setup::LABEL.into(),
+                program: "/Applications/Backstage.app/Contents/MacOS/Backstage".into(),
                 uid: 502,
                 controller_uid: 501,
-                socket: "/Users/helper/.atlas/helper/502.sock".into(),
+                socket: "/Users/helper/.backstage/helper/502.sock".into(),
             },
         },
-        atlas_daemon::user::setup::Request::Retire {
+        backstage_daemon::user::setup::Request::Retire {
             uid: 502,
             label: "old".into(),
             sha256: "a".repeat(64),
             missing_ok: false,
         },
-        atlas_daemon::user::setup::Request::Restore {
+        backstage_daemon::user::setup::Request::Restore {
             uid: 502,
             label: "old".into(),
             sha256: "a".repeat(64),
         },
-        atlas_daemon::user::setup::Request::FirstLogin {
+        backstage_daemon::user::setup::Request::FirstLogin {
             uid: 502,
             opener: true,
         },
-        atlas_daemon::user::setup::Request::ForgetOpener { uid: 502 },
-        atlas_daemon::user::setup::Request::Kickstart { uid: 502 },
+        backstage_daemon::user::setup::Request::ForgetOpener { uid: 502 },
+        backstage_daemon::user::setup::Request::Kickstart { uid: 502 },
     ] {
         let argv = helper_argv(&client, &request, &expected).unwrap();
         assert_eq!(argv[3], "--account");
@@ -62,19 +62,22 @@ async fn update_preflight_inspects_only_the_managed_job_and_writes_no_record() {
     let layout = migration.layout();
     let defined = migration.agent().plist_sha256(&layout.paths().logs());
     let plist = layout
-        .agent_plist(atlas_daemon::user::setup::LABEL)
+        .agent_plist(backstage_daemon::user::setup::LABEL)
         .to_string_lossy()
         .into_owned();
     let shown = std::cell::RefCell::new(json!({"loaded": false, "plistKind": "absent"}));
     let inspect = async |request| match request {
-        atlas_daemon::user::setup::Request::Inspect { labels, .. } => {
-            assert_eq!(labels, vec![atlas_daemon::user::setup::LABEL.to_owned()]);
+        backstage_daemon::user::setup::Request::Inspect { labels, .. } => {
+            assert_eq!(
+                labels,
+                vec![backstage_daemon::user::setup::LABEL.to_owned()]
+            );
             let job = shown.borrow().clone();
-            Ok(json!({"ok": true, "jobs": {atlas_daemon::user::setup::LABEL: job}}))
+            Ok(json!({"ok": true, "jobs": {backstage_daemon::user::setup::LABEL: job}}))
         }
         _ => panic!("preflight must only inspect"),
     };
-    let program = Path::new("/updated/atlas");
+    let program = Path::new("/updated/backstage");
     let signed = |path: &Path| {
         assert_eq!(path, program);
         Ok("updated-hash".into())
@@ -110,17 +113,21 @@ async fn update_preflight_inspects_only_the_managed_job_and_writes_no_record() {
         );
     }
 
-    let unsigned = |_: &Path| Err(atlas_daemon::user::setup::problem("not signed as Atlas"));
+    let unsigned = |_: &Path| {
+        Err(backstage_daemon::user::setup::problem(
+            "not signed as Backstage",
+        ))
+    };
     let error = migration
         .preflight_with(program, unsigned, inspect)
         .await
         .unwrap_err();
-    assert_eq!(error.error, "not signed as Atlas");
+    assert_eq!(error.error, "not signed as Backstage");
 
     let config_path = migration.log.plan.config_path.clone();
     shown.replace(json!({"loaded": false, "plistKind": "absent"}));
-    atlas_core::config::keep_pictures(&config_path, false).unwrap();
-    atlas_core::config::keep_days(&config_path, 3).unwrap();
+    backstage_core::config::keep_pictures(&config_path, false).unwrap();
+    backstage_core::config::keep_days(&config_path, 3).unwrap();
     migration
         .preflight_with(program, signed, inspect)
         .await
@@ -159,16 +166,16 @@ async fn update_preflight_inspects_only_the_managed_job_and_writes_no_record() {
 fn config() -> Config {
     Config {
         helper_uid: 502,
-        socket_path: "/tmp/atlas-live-502/502.sock".into(),
-        identity_probe: "/Users/Shared/Atlas/atlas".into(),
-        input_socket: "/tmp/atlas-input-502/input.sock".into(),
+        socket_path: "/tmp/backstage-live-502/502.sock".into(),
+        identity_probe: "/Users/Shared/Backstage/backstage".into(),
+        input_socket: "/tmp/backstage-input-502/input.sock".into(),
         output_dir: "/Users/c/runs".into(),
         activity: Default::default(),
     }
 }
 
 /// A first setup of the configuration `text` at `config_path`, as
-/// `atlas init` records it.
+/// `backstage init` records it.
 fn plan(config_path: PathBuf, text: &str) -> Plan {
     Plan {
         uid: 502,
@@ -176,7 +183,7 @@ fn plan(config_path: PathBuf, text: &str) -> Plan {
         home: "/Users/h".into(),
         old_label: String::new(),
         old_plist_sha256: String::new(),
-        label: atlas_daemon::user::setup::LABEL.into(),
+        label: backstage_daemon::user::setup::LABEL.into(),
         controller_uid: 501,
         program: "/x".into(),
         cdhash: "ab".into(),
@@ -194,7 +201,7 @@ fn a_setup_is_in_effect_only_for_the_account_it_was_made_with() {
     let log = |state| {
         Ok(Some(Log {
             version: 1,
-            plan: plan("/c/atlas.local.toml".into(), "a"),
+            plan: plan("/c/backstage.local.toml".into(), "a"),
             state,
             pending: Vec::new(),
             history: Vec::new(),
@@ -211,7 +218,10 @@ fn a_setup_is_in_effect_only_for_the_account_it_was_made_with() {
     ));
     assert!(!in_effect_with(Ok(None), home));
     assert!(
-        in_effect_with(Err(atlas_daemon::user::setup::problem("unreadable")), home),
+        in_effect_with(
+            Err(backstage_daemon::user::setup::problem("unreadable")),
+            home
+        ),
         "a record that cannot be read counts"
     );
 }
@@ -224,7 +234,7 @@ fn logs_round_trip_privately() {
     let path = dir.path().join("deep/setup-502.json");
     let log = Log {
         version: 1,
-        plan: plan("/c/atlas.local.toml".into(), "a"),
+        plan: plan("/c/backstage.local.toml".into(), "a"),
         state: State::Applying,
         pending: vec!["g".into()],
         history: vec![("prepare".into(), "1".into())],
@@ -252,11 +262,11 @@ fn records_keep_the_format_setups_write() {
             "home": "/Users/h",
             "oldLabel": "",
             "oldPlistSha256": "",
-            "label": atlas_daemon::user::setup::LABEL,
+            "label": backstage_daemon::user::setup::LABEL,
             "controllerUid": 501,
             "program": "/x",
             "cdhash": "ab",
-            "configPath": "/c/atlas.toml",
+            "configPath": "/c/backstage.toml",
             "oldConfig": "a",
             "newConfig": "a",
             "fresh": true,
@@ -266,11 +276,11 @@ fn records_keep_the_format_setups_write() {
         "history": [["prepare", "1"]],
     });
     let log: Log = serde_json::from_value(stored.clone()).unwrap();
-    assert_eq!(log.plan, plan("/c/atlas.toml".into(), "a"));
+    assert_eq!(log.plan, plan("/c/backstage.toml".into(), "a"));
     assert_eq!(serde_json::to_value(&log).unwrap(), stored);
 
     let mut migrated = stored;
-    migrated["plan"]["oldLabel"] = json!("dev.atlas.live-sessiond");
+    migrated["plan"]["oldLabel"] = json!("dev.backstage.live-sessiond");
     migrated["plan"]["oldPlistSha256"] = json!("a".repeat(64));
     migrated["plan"]["fresh"] = json!(false);
     migrated["state"] = json!("rolling-back");
@@ -282,7 +292,7 @@ fn records_keep_the_format_setups_write() {
 #[test]
 fn plans_resolve_relative_configuration_against_the_file() {
     let dir = tempfile::tempdir().unwrap();
-    let config_path = dir.path().join("atlas.local.toml");
+    let config_path = dir.path().join("backstage.local.toml");
     let text = "helper_uid = 502\nsocket_path = \"s.sock\"\nidentity_probe = \"p\"\n\
                     input_socket = \"i.sock\"\noutput_dir = \"runs\"\n";
     let log = Log {
@@ -314,8 +324,8 @@ fn only_a_refusal_marked_unchanged_is_certain() {
     let refused = |reply: Value| {
         helper_reply(&reply).is_ok_and(|value| {
             matches!(
-                atlas_daemon::user::setup::acknowledged(value),
-                Err(atlas_daemon::user::setup::Unfinished::Unchanged(_))
+                backstage_daemon::user::setup::acknowledged(value),
+                Err(backstage_daemon::user::setup::Unfinished::Unchanged(_))
             )
         })
     };
@@ -339,7 +349,7 @@ fn an_archived_record_is_no_longer_a_setup() {
 
     let log = Log {
         version: 1,
-        plan: plan("/c/atlas.toml".into(), "a"),
+        plan: plan("/c/backstage.toml".into(), "a"),
         state: State::Applied,
         pending: Vec::new(),
         history: Vec::new(),
@@ -390,7 +400,7 @@ const CONFIG: &str = "helper_uid = 60001\nsocket_path = \"a.sock\"\nidentity_pro
 /// A first setup of CONFIG kept entirely in `dir`: its configuration file,
 /// its log and its pending-mutation state.
 fn sandbox(dir: &Path) -> Migration {
-    let config_path = dir.join("atlas.toml");
+    let config_path = dir.join("backstage.toml");
     fs::write(&config_path, CONFIG).unwrap();
 
     let log = Log {
@@ -402,14 +412,14 @@ fn sandbox(dir: &Path) -> Migration {
     };
 
     let mut migration = Migration::new(dir.join("setup.json"), log).unwrap();
-    migration.client.controller = atlas_control::Controller::at(60001, &dir.join("state"));
+    migration.client.controller = backstage_control::Controller::at(60001, &dir.join("state"));
 
     migration
 }
 
 #[test]
 fn uncertain_outcomes_stay_pending_and_definitive_ones_settle() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::setup::migrate::tests::uncertain_outcomes_stay_pending_and_definitive_ones_settle",
     ) {
         return;
@@ -424,7 +434,7 @@ fn uncertain_outcomes_stay_pending_and_definitive_ones_settle() {
     let uncertain = step(&mut migration);
     let outcome = migration.conclude(
         &uncertain,
-        Err::<(), _>(atlas_daemon::user::setup::problem("lost").uncertain()),
+        Err::<(), _>(backstage_daemon::user::setup::problem("lost").uncertain()),
     );
     assert!(outcome.unwrap_err().uncertain);
 
@@ -433,7 +443,7 @@ fn uncertain_outcomes_stay_pending_and_definitive_ones_settle() {
         migration
             .conclude(
                 &definitive,
-                Err::<(), _>(atlas_daemon::user::setup::problem("refused"))
+                Err::<(), _>(backstage_daemon::user::setup::problem("refused"))
             )
             .is_err()
     );
@@ -452,7 +462,7 @@ fn uncertain_outcomes_stay_pending_and_definitive_ones_settle() {
 
 #[test]
 fn only_pending_actions_this_setup_owns_let_it_continue() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::setup::migrate::tests::only_pending_actions_this_setup_owns_let_it_continue",
     ) {
         return;
@@ -471,7 +481,7 @@ fn only_pending_actions_this_setup_owns_let_it_continue() {
 }
 
 fn recorded(state: State, fresh: bool, version: u32) -> Log {
-    let mut planned = plan("/c/atlas.toml".into(), "a");
+    let mut planned = plan("/c/backstage.toml".into(), "a");
     planned.fresh = fresh;
 
     Log {
@@ -525,7 +535,7 @@ fn an_update_carries_over_only_a_setup_still_in_effect() {
     }
 
     assert!(!carried_over(Ok(None)));
-    assert!(carried_over(Err(atlas_daemon::user::setup::problem(
+    assert!(carried_over(Err(backstage_daemon::user::setup::problem(
         "unreadable"
     ))));
 }
@@ -547,7 +557,7 @@ fn a_first_setup_resumes_its_own_log() {
     assert!(fresh_start(Some(recorded(State::RollingBack, true, 1)), path).is_err());
 }
 
-/// A migration an earlier version of Atlas recorded is refused, in any
+/// A migration an earlier version of Backstage recorded is refused, in any
 /// state, before a pass loads it, plans or archives anything, so the
 /// actions it still owns stay pending. An unknown version is still named
 /// as one.
@@ -570,7 +580,7 @@ fn a_migration_an_earlier_version_recorded_is_refused_by_name() {
         ] {
             let error = refused.unwrap_err();
             assert_eq!(error.error, earlier_migration(path).error, "{state:?}");
-            assert!(error.error.contains("earlier version of Atlas"));
+            assert!(error.error.contains("earlier version of Backstage"));
             assert!(error.error.contains("/x/setup-502.json"));
             assert!(!error.uncertain);
         }

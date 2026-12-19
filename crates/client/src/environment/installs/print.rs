@@ -3,7 +3,7 @@
 //! folders held open by descriptor and never through a link, so what is
 //! printed is exactly what was opened.
 use super::super::{model::Node, problem};
-use atlas_core::name::hex;
+use backstage_core::name::hex;
 use nix::{
     dir::Dir,
     fcntl::{AtFlags, OFlag, openat},
@@ -302,7 +302,7 @@ fn file_digest(folder: &fs::File, name: &CStr) -> Printed<Option<String>> {
     if !file.metadata().map_err(Unprinted::read)?.is_file() {
         return Ok(None);
     }
-    atlas_core::digest::read_sha256(&file)
+    backstage_core::digest::read_sha256(&file)
         .map(Some)
         .map_err(Unprinted::read)
 }
@@ -322,11 +322,11 @@ pub(in crate::environment) fn print(
 }
 
 /// Why `unprinted` refuses an install, as the person reads it.
-pub(super) fn refusal(unprinted: Unprinted) -> atlas_core::error::Error {
+pub(super) fn refusal(unprinted: Unprinted) -> backstage_core::error::Error {
     match unprinted {
-        Unprinted::TooLarge | Unprinted::TooSlow => atlas_core::error::Error::new(
-            atlas_core::error::Code::Input,
-            "That app is too large for Atlas to check it later, so it was not installed",
+        Unprinted::TooLarge | Unprinted::TooSlow => backstage_core::error::Error::new(
+            backstage_core::error::Code::Input,
+            "That app is too large for Backstage to check it later, so it was not installed",
         ),
         Unprinted::Unreadable(said) => problem(said),
     }

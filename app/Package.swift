@@ -13,62 +13,62 @@ let mainActor: [SwiftSetting] = [
   .enableUpcomingFeature("InferIsolatedConformances"),
 ]
 
-// Atlas.app's face: the menu bar, the viewer and the setup window. It shows
-// what Atlas's local viewer service reports and runs `atlas` commands; the
-// rules that keep the helper safe live in the `atlas` command line.
+// Backstage.app's face: the menu bar, the viewer and the setup window. It shows
+// what Backstage's local viewer service reports and runs `backstage` commands; the
+// rules that keep the helper safe live in the `backstage` command line.
 //
 // Levels: a package depends only on packages of a lower level, and local
-// packages arrive by path only. Level 0: AsyncSupport, AtlasUI and
-// AtlasService. Level 1: AtlasCommands, AtlasControl and AtlasStatus, on
-// AtlasService. Level 2: AtlasOnboarding, on AtlasCommands. AtlasUI never
-// sees a domain package, and no domain package sees AtlasUI.
+// packages arrive by path only. Level 0: AsyncSupport, BackstageUI and
+// BackstageService. Level 1: BackstageCommands, BackstageControl and BackstageStatus, on
+// BackstageService. Level 2: BackstageOnboarding, on BackstageCommands. BackstageUI never
+// sees a domain package, and no domain package sees BackstageUI.
 //
-// Level 3. The executable: AtlasApp is the only target that imports them
+// Level 3. The executable: BackstageApp is the only target that imports them
 // all. No shipping target depends on a `…Testing` product; only
-// AtlasAppTests does.
+// BackstageAppTests does.
 let package = Package(
-  name: "Atlas",
+  name: "Backstage",
   platforms: [.macOS(.v14)],
-  products: [.executable(name: "AtlasApp", targets: ["AtlasApp"])],
+  products: [.executable(name: "BackstageApp", targets: ["BackstageApp"])],
   dependencies: [
     .package(path: "Packages/AsyncSupport"),
-    .package(path: "Packages/AtlasCommands"),
-    .package(path: "Packages/AtlasControl"),
-    .package(path: "Packages/AtlasOnboarding"),
-    .package(path: "Packages/AtlasService"),
-    .package(path: "Packages/AtlasStatus"),
-    .package(path: "Packages/AtlasUI"),
+    .package(path: "Packages/BackstageCommands"),
+    .package(path: "Packages/BackstageControl"),
+    .package(path: "Packages/BackstageOnboarding"),
+    .package(path: "Packages/BackstageService"),
+    .package(path: "Packages/BackstageStatus"),
+    .package(path: "Packages/BackstageUI"),
   ],
   targets: [
-    // The executable shipped beside `atlas` in Atlas.app: AppKit windows,
+    // The executable shipped beside `backstage` in Backstage.app: AppKit windows,
     // one controller and presenter per window, rendering, launch.
     .executableTarget(
-      name: "AtlasApp",
+      name: "BackstageApp",
       dependencies: [
-        .product(name: "AtlasCommands", package: "AtlasCommands"),
-        .product(name: "AtlasControl", package: "AtlasControl"),
-        .product(name: "AtlasOnboarding", package: "AtlasOnboarding"),
-        .product(name: "AtlasService", package: "AtlasService"),
-        .product(name: "AtlasStatus", package: "AtlasStatus"),
-        .product(name: "AtlasUI", package: "AtlasUI"),
+        .product(name: "BackstageCommands", package: "BackstageCommands"),
+        .product(name: "BackstageControl", package: "BackstageControl"),
+        .product(name: "BackstageOnboarding", package: "BackstageOnboarding"),
+        .product(name: "BackstageService", package: "BackstageService"),
+        .product(name: "BackstageStatus", package: "BackstageStatus"),
+        .product(name: "BackstageUI", package: "BackstageUI"),
       ],
       swiftSettings: mainActor
     ),
     .testTarget(
-      name: "AtlasAppTests",
+      name: "BackstageAppTests",
       dependencies: [
-        "AtlasApp",
+        "BackstageApp",
         .product(name: "AsyncSupportTesting", package: "AsyncSupport"),
-        .product(name: "AtlasCommands", package: "AtlasCommands"),
-        .product(name: "AtlasCommandsTesting", package: "AtlasCommands"),
-        .product(name: "AtlasControl", package: "AtlasControl"),
-        .product(name: "AtlasControlTesting", package: "AtlasControl"),
-        .product(name: "AtlasOnboarding", package: "AtlasOnboarding"),
-        .product(name: "AtlasOnboardingTesting", package: "AtlasOnboarding"),
-        .product(name: "AtlasService", package: "AtlasService"),
-        .product(name: "AtlasServiceTesting", package: "AtlasService"),
-        .product(name: "AtlasStatus", package: "AtlasStatus"),
-        .product(name: "AtlasUI", package: "AtlasUI"),
+        .product(name: "BackstageCommands", package: "BackstageCommands"),
+        .product(name: "BackstageCommandsTesting", package: "BackstageCommands"),
+        .product(name: "BackstageControl", package: "BackstageControl"),
+        .product(name: "BackstageControlTesting", package: "BackstageControl"),
+        .product(name: "BackstageOnboarding", package: "BackstageOnboarding"),
+        .product(name: "BackstageOnboardingTesting", package: "BackstageOnboarding"),
+        .product(name: "BackstageService", package: "BackstageService"),
+        .product(name: "BackstageServiceTesting", package: "BackstageService"),
+        .product(name: "BackstageStatus", package: "BackstageStatus"),
+        .product(name: "BackstageUI", package: "BackstageUI"),
       ],
       swiftSettings: mainActor
     ),

@@ -113,11 +113,11 @@ fn closing_the_window_midway_brings_the_page_back_once_its_time_went_by() {
 fn the_set_up_notice_names_the_account_to_switch_back_to() {
     assert_eq!(
         done_message(Some("Alex")),
-        "Screen Recording and Accessibility are on. Switch back to Alex — Atlas keeps running there."
+        "Screen Recording and Accessibility are on. Switch back to Alex — Backstage keeps running there."
     );
     assert_eq!(
         done_message(None),
-        "Screen Recording and Accessibility are on. Switch back to your own account — Atlas keeps \
+        "Screen Recording and Accessibility are on. Switch back to your own account — Backstage keeps \
              running there."
     );
     assert!(

@@ -1,6 +1,6 @@
 //! The recorded first setup of the managed capture endpoint.
 //!
-//! A managed LaunchAgent runs Atlas's own signed helper daemon on a
+//! A managed LaunchAgent runs Backstage's own signed helper daemon on a
 //! persistent private socket directory. Each pass reconciles reality toward
 //! the target instead of trusting completion flags: every helper action is
 //! idempotent, re-inspects first and runs under a pending marker recorded in
@@ -10,8 +10,8 @@ use crate::{
     client::{Client, Run, timestamp},
     user::capability::doctor_report,
 };
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     account::{Account, account_with_uid},
     app_bundle::signed_daemon,
     config::{Config, home},
@@ -20,7 +20,7 @@ use atlas_core::{
     session::{Diagnosis, Observation, require_hidden},
     transport::run_output,
 };
-use atlas_daemon::identity::Identity;
+use backstage_daemon::identity::Identity;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -48,8 +48,8 @@ struct Plan {
     config_path: PathBuf,
     old_config: String,
     new_config: String,
-    /// A first setup (by `atlas init`). False only in a migration an earlier
-    /// version of Atlas recorded, which is refused.
+    /// A first setup (by `backstage init`). False only in a migration an earlier
+    /// version of Backstage recorded, which is refused.
     fresh: bool,
 }
 
@@ -99,7 +99,7 @@ const WORKER_PATIENCE: Duration = Duration::from_secs(20);
 
 fn log_path(uid: u32) -> Result<PathBuf> {
     Ok(home()?
-        .join("Library/Application Support/Atlas")
+        .join("Library/Application Support/Backstage")
         .join(format!("setup-{uid}.json")))
 }
 
@@ -206,18 +206,18 @@ fn save_log(path: &Path, log: &Log) -> Result<()> {
 /// The helper the person chose, while the account is still that one. Only
 /// the person's selection records an identity.
 fn setup_identity(uid: u32) -> Result<Identity> {
-    atlas_daemon::user::setup::identity::verified(uid).ok_or_else(choose_helper)
+    backstage_daemon::user::setup::identity::verified(uid).ok_or_else(choose_helper)
 }
 
 fn choose_helper() -> Error {
-    atlas_daemon::user::setup::problem(
-        "Atlas could not verify the helper account. Choose the helper again in Atlas to record its identity before setting it up.",
+    backstage_daemon::user::setup::problem(
+        "Backstage could not verify the helper account. Choose the helper again in Backstage to record its identity before setting it up.",
     )
 }
 
 fn helper_argv(
     client: &Client,
-    request: &atlas_daemon::user::setup::Request,
+    request: &backstage_daemon::user::setup::Request,
     expected: &Identity,
 ) -> Result<Vec<String>> {
     Ok(vec![
@@ -231,10 +231,10 @@ fn helper_argv(
 
 fn helper_reply(reply: &Value) -> Result<Value> {
     let output = run_output(reply, 65536).map_err(|_| {
-        atlas_daemon::user::setup::problem("The helper setup command returned malformed output")
+        backstage_daemon::user::setup::problem("The helper setup command returned malformed output")
     })?;
     serde_json::from_slice(&output).map_err(|error| {
-        atlas_daemon::user::setup::problem("The helper setup command returned no result")
+        backstage_daemon::user::setup::problem("The helper setup command returned no result")
             .with_source(error)
     })
 }
@@ -242,15 +242,15 @@ fn helper_reply(reply: &Value) -> Result<Value> {
 /// A worker's reply as an outcome: only a refusal that says it changed
 /// nothing is certain.
 fn helper_result(reply: Value) -> Result<Value> {
-    atlas_daemon::user::setup::acknowledged(reply).map_err(|unfinished| {
-        let error = atlas_daemon::user::setup::problem(format!(
+    backstage_daemon::user::setup::acknowledged(reply).map_err(|unfinished| {
+        let error = backstage_daemon::user::setup::problem(format!(
             "Helper setup refused: {}",
             unfinished.reason().unwrap_or("unknown error")
         ));
         match unfinished {
-            atlas_daemon::user::setup::Unfinished::Unchanged(_) => error,
-            atlas_daemon::user::setup::Unfinished::Silent(_)
-            | atlas_daemon::user::setup::Unfinished::Uncertain(_) => error.uncertain(),
+            backstage_daemon::user::setup::Unfinished::Unchanged(_) => error,
+            backstage_daemon::user::setup::Unfinished::Silent(_)
+            | backstage_daemon::user::setup::Unfinished::Uncertain(_) => error.uncertain(),
         }
     })
 }
@@ -259,7 +259,7 @@ fn helper_result(reply: Value) -> Result<Value> {
 /// changes nothing, so it needs no pending marker.
 async fn inspect(
     client: &Client,
-    request: &atlas_daemon::user::setup::Request,
+    request: &backstage_daemon::user::setup::Request,
     expected: &Identity,
 ) -> Result<Value> {
     let reply = client
@@ -283,17 +283,17 @@ async fn reachable(client: &Client) -> bool {
 
 fn require_background(status: &Value, uid: u32) -> Result<()> {
     require_hidden(status, uid).map(|_| ()).map_err(|_| {
-        atlas_daemon::user::setup::problem(
+        backstage_daemon::user::setup::problem(
             "The helper is not running in the background. Switch back to your own account, then \
-             run atlas doctor.",
+             run backstage doctor.",
         )
     })
 }
 
 fn daemon_pid(status: &Value) -> Result<u32> {
     reported_pid(&status["daemon"]["pid"]).ok_or_else(|| {
-        atlas_daemon::user::setup::problem(
-            "The helper did not say which process it is. Run atlas restart.",
+        backstage_daemon::user::setup::problem(
+            "The helper did not say which process it is. Run backstage restart.",
         )
     })
 }
@@ -303,9 +303,9 @@ async fn await_endpoint(client: &Client) -> Result<()> {
 
     while !reachable(client).await {
         if Instant::now() >= deadline {
-            return Err(atlas_daemon::user::setup::problem(format!(
-                "The helper did not answer in time ({}). Run atlas doctor.",
-                atlas_core::config::tilde(&client.config.socket_path)
+            return Err(backstage_daemon::user::setup::problem(format!(
+                "The helper did not answer in time ({}). Run backstage doctor.",
+                backstage_core::config::tilde(&client.config.socket_path)
             )));
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -348,12 +348,12 @@ impl Migration {
         Ok(self.account.get_or_init(|| identity))
     }
 
-    fn layout(&self) -> atlas_daemon::user::setup::Layout {
-        atlas_daemon::user::setup::Layout::new(self.log.plan.uid, self.log.plan.home.clone())
+    fn layout(&self) -> backstage_daemon::user::setup::Layout {
+        backstage_daemon::user::setup::Layout::new(self.log.plan.uid, self.log.plan.home.clone())
     }
 
-    fn agent(&self) -> atlas_daemon::user::setup::Agent {
-        atlas_daemon::user::setup::Agent {
+    fn agent(&self) -> backstage_daemon::user::setup::Agent {
+        backstage_daemon::user::setup::Agent {
             label: self.log.plan.label.clone(),
             program: self.log.plan.program.clone(),
             uid: self.log.plan.uid,
@@ -372,8 +372,8 @@ impl Migration {
     /// Claim a generation in the log, then record the pending mutation under
     /// it. A crash between the two leaves only a harmless log-only claim.
     /// The claim is held while the step runs.
-    fn begin(&mut self) -> Result<atlas_control::Pending> {
-        let generation = atlas_core::files::token();
+    fn begin(&mut self) -> Result<backstage_control::Pending> {
+        let generation = backstage_core::files::token();
         self.log.pending.push(generation.clone());
         save_log(&self.path, &self.log)?;
         self.client.controller.quarantine_as(&generation)
@@ -407,7 +407,7 @@ impl Migration {
         if foreign {
             return Err(Error::new(
                 Code::Uncertain,
-                "Another action's outcome is unknown. Observe the desktop, run atlas \
+                "Another action's outcome is unknown. Observe the desktop, run backstage \
                  restart, then run setup again.",
             )
             .uncertain());
@@ -431,7 +431,7 @@ impl Migration {
     /// malformed output, or any other worker error may have changed state
     /// part way, so the generation stays pending for this setup to
     /// reconcile.
-    async fn helper(&mut self, request: atlas_daemon::user::setup::Request) -> Result<Value> {
+    async fn helper(&mut self, request: backstage_daemon::user::setup::Request) -> Result<Value> {
         let argv = helper_argv(&self.client, &request, self.account()?)?;
         let generation = self.begin()?;
 
@@ -441,7 +441,7 @@ impl Migration {
             .await
         {
             Ok(reply) if reply["timedOut"] == true || !reply["signal"].is_null() => Err(
-                atlas_daemon::user::setup::problem("The helper setup command was interrupted")
+                backstage_daemon::user::setup::problem("The helper setup command was interrupted")
                     .uncertain(),
             ),
             Ok(reply) => helper_reply(&reply)
@@ -467,16 +467,16 @@ impl Migration {
 
         let status = self.client.status().await;
         if status["permissions"]["screenCapture"] != true {
-            return Err(atlas_daemon::user::setup::problem(
-                "Atlas lacks Screen Recording in the helper account: log in to the \
-                 helper once, allow Atlas in System Settings, switch back, then run \
+            return Err(backstage_daemon::user::setup::problem(
+                "Backstage lacks Screen Recording in the helper account: log in to the \
+                 helper once, allow Backstage in System Settings, switch back, then run \
                  setup again",
             ));
         }
 
         self.client.frame(Some(256)).await?;
 
-        atlas_core::app_bundle::require_current(daemon_pid(&status)?, &self.log.plan.cdhash)?;
+        backstage_core::app_bundle::require_current(daemon_pid(&status)?, &self.log.plan.cdhash)?;
 
         let controller = nix::unistd::getuid().as_raw();
         let socket = endpoint(
@@ -485,7 +485,7 @@ impl Migration {
             controller,
         );
         if socket.private != Some(true) {
-            return Err(atlas_daemon::user::setup::problem(
+            return Err(backstage_daemon::user::setup::problem(
                 "The managed socket directory is not private",
             ));
         }
@@ -510,7 +510,7 @@ impl Migration {
         &self,
         updated_program: &Path,
         signed: impl FnOnce(&Path) -> Result<String>,
-        run: impl AsyncFn(atlas_daemon::user::setup::Request) -> Result<Value>,
+        run: impl AsyncFn(backstage_daemon::user::setup::Request) -> Result<Value>,
     ) -> Result<()> {
         self.require_owned_pending()?;
         let plan = &self.log.plan;
@@ -523,31 +523,31 @@ impl Migration {
         if !current.is_some_and(|current| {
             current.same_helper(&recorded) && current.output_dir == recorded.output_dir
         }) {
-            return Err(atlas_daemon::user::setup::problem(format!(
+            return Err(backstage_daemon::user::setup::problem(format!(
                 "{} changed during setup; it was not overwritten",
                 plan.config_path.display()
             )));
         }
         signed(updated_program)?;
-        let observed = run(atlas_daemon::user::setup::Request::Inspect {
+        let observed = run(backstage_daemon::user::setup::Request::Inspect {
             uid: plan.uid,
             labels: vec![plan.label.clone()],
         })
         .await?;
         let job =
-            atlas_daemon::user::setup::launchd::JobReport::from(&observed["jobs"][&plan.label]);
+            backstage_daemon::user::setup::launchd::JobReport::from(&observed["jobs"][&plan.label]);
         let expected = self.agent().plist_sha256(&self.layout().paths().logs());
         let expected_definition = match job.definition {
-            atlas_daemon::user::setup::launchd::Definition::Absent => true,
-            atlas_daemon::user::setup::launchd::Definition::Regular => {
+            backstage_daemon::user::setup::launchd::Definition::Absent => true,
+            backstage_daemon::user::setup::launchd::Definition::Regular => {
                 job.sha256.as_deref() == Some(expected.as_str())
             }
-            atlas_daemon::user::setup::launchd::Definition::Other => false,
+            backstage_daemon::user::setup::launchd::Definition::Other => false,
         };
         let elsewhere = !job.defined_at(&self.layout().agent_plist(&plan.label));
         if !expected_definition || job.loaded == Some(true) && elsewhere {
-            return Err(atlas_daemon::user::setup::problem(
-                "The helper's background job differs from its setup; run atlas init to replace it",
+            return Err(backstage_daemon::user::setup::problem(
+                "The helper's background job differs from its setup; run backstage init to replace it",
             ));
         }
         Ok(())
@@ -556,25 +556,25 @@ impl Migration {
     async fn apply(&mut self) -> Result<()> {
         let plan = self.log.plan.clone();
         let (uid, controller) = (plan.uid, plan.controller.clone());
-        self.helper(atlas_daemon::user::setup::Request::Prepare { uid, controller })
+        self.helper(backstage_daemon::user::setup::Request::Prepare { uid, controller })
             .await?;
 
         // The app may have changed since planning: install only the binary
         // that was planned, still validly signed.
         if signed_daemon(&plan.program)? != plan.cdhash {
-            return Err(atlas_daemon::user::setup::problem(
-                "Atlas.app changed since setup was planned; run atlas init again",
+            return Err(backstage_daemon::user::setup::problem(
+                "Backstage.app changed since setup was planned; run backstage init again",
             ));
         }
 
         let agent = self.agent();
-        self.helper(atlas_daemon::user::setup::Request::Install { agent })
+        self.helper(backstage_daemon::user::setup::Request::Install { agent })
             .await?;
         self.verify().await?;
 
         if !self.input_ready().await {
-            return Err(atlas_daemon::user::setup::problem(
-                "Input is not ready; run atlas start-input",
+            return Err(backstage_daemon::user::setup::problem(
+                "Input is not ready; run backstage start-input",
             ));
         }
 
@@ -593,7 +593,7 @@ struct Basis {
     text: String,
     account: Account,
     controller: Account,
-    layout: atlas_daemon::user::setup::Layout,
+    layout: backstage_daemon::user::setup::Layout,
 }
 
 fn basis(config_path: &Path) -> Result<Basis> {
@@ -601,13 +601,15 @@ fn basis(config_path: &Path) -> Result<Basis> {
     let config = Config::load(&config_path)?;
     let text = fs::read_to_string(&config_path)?;
     let account = account_with_uid(config.desktop().user().uid)?.ok_or_else(|| {
-        atlas_daemon::user::setup::problem("The configured helper account does not exist")
+        backstage_daemon::user::setup::problem("The configured helper account does not exist")
     })?;
     let controller = account_with_uid(nix::unistd::getuid().as_raw())?.ok_or_else(|| {
-        atlas_daemon::user::setup::problem("The controller account cannot be resolved")
+        backstage_daemon::user::setup::problem("The controller account cannot be resolved")
     })?;
-    let layout =
-        atlas_daemon::user::setup::Layout::new(config.desktop().user().uid, account.home.clone());
+    let layout = backstage_daemon::user::setup::Layout::new(
+        config.desktop().user().uid,
+        account.home.clone(),
+    );
 
     Ok(Basis {
         config_path,
@@ -620,13 +622,13 @@ fn basis(config_path: &Path) -> Result<Basis> {
 }
 
 /// Plan a first setup of the configuration at `config_path`, whose helper
-/// already runs the managed daemon (started by `atlas init`).
+/// already runs the managed daemon (started by `backstage init`).
 async fn plan_fresh(config_path: &Path) -> Result<Plan> {
     let base = basis(config_path)?;
     let config = &base.config;
 
     if config.socket_path != base.layout.paths().socket() {
-        return Err(atlas_daemon::user::setup::problem(
+        return Err(backstage_daemon::user::setup::problem(
             "The configuration does not use the managed private layout",
         ));
     }
@@ -634,7 +636,7 @@ async fn plan_fresh(config_path: &Path) -> Result<Plan> {
     let status = Client::new(config.clone())?.status().await;
     require_background(&status, config.desktop().user().uid)?;
 
-    let program = atlas_core::app_bundle::app_executable()?;
+    let program = backstage_core::app_bundle::app_executable()?;
     let cdhash = signed_daemon(&program)?;
 
     Ok(Plan {
@@ -643,7 +645,7 @@ async fn plan_fresh(config_path: &Path) -> Result<Plan> {
         home: base.account.home,
         old_label: String::new(),
         old_plist_sha256: String::new(),
-        label: atlas_daemon::user::setup::LABEL.to_owned(),
+        label: backstage_daemon::user::setup::LABEL.to_owned(),
         controller_uid: base.controller.uid,
         program,
         cdhash,
@@ -655,16 +657,16 @@ async fn plan_fresh(config_path: &Path) -> Result<Plan> {
 }
 
 /// Why `setup --apply` with no setup to continue plans nothing: only
-/// `atlas init` starts a setup.
+/// `backstage init` starts a setup.
 fn unplanned(config_path: &Path) -> Error {
     match basis(config_path) {
         Err(error) => error,
         Ok(base) if base.config.socket_path == base.layout.paths().socket() => {
-            atlas_daemon::user::setup::problem(
+            backstage_daemon::user::setup::problem(
                 "The configuration already uses the managed private layout",
             )
         }
-        Ok(_) => atlas_daemon::user::setup::problem(
+        Ok(_) => backstage_daemon::user::setup::problem(
             "The configuration does not use the managed private layout",
         ),
     }
@@ -680,27 +682,27 @@ enum Start {
 }
 
 fn unknown_version(path: &Path) -> Error {
-    atlas_daemon::user::setup::problem(format!(
+    backstage_daemon::user::setup::problem(format!(
         "The setup record has an unknown version ({})",
         path.display()
     ))
 }
 
-/// The refusal of a migration an earlier version of Atlas recorded. Nothing
+/// The refusal of a migration an earlier version of Backstage recorded. Nothing
 /// is changed, so the actions it still owns stay pending.
 fn earlier_migration(path: &Path) -> Error {
-    atlas_daemon::user::setup::problem(format!(
-        "The setup record comes from an earlier version of Atlas, which this one cannot \
-         continue; run atlas uninstall, then atlas init ({})",
+    backstage_daemon::user::setup::problem(format!(
+        "The setup record comes from an earlier version of Backstage, which this one cannot \
+         continue; run backstage uninstall, then backstage init ({})",
         path.display()
     ))
 }
 
 /// The refusal of a rollback left unfinished; only an earlier version of
-/// Atlas rolled setups back.
+/// Backstage rolled setups back.
 fn rollback_unfinished(path: &Path) -> Error {
-    atlas_daemon::user::setup::problem(format!(
-        "A rollback is unfinished; run atlas uninstall, then atlas init ({})",
+    backstage_daemon::user::setup::problem(format!(
+        "A rollback is unfinished; run backstage uninstall, then backstage init ({})",
         path.display()
     ))
 }
@@ -778,8 +780,8 @@ pub(crate) struct Pass {
     failure: Option<String>,
 }
 
-/// Apply `log`, first recording an updated Atlas.app (still validly signed
-/// as Atlas) as the same setup.
+/// Apply `log`, first recording an updated Backstage.app (still validly signed
+/// as Backstage) as the same setup.
 async fn carry_out(path: PathBuf, log: Log) -> Result<Pass> {
     let mut migration = Migration::new(path, log)?;
     migration.require_owned_pending()?;
@@ -831,7 +833,7 @@ pub async fn finalize(config_path: &Path, client: &Client, code: Code) -> Result
 /// # Errors
 ///
 /// Returns a refusal while the service is in use or for a migration an earlier
-/// version of Atlas recorded, or the failure of the setup it runs. Partial or
+/// version of Backstage recorded, or the failure of the setup it runs. Partial or
 /// unknown setup work retains the saved recovery state.
 pub(crate) async fn fresh_pass(
     config_path: &Path,
@@ -843,28 +845,30 @@ pub(crate) async fn fresh_pass(
     let start = fresh_start(log, &path)?;
     let log = starting_log(&path, start, plan_fresh(config_path)).await?;
 
-    // An updated Atlas.app, still validly signed as Atlas, continues the
+    // An updated Backstage.app, still validly signed as Backstage, continues the
     // same setup: its new signature is recorded, as apply does.
     carry_out(path, log).await
 }
 
 /// How launchd and the helper's LaunchAgents folder show the managed job,
 /// read through `client`'s daemon (read-only, so no pending marker): the
-/// worker's report for [`LABEL`](atlas_daemon::user::setup::LABEL) (`loaded`, `plistKind`, `plistSha256`...).
+/// worker's report for [`LABEL`](backstage_daemon::user::setup::LABEL) (`loaded`, `plistKind`, `plistSha256`...).
 ///
 /// # Errors
 ///
 /// Returns the failure to verify the helper or to read the job through its
 /// daemon.
-pub async fn managed_job(client: &Client) -> Result<atlas_daemon::user::setup::launchd::JobReport> {
-    let request = atlas_daemon::user::setup::Request::Inspect {
+pub async fn managed_job(
+    client: &Client,
+) -> Result<backstage_daemon::user::setup::launchd::JobReport> {
+    let request = backstage_daemon::user::setup::Request::Inspect {
         uid: client.desktop().user().uid,
-        labels: vec![atlas_daemon::user::setup::LABEL.to_owned()],
+        labels: vec![backstage_daemon::user::setup::LABEL.to_owned()],
     };
     let expected = setup_identity(client.desktop().user().uid)?;
 
-    Ok(atlas_daemon::user::setup::launchd::JobReport::from(
-        &inspect(client, &request, &expected).await?["jobs"][atlas_daemon::user::setup::LABEL],
+    Ok(backstage_daemon::user::setup::launchd::JobReport::from(
+        &inspect(client, &request, &expected).await?["jobs"][backstage_daemon::user::setup::LABEL],
     ))
 }
 
@@ -903,8 +907,8 @@ pub async fn apply(config_path: &Path, client: &Client, _ownership: &Ownership) 
     let start = apply_start(log, &path)?;
     let log = starting_log(&path, start, async { Err(unplanned(config_path)) }).await?;
 
-    // An updated Atlas.app is accepted if it is still validly signed as
-    // Atlas, however far the setup got: its new hash is recorded, and the
+    // An updated Backstage.app is accepted if it is still validly signed as
+    // Backstage, however far the setup got: its new hash is recorded, and the
     // running daemon's executable must be that binary.
     Ok(carry_out(path, log).await?.report)
 }
@@ -927,9 +931,9 @@ pub async fn preflight_apply(config_path: &Path, updated_program: &Path) -> Resu
     migration
         .preflight_with(updated_program, signed_daemon, async |request| {
             if !reachable(&migration.client).await {
-                return Err(atlas_daemon::user::setup::problem(
+                return Err(backstage_daemon::user::setup::problem(
                     "The helper is not running in the background. Log in to the helper account \
-                     once, switch back, then run atlas init again.",
+                     once, switch back, then run backstage init again.",
                 ));
             }
             inspect(&migration.client, &request, migration.account()?).await

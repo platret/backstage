@@ -13,7 +13,7 @@ use super::{
     },
     wait::poll_with,
 };
-use atlas_core::{error::Holder, files::token};
+use backstage_core::{error::Holder, files::token};
 use fs2::FileExt;
 use std::{
     fs::File,
@@ -27,11 +27,13 @@ fn the_documented_default_wait_is_the_one_used() {
     for (file, text) in [
         (
             "limits.md",
-            include_str!("../../../agents/atlas/skills/atlas/references/limits.md"),
+            include_str!("../../../agents/backstage/skills/backstage/references/limits.md"),
         ),
         (
             "troubleshooting.md",
-            include_str!("../../../agents/atlas/skills/atlas/references/troubleshooting.md"),
+            include_str!(
+                "../../../agents/backstage/skills/backstage/references/troubleshooting.md"
+            ),
         ),
         ("docs/cli.md", include_str!("../../../docs/cli.md")),
         (
@@ -98,7 +100,7 @@ fn a_privileged_executor_is_identified_and_keeps_recovery_excluded() {
 #[test]
 fn an_exited_executor_has_no_start_identity() {
     let mut child =
-        atlas_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
+        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
     let pid = child.id() as i32;
     assert!(child.wait().unwrap().success());
     assert!(executor_start(pid).is_err());
@@ -245,7 +247,7 @@ fn unreadable_executor_records_do_not_release_a_live_process() {
 #[test]
 fn an_exited_executor_releases_its_claim_when_its_identity_is_unavailable() {
     let mut child =
-        atlas_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
+        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
     let pid = child.id() as i32;
     assert!(child.wait().unwrap().success());
     let mut file = tempfile::tempfile().unwrap();
@@ -271,7 +273,7 @@ fn a_partial_executor_record_does_not_block_recovery_after_its_executor_and_boot
     let generation = pending.to_string();
     let live = pending.live.clone();
     let mut child =
-        atlas_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
+        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
     let pid = child.id() as i32;
     assert!(child.wait().unwrap().success());
     let record = serde_json::to_vec(&Executor {
@@ -312,7 +314,7 @@ fn interrupted_claim_cleanup_leaves_recovery_unblocked_despite_a_malformed_recor
     let live = pending.live.clone();
     let sidecar = live.with_extension("executor.live");
     let mut child =
-        atlas_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
+        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
     let pid = child.id() as i32;
     assert!(child.wait().unwrap().success());
     let record = serde_json::to_vec(&Executor {
@@ -381,13 +383,13 @@ fn a_partial_executor_record_keeps_a_possibly_live_executor_pending() {
 #[test]
 fn writable_leaves_the_directory_as_it_found_it() {
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(505, &directory.path().join("Atlas"));
+    let controller = Controller::at(505, &directory.path().join("Backstage"));
     controller.writable().unwrap();
 
     assert_eq!(fs::read_dir(&controller.directory).unwrap().count(), 0);
     controller.acquire(true).unwrap();
 
-    let unwritable = Controller::at(505, Path::new("/dev/null/Atlas"));
+    let unwritable = Controller::at(505, Path::new("/dev/null/Backstage"));
     assert_eq!(unwritable.writable().unwrap_err().code, "io");
 }
 
@@ -396,7 +398,7 @@ fn a_state_folder_that_is_a_link_is_refused_before_any_lock_or_record() {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("elsewhere");
     fs::create_dir(&target).unwrap();
-    let link = dir.path().join("Atlas");
+    let link = dir.path().join("Backstage");
     std::os::unix::fs::symlink(&target, &link).unwrap();
     let controller = Controller::at(505, &link);
 
@@ -416,7 +418,7 @@ fn a_state_folder_that_is_a_link_is_refused_before_any_lock_or_record() {
 #[test]
 fn recovery_never_settles_a_mutation_still_being_carried_out() {
     let dir = tempfile::tempdir().unwrap();
-    let controller = Controller::at(505, &dir.path().join("Atlas"));
+    let controller = Controller::at(505, &dir.path().join("Backstage"));
     let lost = controller.quarantine().unwrap();
     drop(lost);
     let running = controller.quarantine().unwrap();
@@ -424,7 +426,7 @@ fn recovery_never_settles_a_mutation_still_being_carried_out() {
     assert_eq!(controller.acquire(true).unwrap_err().code, "busy");
 
     // Recovery from another process, while the run goes on.
-    Controller::at(505, &dir.path().join("Atlas"))
+    Controller::at(505, &dir.path().join("Backstage"))
         .clear()
         .unwrap();
     assert_eq!(
@@ -443,18 +445,18 @@ fn recovery_never_settles_a_mutation_still_being_carried_out() {
 /// when the note outlived a viewer that ended, nobody is.
 #[test]
 fn an_agent_finding_the_person_in_control_is_told_to_wait_for_them() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::an_agent_finding_the_person_in_control_is_told_to_wait_for_them",
     ) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
-    let controller = Controller::at(505, &directory.path().join("Atlas"));
+    let controller = Controller::at(505, &directory.path().join("Backstage"));
 
     let person = controller.acquire_for_person(Beside::Commands).unwrap();
     let refused = controller.acquire(false).err().unwrap();
     assert_eq!(refused.code, "busy");
-    assert_eq!(refused.error, atlas_core::error::PERSON_HAS_CONTROL);
+    assert_eq!(refused.error, backstage_core::error::PERSON_HAS_CONTROL);
     assert_eq!(refused.holder, Some(Holder::Person));
     assert!(refused.details.get("waited").is_none(), "never waited");
     drop(person);
@@ -467,7 +469,7 @@ fn an_agent_finding_the_person_in_control_is_told_to_wait_for_them() {
     let refused = controller.acquire(false).err().unwrap();
     assert_ne!(
         refused.error,
-        atlas_core::error::PERSON_HAS_CONTROL,
+        backstage_core::error::PERSON_HAS_CONTROL,
         "another agent is not the person"
     );
     assert_eq!(refused.holder, Some(Holder::Agent));
@@ -501,36 +503,36 @@ fn acquiring(controller: Controller, recovery: bool) -> std::thread::JoinHandle<
 }
 
 /// Another command, held until it is permitted to settle and exit.
-fn holder(test: &str, directory: &Path) -> atlas_core::test_support::TestChild {
-    atlas_core::test_support::TestChild::spawn(
-        atlas_core::test_support::rerun(test)
+fn holder(test: &str, directory: &Path) -> backstage_core::test_support::TestChild {
+    backstage_core::test_support::TestChild::spawn(
+        backstage_core::test_support::rerun(test)
             .arg("--nocapture")
-            .env("ATLAS_CONTROL_TEST_HOLDER", directory),
+            .env("BACKSTAGE_CONTROL_TEST_HOLDER", directory),
     )
 }
 
 fn hold_if_holder() {
-    let Some(directory) = std::env::var_os("ATLAS_CONTROL_TEST_HOLDER") else {
+    let Some(directory) = std::env::var_os("BACKSTAGE_CONTROL_TEST_HOLDER") else {
         return;
     };
     let directory = PathBuf::from(directory);
     let controller = Controller::at(505, &directory.join("state"));
     let ownership = controller.acquire(false).unwrap();
     let change = controller.quarantine().unwrap();
-    atlas_core::test_support::message("ready");
-    atlas_core::test_support::permitted("continue");
+    backstage_core::test_support::message("ready");
+    backstage_core::test_support::permitted("continue");
     controller.clear_if(&change).unwrap();
     drop(change);
-    atlas_core::test_support::message("released");
-    atlas_core::test_support::permitted("exit");
+    backstage_core::test_support::message("released");
+    backstage_core::test_support::permitted("exit");
     drop(ownership);
-    atlas_core::test_support::message("exit");
+    backstage_core::test_support::message("exit");
     std::process::exit(0);
 }
 
 #[test]
 fn waiting_for_control_takes_the_lock_once_the_holder_lets_go() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::waiting_for_control_takes_the_lock_once_the_holder_lets_go",
     ) {
         return;
@@ -553,7 +555,7 @@ fn two_processes_that_change_the_helper_both_succeed_one_after_the_other() {
     const TEST: &str =
         "tests::two_processes_that_change_the_helper_both_succeed_one_after_the_other";
     hold_if_holder();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -596,7 +598,7 @@ fn waiting_gives_up_with_busy_after_its_wait_and_says_how_long() {
     let _held = controller.acquire(false).unwrap();
     let (waiter, events) = watched(&controller, Duration::from_secs(1));
     let started = waiter.until.unwrap() - waiter.wait;
-    let lock = atlas_core::files::open_lock(&controller.lock).unwrap();
+    let lock = backstage_core::files::open_lock(&controller.lock).unwrap();
     let refused = waiter
         .try_take(&lock, started, true, || started + waiter.wait)
         .unwrap_err();
@@ -608,7 +610,10 @@ fn waiting_gives_up_with_busy_after_its_wait_and_says_how_long() {
         refused.error
     );
     assert_eq!(refused.details["waited"], 1);
-    assert_eq!(refused.details["next"], atlas_core::error::advice::WAITED);
+    assert_eq!(
+        refused.details["next"],
+        backstage_core::error::advice::WAITED
+    );
     assert!(
         events.try_recv().is_err(),
         "a single try sends no wait notices"
@@ -644,7 +649,7 @@ fn one_wait_is_shared_by_every_acquire_of_a_command() {
     let waiter = controller.clone().waiting(Duration::from_secs(1));
     let deadline = waiter.until.unwrap();
     let started = deadline - waiter.wait;
-    let lock = atlas_core::files::open_lock(&controller.lock).unwrap();
+    let lock = backstage_core::files::open_lock(&controller.lock).unwrap();
     for again in [waiter.clone(), waiter] {
         assert_eq!(
             again.remaining_at(deadline - Duration::from_nanos(1)),
@@ -660,7 +665,10 @@ fn one_wait_is_shared_by_every_acquire_of_a_command() {
             let refused = again.try_take(&lock, now, true, || now).unwrap_err();
             assert_eq!(refused.code, "busy");
             assert_eq!(refused.details["waited"], 0);
-            assert_eq!(refused.details["next"], atlas_core::error::advice::WAITED);
+            assert_eq!(
+                refused.details["next"],
+                backstage_core::error::advice::WAITED
+            );
         }
     }
 }
@@ -676,14 +684,14 @@ fn the_person_and_stop_keep_their_precedence_at_a_supplied_deadline() {
         .heeding_stop();
     let deadline = waiter.until.unwrap();
     let started = deadline - waiter.wait;
-    let lock = atlas_core::files::open_lock(&controller.lock).unwrap();
+    let lock = backstage_core::files::open_lock(&controller.lock).unwrap();
     fs::write(&controller.person, b"").unwrap();
     controller.note_stop(true).unwrap();
     let refused = waiter
         .try_take(&lock, started, true, || deadline)
         .unwrap_err();
     assert_eq!(refused.holder, Some(Holder::Person));
-    assert_eq!(refused.error, atlas_core::error::PERSON_HAS_CONTROL);
+    assert_eq!(refused.error, backstage_core::error::PERSON_HAS_CONTROL);
     assert_eq!(refused.details["waited"], 1);
     fs::remove_file(&controller.person).unwrap();
     assert_eq!(
@@ -705,7 +713,7 @@ fn the_person_and_stop_keep_their_precedence_at_a_supplied_deadline() {
     drop(lock);
     controller.note_stop(false).unwrap();
     fs::write(&controller.person, b"").unwrap();
-    let lock = atlas_core::files::open_lock(&controller.lock).unwrap();
+    let lock = backstage_core::files::open_lock(&controller.lock).unwrap();
     assert!(
         waiter.try_take(&lock, started, true, || deadline).unwrap(),
         "a free lock wins over an expired allowance and a stale person note"
@@ -714,7 +722,7 @@ fn the_person_and_stop_keep_their_precedence_at_a_supplied_deadline() {
 
 #[test]
 fn a_wait_of_zero_answers_busy_at_once() {
-    if !atlas_core::test_support::isolated("tests::a_wait_of_zero_answers_busy_at_once") {
+    if !backstage_core::test_support::isolated("tests::a_wait_of_zero_answers_busy_at_once") {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -727,7 +735,7 @@ fn a_wait_of_zero_answers_busy_at_once() {
     assert_eq!(refused.holder, Some(Holder::Agent));
     assert_eq!(
         refused.error,
-        "Another Atlas controller is active: wait for it to finish, or release it in the viewer."
+        "Another Backstage controller is active: wait for it to finish, or release it in the viewer."
     );
     assert!(
         refused.details.is_empty(),
@@ -738,7 +746,7 @@ fn a_wait_of_zero_answers_busy_at_once() {
 
 #[test]
 fn the_person_in_control_is_never_waited_for() {
-    if !atlas_core::test_support::isolated("tests::the_person_in_control_is_never_waited_for") {
+    if !backstage_core::test_support::isolated("tests::the_person_in_control_is_never_waited_for") {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -748,7 +756,7 @@ fn the_person_in_control_is_never_waited_for() {
 
     let refused = waiter.acquire(false).unwrap_err();
     assert_eq!(refused.code, "busy");
-    assert_eq!(refused.error, atlas_core::error::PERSON_HAS_CONTROL);
+    assert_eq!(refused.error, backstage_core::error::PERSON_HAS_CONTROL);
     assert_eq!(refused.holder, Some(Holder::Person));
     assert_eq!(refused.details["waited"], 0);
     assert!(events.try_recv().is_err(), "nothing waited for");
@@ -756,7 +764,7 @@ fn the_person_in_control_is_never_waited_for() {
 
 #[test]
 fn the_person_taking_control_during_a_wait_ends_it_at_once() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::the_person_taking_control_during_a_wait_ends_it_at_once",
     ) {
         return;
@@ -775,7 +783,7 @@ fn the_person_taking_control_during_a_wait_ends_it_at_once() {
     assert_eq!(refused.holder, Some(Holder::Person));
 
     let started = waiter.until.unwrap() - waiter.wait;
-    let lock = atlas_core::files::open_lock(&controller.lock).unwrap();
+    let lock = backstage_core::files::open_lock(&controller.lock).unwrap();
     let refused = waiter
         .try_take(&lock, started, true, || {
             started + Duration::from_millis(1100)
@@ -786,7 +794,7 @@ fn the_person_taking_control_during_a_wait_ends_it_at_once() {
 
 #[test]
 fn a_stop_noted_before_or_during_a_wait_ends_it_at_once() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::a_stop_noted_before_or_during_a_wait_ends_it_at_once",
     ) {
         return;
@@ -827,7 +835,7 @@ fn a_stop_noted_before_or_during_a_wait_ends_it_at_once() {
 
 #[test]
 fn a_stop_noted_as_the_holder_lets_go_refuses_the_control_a_wait_takes() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::a_stop_noted_as_the_holder_lets_go_refuses_the_control_a_wait_takes",
     ) {
         return;
@@ -869,7 +877,7 @@ fn a_stop_noted_as_the_holder_lets_go_refuses_the_control_a_wait_takes() {
 fn a_holder_killed_while_others_wait_hands_control_on_at_once() {
     const TEST: &str = "tests::a_holder_killed_while_others_wait_hands_control_on_at_once";
     hold_if_holder();
-    if !atlas_core::test_support::isolated(TEST) {
+    if !backstage_core::test_support::isolated(TEST) {
         return;
     }
     let directory = tempfile::tempdir().unwrap();
@@ -905,7 +913,7 @@ fn a_holder_killed_while_others_wait_hands_control_on_at_once() {
 
 #[test]
 fn recovery_waits_for_the_lock_but_never_for_an_executor_still_running() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::recovery_waits_for_the_lock_but_never_for_an_executor_still_running",
     ) {
         return;
@@ -942,7 +950,7 @@ fn recovery_waits_for_the_lock_but_never_for_an_executor_still_running() {
 
 #[test]
 fn a_wait_tells_its_hook_when_it_begins_and_when_it_ends() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "tests::a_wait_tells_its_hook_when_it_begins_and_when_it_ends",
     ) {
         return;

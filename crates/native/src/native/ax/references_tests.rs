@@ -153,7 +153,11 @@ fn every_look_is_named_by_this_service_and_a_count_it_never_gives_twice() {
     looks.keep(epoch(), sized(editor(), 1), now).unwrap();
     let error = looks.keep(epoch(), sized(editor(), 1), now).err().unwrap();
     assert_eq!(error.code, Code::Elements);
-    assert!(error.error.contains("atlas start-input"), "{}", error.error);
+    assert!(
+        error.error.contains("backstage start-input"),
+        "{}",
+        error.error
+    );
 }
 
 /// A name from another service process, or from an earlier one given the

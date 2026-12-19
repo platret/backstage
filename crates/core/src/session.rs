@@ -188,7 +188,7 @@ impl Observation {
             .ok_or_else(|| {
                 Error::new(
                     Code::Identity,
-                    "The helper home is unknown; run atlas doctor",
+                    "The helper home is unknown; run backstage doctor",
                 )
             })
     }
@@ -222,14 +222,14 @@ impl Observation {
         if self.uid.is_some_and(|other| other != u64::from(uid)) {
             return Err(Error::new(
                 Code::Identity,
-                "A different account answered than the configured helper. Run atlas doctor.",
+                "A different account answered than the configured helper. Run backstage doctor.",
             ));
         }
 
         if self.on_console == Some(true) || self.proof.on_console == Some(true) {
             return Err(Error::new(
                 Code::OnConsole,
-                "The helper is on screen right now. Atlas works only while it is in the \
+                "The helper is on screen right now. Backstage works only while it is in the \
              background: switch back to your own account.",
             ));
         }
@@ -237,7 +237,7 @@ impl Observation {
         let invalid = || {
             Error::new(
                 Code::Identity,
-                "The helper's session could not be verified. Run atlas doctor.",
+                "The helper's session could not be verified. Run backstage doctor.",
             )
         };
 
@@ -295,7 +295,7 @@ impl Observation {
             .map_or_else(String::new, |cause| format!(": {cause}"));
         Err(Error::new(
             Code::Transport,
-            format!("The helper is not answering{cause}. Run atlas doctor."),
+            format!("The helper is not answering{cause}. Run backstage doctor."),
         ))
     }
 }

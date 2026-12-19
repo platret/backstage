@@ -4,12 +4,12 @@ use super::*;
 fn only_a_known_sound_is_an_answer() {
     let said = answer(
         &json!({"ok": true, "op": "sound", "helperSound": "unavailable",
-        "reason": "Allow Atlas.", "wanted": true}),
+        "reason": "Allow Backstage.", "wanted": true}),
     )
     .unwrap();
     assert_eq!(
         said,
-        json!({"ok": true, "helperSound": "unavailable", "reason": "Allow Atlas.",
+        json!({"ok": true, "helperSound": "unavailable", "reason": "Allow Backstage.",
             "wanted": true})
     );
 

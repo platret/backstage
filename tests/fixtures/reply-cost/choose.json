@@ -4,8 +4,8 @@
     "rowsPointer": null,
     "rows": 0,
     "newline": false,
-    "bytes": 138,
-    "serialized": "{\"code\":\"elements\",\"error\":\"No visible element matches. Run atlas elements --app NAME to see what is there.\",\"ok\":false,\"uncertain\":false}",
+    "bytes": 142,
+    "serialized": "{\"code\":\"elements\",\"error\":\"No visible element matches. Run backstage elements --app NAME to see what is there.\",\"ok\":false,\"uncertain\":false}",
     "input": [],
     "name": "Save",
     "helperRequests": 0,
@@ -17,8 +17,8 @@
     "rowsPointer": "/candidates",
     "rows": 5,
     "newline": false,
-    "bytes": 683,
-    "serialized": "{\"candidates\":[{\"at\":[60,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[61,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[62,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[63,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[64,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"}],\"code\":\"elements\",\"error\":\"7 elements match. Run atlas elements with the same --name to tell them apart, then add --role, or click the one you mean at its point.\",\"ok\":false,\"uncertain\":false}",
+    "bytes": 687,
+    "serialized": "{\"candidates\":[{\"at\":[60,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[61,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[62,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[63,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"},{\"at\":[64,35],\"name\":\"Éditeur 東京 🦀 \\\"draft\\\" \\\\ folder\\nnext\\tline\",\"role\":\"AXButton\"}],\"code\":\"elements\",\"error\":\"7 elements match. Run backstage elements with the same --name to tell them apart, then add --role, or click the one you mean at its point.\",\"ok\":false,\"uncertain\":false}",
     "input": [
       {
         "index": 0,
@@ -164,8 +164,8 @@
     "rowsPointer": null,
     "rows": 0,
     "newline": false,
-    "bytes": 282,
-    "serialized": "{\"code\":\"input\",\"error\":\"The selected control is disabled; no click was sent\",\"next\":\"Choose an enabled control. If this is Save/Open, cancel with Escape and use atlas run to create files or atlas open to open them; do not retry an inert confirmation.\",\"ok\":false,\"uncertain\":false}",
+    "bytes": 290,
+    "serialized": "{\"code\":\"input\",\"error\":\"The selected control is disabled; no click was sent\",\"next\":\"Choose an enabled control. If this is Save/Open, cancel with Escape and use backstage run to create files or backstage open to open them; do not retry an inert confirmation.\",\"ok\":false,\"uncertain\":false}",
     "input": [
       {
         "index": 0,

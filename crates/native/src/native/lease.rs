@@ -1,18 +1,18 @@
 //! Ownership is independent of execution: posting takes this gate briefly;
 //! cancellation never waits behind a drag, text insertion or cleanup.
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use std::{
     sync::{Arc, Mutex, MutexGuard},
     time::Instant,
 };
 
-pub(super) use atlas_core::error::Holder as Who;
+pub(super) use backstage_core::error::Holder as Who;
 
 /// Refuse `who` because `holder` has control: an agent finding the person is
 /// told to wait for them, and anyone else hears `otherwise`.
 pub(super) fn busy(holder: Who, who: Who, otherwise: &str) -> Error {
     let words = if holder == Who::Person && who == Who::Agent {
-        atlas_core::error::PERSON_HAS_CONTROL
+        backstage_core::error::PERSON_HAS_CONTROL
     } else {
         otherwise
     };
@@ -140,13 +140,13 @@ impl Gate {
         if let Some(holder) = state.holder() {
             return Err(busy(holder, who, UNAVAILABLE));
         }
-        if atlas_core::files::Token::parse(owner).is_none() {
+        if backstage_core::files::Token::parse(owner).is_none() {
             return Err(Error::new(Code::Input, "Invalid native owner token"));
         }
         state.owner = Some(Owner {
             token: owner.to_owned(),
             who,
-            expires: deadline_now() + atlas_core::session::GRANT_TTL,
+            expires: deadline_now() + backstage_core::session::GRANT_TTL,
             status: Status::Active,
         });
         Ok(Grant {
@@ -205,7 +205,7 @@ impl Gate {
         deadline_now: impl FnOnce() -> Instant,
     ) -> Result<()> {
         let owner = state.require_at(owner, false, now)?;
-        owner.expires = deadline_now() + atlas_core::session::GRANT_TTL;
+        owner.expires = deadline_now() + backstage_core::session::GRANT_TTL;
         Ok(())
     }
 

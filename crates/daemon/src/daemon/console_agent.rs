@@ -29,8 +29,8 @@
 //! Unlike the agent it runs for as long as its login does, so it is paused
 //! whenever found running while the helper is hidden, at any age, and runs
 //! again on screen and when the daemon stops, as the agent does.
-use atlas_core::process::{self, Info, Instance};
-use atlas_native::native::{
+use backstage_core::process::{self, Info, Instance};
+use backstage_native::native::{
     process_token::Token,
     process_watch::{Event, Watch},
 };
@@ -51,7 +51,7 @@ use std::{
 };
 
 /// The agent's program: launchd's `com.apple.BTServer.cloudpairing`, the
-/// one `atlas doctor` warns of while it keeps restarting.
+/// one `backstage doctor` warns of while it keeps restarting.
 const PROGRAM: &str = "/System/Library/CoreServices/audioaccessoryd";
 
 /// The helper's nearby-device service, launchd's `com.apple.rapportd`, kept
@@ -255,7 +255,7 @@ impl ConsoleAgent {
         };
         if !let_go {
             eprintln!(
-                "The agent macOS keeps restarting may still be paused; Atlas takes it over when it next starts"
+                "The agent macOS keeps restarting may still be paused; Backstage takes it over when it next starts"
             );
         }
         // It has said its last, or panicked: the thread is at its end. A
@@ -501,7 +501,7 @@ impl Mac {
 
 /// Whether `found`, the kernel's word on a PID, says its process has
 /// ended. A word the kernel did not give says nothing.
-fn has_ended(found: &atlas_core::error::Result<Option<Info>>) -> bool {
+fn has_ended(found: &backstage_core::error::Result<Option<Info>>) -> bool {
     match found {
         Ok(None) => true,
         Ok(Some(found)) => found.zombie,

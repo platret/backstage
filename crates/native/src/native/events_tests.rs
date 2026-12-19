@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::actions::{COMMAND, CONTROL, FUNCTION, OPTION, SHIFT};
+use backstage_core::actions::{COMMAND, CONTROL, FUNCTION, OPTION, SHIFT};
 
 /// The typed event kinds, buttons and modifier masks are the raw values
 /// input has always sent.
@@ -267,7 +267,7 @@ impl crate::native::asking::Look for Nowhere {
     }
     fn referenced(
         &mut self,
-        _: &atlas_core::screen::elements::Reference,
+        _: &backstage_core::screen::elements::Reference,
     ) -> crate::native::asking::Target {
         crate::native::asking::Target::default()
     }

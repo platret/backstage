@@ -1,5 +1,5 @@
 use super::{reply::WorkerReply, *};
-use atlas_core::files::own_folder;
+use backstage_core::files::own_folder;
 
 /// Whether `stage` holds a retained request: a step whose outcome is not
 /// known yet, kept as evidence until it is. A folder or entry that cannot
@@ -16,7 +16,7 @@ pub(super) fn requests(stage: &Path) -> bool {
     })
 }
 
-/// Atlas's own plan and request folders beside the shared command: named
+/// Backstage's own plan and request folders beside the shared command: named
 /// with a valid ID, real folders owned by this account. Anything else there
 /// is left alone.
 pub fn leftovers(shared: &Path) -> Vec<PathBuf> {
@@ -53,7 +53,7 @@ const STAGING: &str = ".environment-staging-";
 pub(super) fn discard(stage: &Path) {
     let discarded = stage
         .parent()
-        .map(|parent| parent.join(format!("{DISCARDED}{}", atlas_core::files::token())));
+        .map(|parent| parent.join(format!("{DISCARDED}{}", backstage_core::files::token())));
     match discarded {
         Some(discarded) if fs::rename(stage, &discarded).is_ok() => {
             let _ = fs::remove_dir_all(discarded);
@@ -64,7 +64,7 @@ pub(super) fn discard(stage: &Path) {
     }
 }
 
-/// Remove what a [`discard`] cut short left under a discarded name: Atlas's
+/// Remove what a [`discard`] cut short left under a discarded name: Backstage's
 /// own real folders, which no command uses once renamed.
 pub(super) fn clear_discarded(shared: &Path) {
     let Ok(entries) = fs::read_dir(shared) else {
@@ -126,7 +126,7 @@ pub(super) fn sweep(shared: &Path) {
 /// retained request (a step whose outcome is unknown), one the helper
 /// started, or one it cannot answer for, stays. A plan removed is settled
 /// gone wherever a task claimed it.
-pub(super) async fn prune(client: &Client, login: &atlas_core::user::User, helper: &str) {
+pub(super) async fn prune(client: &Client, login: &backstage_core::user::User, helper: &str) {
     let Some(shared) = client.config.identity_probe.parent() else {
         return;
     };
@@ -162,7 +162,7 @@ pub(super) async fn prune(client: &Client, login: &atlas_core::user::User, helpe
         if never && !requests(&stage) {
             discard(&stage);
             if fs::symlink_metadata(&stage).is_err()
-                && let Some(id) = atlas_core::files::Token::parse(&id)
+                && let Some(id) = backstage_core::files::Token::parse(&id)
             {
                 removed.push(task::Owned::Plan { id });
             }
@@ -182,7 +182,7 @@ fn prune_runs(shared: &Path) {
     }
 }
 
-/// Atlas's folders beside the shared command named with `prefix` and older
+/// Backstage's folders beside the shared command named with `prefix` and older
 /// than `age`, with their IDs.
 fn older(shared: &Path, prefix: &str, age: Duration) -> Vec<(String, PathBuf)> {
     leftovers(shared)
@@ -249,7 +249,7 @@ pub(super) fn stage_path(client: &Client, id: &str) -> Result<PathBuf> {
 
 /// A new request folder's place, for a request that belongs to no plan.
 pub(super) fn request_stage(client: &Client) -> Result<PathBuf> {
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     Ok(stage_path(client, &id)?.with_file_name(format!("environment-run-{id}")))
 }
 
@@ -297,7 +297,7 @@ fn create_locked_stage_with(
     let parent = stage
         .parent()
         .ok_or_else(|| problem("Missing shared directory"))?;
-    let staging = parent.join(format!("{STAGING}{}", atlas_core::files::token()));
+    let staging = parent.join(format!("{STAGING}{}", backstage_core::files::token()));
     create_stage(&staging, helper)?;
     made(&staging);
 
@@ -327,10 +327,14 @@ pub(super) fn lock_stage(stage: &Path) -> Result<LockFile> {
 
     let lock = LockFile(lock);
     // A listing holds a shared lock for an instant.
-    atlas_core::files::lock_within(&lock, atlas_core::files::Lock::Exclusive, STAGE_PATIENCE)
-        .map_err(|atlas_core::files::Held(cause)| {
-            problem("This environment plan is already running").with_source(cause)
-        })?;
+    backstage_core::files::lock_within(
+        &lock,
+        backstage_core::files::Lock::Exclusive,
+        STAGE_PATIENCE,
+    )
+    .map_err(|backstage_core::files::Held(cause)| {
+        problem("This environment plan is already running").with_source(cause)
+    })?;
 
     Ok(lock)
 }
@@ -345,7 +349,7 @@ pub(super) const READ: &str = "read-";
 
 pub(crate) async fn freeze(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     manifest: &Path,
     selections: Vec<Selection>,
     apply_now: bool,
@@ -383,7 +387,7 @@ fn source_path(manifest: &Path, source: &Path) -> Result<PathBuf> {
 /// `helper`, once the helper is verified.
 pub(super) async fn freeze_as(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     helper: &str,
     manifest: &Path,
     selections: Vec<Selection>,
@@ -391,7 +395,7 @@ pub(super) async fn freeze_as(
 ) -> Result<Value> {
     prune(client, login, helper).await;
 
-    let id = atlas_core::files::token();
+    let id = backstage_core::files::token();
     let stage = stage_path(client, &id)?;
     // Held while the preview is made, so no other command sweeps the stage
     // as a preview cut short before its plan is written.
@@ -498,7 +502,7 @@ pub(super) fn planned(stage: &Path) -> bool {
 
 pub(super) async fn apply_frozen(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     helper: &str,
     plan_id: &str,
 ) -> Result<Value> {
@@ -506,7 +510,7 @@ pub(super) async fn apply_frozen(
     if directory(&stage, false)?.is_none() {
         return Err(problem(format!(
             "There is no plan {plan_id} to apply: it was applied completely, or never made. \
-             To undo an applied plan, run atlas environment rollback {plan_id} --apply."
+             To undo an applied plan, run backstage environment rollback {plan_id} --apply."
         )));
     }
 
@@ -534,7 +538,7 @@ pub(super) async fn apply_frozen(
 /// Note that the command's task made plan `plan_id`. A claim that cannot
 /// be written changes nothing: the transaction list still finds the plan.
 fn claim_plan(client: &Client, plan_id: &str) {
-    if let Some(id) = atlas_core::files::Token::parse(plan_id) {
+    if let Some(id) = backstage_core::files::Token::parse(plan_id) {
         let _ = Claims::of(client).claim(&task::Owned::Plan { id }, task::State::Made);
     }
 }
@@ -632,7 +636,7 @@ pub(super) async fn dispatch_as(
     };
 
     let kind = if mutating { CHANGE } else { READ };
-    let name = format!("{kind}{}", atlas_core::files::token());
+    let name = format!("{kind}{}", backstage_core::files::token());
     let invocation = stage.join(&name);
     create_stage(&invocation, helper)?;
 
@@ -674,7 +678,7 @@ async fn change(
     // A process exit does not acknowledge the environment mutation.
     let generation = client.controller.quarantine()?;
     let result = match client.run_owned_within(ownership, argv, timeout).await {
-        Ok(reply) if reply["ok"] == false => Err(atlas_core::transport::refusal(&reply)),
+        Ok(reply) if reply["ok"] == false => Err(backstage_core::transport::refusal(&reply)),
         Ok(reply) if raw_output => refused(reply, name),
         Ok(reply) => decode_reply(&reply, true, name),
         Err(error) => Err(error),
@@ -695,16 +699,16 @@ fn stage_request(
     packet: &Packet,
     mutating: bool,
 ) -> Result<Vec<String>> {
-    // Atlas.app's executable is sealed with its bundle, so a copy would
+    // Backstage.app's executable is sealed with its bundle, so a copy would
     // fail its signature: the helper runs the app's own executable. A loose
     // build is copied, so its request keeps the binary it was made with.
     let source = fs::canonicalize(std::env::current_exe()?)?;
-    let executable = if atlas_core::app_bundle::app_of(&source).is_some()
-        && atlas_core::app_bundle::reachable_by_others(&source)
+    let executable = if backstage_core::app_bundle::app_of(&source).is_some()
+        && backstage_core::app_bundle::reachable_by_others(&source)
     {
         source
     } else {
-        let executable = invocation.join("atlas");
+        let executable = invocation.join("backstage");
         atomic_write(&executable, &read_limited(&source, MAX_FILE)?, 0o700)?;
         allow_helper(&executable, helper, true)?;
         executable

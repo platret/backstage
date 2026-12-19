@@ -2,7 +2,7 @@
 //! digest each copy must still have, and whether those copies still have
 //! them now.
 use super::{COLLECTED, UNLABELLED};
-use atlas_core::{
+use backstage_core::{
     digest::file_sha256,
     host::Key,
     name::{lower_hex, name_type, random_hex},
@@ -32,7 +32,7 @@ impl ReceiptId {
         Self(format!("{at}-{}", random_hex(6)))
     }
 
-    /// `text` as a receipt, when it is one of Atlas's.
+    /// `text` as a receipt, when it is one of Backstage's.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let (at, random) = text.split_once('-')?;
         let at_ok =
@@ -54,7 +54,7 @@ pub(crate) struct Kept {
     pub(crate) size: u64,
     pub(crate) sha256: String,
     /// When this version of the source was read, by this Mac's clock;
-    /// none in a receipt from before Atlas kept it.
+    /// none in a receipt from before Backstage kept it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) read: Option<ReadSpan>,
 }
@@ -130,7 +130,7 @@ pub(crate) fn intact(output: &Path, task: Option<&Key>, receipt: &ReceiptId) -> 
         .join(owner_folder(task))
         .join(receipt.as_str())
         .join("receipt.json");
-    let read = atlas_core::files::read_own(&path, 1024 * 1024)
+    let read = backstage_core::files::read_own(&path, 1024 * 1024)
         .and_then(|bytes| serde_json::from_slice::<Receipt>(&bytes).ok())
         .filter(|read| read.receipt == *receipt && read.version == VERSION);
     let Some(read) = read else {

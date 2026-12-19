@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::test_support::TestChild;
+use backstage_core::test_support::TestChild;
 use std::{process::Command, sync::Arc, time::Instant};
 
 /// A child that sleeps, killed and reaped when dropped, whatever its test
@@ -47,7 +47,7 @@ fn a_watched_process_tells_when_it_becomes_another_program_and_when_it_ends() {
 
     child.permit("go");
     assert!(told(&watch, Event::Became(pid)));
-    let name = atlas_core::process::info(pid).unwrap().unwrap().name;
+    let name = backstage_core::process::info(pid).unwrap().unwrap().name;
     assert_eq!(name, "sleep");
 
     drop(child);

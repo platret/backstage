@@ -2,12 +2,12 @@
 //! still the one listed, and waited for until none is left; closing one app
 //! or every app also removes the copies `open` made of them.
 use crate::{
-    app_selection::{Closing, Process, atlas_bundle_in, selected},
+    app_selection::{Closing, Process, backstage_bundle_in, selected},
     client::{AppList, Client},
     handoff, task,
 };
-use atlas_control::Ownership;
-use atlas_core::error::{Code, Error, Result};
+use backstage_control::Ownership;
+use backstage_core::error::{Code, Error, Result};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -111,7 +111,7 @@ pub(crate) async fn quit_until(
     if finished.timed_out || !finished.succeeded {
         return Err(Error::new(
             Code::WaitFailed,
-            "The helper did not finish quitting the apps; run atlas apps to see what is open",
+            "The helper did not finish quitting the apps; run backstage apps to see what is open",
         ));
     }
 
@@ -147,26 +147,28 @@ pub(super) fn unconfirmed(mut error: Error, names: &[String]) -> Error {
         .filter(|name| !name.is_empty())
         .collect();
     let asked = match (names.is_empty(), named.is_empty()) {
-        (true, _) => "Atlas could not read the helper's apps to confirm the apps it was closing \
+        (true, _) => {
+            "Backstage could not read the helper's apps to confirm the apps it was closing \
                       exited"
-            .to_owned(),
-        (false, true) => "Atlas asked the apps it was closing to quit but could not read the \
+                .to_owned()
+        }
+        (false, true) => "Backstage asked the apps it was closing to quit but could not read the \
                           helper's apps to confirm they exited"
             .to_owned(),
         (false, false) => format!(
-            "Atlas asked {} to quit but could not read the helper's apps to confirm they exited",
+            "Backstage asked {} to quit but could not read the helper's apps to confirm they exited",
             named.join(", ")
         ),
     };
     error.error = format!(
-        "{asked} ({}). Their copies were kept; run atlas close --app NAME again.",
+        "{asked} ({}). Their copies were kept; run backstage close --app NAME again.",
         error.error
     );
     error.with("signalled", json!(named))
 }
 
 /// Quit apps in the helper: one by name (every process of it), or with
-/// [`Closing::All`] every app that is not part of macOS or Atlas. Waits
+/// [`Closing::All`] every app that is not part of macOS or Backstage. Waits
 /// until they are gone, then removes the copies `open` made of them.
 ///
 /// # Errors
@@ -188,15 +190,15 @@ pub(super) async fn close_in(
     {
         return Err(Error::new(
             Code::Usage,
-            "close takes the app's name as atlas apps lists it, not a path",
+            "close takes the app's name as backstage apps lists it, not a path",
         ));
     }
 
     let ownership = client.controller.acquire_beside_commands()?;
     let started = Instant::now();
-    let atlas = atlas_bundle_in(&client.desktop());
+    let backstage = backstage_bundle_in(&client.desktop());
     let apps = client.running_apps().await?;
-    let processes = selected(&apps, closing, atlas.as_deref());
+    let processes = selected(&apps, closing, backstage.as_deref());
     // Keep only identity, before the app disappears from the running list.
     let identity = match closing {
         Closing::App(name) => super::target::named_app(&apps, name).map(|app| {
@@ -208,13 +210,13 @@ pub(super) async fn close_in(
         Closing::All => None,
     };
 
-    // The helper's session and Atlas's own services are never closed.
+    // The helper's session and Backstage's own services are never closed.
     if let Closing::App(app) = closing
         && processes.iter().any(|process| process.protected)
     {
         return Err(Error::new(
             Code::Input,
-            format!("Atlas does not close {app}: it is part of macOS or of Atlas"),
+            format!("Backstage does not close {app}: it is part of macOS or of Backstage"),
         ));
     }
 
@@ -228,7 +230,7 @@ pub(super) async fn close_in(
         // started since.
         let left = |apps: &AppList, pids: &[u64]| {
             sorted(
-                selected(apps, closing, atlas.as_deref())
+                selected(apps, closing, backstage.as_deref())
                     .into_iter()
                     .filter(|process| match closing {
                         Closing::App(_) => true,

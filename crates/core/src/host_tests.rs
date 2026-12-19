@@ -109,7 +109,7 @@ fn pi_and_opencode_are_read_from_their_own_variables() {
     let pi = resolved(&[("PI_SESSION_ID", "pi-1")], Vec::new()).unwrap();
     assert_eq!((pi.host, pi.id.as_str()), (Host::Pi, "pi-1"));
 
-    let opencode = resolved(&[("ATLAS_OPENCODE_SESSION", "ses_7f3a")], Vec::new()).unwrap();
+    let opencode = resolved(&[("BACKSTAGE_OPENCODE_SESSION", "ses_7f3a")], Vec::new()).unwrap();
     assert_eq!(
         (opencode.host, opencode.id.as_str()),
         (Host::Opencode, "ses_7f3a")
@@ -118,11 +118,14 @@ fn pi_and_opencode_are_read_from_their_own_variables() {
 
 #[test]
 fn a_named_session_is_used_only_without_a_host() {
-    let named = resolved(&[("ATLAS_SESSION", "release")], Vec::new()).unwrap();
+    let named = resolved(&[("BACKSTAGE_SESSION", "release")], Vec::new()).unwrap();
     assert_eq!((named.host, named.id.as_str()), (Host::Named, "release"));
 
     let hosted = resolved(
-        &[("ATLAS_SESSION", "release"), ("CODEX_THREAD_ID", "thread")],
+        &[
+            ("BACKSTAGE_SESSION", "release"),
+            ("CODEX_THREAD_ID", "thread"),
+        ],
         Vec::new(),
     )
     .unwrap();
@@ -285,7 +288,7 @@ fn every_unambiguously_identified_host_keeps_its_verified_process_instance() {
     for (source, command) in [
         ("CODEX_SESSION_ID", "codex"),
         ("PI_SESSION_ID", "pi"),
-        ("ATLAS_OPENCODE_SESSION", "opencode"),
+        ("BACKSTAGE_OPENCODE_SESSION", "opencode"),
     ] {
         let root = ancestor(80, command);
         let session =
@@ -297,8 +300,8 @@ fn every_unambiguously_identified_host_keeps_its_verified_process_instance() {
 #[test]
 fn a_node_host_hint_must_name_an_ancestor_of_this_account() {
     for (source, hint) in [
-        ("PI_SESSION_ID", "ATLAS_PI_PID"),
-        ("ATLAS_OPENCODE_SESSION", "ATLAS_OPENCODE_PID"),
+        ("PI_SESSION_ID", "BACKSTAGE_PI_PID"),
+        ("BACKSTAGE_OPENCODE_SESSION", "BACKSTAGE_OPENCODE_PID"),
     ] {
         for pid in ["80", "81", "bad", "-1"] {
             let session =
@@ -429,13 +432,13 @@ fn every_variable_that_tells_a_session_or_task_is_named_once() {
         "CLAUDE_PID",
         "CODEX_SESSION_ID",
         "CODEX_THREAD_ID",
-        "ATLAS_OPENCODE_SESSION",
-        "ATLAS_OPENCODE_PID",
+        "BACKSTAGE_OPENCODE_SESSION",
+        "BACKSTAGE_OPENCODE_PID",
         "PI_SESSION_ID",
-        "ATLAS_PI_PID",
-        "ATLAS_CURSOR_SESSION",
-        "ATLAS_SESSION",
-        "ATLAS_TASK",
+        "BACKSTAGE_PI_PID",
+        "BACKSTAGE_CURSOR_SESSION",
+        "BACKSTAGE_SESSION",
+        "BACKSTAGE_TASK",
     ] {
         assert_eq!(
             named.iter().filter(|name| **name == variable).count(),

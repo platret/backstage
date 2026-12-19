@@ -1,9 +1,9 @@
-//! The shared Atlas command on this disk, as the user desktop runs it:
-//! linked to Atlas.app or copied into its shared folder, the build installed
+//! The shared Backstage command on this disk, as the user desktop runs it:
+//! linked to Backstage.app or copied into its shared folder, the build installed
 //! there, and the folder beside it where builds and environment plans are
 //! staged.
 use crate::client::{BuildKey, Client};
-use atlas_core::{
+use backstage_core::{
     digest::file_sha256,
     error::{Code, Error, Result},
 };
@@ -36,7 +36,7 @@ fn shared_folder(folder: &Path) -> Result<()> {
         return Err(Error::new(
             Code::Install,
             format!(
-                "{} belongs to another account, or others can change it. Atlas is set up for \
+                "{} belongs to another account, or others can change it. Backstage is set up for \
                  one person per Mac; if no one else uses it, remove the folder (an \
                  administrator can) and try again.",
                 folder.display()
@@ -52,23 +52,26 @@ fn shared_folder(folder: &Path) -> Result<()> {
 }
 
 /// [`Client::writable`]'s check for the second login `login`: builds and
-/// environment plans are staged beside the shared Atlas command for it to
+/// environment plans are staged beside the shared Backstage command for it to
 /// read; a missing folder is setup's concern, not this check's.
-pub(crate) fn staging_writable_in(client: &Client, _login: &atlas_core::user::User) -> Result<()> {
+pub(crate) fn staging_writable_in(
+    client: &Client,
+    _login: &backstage_core::user::User,
+) -> Result<()> {
     if let Some(shared) = client.config.identity_probe.parent()
         && shared.is_dir()
     {
-        atlas_core::files::probe_write(shared)?;
+        backstage_core::files::probe_write(shared)?;
     }
 
     Ok(())
 }
 
 /// [`Client::install_probe`] for a second login, which runs the shared
-/// Atlas command from this disk.
+/// Backstage command from this disk.
 pub(crate) fn install_on_this_disk(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
     recovery: bool,
 ) -> Result<Value> {
     let source = fs::canonicalize(std::env::current_exe()?)?;
@@ -106,18 +109,18 @@ pub(crate) fn install_on_this_disk(
         .ok_or_else(|| Error::new(Code::Config, "Shared executable needs a parent directory"))?;
     fs::create_dir_all(parent)?;
 
-    // Atlas.app's executable is sealed with its bundle: a copy would
+    // Backstage.app's executable is sealed with its bundle: a copy would
     // fail its signature, so the shared path links to it instead, and
     // follows the app through updates.
-    if atlas_core::app_bundle::app_of(&source).is_some() {
-        if !atlas_core::app_bundle::reachable_by_others(&source) {
+    if backstage_core::app_bundle::app_of(&source).is_some() {
+        if !backstage_core::app_bundle::reachable_by_others(&source) {
             return Err(Error::new(
                 Code::Install,
-                "The helper account cannot reach Atlas.app here; install it in /Applications",
+                "The helper account cannot reach Backstage.app here; install it in /Applications",
             ));
         }
 
-        let temporary = target.with_extension(format!("{}.new", atlas_core::files::token()));
+        let temporary = target.with_extension(format!("{}.new", backstage_core::files::token()));
         let linked = std::os::unix::fs::symlink(&source, &temporary)
             .and_then(|()| fs::rename(&temporary, target));
         if linked.is_err() {
@@ -128,7 +131,7 @@ pub(crate) fn install_on_this_disk(
         return Ok(json!({ "ok": true, "path": target, "linkedTo": source }));
     }
 
-    atlas_core::files::write_beside(
+    backstage_core::files::write_beside(
         target,
         0o755,
         |file| {
@@ -144,11 +147,11 @@ pub(crate) fn install_on_this_disk(
     Ok(json!({ "ok": true, "path": target }))
 }
 
-/// The identity of a second login's shared Atlas command, a file on this
+/// The identity of a second login's shared Backstage command, a file on this
 /// disk: the executable itself (through a link to the app), not the link.
 pub(crate) fn build_key_on_this_disk(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
 ) -> Option<BuildKey> {
     let metadata = fs::metadata(&client.config.identity_probe).ok()?;
     Some((
@@ -160,12 +163,12 @@ pub(crate) fn build_key_on_this_disk(
     ))
 }
 
-/// The build of a second login's shared Atlas command: the SHA-256 of
+/// The build of a second login's shared Backstage command: the SHA-256 of
 /// the executable it runs.
 pub(crate) fn build_on_this_disk(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
 ) -> Option<String> {
-    atlas_core::digest::probe_executable(&client.config.identity_probe)
+    backstage_core::digest::probe_executable(&client.config.identity_probe)
         .and_then(|path| file_sha256(&path))
 }

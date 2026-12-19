@@ -1,4 +1,4 @@
-//! A cleanup's hands in the real helper: its app list, Atlas's own quit
+//! A cleanup's hands in the real helper: its app list, Backstage's own quit
 //! script, the environment worker, and the copy root, under the control
 //! the cleanup holds.
 use super::{
@@ -15,8 +15,8 @@ use crate::{
     handoff::Copies,
     host_session::Key,
 };
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     protocol::{JobId, Shown},
@@ -116,7 +116,7 @@ impl Hands for Live<'_> {
             if started.elapsed() >= agent::QUIT_WAIT {
                 return Ok(Quitted::TimedOut(format!(
                     "{} running from an installed app did not quit within {} seconds",
-                    atlas_core::name::count(still, "process"),
+                    backstage_core::name::count(still, "process"),
                     agent::QUIT_WAIT.as_secs()
                 )));
             }

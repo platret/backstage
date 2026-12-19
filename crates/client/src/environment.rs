@@ -21,8 +21,8 @@ pub(crate) mod undo;
 pub(crate) mod worker;
 
 use crate::{client::Client, task};
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     account::helper_search_path,
     config::parse_toml,
     desktop::Kind,
@@ -56,7 +56,7 @@ pub(crate) const MAX_RECORD: u64 = 4 * 1024 * 1024;
 const MAX_MANIFEST: u64 = 16 * 1024;
 /// How many files one plan may copy.
 pub(crate) const MAX_SELECTIONS: usize = 32;
-pub(crate) const STATE: &str = ".config/atlas/provisioning";
+pub(crate) const STATE: &str = ".config/backstage/provisioning";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

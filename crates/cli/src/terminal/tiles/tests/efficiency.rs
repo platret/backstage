@@ -2,7 +2,7 @@
 //! desktop capture, keyboard event, terminal graphics or input injection.
 use super::super::{Tile, Tiles};
 use crate::terminal::graphics::Layout;
-use atlas_core::buffer::Buffer;
+use backstage_core::buffer::Buffer;
 use image::{ImageBuffer, Rgb};
 use serde_json::json;
 use std::{io, process::Command, time::Instant};
@@ -35,7 +35,8 @@ fn thread_cpu_seconds() -> f64 {
 fn rss_bytes() -> Option<u64> {
     let pid = std::process::id().to_string();
     let output =
-        atlas_core::spawn::output(Command::new("/bin/ps").args(["-o", "rss=", "-p", &pid])).ok()?;
+        backstage_core::spawn::output(Command::new("/bin/ps").args(["-o", "rss=", "-p", &pid]))
+            .ok()?;
     if !output.status.success() {
         return None;
     }
@@ -96,12 +97,12 @@ fn percentile(values: &[f64], percent: usize) -> f64 {
 #[test]
 #[ignore = "Explicit CPU/memory/byte qualification of synthetic RGB frames; no desktop or terminal"]
 fn synthetic_renderer_efficiency_benchmark() {
-    let width = setting("ATLAS_EFFICIENCY_WIDTH", 2560);
-    let height = setting("ATLAS_EFFICIENCY_HEIGHT", width * 13 / 20);
-    let frames = setting("ATLAS_EFFICIENCY_FRAMES", 240);
+    let width = setting("BACKSTAGE_EFFICIENCY_WIDTH", 2560);
+    let height = setting("BACKSTAGE_EFFICIENCY_HEIGHT", width * 13 / 20);
+    let frames = setting("BACKSTAGE_EFFICIENCY_FRAMES", 240);
     let warmup = 10;
-    let patches = setting("ATLAS_EFFICIENCY_PATCHES", 1) != 0;
-    let workload = std::env::var("ATLAS_EFFICIENCY_WORKLOAD").unwrap_or_else(|_| "idle".into());
+    let patches = setting("BACKSTAGE_EFFICIENCY_PATCHES", 1) != 0;
+    let workload = std::env::var("BACKSTAGE_EFFICIENCY_WORKLOAD").unwrap_or_else(|_| "idle".into());
     assert!((320..=4096).contains(&width) && (64..=4096).contains(&height));
     assert!((30..=10_000).contains(&frames));
     assert!(["idle", "edit", "bottom-edit", "scroll", "noise"].contains(&workload.as_str()));

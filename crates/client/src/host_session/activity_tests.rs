@@ -47,7 +47,7 @@ fn shot(client: &Client, session: &HostSession, name: &str) {
 
 /// A plan `session` applied, by its id.
 fn applied(client: &Client, session: &HostSession) -> String {
-    let plan = atlas_core::files::token();
+    let plan = backstage_core::files::token();
     let reply = json!({"ok": true, "planId": plan, "phase": "applied"});
     note(
         client,
@@ -287,7 +287,7 @@ fn an_unknown_key_is_refused_with_input() {
     let unknown = Key::of(Host::Pi, "nobody");
     let refused = list(&client, None, Scope::Session(&unknown), 10).unwrap_err();
     assert_eq!(refused.code, "input");
-    assert!(refused.error.contains("atlas activity --all"));
+    assert!(refused.error.contains("backstage activity --all"));
 
     let other = list(&client, None, Scope::Session(codex.key()), 10).unwrap();
     assert_eq!(other["session"]["this"], false);
@@ -332,7 +332,7 @@ fn only_the_session_itself_is_told_to_recover_and_only_when_every_unknown_is_its
 
     let own = list(&client, Some(&claude), Scope::Own, 10).unwrap();
     assert_eq!(own["uncertain"], 1);
-    assert_eq!(own["next"], atlas_core::error::advice::UNKNOWN_OWN);
+    assert_eq!(own["next"], backstage_core::error::advice::UNKNOWN_OWN);
 
     let asked = list(&client, Some(&codex), Scope::Session(claude.key()), 10).unwrap();
     assert_eq!(asked["uncertain"], 1, "another's count is said");
@@ -433,7 +433,7 @@ fn a_sessions_jobs_and_collections_are_listed_without_their_names_or_arguments()
         record::{JobEntry, OutputEntry},
         store::Store as Tasks,
     };
-    use atlas_core::protocol::{Expected, JobId, JobState};
+    use backstage_core::protocol::{Expected, JobId, JobState};
 
     let directory = tempfile::tempdir().unwrap();
     let client = client(directory.path());
@@ -553,7 +553,7 @@ fn an_apps_only_host_has_an_ended_session_after_exit() {
         .touch(
             &own,
             Some(process),
-            atlas_core::time::now_ms(),
+            backstage_core::time::now_ms(),
             &client.controller,
         )
         .unwrap();

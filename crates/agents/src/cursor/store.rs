@@ -1,7 +1,7 @@
 //! Owned Cursor payloads and a small recoverable directory replacement.
 //! Transaction scratch never lives in Cursor's plugin discovery directory.
 use super::super::{Removal, problem};
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -61,8 +61,8 @@ impl Store {
         let local = plugins.join("local");
         Self {
             root: root.to_owned(),
-            target: local.join("atlas"),
-            state: plugins.join(".atlas-state"),
+            target: local.join("backstage"),
+            state: plugins.join(".backstage-state"),
             local,
         }
     }
@@ -121,7 +121,7 @@ impl Store {
         let Some(transaction): Option<Transaction> = read_json(&self.transaction_path())? else {
             if exists(&self.stage())? || exists(&self.backup())? {
                 return Err(problem(
-                    "Cursor has unrecorded Atlas scratch; inspect its .atlas-state folder before reconnecting",
+                    "Cursor has unrecorded Backstage scratch; inspect its .backstage-state folder before reconnecting",
                 ));
             }
             return Ok(());
@@ -145,11 +145,11 @@ impl Store {
             let before = transaction
                 .before
                 .as_ref()
-                .ok_or_else(|| problem("Cursor's Atlas backup has no ownership record"))?;
+                .ok_or_else(|| problem("Cursor's Backstage backup has no ownership record"))?;
             require_match(&self.backup(), before)?;
             if exists(&self.target)? {
                 return Err(problem(
-                    "Cursor's Atlas destination changed during recovery; no files were replaced",
+                    "Cursor's Backstage destination changed during recovery; no files were replaced",
                 ));
             }
             rename_exclusive(&self.backup(), &self.target)?;
@@ -159,13 +159,13 @@ impl Store {
                 Some(before) => require_match(&self.target, before)?,
                 None => {
                     return Err(problem(
-                        "Another Cursor Atlas plugin appeared during recovery; it was kept",
+                        "Another Cursor Backstage plugin appeared during recovery; it was kept",
                     ));
                 }
             }
         } else if transaction.before.is_some() {
             return Err(problem(
-                "Cursor's previous Atlas plugin and backup are missing; inspect .atlas-state before reconnecting",
+                "Cursor's previous Backstage plugin and backup are missing; inspect .backstage-state before reconnecting",
             ));
         }
         self.settle(&transaction, transaction.before.as_ref())
@@ -210,14 +210,14 @@ impl Store {
             || (copying.identity.is_none() && metadata.len() != 0)
         {
             return Err(problem(
-                "Cursor's unfinished Atlas copy changed; it was kept",
+                "Cursor's unfinished Backstage copy changed; it was kept",
             ));
         }
         if metadata.len() == copying.size
             && format!("{:x}", Sha256::digest(read_file(&path)?)) != *digest
         {
             return Err(problem(
-                "Cursor's completed Atlas copy changed; it was kept",
+                "Cursor's completed Backstage copy changed; it was kept",
             ));
         }
         fs::remove_file(path)?;
@@ -237,7 +237,7 @@ pub(super) fn connected(root: &Path) -> Result<bool> {
     store.check_parents(false)?;
     if exists(&store.transaction_path())? {
         return Err(problem(
-            "Cursor's Atlas connection was interrupted; run atlas agents install --cursor or atlas agents remove --cursor to recover",
+            "Cursor's Backstage connection was interrupted; run backstage agents install --cursor or backstage agents remove --cursor to recover",
         ));
     }
     match store.record()? {
@@ -247,7 +247,7 @@ pub(super) fn connected(root: &Path) -> Result<bool> {
         }
         Some(_) => Ok(false),
         None if exists(&store.target)? => Err(problem(
-            "Cursor has another local plugin named atlas; its files were kept",
+            "Cursor has another local plugin named backstage; its files were kept",
         )),
         None => Ok(false),
     }
@@ -308,7 +308,7 @@ fn change_at(
     checkpoint("recorded")?;
     if let (Some(source), Some(after)) = (source, transaction.after.clone()) {
         materialize(
-            &source.join("atlas"),
+            &source.join("backstage"),
             &store,
             &after,
             &mut transaction,
@@ -341,7 +341,7 @@ fn change_at(
 fn conflict(path: &Path, installing: bool) -> Result<Removal> {
     if installing {
         Err(problem(format!(
-            "Cursor's Atlas plugin at {} has personal or unrecognized files; they were kept. Move it aside yourself before reconnecting",
+            "Cursor's Backstage plugin at {} has personal or unrecognized files; they were kept. Move it aside yourself before reconnecting",
             path.display()
         )))
     } else {
@@ -350,20 +350,20 @@ fn conflict(path: &Path, installing: bool) -> Result<Removal> {
 }
 
 fn payload(marketplace: &Path) -> Result<Record> {
-    let root = marketplace.join("atlas");
+    let root = marketplace.join("backstage");
     let mut entries = BTreeMap::new();
     for name in [
         ".cursor-plugin",
         "cursor",
         "skills",
-        "skills/atlas",
-        "skills/atlas/references",
+        "skills/backstage",
+        "skills/backstage/references",
         "skills/setup",
     ] {
         let metadata = fs::symlink_metadata(root.join(name))?;
         if !metadata.is_dir() {
             return Err(problem(
-                "Atlas's Cursor payload contains a linked or missing directory",
+                "Backstage's Cursor payload contains a linked or missing directory",
             ));
         }
         entries.insert(
@@ -376,13 +376,13 @@ fn payload(marketplace: &Path) -> Result<Record> {
     }
     let references = crate::guide::REFERENCES
         .iter()
-        .map(|file| format!("skills/atlas/references/{file}"));
+        .map(|file| format!("skills/backstage/references/{file}"));
     let files = [
         ".cursor-plugin/plugin.json",
         "cursor/mcp.json",
         "cursor/hooks.json",
         "cursor/launch",
-        "skills/atlas/SKILL.md",
+        "skills/backstage/SKILL.md",
         "skills/setup/SKILL.md",
     ]
     .map(String::from)
@@ -393,13 +393,13 @@ fn payload(marketplace: &Path) -> Result<Record> {
     }
     let manifest: Value =
         serde_json::from_slice(&read_file(&root.join(".cursor-plugin/plugin.json"))?)
-            .map_err(|e| problem(format!("Could not read Atlas's Cursor manifest: {e}")))?;
-    if manifest["name"] != "atlas"
+            .map_err(|e| problem(format!("Could not read Backstage's Cursor manifest: {e}")))?;
+    if manifest["name"] != "backstage"
         || manifest["homepage"] != super::super::HOMEPAGE
-        || manifest["version"] != atlas_core::VERSION
+        || manifest["version"] != backstage_core::VERSION
     {
         return Err(problem(
-            "This Atlas carries an incompatible Cursor plugin; reinstall it",
+            "This Backstage carries an incompatible Cursor plugin; reinstall it",
         ));
     }
     let record = Record { schema: 1, entries };
@@ -409,7 +409,7 @@ fn payload(marketplace: &Path) -> Result<Record> {
 
 fn validate(record: &Record) -> Result<()> {
     if record.schema != 1 || record.entries.is_empty() || record.entries.len() > MAX_FILES {
-        return Err(problem("Cursor's Atlas ownership record is invalid"));
+        return Err(problem("Cursor's Backstage ownership record is invalid"));
     }
     for (name, entry) in &record.entries {
         if name.is_empty()
@@ -420,10 +420,10 @@ fn validate(record: &Record) -> Result<()> {
             || entry
                 .digest
                 .as_ref()
-                .is_some_and(|digest| !atlas_core::name::lower_hex(digest, 64))
+                .is_some_and(|digest| !backstage_core::name::lower_hex(digest, 64))
         {
             return Err(problem(
-                "Cursor's Atlas ownership record contains an invalid path or file",
+                "Cursor's Backstage ownership record contains an invalid path or file",
             ));
         }
         if let Some(parent) = Path::new(name)
@@ -432,14 +432,14 @@ fn validate(record: &Record) -> Result<()> {
         {
             let parent = parent
                 .to_str()
-                .ok_or_else(|| problem("Cursor's Atlas path is not UTF-8"))?;
+                .ok_or_else(|| problem("Cursor's Backstage path is not UTF-8"))?;
             if record
                 .entries
                 .get(parent)
                 .is_none_or(|entry| entry.digest.is_some())
             {
                 return Err(problem(
-                    "Cursor's Atlas ownership record has a missing parent directory",
+                    "Cursor's Backstage ownership record has a missing parent directory",
                 ));
             }
         }
@@ -463,7 +463,7 @@ fn collect(
     owned: bool,
 ) -> Result<()> {
     if entries.len() >= MAX_FILES {
-        return Err(problem("Cursor's Atlas plugin contains too many files"));
+        return Err(problem("Cursor's Backstage plugin contains too many files"));
     }
     let metadata = fs::symlink_metadata(path)?;
     if (owned && metadata.uid() != nix::unistd::getuid().as_raw())
@@ -478,7 +478,7 @@ fn collect(
         .strip_prefix(root)
         .ok()
         .and_then(Path::to_str)
-        .ok_or_else(|| problem("Cursor's Atlas plugin path is invalid"))?
+        .ok_or_else(|| problem("Cursor's Backstage plugin path is invalid"))?
         .to_owned();
     let entry = Entry {
         digest: if metadata.is_file() {
@@ -507,7 +507,7 @@ fn matches_record(path: &Path, record: &Record) -> Result<bool> {
 fn require_match(path: &Path, record: &Record) -> Result<()> {
     if !matches_record(path, record)? {
         return Err(problem(format!(
-            "Cursor's Atlas files at {} changed; they were kept",
+            "Cursor's Backstage files at {} changed; they were kept",
             path.display()
         )));
     }
@@ -531,7 +531,7 @@ fn materialize(
             let bytes = read_file(&source.join(name))?;
             if format!("{:x}", Sha256::digest(&bytes)) != *digest {
                 return Err(problem(
-                    "Atlas's Cursor plugin changed while it was being copied",
+                    "Backstage's Cursor plugin changed while it was being copied",
                 ));
             }
             // An interrupted write stays outside the stage tree. Recovery
@@ -579,14 +579,15 @@ fn remove_tree(path: &Path, record: Option<&Record>) -> Result<()> {
     if !exists(path)? {
         return Ok(());
     }
-    let record = record.ok_or_else(|| problem("Cursor's Atlas scratch has no ownership record"))?;
+    let record =
+        record.ok_or_else(|| problem("Cursor's Backstage scratch has no ownership record"))?;
     let actual = snapshot(path)?;
     if actual
         .iter()
         .any(|(name, entry)| record.entries.get(name) != Some(entry))
     {
         return Err(problem(format!(
-            "Cursor's Atlas scratch at {} changed; it was kept",
+            "Cursor's Backstage scratch at {} changed; it was kept",
             path.display()
         )));
     }
@@ -631,11 +632,11 @@ fn directory(path: &Path, create: bool, private: bool) -> Result<()> {
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>> {
-    let file = atlas_core::files::open_plain(path)
+    let file = backstage_core::files::open_plain(path)
         .ok_or_else(|| problem(format!("Could not read regular file {}", path.display())))?;
-    let bytes = atlas_core::files::read_up_to(file, MAX_FILE + 1)?;
+    let bytes = backstage_core::files::read_up_to(file, MAX_FILE + 1)?;
     if bytes.len() as u64 > MAX_FILE {
-        return Err(problem("Cursor's Atlas file exceeds 2 MiB"));
+        return Err(problem("Cursor's Backstage file exceeds 2 MiB"));
     }
     Ok(bytes)
 }
@@ -662,8 +663,8 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
 fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
     let parent = path
         .parent()
-        .ok_or_else(|| problem("Cursor's Atlas state has no parent"))?;
-    atlas_core::files::write_beside(
+        .ok_or_else(|| problem("Cursor's Backstage state has no parent"))?;
+    backstage_core::files::write_beside(
         path,
         0o600,
         |file| Ok(file.write_all(&serde_json::to_vec(value)?)?),
@@ -701,7 +702,7 @@ fn rename_exclusive(from: &Path, to: &Path) -> Result<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let from = CString::new(from.as_os_str().as_bytes()).map_err(|e| problem(e.to_string()))?;
     let to = CString::new(to.as_os_str().as_bytes()).map_err(|e| problem(e.to_string()))?;
-    atlas_core::fs_move::rename_path(&from, &to, atlas_core::fs_move::Replace::Never)?;
+    backstage_core::fs_move::rename_path(&from, &to, backstage_core::fs_move::Replace::Never)?;
     Ok(())
 }
 

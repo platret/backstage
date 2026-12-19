@@ -4,36 +4,36 @@
 use crate::error::{Code, Holder};
 
 /// The step for your own action that may or may not have happened.
-pub const UNCERTAIN: &str = "It may or may not have happened, so don't repeat it. Take a screenshot, then run atlas restart.";
+pub const UNCERTAIN: &str = "It may or may not have happened, so don't repeat it. Take a screenshot, then run backstage restart.";
 
 /// The step while every pending change of unknown outcome is the asking
 /// session's own and none still runs.
-pub const UNKNOWN_OWN: &str = "An earlier action of this session may not have finished. Take a screenshot, then run atlas restart.";
+pub const UNKNOWN_OWN: &str = "An earlier action of this session may not have finished. Take a screenshot, then run backstage restart.";
 
 /// [`UNKNOWN_OWN`] while a command an agent started still runs, which
 /// recovery waits for.
-pub const UNKNOWN_OWN_ONCE_COMMAND_ENDS: &str = "An earlier action of this session may not have finished. Take a screenshot, then run atlas restart once the running command ends.";
+pub const UNKNOWN_OWN_ONCE_COMMAND_ENDS: &str = "An earlier action of this session may not have finished. Take a screenshot, then run backstage restart once the running command ends.";
 
 /// The step for an agent while a pending change of unknown outcome may be
 /// another's.
 pub const UNKNOWN_OTHERS: &str = "An earlier action, maybe another agent's, may not have finished. Wait for it to be recovered, or tell the person.";
 
 /// The step for the person while a change of unknown outcome is pending.
-pub const UNKNOWN_FOR_PERSON: &str = "An action may not have finished. Look at the helper, then recover it in Atlas or with atlas restart.";
+pub const UNKNOWN_FOR_PERSON: &str = "An action may not have finished. Look at the helper, then recover it in Backstage or with backstage restart.";
 
 /// [`UNKNOWN_FOR_PERSON`] while a command an agent started still runs,
 /// which recovery waits for.
-pub const UNKNOWN_FOR_PERSON_ONCE_COMMAND_ENDS: &str = "An action may not have finished. Look at the helper, then recover it in Atlas or with atlas restart once the running command ends.";
+pub const UNKNOWN_FOR_PERSON_ONCE_COMMAND_ENDS: &str = "An action may not have finished. Look at the helper, then recover it in Backstage or with backstage restart once the running command ends.";
 
 /// What an agent does about busy while a command an agent started with
 /// `run` still runs.
 pub const COMMAND_RUNNING: &str =
     "Wait for the command to end, then try again. Do something else meanwhile.";
 
-/// What an agent does about busy once Atlas has waited for the holder.
-pub const WAITED: &str = "Atlas already waited for it. Do something else, then try again, or pass a longer --wait if your tool's timeout allows.";
+/// What an agent does about busy once Backstage has waited for the holder.
+pub const WAITED: &str = "Backstage already waited for it. Do something else, then try again, or pass a longer --wait if your tool's timeout allows.";
 
-pub const DISABLED_CONTROL: &str = "Choose an enabled control. If this is Save/Open, cancel with Escape and use atlas run to create files or atlas open to open them; do not retry an inert confirmation.";
+pub const DISABLED_CONTROL: &str = "Choose an enabled control. If this is Save/Open, cancel with Escape and use backstage run to create files or backstage open to open them; do not retry an inert confirmation.";
 
 /// What to do about a menu bar that is refused because another one already
 /// serves the same folder.
@@ -64,7 +64,7 @@ pub fn step(code: Option<Code>, holder: Option<Holder>, uncertain: bool) -> &'st
 }
 
 /// What an agent does about a failure no step is written for.
-const UNKNOWN_FAILURE: &str = "Take a screenshot, then run atlas doctor to see what is wrong.";
+const UNKNOWN_FAILURE: &str = "Take a screenshot, then run backstage doctor to see what is wrong.";
 
 /// What an agent does about a failure with `code`, in one sentence; who
 /// holds control changes it for busy. Codes whose step is the same for a
@@ -75,14 +75,14 @@ pub fn next(code: Code, holder: Option<Holder>) -> &'static str {
             "Wait until the person gives control back, then look at the helper before trying again. Never take it from them."
         }
         (Code::Busy, Some(Holder::Agent)) => {
-            "Another Atlas command is running, often another agent's, and Atlas waited for it unless told not to. Do something else, then try again later."
+            "Another Backstage command is running, often another agent's, and Backstage waited for it unless told not to. Do something else, then try again later."
         }
         (Code::Busy, _) => "Wait, then try again. Never take control from the person.",
         (Code::Stopped, _) => {
             "Don't repeat it, as it may have happened. Stop and ask the person what to do; only they can resume agents."
         }
         (Code::Uncertain, _) => {
-            "An earlier action's outcome is unknown. Take a screenshot; run atlas restart only if that action was yours, otherwise ask the person first."
+            "An earlier action's outcome is unknown. Take a screenshot; run backstage restart only if that action was yours, otherwise ask the person first."
         }
         (Code::Cancelled, _) => {
             "The person stopped it, maybe partway. Look at the helper, then ask them before trying again."
@@ -94,21 +94,23 @@ pub fn next(code: Code, holder: Option<Holder>) -> &'static str {
             "Ask the person to switch back to their own account. Don't try again until they have."
         }
         (Code::LoggedOut, _) => {
-            "Ask the person to log in to the helper once, then switch back. Don't run atlas init for this."
+            "Ask the person to log in to the helper once, then switch back. Don't run backstage init for this."
         }
         (Code::LogoutHeld, _) => {
             "Take a screenshot and show the person. Use --force only if they agree, since unsaved work is lost."
         }
         (Code::Permission, _) => {
-            "Ask the person to allow Atlas in the helper's System Settings › Privacy & Security."
+            "Ask the person to allow Backstage in the helper's System Settings › Privacy & Security."
         }
         (Code::Blocked, _) => {
-            "Run atlas outside your sandbox, or ask for that permission. Don't run atlas init for this."
+            "Run backstage outside your sandbox, or ask for that permission. Don't run backstage init for this."
         }
         (Code::Config | Code::Setup, _) => {
-            "Atlas is not set up. Use the setup skill, or ask the person to open Atlas."
+            "Backstage is not set up. Use the setup skill, or ask the person to open Backstage."
         }
-        (Code::Init, _) => "Ask the person to run atlas init again. It picks up where it stopped.",
+        (Code::Init, _) => {
+            "Ask the person to run backstage init again. It picks up where it stopped."
+        }
         (Code::ConfigInvalid | Code::Uninstall, _) => "Show the error to the person.",
         (Code::Credentials, _) => {
             "Don't copy it another way. If the task needs an account, ask the person to sign the helper in; copy only what the test needs, without secrets."
@@ -117,10 +119,12 @@ pub fn next(code: Code, holder: Option<Holder>) -> &'static str {
             "Do other work, then run the same command again; if some of it ran, follow next. Never send it another way."
         }
         (Code::Denied, _) => "Don't try another way. Ask the person what they want instead.",
-        (Code::Onboarding, _) => "Show the error to the person. They open Atlas again to carry on.",
-        (Code::Install, _) => "Ask the person to move Atlas.app to /Applications.",
+        (Code::Onboarding, _) => {
+            "Show the error to the person. They open Backstage again to carry on."
+        }
+        (Code::Install, _) => "Ask the person to move Backstage.app to /Applications.",
         (Code::Logout, _) => {
-            "Take a screenshot. If the helper is still logged in, run atlas restart."
+            "Take a screenshot. If the helper is still logged in, run backstage restart."
         }
         (Code::NotReady, _) => "Tell the person what the error says. Don't try again in a loop.",
         (Code::Switch, _) => {
@@ -129,14 +133,16 @@ pub fn next(code: Code, holder: Option<Holder>) -> &'static str {
         (Code::Update, _) => "Show the error to the person. Never bypass the signature checks.",
         (Code::FocusChanged, _) => FOCUS_CHANGED,
         (Code::Interrupted, _) => {
-            "Atlas was stopped partway, and nothing it did is left unknown. Look at the helper before going on."
+            "Backstage was stopped partway, and nothing it did is left unknown. Look at the helper before going on."
         }
         (Code::Collect, _) => {
             "Read reason: the file was not copied, and nothing in the helper changed."
         }
-        (Code::Job, _) => "Run atlas job list to see the job's state; never stop it another way.",
+        (Code::Job, _) => {
+            "Run backstage job list to see the job's state; never stop it another way."
+        }
         (Code::Cleanup, _) => {
-            "Read steps: run atlas cleanup --apply again for those that may be retried, and tell the person what was kept or keeps failing."
+            "Read steps: run backstage cleanup --apply again for those that may be retried, and tell the person what was kept or keeps failing."
         }
         (
             Code::Agents
@@ -179,7 +185,7 @@ const FOCUS_CHANGED: &str = "Another app was in front, maybe another agent's, an
 
 /// What was in the way of an action refused because focus was elsewhere,
 /// as the start of a sentence, and what to do about it before going on,
-/// in lowercase: by the refusal's `reason` and, when Atlas could not tell,
+/// in lowercase: by the refusal's `reason` and, when Backstage could not tell,
 /// its `unread`. Another app for a reason this build does not know.
 fn in_the_way(reason: Option<&str>, unread: Option<&str>) -> (&'static str, &'static str) {
     match (reason, unread) {
@@ -200,7 +206,7 @@ fn in_the_way(reason: Option<&str>, unread: Option<&str>) -> (&'static str, &'st
             "wait until it is enabled, or choose another field",
         ),
         (Some("unreadable"), Some("alike")) => (
-            "Two windows of your app look the same to Atlas (one place, size and title), so it couldn't tell which has focus",
+            "Two windows of your app look the same to Backstage (one place, size and title), so it couldn't tell which has focus",
             "move or close one of them",
         ),
         (Some("unreadable"), Some("unlisted")) => (
@@ -212,22 +218,22 @@ fn in_the_way(reason: Option<&str>, unread: Option<&str>) -> (&'static str, &'st
             "ask the person to unlock the Mac",
         ),
         (Some("unreadable"), Some("cut")) => (
-            "A title or name Atlas checks was too long to read whole",
+            "A title or name Backstage checks was too long to read whole",
             "check this window or field with --app alone",
         ),
         (Some("unreadable"), Some("deep")) => (
-            "The focused element sits deeper in your app than Atlas reads",
+            "The focused element sits deeper in your app than Backstage reads",
             "check this window or field with --app alone",
         ),
         (Some("unreadable"), Some("slow")) => {
             ("Your app did not say where its focus is", "wait a moment")
         }
         (Some("unreadable"), Some("untold")) => (
-            "Atlas couldn't tell where this goes well enough to ask the person",
+            "Backstage couldn't tell where this goes well enough to ask the person",
             "take a screenshot",
         ),
         (Some("unreadable"), _) => (
-            "Atlas couldn't tell what was in front, often because the active app has no window",
+            "Backstage couldn't tell what was in front, often because the active app has no window",
             "click where your app shows, or open the app if none of it shows",
         ),
         _ => (
@@ -279,82 +285,84 @@ pub fn focus_advice(result: &serde_json::Value) -> Option<String> {
 /// The next step for a failure with `code`.
 pub fn fix(code: Code) -> Option<&'static str> {
     Some(match code {
-        Code::Agents => "Run atlas agents to see which agents are installed.",
+        Code::Agents => "Run backstage agents to see which agents are installed.",
         Code::Apps | Code::Capture | Code::Protocol | Code::Windows => {
-            "Try again. If it keeps failing, run atlas doctor."
+            "Try again. If it keeps failing, run backstage doctor."
         }
         Code::BadRequest | Code::Usage => "Add --help to the command to see what it accepts.",
-        Code::Cleanup => "Run atlas cleanup --apply again, or see what was kept in its reply.",
+        Code::Cleanup => "Run backstage cleanup --apply again, or see what was kept in its reply.",
         Code::Collect => "Check the file in the helper, then collect it again.",
-        Code::Job => "Check atlas job list.",
-        Code::Blocked => "Run atlas outside the sandbox that blocks it, such as an agent's.",
+        Code::Job => "Check backstage job list.",
+        Code::Blocked => "Run backstage outside the sandbox that blocks it, such as an agent's.",
         Code::Busy => {
             "Someone else has control, often you in the viewer. Release it there, or wait."
         }
         Code::Cancelled | Code::Terminal => return None,
-        Code::Config | Code::Setup => "Run atlas init to finish setting up.",
-        Code::ConfigInvalid => "Fix that file, or move it aside and run atlas init.",
+        Code::Config | Code::Setup => "Run backstage init to finish setting up.",
+        Code::ConfigInvalid => "Fix that file, or move it aside and run backstage init.",
         Code::Credentials => {
             "Sign the helper in to the account instead, and select only files without secrets."
         }
-        Code::WaitingForPerson => "Answer it in the Atlas menu bar, or in the viewer.",
+        Code::WaitingForPerson => "Answer it in the Backstage menu bar, or in the viewer.",
         Code::Denied => {
-            "Change the account's level in Atlas › Settings › Accounts if agents should act there."
+            "Change the account's level in Backstage › Settings › Accounts if agents should act there."
         }
-        Code::Daemon | Code::State => "Run atlas restart.",
+        Code::Daemon | Code::State => "Run backstage restart.",
         Code::Elements => {
-            "Check the app is running with a window (atlas windows), then narrow it with --name or --role, or click the point from a screenshot instead."
+            "Check the app is running with a window (backstage windows), then narrow it with --name or --role, or click the point from a screenshot instead."
         }
         Code::Environment => "Check what it names, then try again. Nothing is ever overwritten.",
         Code::FocusChanged => "Bring the app to the front, then try again.",
         Code::Identity | Code::Native | Code::Restart => {
-            "Run atlas doctor to see what is not ready."
+            "Run backstage doctor to see what is not ready."
         }
-        Code::Init => "Run atlas init again. It picks up where it stopped.",
+        Code::Init => "Run backstage init again. It picks up where it stopped.",
         Code::Input => "Check the action, take a screenshot, then try again.",
-        Code::Install => "Move Atlas.app to /Applications, then try again.",
+        Code::Install => "Move Backstage.app to /Applications, then try again.",
         Code::Interrupted => "Run it again if you still want it; look at the helper first.",
         Code::InvalidJson => "Check the JSON you passed.",
         Code::PortInUse => "Pass --port with a free port, or stop what is using it.",
         Code::Io => "Check the path and its permissions, then try again.",
         Code::LeaseLost => "Control was taken back. Take a screenshot before trying again.",
         Code::LoggedOut => {
-            "Log in to it once, then switch back: atlas switch locks the screen for that."
+            "Log in to it once, then switch back: backstage switch locks the screen for that."
         }
         Code::Logout => {
-            "Look at the helper in the viewer. If it is still logged in, run atlas restart."
+            "Look at the helper in the viewer. If it is still logged in, run backstage restart."
         }
         Code::LogoutHeld => {
-            "Run atlas logout --force to end it anyway (unsaved work is lost), or atlas restart, then answer the app in the viewer."
+            "Run backstage logout --force to end it anyway (unsaved work is lost), or backstage restart, then answer the app in the viewer."
         }
-        Code::Menubar => "The rest of Atlas works without the menu bar.",
-        Code::NoEnvironment => "Use atlas run, or set one up with atlas environment profile.",
+        Code::Menubar => "The rest of Backstage works without the menu bar.",
+        Code::NoEnvironment => {
+            "Use backstage run, or set one up with backstage environment profile."
+        }
         Code::NoWindow => "Open a window in the app, or take a full screenshot.",
         Code::NotReady => {
-            "Run atlas doctor. A deleted account's login closes in Atlas › Settings › Helper or with atlas init; otherwise wait a minute and try again."
+            "Run backstage doctor. A deleted account's login closes in Backstage › Settings › Helper or with backstage init; otherwise wait a minute and try again."
         }
         Code::OnConsole => {
-            "Switch back to your own account. Atlas works while the helper is in the background."
+            "Switch back to your own account. Backstage works while the helper is in the background."
         }
-        Code::Onboarding => "Open Atlas again to carry on setting up, or run atlas init.",
+        Code::Onboarding => "Open Backstage again to carry on setting up, or run backstage init.",
         Code::Permission => {
-            "In the helper account, open System Settings › Privacy & Security and turn Atlas on. atlas init walks you through it."
+            "In the helper account, open System Settings › Privacy & Security and turn Backstage on. backstage init walks you through it."
         }
-        Code::Platform => "Atlas runs on macOS only.",
+        Code::Platform => "Backstage runs on macOS only.",
         Code::SessionChanged => {
             "The helper changed meanwhile. Take a new screenshot and try again."
         }
         Code::SpawnFailed => "Check that the program or app exists in the helper account.",
         Code::StaleFrame => "Take a new screenshot.",
-        Code::Startup => "Run atlas start-input, then atlas doctor.",
-        Code::Stopped => "Choose Resume Agent in the Atlas menu bar when the agent may go on.",
+        Code::Startup => "Run backstage start-input, then backstage doctor.",
+        Code::Stopped => "Choose Resume Agent in the Backstage menu bar when the agent may go on.",
         Code::Switch => "Use the Apple menu: Lock Screen, then Switch User.",
-        Code::Transport => "Run atlas doctor. If an action was cut off, run atlas restart.",
-        Code::Uncertain => "Take a screenshot to see what happened, then run atlas restart.",
-        Code::Uninstall => "Fix what it names, then run atlas uninstall again.",
-        Code::Update => "Try again later. Atlas never installs a build that fails its checks.",
+        Code::Transport => "Run backstage doctor. If an action was cut off, run backstage restart.",
+        Code::Uncertain => "Take a screenshot to see what happened, then run backstage restart.",
+        Code::Uninstall => "Fix what it names, then run backstage uninstall again.",
+        Code::Update => "Try again later. Backstage never installs a build that fails its checks.",
         Code::WaitFailed => {
-            "Look at the helper first (atlas windows, a screenshot), then wait or run it again."
+            "Look at the helper first (backstage windows, a screenshot), then wait or run it again."
         }
     })
 }

@@ -22,14 +22,14 @@ fn a_log_line_is_read_with_its_time_zone() {
     assert!((west - read.at - 8.0 * 3600.0).abs() < 1e-6);
     assert_eq!(timestamp("yesterday"), None);
 
-    let atlas = r#"{"subsystem":"com.insanearts.atlas","processImagePath":"\/Applications\/Atlas.app\/Contents\/MacOS\/atlas","timestamp":"2026-10-23 20:50:05.000000+0400","eventMessage":"opener.start"}"#;
-    assert_eq!(event(atlas).unwrap().source, Source::Atlas);
+    let backstage = r#"{"subsystem":"com.platret.backstage","processImagePath":"\/Applications\/Backstage.app\/Contents\/MacOS\/backstage","timestamp":"2026-10-23 20:50:05.000000+0400","eventMessage":"opener.start"}"#;
+    assert_eq!(event(backstage).unwrap().source, Source::Backstage);
     assert!(event("not json").is_none());
 }
 
 #[test]
 fn the_last_login_is_told_step_by_step() {
-    use Source::{Atlas, LoginWindow, Updater};
+    use Source::{Backstage, LoginWindow, Updater};
 
     let events = [
         at(-600.0, LoginWindow, 1, "login state: ReturnFromAuthCopy"),
@@ -85,11 +85,11 @@ fn the_last_login_is_told_step_by_step() {
         ),
         at(
             4.0,
-            Atlas,
+            Backstage,
             50,
             "opener.desktop waited=3.2s setupAssistant=false",
         ),
-        at(6.5, Atlas, 50, "opener.window waited=2.5s"),
+        at(6.5, Backstage, 50, "opener.window waited=2.5s"),
     ];
     let summary = summarize(&events);
 
@@ -102,7 +102,7 @@ fn the_last_login_is_told_step_by_step() {
     );
     assert_eq!(summary["steps"]["setupAssistant"], false);
     assert_eq!(summary["steps"]["loginCompleteToDesktop"], 1.0);
-    assert_eq!(summary["steps"]["desktopToAtlas"], 2.5);
+    assert_eq!(summary["steps"]["desktopToBackstage"], 2.5);
     assert_eq!(summary["steps"]["passwordToDesktop"], 4.0);
     assert_eq!(
         summary["slowestPlugin"],
@@ -141,18 +141,18 @@ fn no_login_is_said_plainly_and_missing_steps_are_unknown() {
 }
 
 #[test]
-fn the_login_after_atlas_locked_the_screen_is_the_one_told() {
-    use Source::{Atlas, LoginWindow};
+fn the_login_after_backstage_locked_the_screen_is_the_one_told() {
+    use Source::{Backstage, LoginWindow};
 
     let events = [
-        at(0.0, Atlas, 1, "switch.locked helper=503"),
+        at(0.0, Backstage, 1, "switch.locked helper=503"),
         at(5.0, LoginWindow, 7, "login state: ReturnFromAuthCopy"),
         at(5.1, LoginWindow, 7, "login state: CreateAndSwitch"),
         at(90.0, LoginWindow, 8, "login state: ReturnFromAuthCopy"),
         at(90.1, LoginWindow, 8, "login state: CreateAndSwitch"),
         at(
             95.0,
-            Atlas,
+            Backstage,
             2,
             "opener.desktop waited=1.0s setupAssistant=true",
         ),

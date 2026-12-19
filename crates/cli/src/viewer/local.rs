@@ -1,6 +1,6 @@
 //! Discovery and bounded HTTP access to the local menu bar viewer.
 use super::{MENUBAR_RECORD, SERVICE, unanswered};
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::Value;
 use std::{path::Path, time::Duration};
 
@@ -63,13 +63,13 @@ pub(crate) fn answering(url: &str) -> Option<u32> {
 }
 
 /// Whether the menu bar's viewer is recorded in `output` as serving `port`
-/// and its process still runs Atlas, answering or not.
+/// and its process still runs Backstage, answering or not.
 pub(crate) fn recorded(output: &Path, port: u16) -> bool {
     read_record(&output.join(MENUBAR_RECORD))
         .filter(|record| serves(record, port))
         .and_then(|record| process(&record))
         .and_then(|pid| i32::try_from(pid).ok())
-        .is_some_and(crate::menubar::is_atlas)
+        .is_some_and(crate::menubar::is_backstage)
 }
 
 /// The private address of the menu bar's viewer, when it runs and answers
@@ -107,10 +107,10 @@ fn served(url: &str, route: &str, deadline: Duration, limit: usize) -> Result<Re
 pub(crate) struct SharedFrame {
     pub(crate) png: Vec<u8>,
     /// A live frame's packed RGB pixels, in place of a PNG.
-    pub(crate) rgb: Option<std::sync::Arc<atlas_core::buffer::Buffer>>,
+    pub(crate) rgb: Option<std::sync::Arc<backstage_core::buffer::Buffer>>,
     /// A live frame's size in pixels.
     pub(crate) pixels: (u32, u32),
-    pub(crate) metrics: Option<atlas_client::client::live::Metrics>,
+    pub(crate) metrics: Option<backstage_client::client::live::Metrics>,
     pub(crate) key: String,
     pub(crate) display: (f64, f64),
 }
@@ -352,7 +352,7 @@ fn post_local_with(
 
     if exchanged.status != 200 {
         // A refusal keeps its own code (busy, stale-frame…) when it is one
-        // Atlas knows.
+        // Backstage knows.
         return Err(Error::refused(
             Code::of_reply(&reply, Code::Menubar),
             &reply,

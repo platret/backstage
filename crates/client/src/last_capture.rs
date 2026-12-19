@@ -8,7 +8,7 @@
 //! bytes on disk hash to the new capture's. A lost, damaged or stale record
 //! can therefore only cost a new file, never claim a match that is not one.
 use crate::helper_info::capture_time;
-use atlas_core::{
+use backstage_core::{
     digest,
     error::{Code, Error, Result},
     files::{Durability, LockOpen, open_lock_file, write_atomic, write_private},
@@ -256,7 +256,7 @@ fn save(output: &Path, frame: &Frame) -> Result<(PathBuf, String)> {
 }
 
 /// The record's lock, held until dropped; `None` when it cannot be taken.
-fn locked(output: &Path) -> Option<atlas_core::files::LockFile> {
+fn locked(output: &Path) -> Option<backstage_core::files::LockFile> {
     let lock = open_lock_file(&output.join(LOCK), LockOpen::WriteNonblocking).ok()?;
     if !lock.metadata().ok()?.is_file() {
         return None;
@@ -269,7 +269,7 @@ fn locked(output: &Path) -> Option<atlas_core::files::LockFile> {
         std::thread::sleep(Duration::from_millis(5));
     }
 
-    Some(atlas_core::files::LockFile(lock))
+    Some(backstage_core::files::LockFile(lock))
 }
 
 /// The earlier capture `file`, if it is a screenshot file in `output`,
@@ -287,8 +287,8 @@ fn verified(output: &Path, file: &str, hash: &str) -> Option<PathBuf> {
 /// A missing, oversized, unreadable or unknown record counts as empty.
 fn read(output: &Path) -> BTreeMap<String, Entry> {
     let read = || {
-        let file = atlas_core::files::open_plain(&output.join(RECORD))?;
-        let bytes = atlas_core::files::read_limited(file, RECORD_LIMIT)?;
+        let file = backstage_core::files::open_plain(&output.join(RECORD))?;
+        let bytes = backstage_core::files::read_limited(file, RECORD_LIMIT)?;
         let record: Captures<BTreeMap<String, Entry>> = serde_json::from_slice(&bytes).ok()?;
         (record.version == VERSION).then_some(record.targets)
     };

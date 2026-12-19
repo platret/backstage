@@ -8,8 +8,8 @@ use super::{
     unanswered, unpoisoned,
 };
 use crate::menubar::{App, Line};
-use atlas_client::client::Client;
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_core::{
     error::{Code, Error, Result},
     files,
 };
@@ -80,7 +80,7 @@ pub async fn serve(
     let record = json!({
         "url": viewer.url,
         "pid": std::process::id(),
-        "startedAt": atlas_core::time::timestamp().to_string(),
+        "startedAt": backstage_core::time::timestamp().to_string(),
     });
     files::write_private(&path, &serde_json::to_vec_pretty(&record)?)?;
     *unpoisoned(&viewer.record) = Some((path, record.clone()));
@@ -254,7 +254,7 @@ pub(super) async fn prune_pictures(viewer: Arc<Viewer>) {
         let next = tokio::task::spawn_blocking(move || {
             pruning
                 .iter()
-                .map(|folder| atlas_client::before::prune(folder, keep))
+                .map(|folder| backstage_client::before::prune(folder, keep))
                 .min()
         });
         let Ok(Some(next)) = next.await else {

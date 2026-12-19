@@ -2,7 +2,7 @@
 //! executable, reused or reset when it is there, and replaced through its
 //! authenticated shutdown when its build is stale.
 use super::Client;
-use atlas_core::{
+use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
     session::{Observation, SHUTDOWN},
@@ -10,15 +10,15 @@ use atlas_core::{
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-/// Refuse input work while the helper's Atlas lacks Accessibility; an
+/// Refuse input work while the helper's Backstage lacks Accessibility; an
 /// unknown answer is not a refusal.
 pub(super) fn require_accessibility(observation: &Observation) -> Result<()> {
     if observation.accessibility == Some(false) || observation.native.accessibility == Some(false) {
         return Err(Error::new(
             Code::Permission,
-            "The helper does not allow Atlas Accessibility yet, which input needs. In the \
-             helper's System Settings › Privacy & Security › Accessibility, turn Atlas on \
-             (atlas init guides this).",
+            "The helper does not allow Backstage Accessibility yet, which input needs. In the \
+             helper's System Settings › Privacy & Security › Accessibility, turn Backstage on \
+             (backstage init guides this).",
         ));
     }
 
@@ -103,7 +103,7 @@ impl Client {
                 Code::Startup,
                 "The running input service predates authenticated shutdown and cannot be \
                  replaced automatically. Stop that process in the helper account (or log the \
-                 helper out and in), then run atlas start-input.",
+                 helper out and in), then run backstage start-input.",
             ));
         }
 

@@ -5,7 +5,7 @@
 //! settle, like any other. A list that is missing, unreadable, malformed or
 //! too large reads as empty, so its commands count as unknown outcomes.
 use super::{by_generation, marker::replace_private};
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 pub(super) use by_generation::read;
 use std::path::Path;
 

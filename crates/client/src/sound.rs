@@ -2,14 +2,14 @@
 //! helper keeps the person's choice itself, silent unless told otherwise;
 //! this asks it, and changes it, through the verified helper.
 use crate::client::Client;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::SOUND,
 };
 use serde_json::{Value, json};
 
 /// What an older helper daemon is told it cannot do.
-const OLDER: &str = "The helper is running an older Atlas that cannot mute its apps; run atlas \
+const OLDER: &str = "The helper is running an older Backstage that cannot mute its apps; run backstage \
                      restart, then try again";
 
 /// Whether apps in the helper can be heard now: `helperSound` is `muted`,
@@ -32,7 +32,7 @@ pub async fn show(client: &Client) -> Result<Value> {
 ///
 /// Returns the failure to verify or reach the helper, or its refusal. A
 /// lost reply, or a helper that did not confirm the change in time, leaves
-/// it uncertain; `atlas sound` reads it again.
+/// it uncertain; `backstage sound` reads it again.
 pub async fn set(client: &Client, muted: bool) -> Result<Value> {
     client.verify_offering(SOUND, OLDER).await?;
     ask(client, &json!({"op": "sound", "muted": muted})).await
@@ -41,7 +41,7 @@ pub async fn set(client: &Client, muted: bool) -> Result<Value> {
 async fn ask(client: &Client, request: &Value) -> Result<Value> {
     let reply = client.transport.call(request).await?;
     if reply["ok"] != true {
-        return Err(atlas_core::transport::refusal(&reply));
+        return Err(backstage_core::transport::refusal(&reply));
     }
     answer(&reply)
 }

@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 fn profile_file_is_private_bounded_and_never_evaluated_as_shell() {
     let root = tempfile::tempdir().unwrap();
     let home = fs::canonicalize(root.path()).unwrap();
-    let path = home.join(".config/atlas/environment.json");
+    let path = home.join(".config/backstage/environment.json");
     let literal = "$(touch should-not-run); private value";
     atomic_write(
         &path,
@@ -42,7 +42,7 @@ fn identity_is_rechecked_after_loading_profile_before_exec() {
     let root = tempfile::tempdir().unwrap();
     let home = fs::canonicalize(root.path()).unwrap();
     atomic_write(
-        &home.join(".config/atlas/environment.json"),
+        &home.join(".config/backstage/environment.json"),
         b"{\"version\":1,\"variables\":{}}",
         0o600,
     )

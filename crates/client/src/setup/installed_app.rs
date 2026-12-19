@@ -1,6 +1,6 @@
 //! The terminal command that links to the installed app.
 use super::problem;
-use atlas_core::{
+use backstage_core::{
     app_bundle::{INSTALL_COMMAND, app_executable, developer_id},
     config,
     error::Result,
@@ -8,7 +8,7 @@ use atlas_core::{
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
-/// `~/.local/bin/atlas` → the app, so `atlas` works in a terminal.
+/// `~/.local/bin/backstage` → the app, so `backstage` works in a terminal.
 ///
 /// # Errors
 ///
@@ -21,7 +21,7 @@ pub fn link_command(executable: &Path) -> Result<Value> {
 fn link_command_in(bin: &Path, executable: &Path) -> Result<Value> {
     fs::create_dir_all(bin)?;
 
-    let link = bin.join("atlas");
+    let link = bin.join("backstage");
     if fs::canonicalize(&link).ok().as_deref() == Some(executable) {
         return Ok(json!({"linked": link, "changed": false}));
     }
@@ -29,19 +29,19 @@ fn link_command_in(bin: &Path, executable: &Path) -> Result<Value> {
     if !replaceable(&link) {
         return Err(problem(format!(
             "{} is another program, so it was left alone. Move it aside, then try again.",
-            atlas_core::config::tilde(&link)
+            backstage_core::config::tilde(&link)
         )));
     }
 
-    let temporary = bin.join(format!(".atlas.{}", atlas_core::files::token()));
+    let temporary = bin.join(format!(".backstage.{}", backstage_core::files::token()));
     std::os::unix::fs::symlink(executable, &temporary)?;
     fs::rename(&temporary, &link)?;
 
     Ok(json!({"linked": link, "changed": true}))
 }
 
-/// Whether `link` may become Atlas's command: nothing there, a link to
-/// nothing, or a link into an Atlas.app.
+/// Whether `link` may become Backstage's command: nothing there, a link to
+/// nothing, or a link into a Backstage.app.
 fn replaceable(link: &Path) -> bool {
     let Ok(metadata) = fs::symlink_metadata(link) else {
         return true;
@@ -53,9 +53,11 @@ fn replaceable(link: &Path) -> bool {
 
     match fs::canonicalize(link) {
         Err(_) => true,
-        Ok(target) => target
-            .ancestors()
-            .any(|folder| folder.file_name().is_some_and(|name| name == "Atlas.app")),
+        Ok(target) => target.ancestors().any(|folder| {
+            folder
+                .file_name()
+                .is_some_and(|name| name == "Backstage.app")
+        }),
     }
 }
 
@@ -64,13 +66,13 @@ fn replaceable(link: &Path) -> bool {
 ///
 /// # Errors
 ///
-/// Rejects an unavailable or unsuitable installed Atlas app and returns command-link
+/// Rejects an unavailable or unsuitable installed Backstage app and returns command-link
 /// filesystem failures.
 pub fn link_installed_command() -> Result<Value> {
     let executable = app_executable()?;
     if !developer_id(&executable) {
         return Err(problem(format!(
-            "This Atlas.app is not signed by Atlas's developer. Install Atlas with: {} (or atlas update), then run atlas init again.",
+            "This Backstage.app is not signed by Backstage's developer. Install Backstage with: {} (or backstage update), then run backstage init again.",
             INSTALL_COMMAND
         )));
     }

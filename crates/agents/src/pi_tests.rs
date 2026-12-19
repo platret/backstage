@@ -7,15 +7,21 @@ fn pi_resolves_local_sources_without_confusing_remote_packages() {
     let person = Some(Path::new("/Users/person"));
     for (source, path) in [
         (
-            "../../../Applications/Atlas.app/Contents/Resources/agents/atlas",
-            "/Users/Applications/Atlas.app/Contents/Resources/agents/atlas",
+            "../../../Applications/Backstage.app/Contents/Resources/agents/backstage",
+            "/Users/Applications/Backstage.app/Contents/Resources/agents/backstage",
         ),
-        ("~/Applications/atlas", "/Users/person/Applications/atlas"),
         (
-            "file:///Applications/Atlas%20Test.app/Contents/Resources/agents/atlas",
-            "/Applications/Atlas Test.app/Contents/Resources/agents/atlas",
+            "~/Applications/backstage",
+            "/Users/person/Applications/backstage",
         ),
-        ("file://localhost/Applications/atlas", "/Applications/atlas"),
+        (
+            "file:///Applications/Backstage%20Test.app/Contents/Resources/agents/backstage",
+            "/Applications/Backstage Test.app/Contents/Resources/agents/backstage",
+        ),
+        (
+            "file://localhost/Applications/backstage",
+            "/Applications/backstage",
+        ),
     ] {
         assert_eq!(
             local_path(source, home, person),
@@ -24,14 +30,14 @@ fn pi_resolves_local_sources_without_confusing_remote_packages() {
         );
     }
     for source in [
-        "npm:atlas",
-        "git:atlas",
-        "github:a/atlas",
-        "https://host/atlas",
-        "ssh://host/atlas",
-        "builtin:atlas",
-        "git@host:atlas",
-        "file://host/atlas",
+        "npm:backstage",
+        "git:backstage",
+        "github:a/backstage",
+        "https://host/backstage",
+        "ssh://host/backstage",
+        "builtin:backstage",
+        "git@host:backstage",
+        "file://host/backstage",
     ] {
         assert_eq!(local_path(source, home, person), None, "{source}");
     }
@@ -40,29 +46,32 @@ fn pi_resolves_local_sources_without_confusing_remote_packages() {
 #[test]
 fn pi_reads_object_packages_and_preserves_their_exact_removal_source() {
     let home = Path::new("/config");
-    let value = json!({"packages": ["npm:elsewhere", {"source": "../old/atlas", "extensions": []}, "../other"]});
+    let value = json!({"packages": ["npm:elsewhere", {"source": "../old/backstage", "extensions": []}, "../other"]});
     let entries = packages_in(&value.to_string(), home).unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].stored, "../old/atlas");
-    assert_eq!(entries[0].folder, Path::new("/old/atlas"));
-    assert_eq!(source_of(&entries), Source::Elsewhere("/old/atlas".into()));
+    assert_eq!(entries[0].stored, "../old/backstage");
+    assert_eq!(entries[0].folder, Path::new("/old/backstage"));
+    assert_eq!(
+        source_of(&entries),
+        Source::Elsewhere("/old/backstage".into())
+    );
 }
 
 #[test]
-fn pi_distinguishes_atlas_bundles_from_unrelated_packages() {
+fn pi_distinguishes_backstage_bundles_from_unrelated_packages() {
     let temp = tempfile::tempdir().unwrap();
-    let agents = temp.path().join("Atlas.app/Contents/Resources/agents");
-    fs::create_dir_all(agents.join("atlas/.claude-plugin")).unwrap();
+    let agents = temp.path().join("Backstage.app/Contents/Resources/agents");
+    fs::create_dir_all(agents.join("backstage/.claude-plugin")).unwrap();
     fs::write(
-        agents.join("atlas/.claude-plugin/plugin.json"),
-        json!({"name": "atlas", "homepage": super::super::HOMEPAGE}).to_string(),
+        agents.join("backstage/.claude-plugin/plugin.json"),
+        json!({"name": "backstage", "homepage": super::super::HOMEPAGE}).to_string(),
     )
     .unwrap();
-    let bundled = agents.join("atlas");
+    let bundled = agents.join("backstage");
     let value = json!({"packages": [
         bundled,
-        "/missing/Atlas.app/Contents/Resources/agents/atlas",
-        "/someone/atlas",
+        "/missing/Backstage.app/Contents/Resources/agents/backstage",
+        "/someone/backstage",
     ]});
     let entries = packages_in(&value.to_string(), Path::new("/config")).unwrap();
     assert!(owned(&entries[0]));
@@ -70,7 +79,7 @@ fn pi_distinguishes_atlas_bundles_from_unrelated_packages() {
     assert!(!owned(&entries[2]));
     assert_eq!(
         source_of(&entries),
-        Source::Elsewhere("/missing/Atlas.app/Contents/Resources/agents/atlas".into())
+        Source::Elsewhere("/missing/Backstage.app/Contents/Resources/agents/backstage".into())
     );
     assert_eq!(source_of(&entries[..1]), Source::Folder(agents));
 }

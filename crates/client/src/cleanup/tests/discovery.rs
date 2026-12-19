@@ -100,7 +100,7 @@ async fn a_finished_receipt_beyond_the_listing_prefix_prevents_repeating_its_eff
     }
     let listed: HashSet<_> = fs::read_dir(&directory)
         .unwrap()
-        .take(atlas_core::record_folder::LISTED)
+        .take(backstage_core::record_folder::LISTED)
         .map(|entry| entry.unwrap().file_name())
         .collect();
     let mut omitted = receipts

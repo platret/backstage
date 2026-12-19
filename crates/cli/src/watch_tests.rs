@@ -18,7 +18,7 @@ fn mark(length: u64) -> Mark {
 
 #[test]
 fn a_watch_passes_on_only_its_own_sessions_host_id() {
-    use atlas_core::host::Host;
+    use backstage_core::host::Host;
     let (own, other) = (Key::of(Host::Claude, "own"), Key::of(Host::Codex, "other"));
     let status = json!({"ready": true, "overview": {"state": "idle", "hostSessions": [
         {"key": own, "name": "Claude Code · left", "hostSession": "own"},
@@ -48,7 +48,7 @@ fn a_watch_passes_on_only_its_own_sessions_host_id() {
 
 #[test]
 fn a_watch_says_whose_it_is_and_a_ticking_age_says_nothing_new() {
-    use atlas_core::host::Host;
+    use backstage_core::host::Host;
     let own = Key::of(Host::Claude, "own");
     let status = |state: &str, waited: u64, age: u64| {
         json!({"ready": true, "overview": {"state": "working", "sessionsShown": true,
@@ -86,17 +86,17 @@ fn a_watch_says_whose_it_is_and_a_ticking_age_says_nothing_new() {
 
 #[tokio::test]
 async fn a_watch_keeps_its_own_session_beside_the_listed_ones() {
-    use atlas_client::host_session::store;
-    use atlas_core::host::{Host, HostSession};
+    use backstage_client::host_session::store;
+    use backstage_core::host::{Host, HostSession};
 
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(directory.path());
+    let client = backstage_client::test_support::client(directory.path());
     let own = HostSession::new(Host::Claude, "own").unwrap();
     store::note(
         &client,
         &own,
         store::Kind::Other,
-        Some(&atlas_client::doing::Doing::new("click")),
+        Some(&backstage_client::doing::Doing::new("click")),
         &Ok(json!({"ok": true})),
     )
     .unwrap();
@@ -226,7 +226,7 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
     use tokio::sync::Mutex;
 
     let dir = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client_in(dir.path());
+    let client = backstage_client::test_support::client_in(dir.path());
     let output = client.output_dir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -241,11 +241,13 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
         status("working", "working", 0),
     )));
     let reading = observed.clone();
-    let png = atlas_native::native::capture::sample_png(8, 8);
+    let png = backstage_native::native::capture::sample_png(8, 8);
     let app = Router::new()
         .route(
             "/viewer/",
-            get(|| async { Json(json!({"service": "atlas-viewer", "pid": std::process::id()})) }),
+            get(|| async {
+                Json(json!({"service": "backstage-viewer", "pid": std::process::id()}))
+            }),
         )
         .route(
             "/viewer/status.json",
@@ -275,7 +277,7 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
         );
     let serving = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let frames = dir.path().join("frames");
-    atlas_core::files::private_folder(&frames, Code::Usage).unwrap();
+    backstage_core::files::private_folder(&frames, Code::Usage).unwrap();
     let mut watch = Watch::new(Some(frames.clone()));
     let mut lines = Lines {
         stdout: std::io::stdout(),
@@ -350,10 +352,14 @@ fn the_log_mark_changes_with_each_row() {
     let dir = tempfile::tempdir().unwrap();
     assert_eq!(log_mark(dir.path()), None);
 
-    fs::write(dir.path().join(atlas_client::activity_log::FILE), "{}\n").unwrap();
+    fs::write(
+        dir.path().join(backstage_client::activity_log::FILE),
+        "{}\n",
+    )
+    .unwrap();
     let first = log_mark(dir.path());
     fs::write(
-        dir.path().join(atlas_client::activity_log::FILE),
+        dir.path().join(backstage_client::activity_log::FILE),
         "{}\n{}\n",
     )
     .unwrap();
@@ -364,14 +370,14 @@ fn the_log_mark_changes_with_each_row() {
 fn frames_go_only_to_a_private_folder() {
     let dir = tempfile::tempdir().unwrap();
     let made = dir.path().join("frames");
-    atlas_core::files::private_folder(&made, Code::Usage).unwrap();
+    backstage_core::files::private_folder(&made, Code::Usage).unwrap();
     assert_eq!(fs::metadata(&made).unwrap().mode() & 0o777, 0o700);
 
     let open = dir.path().join("open");
     fs::create_dir(&open).unwrap();
     fs::set_permissions(&open, fs::Permissions::from_mode(0o755)).unwrap();
     assert_eq!(
-        atlas_core::files::private_folder(&open, Code::Usage)
+        backstage_core::files::private_folder(&open, Code::Usage)
             .unwrap_err()
             .code,
         "usage"
@@ -379,12 +385,14 @@ fn frames_go_only_to_a_private_folder() {
 }
 #[tokio::test]
 async fn a_resumed_session_is_own_before_its_first_action() {
-    use atlas_client::host_session::store;
-    use atlas_core::host::{Host, HostSession};
+    use backstage_client::host_session::store;
+    use backstage_core::host::{Host, HostSession};
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(directory.path());
+    let client = backstage_client::test_support::client(directory.path());
     let pid = nix::unistd::getppid().as_raw();
-    let process = atlas_core::host::ancestry::process(pid).unwrap().instance;
+    let process = backstage_core::host::ancestry::process(pid)
+        .unwrap()
+        .instance;
     let own = HostSession::new(Host::Claude, "resumed")
         .unwrap()
         .run_by(Some(process));
@@ -404,7 +412,7 @@ async fn a_resumed_session_is_own_before_its_first_action() {
     assert_eq!(entry["state"], "idle");
     assert!(entry["ended"].is_null());
     assert!(
-        atlas_client::host_session::store::Store::at(client.output_dir().unwrap())
+        backstage_client::host_session::store::Store::at(client.output_dir().unwrap())
             .read(own.key())
             .unwrap()
             .counts
@@ -414,13 +422,13 @@ async fn a_resumed_session_is_own_before_its_first_action() {
 
 #[tokio::test]
 async fn a_dead_host_cannot_be_revived_by_a_watchs_environment() {
-    use atlas_client::host_session::store;
-    use atlas_core::{
+    use backstage_client::host_session::store;
+    use backstage_core::{
         host::{Host, HostSession},
         process::Instance,
     };
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(directory.path());
+    let client = backstage_client::test_support::client(directory.path());
     let own = HostSession::new(Host::Codex, "dead")
         .unwrap()
         .run_by(Some(Instance::new(i32::MAX, [1, 0])));
@@ -428,7 +436,7 @@ async fn a_dead_host_cannot_be_revived_by_a_watchs_environment() {
         &client,
         &own,
         store::Kind::Other,
-        Some(&atlas_client::doing::Doing::new("click")),
+        Some(&backstage_client::doing::Doing::new("click")),
         &Ok(json!({"ok": true})),
     )
     .unwrap();
@@ -447,9 +455,9 @@ async fn a_dead_host_cannot_be_revived_by_a_watchs_environment() {
 
 #[tokio::test]
 async fn an_ended_causers_own_entry_has_no_live_flag() {
-    use atlas_core::host::{Host, Key};
+    use backstage_core::host::{Host, Key};
     let directory = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(directory.path());
+    let client = backstage_client::test_support::client(directory.path());
     let own = Key::of(Host::Codex, "dead");
     let watch = Watch::new(None).for_session(Some(own.clone()));
     for (state, work, ended, live) in [
@@ -510,8 +518,8 @@ fn frame_cadence_uses_the_retained_state_instead_of_the_projection() {
 #[tokio::test]
 async fn an_own_session_uses_the_decoded_key_instead_of_the_projection() {
     let dir = tempfile::tempdir().unwrap();
-    let client = atlas_client::test_support::client(dir.path());
-    let own = Key::of(atlas_core::host::Host::Codex, "own");
+    let client = backstage_client::test_support::client(dir.path());
+    let own = Key::of(backstage_core::host::Host::Codex, "own");
     let mut reading = Reading::decode(json!({"overview": {"hostSessions": [
         {"key": own, "state": "futureBusy", "extension": true}
     ]}}));

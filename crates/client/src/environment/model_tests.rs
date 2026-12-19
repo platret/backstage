@@ -4,7 +4,7 @@ use crate::environment::{
     stage::settled,
     tests::{Sandbox, file_progress_at},
 };
-use atlas_core::files::Lock;
+use backstage_core::files::Lock;
 use serde_json::json;
 use std::fs;
 
@@ -145,7 +145,7 @@ fn only_a_confirmed_finish_settles_a_plan() {
 
 #[test]
 fn only_an_apply_an_undo_with_apply_and_a_run_change_the_helper() {
-    let id = atlas_core::files::token;
+    let id = backstage_core::files::token;
     let plan = Plan {
         version: 1,
         id: id(),

@@ -1,6 +1,6 @@
 # The frame pipe
 
-Atlas.app's viewer window, the terminal viewer and the screen view agent apps draw from `show_screen` show the hidden helper through one shared stream of pictures, the frame pipe. The menu bar runs it beside its viewer service, so it lives as long as the menu bar does.
+Backstage.app's viewer window, the terminal viewer and the screen view agent apps draw from `show_screen` show the hidden helper through one shared stream of pictures, the frame pipe. The menu bar runs it beside its viewer service, so it lives as long as the menu bar does.
 
 ## What it does
 
@@ -13,14 +13,14 @@ When the frame service is unavailable, the app reads pictures over the viewer's 
 
 ## The agent apps' screen view
 
-The view the Claude and Codex apps draw from `show_screen` runs inside the app and reaches Atlas only through tool calls, so it can't hold the pipe itself. Its `atlas mcp` server does: each `screen_frame` call takes the newest picture from the frame service at the size the view draws it, and sends only the tiles that changed since the picture the view has. Every answer shows one screen everywhere; when the changes don't fit one answer, a small picture of the whole screen comes first and sharp tiles follow. The view asks again as soon as it has drawn one (about 7 fresh pictures a second while an agent works or you have control, and one a second otherwise, against one a second at most before). The server lets go of the service ten seconds after the view stops asking. Without the menu bar's frame service, the view reads the viewer's pictures as before.
+The view the Claude and Codex apps draw from `show_screen` runs inside the app and reaches Backstage only through tool calls, so it can't hold the pipe itself. Its `backstage mcp` server does: each `screen_frame` call takes the newest picture from the frame service at the size the view draws it, and sends only the tiles that changed since the picture the view has. Every answer shows one screen everywhere; when the changes don't fit one answer, a small picture of the whole screen comes first and sharp tiles follow. The view asks again as soon as it has drawn one (about 7 fresh pictures a second while an agent works or you have control, and one a second otherwise, against one a second at most before). The server lets go of the service ten seconds after the view stops asking. Without the menu bar's frame service, the view reads the viewer's pictures as before.
 
 ## Private by construction
 
-The service listens only in a folder `/private/tmp/atlas-fp.<uid>.<key>/` that belongs to the controller account, with mode `0700` and no access control list. Each socket is mode `0600`. Atlas refuses an unsafe folder or socket rather than repairing it, and removes only the sockets it bound.
+The service listens only in a folder `/private/tmp/backstage-fp.<uid>.<key>/` that belongs to the controller account, with mode `0700` and no access control list. Each socket is mode `0600`. Backstage refuses an unsafe folder or socket rather than repairing it, and removes only the sockets it bound.
 
 A client must hold the observer capability from the viewer's private address to pair. The kernel must name the same process on both sockets, and the client checks that the service's own process answers. Every packet has a fixed 32-byte prefix and strict JSON metadata: duplicate keys, unknown keys and lengths past their bounds end the connection before anything is reserved.
 
 ## Diagnostics
 
-`atlas monitor --terminal` shares the frame service when the menu bar runs for the same helper. Otherwise it uses its own private viewer and the helper's stream directly, as it did before, and `--max-dimension` or `--capture-backend cg` select that private path explicitly.
+`backstage monitor --terminal` shares the frame service when the menu bar runs for the same helper. Otherwise it uses its own private viewer and the helper's stream directly, as it did before, and `--max-dimension` or `--capture-backend cg` select that private path explicitly.

@@ -9,9 +9,9 @@ use crate::{
     },
     session_view,
 };
-use atlas_core::process::State;
+use backstage_core::process::State;
 
-/// How recently another session used Atlas to defer service replacement.
+/// How recently another session used Backstage to defer service replacement.
 const SERVICE_IDLE: std::time::Duration = std::time::Duration::from_secs(2 * 60);
 
 /// Who would be interrupted by a service replacement, from checked session
@@ -28,14 +28,14 @@ pub(crate) fn service_blocker_with(
     client: &Client,
     recovery: bool,
     now: u128,
-    sample: impl FnOnce(&std::path::Path, Vec<atlas_core::process::Instance>) -> Snapshot,
+    sample: impl FnOnce(&std::path::Path, Vec<backstage_core::process::Instance>) -> Snapshot,
 ) -> Option<String> {
     let Ok(output) = client.output_dir() else {
-        return Some("Atlas could not check which sessions are active.".into());
+        return Some("Backstage could not check which sessions are active.".into());
     };
     let Some(seen) = Store::at(output).checked_recent() else {
         return Some(
-            "Atlas could not read every session record; another session may still be active."
+            "Backstage could not read every session record; another session may still be active."
                 .into(),
         );
     };
@@ -46,10 +46,10 @@ pub(crate) fn service_blocker_with(
         .pending_causes_for_service_change(MARKER_CHECK)
     {
         Ok(causes) => causes,
-        Err(error) if error.code == atlas_core::error::Code::Busy => return Some(error.error),
+        Err(error) if error.code == backstage_core::error::Code::Busy => return Some(error.error),
         Err(error) => {
             return Some(format!(
-                "Atlas could not check pending activity: {}",
+                "Backstage could not check pending activity: {}",
                 error.error
             ));
         }
@@ -70,7 +70,7 @@ pub(crate) fn service_blocker_with(
         waiting
     } else {
         return Some(
-            "Atlas could not read every waiting command; a command may still be active.".into(),
+            "Backstage could not read every waiting command; a command may still be active.".into(),
         );
     };
     let holder = client.controller.holder_note().filter(|note| {
@@ -81,10 +81,11 @@ pub(crate) fn service_blocker_with(
         agent_holds: false,
         now,
     };
-    let since = milliseconds(now).saturating_sub(atlas_core::time::ms(SERVICE_IDLE));
+    let since = milliseconds(now).saturating_sub(backstage_core::time::ms(SERVICE_IDLE));
     let Some(activity) = activity_log::checked_since(output, since) else {
         return Some(
-            "Atlas could not read every activity row; another session may still be active.".into(),
+            "Backstage could not read every activity row; another session may still be active."
+                .into(),
         );
     };
     let rows = activity_log::recent(output, SESSION_ROWS);
@@ -98,7 +99,8 @@ pub(crate) fn service_blocker_with(
         processes: Snapshot::default(),
     }
     .sample(output, sample);
-    let remains = |note: &atlas_control::Note| reading.processes.state(note.process) != State::Gone;
+    let remains =
+        |note: &backstage_control::Note| reading.processes.state(note.process) != State::Gone;
     reading.holder = reading.holder.filter(remains);
     reading.waiting.retain(remains);
     reading.running.retain(remains);
@@ -116,7 +118,7 @@ fn blocker(
 ) -> Option<String> {
     let now_ms = milliseconds(facts.now);
     let recent =
-        |last_seen: u64| now_ms.saturating_sub(last_seen) <= atlas_core::time::ms(SERVICE_IDLE);
+        |last_seen: u64| now_ms.saturating_sub(last_seen) <= backstage_core::time::ms(SERVICE_IDLE);
     let active = |name: &str| format!("{name} is active in the helper.");
 
     if reading
@@ -126,7 +128,7 @@ fn blocker(
         .any(|note| reading.processes.state(note.process) == State::Unknown)
     {
         return Some(
-            "Atlas could not check whether a command is still active in the helper.".into(),
+            "Backstage could not check whether a command is still active in the helper.".into(),
         );
     }
     if let Some(note) = reading.waiting.first() {

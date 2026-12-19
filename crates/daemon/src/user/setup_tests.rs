@@ -280,7 +280,7 @@ fn first_login_requests_read_back_as_written() {
 
 #[test]
 fn names_are_conservative() {
-    for name in ["dev.atlas.capture", "theiskaa", "a_b-c.1"] {
+    for name in ["dev.backstage.capture", "theiskaa", "a_b-c.1"] {
         assert!(valid_name(name), "{name}");
     }
 
@@ -305,9 +305,9 @@ fn plist_is_valid_and_escapes_text() {
         program: "/Users/Shared/A&B <x>/sessiond".into(),
         uid: 502,
         controller_uid: 501,
-        socket: "/Users/h/.atlas/helper/502.sock".into(),
+        socket: "/Users/h/.backstage/helper/502.sock".into(),
     };
-    let text = plist(&agent, Path::new("/Users/h/.atlas/logs"));
+    let text = plist(&agent, Path::new("/Users/h/.backstage/logs"));
     assert!(text.contains("<string>/Users/Shared/A&amp;B &lt;x&gt;/sessiond</string>"));
 
     let dir = tempfile::tempdir().unwrap();
@@ -316,10 +316,11 @@ fn plist_is_valid_and_escapes_text() {
     assert_eq!(file(&path).unwrap(), File::Regular(text_sha256(&text)));
 
     let lint =
-        atlas_core::spawn::output(Command::new("/usr/bin/plutil").arg("-lint").arg(&path)).unwrap();
+        backstage_core::spawn::output(Command::new("/usr/bin/plutil").arg("-lint").arg(&path))
+            .unwrap();
     assert!(lint.status.success());
 
-    let json = atlas_core::spawn::output(
+    let json = backstage_core::spawn::output(
         Command::new("/usr/bin/plutil")
             .args(["-convert", "json", "-o", "-"])
             .arg(&path),
@@ -336,7 +337,7 @@ fn plist_is_valid_and_escapes_text() {
     assert_eq!(parsed["ProgramArguments"][5], "501");
     assert_eq!(
         parsed["ProgramArguments"][7],
-        "/Users/h/.atlas/helper/502.sock"
+        "/Users/h/.backstage/helper/502.sock"
     );
     assert_eq!(parsed["ProcessType"], "Interactive");
     assert_eq!(parsed["KeepAlive"]["SuccessfulExit"], false);
@@ -393,7 +394,7 @@ fn acl_policy_allows_only_one_search_grant_for_the_controller() {
 #[test]
 fn requests_are_typed_and_strict() {
     let request: Request = serde_json::from_str(
-        r#"{"action":"retire","uid":502,"label":"dev.atlas.live-sessiond","sha256":"00","missing_ok":false}"#,
+        r#"{"action":"retire","uid":502,"label":"dev.backstage.live-sessiond","sha256":"00","missing_ok":false}"#,
     )
     .unwrap();
     assert_eq!(request.uid(), 502);
@@ -447,7 +448,7 @@ fn install_accepts_only_the_managed_agent() {
     }
 }
 
-/// A definition with other bytes (an earlier Atlas's) is refused
+/// A definition with other bytes (an earlier Backstage's) is refused
 /// certainly, left as it was, and the refusal says what replaces it.
 #[test]
 fn install_refuses_another_definition_without_changing_it() {
@@ -467,7 +468,7 @@ fn install_refuses_another_definition_without_changing_it() {
     assert_eq!(reply["ok"], false);
     assert_eq!(reply["unchanged"], true);
     assert!(
-        reply["error"].as_str().unwrap().contains("atlas init"),
+        reply["error"].as_str().unwrap().contains("backstage init"),
         "{reply}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "an earlier definition");
@@ -481,7 +482,10 @@ fn sandbox() -> (tempfile::TempDir, Layout, String) {
     );
     fs::create_dir_all(layout.home.join("Library/LaunchAgents")).unwrap();
     // A label launchd has never seen: inspection is real and read-only.
-    let label = format!("dev.atlas.test.{}", &atlas_core::files::token()[..12]);
+    let label = format!(
+        "dev.backstage.test.{}",
+        &backstage_core::files::token()[..12]
+    );
 
     (dir, layout, label)
 }
@@ -605,7 +609,7 @@ fn prepare_creates_repairs_and_refuses_foreign_access() {
     );
 
     let user = std::env::var("USER").unwrap();
-    atlas_core::spawn::status(
+    backstage_core::spawn::status(
         Command::new("/bin/chmod")
             .args(["+a", &format!("user:{user} allow list")])
             .arg(layout.paths().logs()),
@@ -626,7 +630,7 @@ fn the_window_marker_names_a_living_window() {
     let root = dir.path().join(crate::helper_paths::ROOT);
     fs::create_dir_all(&root).unwrap();
 
-    // A living process that is not Atlas's window does not count.
+    // A living process that is not Backstage's window does not count.
     fs::write(
         root.join(pairing::WINDOW_MARKER),
         format!("{}\n", std::process::id()),

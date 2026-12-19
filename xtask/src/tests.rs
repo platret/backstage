@@ -42,7 +42,7 @@ fn options_need_an_identity_and_take_a_profile_and_directory() {
 #[test]
 fn bundle_permissions_make_fresh_and_cached_artifacts_readable() {
     let directory = tempfile::tempdir().unwrap();
-    let app = directory.path().join("Atlas.app");
+    let app = directory.path().join("Backstage.app");
     let folders = [
         "",
         "Contents",
@@ -57,8 +57,8 @@ fn bundle_permissions_make_fresh_and_cached_artifacts_readable() {
         fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     }
     let files = [
-        ("Contents/MacOS/atlas", 0o700, 0o755),
-        ("Contents/MacOS/AtlasApp", 0o700, 0o755),
+        ("Contents/MacOS/backstage", 0o700, 0o755),
+        ("Contents/MacOS/BackstageApp", 0o700, 0o755),
         ("Contents/Resources/agents/run.sh", 0o700, 0o755),
         ("Contents/Info.plist", 0o600, 0o644),
         ("Contents/_CodeSignature/CodeResources", 0o600, 0o644),
@@ -89,7 +89,7 @@ fn bundle_permissions_make_fresh_and_cached_artifacts_readable() {
 #[test]
 fn bundle_permissions_refuse_links_without_changing_their_targets() {
     let directory = tempfile::tempdir().unwrap();
-    let app = directory.path().join("Atlas.app");
+    let app = directory.path().join("Backstage.app");
     fs::create_dir(&app).unwrap();
     let target = directory.path().join("not-bundled");
     fs::write(&target, b"private build evidence").unwrap();
@@ -106,7 +106,7 @@ fn bundle_permissions_refuse_links_without_changing_their_targets() {
 #[test]
 fn a_streamed_hash_matches_the_whole_file_hash() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("Atlas.zip");
+    let path = dir.path().join("Backstage.zip");
     let bytes: Vec<u8> = (0..200_000).map(|i| (i % 251) as u8).collect();
     fs::write(&path, &bytes).unwrap();
 
@@ -119,7 +119,7 @@ fn a_streamed_hash_matches_the_whole_file_hash() {
 
 #[test]
 fn only_plain_numbered_versions_are_released() {
-    for version in ["0.2.0", "1.10.3", atlas_core::VERSION] {
+    for version in ["0.2.0", "1.10.3", backstage_core::VERSION] {
         assert!(release_version(version).is_ok(), "{version}");
     }
 
@@ -140,21 +140,21 @@ fn minimum_versions_compare_numerically() {
 fn output_directories_never_hold_apps_this_tool_did_not_build() {
     let out = tempfile::tempdir().unwrap();
     let dir = out.path();
-    fs::create_dir_all(dir.join("Atlas.app")).unwrap();
+    fs::create_dir_all(dir.join("Backstage.app")).unwrap();
     assert!(publishable(dir).unwrap_err().contains("did not build"));
 
     fs::write(dir.join(MARKER), "").unwrap();
     assert!(publishable(dir).is_ok());
     assert!(publishable(Path::new("/Applications")).is_err());
 
-    let staged = dir.join("stage/1/Atlas.app");
+    let staged = dir.join("stage/1/Backstage.app");
     fs::create_dir_all(&staged).unwrap();
     fs::write(staged.join("new"), "").unwrap();
     let app = publish(&staged, dir).unwrap();
     assert!(app.join("new").exists());
     assert!(!staged.exists(), "the previous build is cleared");
 
-    let again = dir.join("stage/2/Atlas.app");
+    let again = dir.join("stage/2/Backstage.app");
     fs::create_dir_all(&again).unwrap();
     fs::write(again.join("newer"), "").unwrap();
     let app = publish(&again, dir).unwrap();
@@ -179,9 +179,9 @@ fn the_login_agent_runs_the_menu_bar_from_inside_the_app() {
     let json = plist_json(&menubar_agent());
 
     for expected in [
-        r#""Label":"com.insanearts.atlas.menubar""#,
-        r#""BundleProgram":"Contents\/MacOS\/atlas""#,
-        r#""ProgramArguments":["atlas","menubar"]"#,
+        r#""Label":"com.platret.backstage.menubar""#,
+        r#""BundleProgram":"Contents\/MacOS\/backstage""#,
+        r#""ProgramArguments":["backstage","menubar"]"#,
         r#""RunAtLoad":true"#,
     ] {
         assert!(json.contains(expected), "{expected} in {json}");
@@ -214,14 +214,14 @@ fn the_info_plist_is_valid_and_names_the_consented_executable() {
     }
 
     for expected in [
-        r#""CFBundleIdentifier":"com.insanearts.atlas""#,
-        r#""CFBundleExecutable":"atlas""#,
+        r#""CFBundleIdentifier":"com.platret.backstage""#,
+        r#""CFBundleExecutable":"backstage""#,
         r#""CFBundleIconFile":"AppIcon""#,
         r#""CFBundleIconName":"AppIcon""#,
         r#""CFBundleShortVersionString":"1.2.3""#,
         r#""LSUIElement":true"#,
         r#""LSMinimumSystemVersion":"14.0""#,
-        r#""NSAudioCaptureUsageDescription":"Atlas silences apps in its helper login so they don't play on your speakers.""#,
+        r#""NSAudioCaptureUsageDescription":"Backstage silences apps in its helper login so they don't play on your speakers.""#,
     ] {
         assert!(json.contains(expected), "{expected} in {json}");
     }

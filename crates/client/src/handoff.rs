@@ -7,8 +7,8 @@ use crate::{
     client::{AppRow, Client},
     host_session::Key,
 };
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     desktop::{Desktop, Kind},
     error::{Code, Error, Result},
     files::Token,
@@ -137,7 +137,7 @@ impl Copies {
         }
     }
 
-    /// Whether `path` lies in one of these copies: a path Atlas made, which
+    /// Whether `path` lies in one of these copies: a path Backstage made, which
     /// needs no check of the person's own files.
     pub(crate) fn holds(&self, path: &Path) -> bool {
         match &self.0 {
@@ -167,11 +167,11 @@ pub(crate) fn refuse_targets(targets: &[Target], copies: &Copies) -> Result<()> 
         match target {
             Target::Path(path) if !copies.holds(path) => paths.push(path.clone()),
             Target::Name(name) if is_file_url(name) => {
-                // A file URL Atlas cannot read is never handed on unchecked.
+                // A file URL Backstage cannot read is never handed on unchecked.
                 paths.push(local_file(name).ok_or_else(|| {
                     Error::new(
                         Code::Usage,
-                        "Atlas can't tell which file that file URL names",
+                        "Backstage can't tell which file that file URL names",
                     )
                 })?);
             }

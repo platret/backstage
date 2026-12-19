@@ -4,9 +4,9 @@
 //! way, and a source left without demand gives the helper's stream back.
 //! A screen that stays still is read less often, until it changes or input
 //! is sent; every picture is still read anew and timed when it was read.
-use atlas_client::client::{Client, live::LiveStream};
-use atlas_control::Visible;
-use atlas_core::{
+use backstage_client::client::{Client, live::LiveStream};
+use backstage_control::Visible;
+use backstage_core::{
     error::Code,
     frame_pipe::{
         budget::Budget,

@@ -2,7 +2,7 @@
 //! points of each window there, and which menus met inside another window
 //! or menu are left out of the scan.
 use super::{batch::Source, ffi, scan::Scan};
-use atlas_core::screen::geometry::Bounds;
+use backstage_core::screen::geometry::Bounds;
 use objc2_application_services::AXUIElement;
 use objc2_core_foundation::CFRetained;
 

@@ -3,12 +3,12 @@
 use super::reported_pid;
 use crate::setup::problem;
 use crate::{client::Client, setup};
-use atlas_core::{
+use backstage_core::{
     account::{Account, account_with_uid},
     app_bundle,
     error::{Error, Result},
 };
-use atlas_daemon::identity::Identity;
+use backstage_daemon::identity::Identity;
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -20,18 +20,18 @@ fn this_account() -> Result<Account> {
         .ok_or_else(|| problem("This account cannot be resolved"))
 }
 
-/// The helper's background job as this Atlas writes it, for `helper` and
+/// The helper's background job as this Backstage writes it, for `helper` and
 /// the app's `executable`, with the layout it lives in.
 fn helper_agent(
     helper: &Account,
     executable: &Path,
 ) -> Result<(
-    atlas_daemon::user::setup::Agent,
-    atlas_daemon::user::setup::Layout,
+    backstage_daemon::user::setup::Agent,
+    backstage_daemon::user::setup::Layout,
 )> {
     let controller = this_account()?;
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
-    let agent = atlas_daemon::user::setup::Agent::managed(
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let agent = backstage_daemon::user::setup::Agent::managed(
         &layout,
         executable.to_path_buf(),
         controller.uid,
@@ -45,7 +45,7 @@ fn helper_agent(
 fn as_helper(
     executable: &Path,
     helper: &Account,
-    request: &atlas_daemon::user::setup::Request,
+    request: &backstage_daemon::user::setup::Request,
     expected: &Identity,
 ) -> Result<Value> {
     super::request_as_helper(
@@ -65,7 +65,7 @@ fn as_helper(
 }
 
 /// Install the helper's background job `agent` through `run`, which runs one
-/// setup-helper request as the helper. An earlier Atlas's job (another app,
+/// setup-helper request as the helper. An earlier Backstage's job (another app,
 /// another account, an older version) is set aside first, its definition
 /// kept as a backup, and comes back when the new one cannot go in.
 ///
@@ -73,32 +73,32 @@ fn as_helper(
 ///
 /// Returns the failure of `run`, or of restoring the earlier job.
 pub fn install_job(
-    run: impl Fn(&atlas_daemon::user::setup::Request) -> Result<Value>,
-    agent: atlas_daemon::user::setup::Agent,
+    run: impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value>,
+    agent: backstage_daemon::user::setup::Agent,
     logs: &Path,
 ) -> Result<Value> {
     let uid = agent.uid;
-    let inspected = run(&atlas_daemon::user::setup::Request::Inspect {
+    let inspected = run(&backstage_daemon::user::setup::Request::Inspect {
         uid,
-        labels: vec![atlas_daemon::user::setup::LABEL.to_owned()],
+        labels: vec![backstage_daemon::user::setup::LABEL.to_owned()],
     })?;
-    let earlier = atlas_daemon::user::setup::launchd::JobReport::from(
-        &inspected["jobs"][atlas_daemon::user::setup::LABEL],
+    let earlier = backstage_daemon::user::setup::launchd::JobReport::from(
+        &inspected["jobs"][backstage_daemon::user::setup::LABEL],
     );
     let expected = agent.plist_sha256(logs);
     // Installation accepts an inspected hash even without plistKind;
     // refresh separately requires a regular definition.
     let retired = earlier.sha256.filter(|sha| *sha != expected);
     if let Some(sha256) = &retired {
-        run(&atlas_daemon::user::setup::Request::Retire {
+        run(&backstage_daemon::user::setup::Request::Retire {
             uid,
-            label: atlas_daemon::user::setup::LABEL.to_owned(),
+            label: backstage_daemon::user::setup::LABEL.to_owned(),
             sha256: sha256.clone(),
             missing_ok: false,
         })?;
     }
 
-    let mut error = match run(&atlas_daemon::user::setup::Request::Install { agent }) {
+    let mut error = match run(&backstage_daemon::user::setup::Request::Install { agent }) {
         Ok(installed) => return Ok(installed),
         Err(error) => error,
     };
@@ -110,16 +110,16 @@ pub fn install_job(
     // The earlier job comes back when the new one cannot go in. The new
     // definition install may have written goes first, or it would block
     // that return.
-    let restored = run(&atlas_daemon::user::setup::Request::Retire {
+    let restored = run(&backstage_daemon::user::setup::Request::Retire {
         uid,
-        label: atlas_daemon::user::setup::LABEL.to_owned(),
+        label: backstage_daemon::user::setup::LABEL.to_owned(),
         sha256: expected,
         missing_ok: true,
     })
     .and_then(|_| {
-        run(&atlas_daemon::user::setup::Request::Restore {
+        run(&backstage_daemon::user::setup::Request::Restore {
             uid,
-            label: atlas_daemon::user::setup::LABEL.to_owned(),
+            label: backstage_daemon::user::setup::LABEL.to_owned(),
             sha256,
         })
     });
@@ -139,7 +139,7 @@ fn helper_runner(
     executable: &'static Path,
     helper: &Account,
     expected: &Identity,
-) -> impl Fn(&atlas_daemon::user::setup::Request) -> Result<Value> + Send + 'static {
+) -> impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value> + Send + 'static {
     let (helper, expected) = (helper.clone(), expected.clone());
     move |request| as_helper(executable, &helper, request, &expected)
 }
@@ -166,9 +166,9 @@ async fn on_worker<T: Send + 'static>(
 async fn prepare_and_install(
     client: &Client,
     controller_name: &str,
-    agent: atlas_daemon::user::setup::Agent,
+    agent: backstage_daemon::user::setup::Agent,
     logs: &Path,
-    run: impl Fn(&atlas_daemon::user::setup::Request) -> Result<Value> + Send + 'static,
+    run: impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value> + Send + 'static,
 ) -> Result<Value> {
     let ownership = client.service_change(true).await?;
     let controller = client.controller.clone();
@@ -177,8 +177,9 @@ async fn prepare_and_install(
         let pending = controller.quarantine()?;
         let installed = {
             // Executor claims bind to the thread that dispatches them.
-            let _executors = atlas_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
-            run(&atlas_daemon::user::setup::Request::Prepare {
+            let _executors =
+                backstage_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
+            run(&backstage_daemon::user::setup::Request::Prepare {
                 uid: agent.uid,
                 controller: controller_name,
             })
@@ -205,7 +206,7 @@ async fn prepare_and_install(
 pub async fn restart_helper(client: &Client) -> Result<()> {
     let _exclusion = client.service_change(true).await?;
     let before = client.status().await["daemon"]["pid"].clone();
-    let transport = atlas_core::transport::Transport {
+    let transport = backstage_core::transport::Transport {
         path: client.config.socket_path.clone(),
         timeout: Duration::from_secs(10),
         peer_uid: client.desktop().user().uid,
@@ -230,10 +231,10 @@ pub async fn restart_helper(client: &Client) -> Result<()> {
 
     if !new_daemon_answers(client, &before).await {
         // The restart stays pending: its outcome is unknown.
-        return Err(
-            problem("The helper did not start again after a restart. Run atlas doctor.")
-                .uncertain(),
-        );
+        return Err(problem(
+            "The helper did not start again after a restart. Run backstage doctor.",
+        )
+        .uncertain());
     }
 
     client.controller.clear_if(&pending)?;
@@ -268,7 +269,7 @@ fn new_daemon_answers_on_worker(client: &Client, before: &Value) -> bool {
         .is_ok_and(|runtime| runtime.block_on(new_daemon_answers(client, before)))
 }
 
-/// Replace the helper's background job an earlier Atlas wrote with this
+/// Replace the helper's background job an earlier Backstage wrote with this
 /// version's, from outside the daemon it runs (through sudo, as installing
 /// it does): the earlier definition is kept as a backup, and comes back if
 /// the new one cannot go in. Pending until a new daemon answers, like a
@@ -280,9 +281,9 @@ fn new_daemon_answers_on_worker(client: &Client, before: &Value) -> bool {
 async fn replace_job(
     client: &Client,
     helper: &Account,
-    agent: atlas_daemon::user::setup::Agent,
-    layout: &atlas_daemon::user::setup::Layout,
-    run: impl Fn(&atlas_daemon::user::setup::Request) -> Result<Value> + Send + 'static,
+    agent: backstage_daemon::user::setup::Agent,
+    layout: &backstage_daemon::user::setup::Layout,
+    run: impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value> + Send + 'static,
 ) -> Result<()> {
     let exclusion = client.service_change(true).await?;
     let before = client.status().await["daemon"]["pid"].clone();
@@ -292,7 +293,8 @@ async fn replace_job(
         let pending = controller.quarantine()?;
         {
             // Executor claims bind to the thread that dispatches them.
-            let _executors = atlas_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
+            let _executors =
+                backstage_control::ExecutorClaims::new(std::slice::from_ref(&pending))?;
             install_job(run, agent, &logs).map_err(Error::uncertain)?;
         }
         let answered = new_daemon_answers_on_worker(&looking, &before);
@@ -303,11 +305,11 @@ async fn replace_job(
     if !answered {
         return Err(problem(format!(
             "The helper's background job was replaced but the helper did not start again. Its \
-             log is {} in {}'s account; run atlas init again after checking it.",
+             log is {} in {}'s account; run backstage init again after checking it.",
             layout
                 .paths()
                 .logs()
-                .join(format!("{}.log", atlas_daemon::user::setup::LABEL))
+                .join(format!("{}.log", backstage_daemon::user::setup::LABEL))
                 .display(),
             helper.name
         ))
@@ -319,7 +321,7 @@ async fn replace_job(
 }
 
 /// Put the helper's daemon on this version before checking it: its
-/// background job replaced when another version of Atlas wrote it, else
+/// background job replaced when another version of Backstage wrote it, else
 /// the daemon restarted when it still runs an earlier build (an update
 /// whose handover did not finish).
 ///
@@ -360,7 +362,7 @@ pub async fn refresh_helper(
             "replaced with this version's",
         ))?;
         return Ok(Some(
-            json!({"step": "daemon", "label": atlas_daemon::user::setup::LABEL, "replaced": true}),
+            json!({"step": "daemon", "label": backstage_daemon::user::setup::LABEL, "replaced": true}),
         ));
     }
 
@@ -403,7 +405,7 @@ pub async fn prepare_helper(
     Ok(layout
         .paths()
         .logs()
-        .join(format!("{}.log", atlas_daemon::user::setup::LABEL)))
+        .join(format!("{}.log", backstage_daemon::user::setup::LABEL)))
 }
 
 /// Ready first-login preferences only while the chosen helper is logged out.
@@ -416,7 +418,7 @@ pub async fn prepare_helper(
 pub fn first_login_setup(client: &Client, helper: &Account, expected: &Identity) -> Result<Value> {
     let executable = Path::new(app_bundle::EXECUTABLE);
     setup::executor::setup_transaction(&client.controller, || {
-        let request = atlas_daemon::user::setup::Request::FirstLogin {
+        let request = backstage_daemon::user::setup::Request::FirstLogin {
             uid: helper.uid,
             opener: false,
         };

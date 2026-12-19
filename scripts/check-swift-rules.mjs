@@ -1,4 +1,4 @@
-// Runs Atlas.app's Swift source rules, each over its own folders:
+// Runs Backstage.app's Swift source rules, each over its own folders:
 // node scripts/check-swift-rules.mjs [--rule NAME] [--fix] [FOLDER...].
 //
 // --rule runs one rule; FOLDER, given, replaces its folders. --fix first
@@ -30,7 +30,7 @@ const RULES = [
   {
     name: 'tokens',
     check: tokens,
-    folders: () => ['app/Packages/AtlasUI/Sources', 'app/Sources/AtlasApp'],
+    folders: () => ['app/Packages/BackstageUI/Sources', 'app/Sources/BackstageApp'],
   },
   {
     name: 'modifiers',
@@ -45,7 +45,7 @@ const RULES = [
   {
     name: 'surfaces',
     check: surfaces,
-    folders: () => ['app/Packages/AtlasUI/Sources', 'app/Sources/AtlasApp'],
+    folders: () => ['app/Packages/BackstageUI/Sources', 'app/Sources/BackstageApp'],
   },
   { name: 'docs', check: docs, folders: () => ['app/Sources', ...packageFolders('Sources')] },
   {

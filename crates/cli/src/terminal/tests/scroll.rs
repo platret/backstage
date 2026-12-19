@@ -55,9 +55,10 @@ async fn scroll_travel_past_one_actions_limit_is_preserved_in_later_actions() {
     assert_eq!((x, y), (-301, 301));
     assert!(!session.releasing);
     for (_, action) in &session.queue {
-        atlas_core::actions::check(
-            &serde_json::from_value::<Vec<atlas_core::actions::Action>>(json!([action])).unwrap(),
-            &atlas_core::session::Display {
+        backstage_core::actions::check(
+            &serde_json::from_value::<Vec<backstage_core::actions::Action>>(json!([action]))
+                .unwrap(),
+            &backstage_core::session::Display {
                 width: 100.0,
                 height: 100.0,
                 scale: 1.0,

@@ -12,13 +12,13 @@ use super::{
     reads::{ACTIVITY_ROWS, activity_row},
     *,
 };
-use atlas_client::overview::READ_DEADLINE;
-use atlas_core::{config::Config, files, test_support::SETTINGS};
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
     http::Method,
 };
+use backstage_client::overview::READ_DEADLINE;
+use backstage_core::{config::Config, files, test_support::SETTINGS};
 use serde_json::json;
 use std::{path::Path, time::Duration};
 use tokio::{net::TcpListener, sync::watch};
@@ -26,7 +26,7 @@ use tokio::{net::TcpListener, sync::watch};
 /// A client for a helper that is not there, with controller state
 /// private to the test.
 fn client(dir: &Path) -> Client {
-    atlas_client::test_support::client_in(dir)
+    backstage_client::test_support::client_in(dir)
 }
 
 /// A viewer bound to a free port, for a helper that is not there.
@@ -47,11 +47,11 @@ async fn the_async_status_read_never_parses_the_snapshot_on_the_runtime_worker()
     let output = client.output_dir().unwrap();
     std::fs::create_dir_all(output).unwrap();
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         "{\"at\":\"1\",\"operation\":\"input\",\"ok\":true}\n",
     )
     .unwrap();
-    let observation = atlas_client::activity_log::snapshot::Observation::watch(output);
+    let observation = backstage_client::activity_log::snapshot::Observation::watch(output);
     let runtime_worker = std::thread::current().id();
 
     let status = viewer.status().await;
@@ -165,14 +165,14 @@ pub(crate) async fn recover_from_app(client: Client) -> Value {
 
 #[tokio::test]
 async fn the_cleanup_routes_preview_and_apply_as_the_person() {
-    use atlas_client::task::{Owned, State, Task, store::Store as Tasks};
-    use atlas_core::host::{Host, Key};
+    use backstage_client::task::{Owned, State, Task, store::Store as Tasks};
+    use backstage_core::host::{Host, Key};
 
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let output = viewer.client().output_dir().unwrap().to_owned();
     let session = Key::of(Host::Codex, "left");
-    atlas_client::test_support::claim_in(
+    backstage_client::test_support::claim_in(
         Tasks::at(&output),
         Task::of(&session, None).unwrap(),
         &Owned::Launch {
@@ -455,7 +455,7 @@ async fn the_viewer_window_opens_only_through_the_menu_bar_it_serves() {
 
 #[tokio::test]
 async fn the_person_takes_control_beside_a_running_command() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "viewer::tests::the_person_takes_control_beside_a_running_command",
     ) {
         return;
@@ -471,7 +471,7 @@ async fn the_person_takes_control_beside_a_running_command() {
 
     let refused = viewer.recover().await.unwrap_err();
     assert_eq!(refused.code, "busy");
-    assert_eq!(refused.holder, Some(atlas_core::error::Holder::Agent));
+    assert_eq!(refused.holder, Some(backstage_core::error::Holder::Agent));
     assert!(refused.error.contains("still running"), "{}", refused.error);
     assert_eq!(
         controller.pending().unwrap(),
@@ -861,7 +861,7 @@ async fn a_settings_change_moves_the_viewer_to_the_new_helper() {
     std::fs::write(&settings, SETTINGS).unwrap();
 
     let mut client = Client::new(Config::load(&settings).unwrap()).unwrap();
-    let controller = atlas_control::Controller::at(60001, &base.join("state"));
+    let controller = backstage_control::Controller::at(60001, &base.join("state"));
     client.controller = controller.clone();
     let (_, viewer) = bind(client, 0, Some(&settings)).await.unwrap();
 
@@ -987,7 +987,7 @@ fn epoch() -> Epoch {
     Epoch {
         uid: 0,
         capture_pid: 0,
-        display: atlas_core::session::Display {
+        display: backstage_core::session::Display {
             width: 1.0,
             height: 1.0,
             scale: 1.0,
@@ -1127,7 +1127,7 @@ async fn ending_control_reaches_the_helper_it_was_taken_on() {
     *viewer.lease_client.lock().unwrap() = Some(taken.clone());
 
     let mut other = client(dir.path());
-    other.controller = atlas_control::Controller::at(60001, &dir.path().join("other"));
+    other.controller = backstage_control::Controller::at(60001, &dir.path().join("other"));
     *viewer.client.lock().unwrap() = Arc::new(other);
 
     let error = viewer.release(None).await.unwrap_err();
@@ -1154,11 +1154,11 @@ async fn giving_control_back_waits_for_the_final_input_recording() {
         &json!({"op": "input", "actions": [{"type": "click"}]}),
         &json!({"ok": true}),
     );
-    assert!(atlas_client::activity_log::recent(client.output_dir().unwrap(), 1).is_empty());
+    assert!(backstage_client::activity_log::recent(client.output_dir().unwrap(), 1).is_empty());
     drop(recording);
     giving_back.await.unwrap();
     assert_eq!(
-        atlas_client::activity_log::recent(client.output_dir().unwrap(), 1)[0].action_count,
+        backstage_client::activity_log::recent(client.output_dir().unwrap(), 1)[0].action_count,
         Some(1)
     );
 }
@@ -1175,7 +1175,7 @@ async fn shutdown_flushes_buffered_input_even_without_a_control_token() {
     viewer.close().await;
     viewer.release(None).await.unwrap();
     assert_eq!(
-        atlas_client::activity_log::recent(client.output_dir().unwrap(), 1)[0].action_count,
+        backstage_client::activity_log::recent(client.output_dir().unwrap(), 1)[0].action_count,
         Some(1)
     );
 }
@@ -1197,10 +1197,10 @@ async fn the_persons_input_is_logged_once_they_give_control_back() {
     for _ in 0..4 {
         taken.record_for_test(&clicked, &json!({"ok": true}));
     }
-    assert!(atlas_client::activity_log::recent(&output, 5).is_empty());
+    assert!(backstage_client::activity_log::recent(&output, 5).is_empty());
 
     let _ = viewer.release(None).await;
-    let rows = atlas_client::activity_log::recent(&output, 5);
+    let rows = backstage_client::activity_log::recent(&output, 5);
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].actor(), rows[0].action_count), ("viewer", Some(4)));
 }
@@ -1470,7 +1470,7 @@ async fn activity_json_reports_an_unreadable_log_and_recovers_after_it_is_replac
     let dir = tempfile::tempdir().unwrap();
     let viewer = http::configured(client(dir.path()), "127.0.0.1:0".to_owned(), None);
     let output = viewer.client().output_dir().unwrap().to_path_buf();
-    let path = output.join(atlas_client::activity_log::FILE);
+    let path = output.join(backstage_client::activity_log::FILE);
 
     let (status, reply) = read_json(&viewer, "activity.json").await;
     assert_eq!((status, reply["ok"].clone()), (200, json!(true)));
@@ -1485,13 +1485,13 @@ async fn activity_json_reports_an_unreadable_log_and_recovers_after_it_is_replac
         assert_eq!(reply["uncertain"], false);
         assert!(reply.get("activity").is_none());
     }
-    assert!(atlas_client::activity_log::recent(&output, ACTIVITY_ROWS).is_empty());
+    assert!(backstage_client::activity_log::recent(&output, ACTIVITY_ROWS).is_empty());
     let (status, reply) = read_json(&viewer, "status.json").await;
     assert_eq!(status, 200);
     assert_eq!(reply["overview"]["activity"], json!([]));
     std::fs::remove_dir(path).unwrap();
     std::fs::write(
-        output.join(atlas_client::test_support::PREVIOUS),
+        output.join(backstage_client::test_support::PREVIOUS),
         "bad row\n{}\n{\"at\":\"1\",\"operation\":\"input\",\"ok\":true}\n",
     )
     .unwrap();
@@ -1507,12 +1507,12 @@ async fn activity_json_gives_the_app_each_kept_pictures_after_when_taken_and_fac
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let output = viewer.client().output_dir().unwrap().to_path_buf();
-    let folder = output.join(atlas_client::before::FOLDER);
+    let folder = output.join(backstage_client::before::FOLDER);
     std::fs::DirBuilder::new()
         .mode(0o700)
         .create(&folder)
         .unwrap();
-    let taken = atlas_core::time::timestamp() - 3_000_000_000;
+    let taken = backstage_core::time::timestamp() - 3_000_000_000;
     let before = format!("{taken}-before.jpg");
     let after = format!("{taken}-after.jpg");
     let earlier = taken - 600_000_000;
@@ -1546,7 +1546,7 @@ async fn activity_json_gives_the_app_each_kept_pictures_after_when_taken_and_fac
             "actor": "agent", "verb": "click", "command": "c3", "before": earlier_before}),
     ];
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         rows.iter()
             .map(|row| format!("{row}\n"))
             .collect::<String>(),
@@ -1582,7 +1582,7 @@ async fn activity_json_never_carries_typed_text() {
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let output = viewer.client().output_dir().unwrap().to_path_buf();
-    let at = atlas_core::time::timestamp() - 3_000_000_000;
+    let at = backstage_core::time::timestamp() - 3_000_000_000;
     // Fields the log never keeps, written here all the same: none of
     // them may reach the app.
     let row = json!({
@@ -1597,7 +1597,7 @@ async fn activity_json_never_carries_typed_text() {
         "actionCount": 2, "actor": "agent", "command": "c1", "text": "hunter2",
     });
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         format!("{key}\n{row}\n"),
     )
     .unwrap();
@@ -1670,19 +1670,19 @@ async fn activity_json_never_carries_typed_text() {
 
     // A row of an agent's host session names it, and nothing more.
     let session =
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Claude, "left").unwrap();
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Claude, "left").unwrap();
     let mut row = row;
     row["session"] = json!(session.key());
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         format!("{row}\n"),
     )
     .unwrap();
-    atlas_client::host_session::store::note(
+    backstage_client::host_session::store::note(
         &viewer.client(),
         &session,
-        atlas_client::host_session::store::Kind::Other,
-        Some(&atlas_client::doing::Doing::new("type")),
+        backstage_client::host_session::store::Kind::Other,
+        Some(&backstage_client::doing::Doing::new("type")),
         &Ok(json!({"ok": true})),
     )
     .unwrap();
@@ -1702,21 +1702,22 @@ async fn activity_json_names_the_sessions_its_rows_mention() {
     let client = viewer.client();
     let output = client.output_dir().unwrap().to_path_buf();
     let (named, gone, unmentioned) = (
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Codex, "right").unwrap(),
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Pi, "gone").unwrap(),
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Claude, "quiet").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Codex, "right").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Pi, "gone").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Claude, "quiet")
+            .unwrap(),
     );
     for session in [&named, &unmentioned] {
-        atlas_client::host_session::store::note(
+        backstage_client::host_session::store::note(
             &client,
             session,
-            atlas_client::host_session::store::Kind::Other,
-            Some(&atlas_client::doing::Doing::new("click")),
+            backstage_client::host_session::store::Kind::Other,
+            Some(&backstage_client::doing::Doing::new("click")),
             &Ok(json!({"ok": true})),
         )
         .unwrap();
     }
-    let at = atlas_core::time::timestamp();
+    let at = backstage_core::time::timestamp();
     let rows: String = [&named, &gone]
         .iter()
         .enumerate()
@@ -1729,7 +1730,7 @@ async fn activity_json_names_the_sessions_its_rows_mention() {
             )
         })
         .collect();
-    std::fs::write(output.join(atlas_client::activity_log::FILE), rows).unwrap();
+    std::fs::write(output.join(backstage_client::activity_log::FILE), rows).unwrap();
 
     let (_, reply) = read_json(&viewer, "activity.json").await;
     let sessions = reply["sessions"].as_object().unwrap();
@@ -1754,7 +1755,7 @@ async fn activity_json_lists_the_newest_200_rows_by_ids_that_hold_across_reads()
             format!("{row}\n")
         })
         .collect::<String>();
-    std::fs::write(output.join(atlas_client::activity_log::FILE), log).unwrap();
+    std::fs::write(output.join(backstage_client::activity_log::FILE), log).unwrap();
 
     let first = read_json(&viewer, "activity.json").await.1;
     let rows = first["activity"].as_array().unwrap();
@@ -1768,7 +1769,7 @@ async fn activity_json_lists_the_newest_200_rows_by_ids_that_hold_across_reads()
     let newer = json!({"at": "2000000", "operation": "input", "ok": false, "actor": "agent"});
     let mut file = std::fs::OpenOptions::new()
         .append(true)
-        .open(output.join(atlas_client::activity_log::FILE))
+        .open(output.join(backstage_client::activity_log::FILE))
         .unwrap();
     std::io::Write::write_all(&mut file, format!("{newer}\n").as_bytes()).unwrap();
 
@@ -1784,7 +1785,7 @@ async fn activity_json_lists_the_newest_200_rows_by_ids_that_hold_across_reads()
 /// Write `files` as the log in `output`, newest first: the current file,
 /// the previous one, then the history.
 fn kept_log(output: &Path, files: &[String]) {
-    let history = output.join(atlas_client::test_support::HISTORY);
+    let history = output.join(backstage_client::test_support::HISTORY);
     std::fs::create_dir(&history).unwrap();
     std::fs::set_permissions(
         &history,
@@ -1793,8 +1794,8 @@ fn kept_log(output: &Path, files: &[String]) {
     .unwrap();
     for (index, text) in files.iter().enumerate() {
         let path = match index {
-            0 => output.join(atlas_client::activity_log::FILE),
-            1 => output.join(atlas_client::test_support::PREVIOUS),
+            0 => output.join(backstage_client::activity_log::FILE),
+            1 => output.join(backstage_client::test_support::PREVIOUS),
             _ => history.join(format!("{}.jsonl", files.len() - index)),
         };
         std::fs::write(path, text).unwrap();
@@ -1824,8 +1825,8 @@ async fn activity_json_for_a_session_finds_its_rows_in_the_oldest_kept_file() {
     let client = viewer.client();
     let output = client.output_dir().unwrap().to_path_buf();
     let (old, busy) = (
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Codex, "demo").unwrap(),
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Claude, "load").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Codex, "demo").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Claude, "load").unwrap(),
     );
     let (old_key, busy_key) = (old.key().as_str(), busy.key().as_str());
     kept_log(
@@ -1881,25 +1882,25 @@ async fn activity_json_says_a_sessions_steps_were_cleared_only_once_the_log_no_l
     let client = viewer.client();
     let output = client.output_dir().unwrap().to_path_buf();
     let (session, silent) = (
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Codex, "demo").unwrap(),
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Codex, "quiet").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Codex, "demo").unwrap(),
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Codex, "quiet").unwrap(),
     );
     let mut acting = (*client).clone();
-    acting.actor = atlas_client::client::Actor::Agent;
+    acting.actor = backstage_client::client::Actor::Agent;
     acting.host_session = Some(session.clone());
     acting.record_for_test(&json!({"op": "input"}), &json!({"ok": true}));
     for session in [&session, &silent] {
-        atlas_client::host_session::store::note(
+        backstage_client::host_session::store::note(
             &client,
             session,
-            atlas_client::host_session::store::Kind::Other,
-            Some(&atlas_client::doing::Doing::new("click")),
+            backstage_client::host_session::store::Kind::Other,
+            Some(&backstage_client::doing::Doing::new("click")),
             &Ok(json!({"ok": true})),
         )
         .unwrap();
     }
     let route = format!("activity.json?session={}", session.key());
-    let now = atlas_core::time::timestamp() / 1_000_000;
+    let now = backstage_core::time::timestamp() / 1_000_000;
 
     // The log starts after the session's newest row: its rows are gone.
     kept_log(&output, &[clicks(now + 60_000, 2, None)]);
@@ -1914,7 +1915,7 @@ async fn activity_json_says_a_sessions_steps_were_cleared_only_once_the_log_no_l
     // A log that reaches back before it holds none of its rows: nothing was
     // cleared.
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         clicks(now - 60_000, 2, None),
     )
     .unwrap();
@@ -1922,7 +1923,7 @@ async fn activity_json_says_a_sessions_steps_were_cleared_only_once_the_log_no_l
     assert_eq!(reply["cleared"], false);
 
     // A session with no record is never said to be cleared.
-    let unrecorded = atlas_core::host::Key::of(atlas_core::host::Host::Pi, "none");
+    let unrecorded = backstage_core::host::Key::of(backstage_core::host::Host::Pi, "none");
     let (_, reply) = read_json(&viewer, &format!("activity.json?session={unrecorded}")).await;
     assert_eq!(reply["cleared"], false);
 }
@@ -1964,28 +1965,34 @@ async fn activity_json_reads_terminals_rows_by_the_empty_key_and_refuses_a_key_t
 async fn reading_the_helpers_apps_and_windows_records_no_activity() {
     let dir = tempfile::tempdir().unwrap();
 
-    let agent = client(dir.path()).doing(atlas_client::doing::Doing::new("screenshot"));
-    let filter = atlas_client::agent::WindowFilter {
+    let agent = client(dir.path()).doing(backstage_client::doing::Doing::new("screenshot"));
+    let filter = backstage_client::agent::WindowFilter {
         app: None,
         title: None,
         all: false,
     };
     assert!(agent.apps().await.is_err());
-    assert!(atlas_client::agent::list(&agent, &filter).await.is_err());
+    assert!(
+        backstage_client::agent::list(&agent, &filter)
+            .await
+            .is_err()
+    );
     let output = agent.output_dir().unwrap().to_path_buf();
-    assert!(atlas_client::activity_log::recent(&output, 5).is_empty());
+    assert!(backstage_client::activity_log::recent(&output, 5).is_empty());
 
     // The same client records what acts, even when no helper answers.
     assert!(
         agent
-            .capture(atlas_core::screen::frame::Size::Standard, None, false)
+            .capture(backstage_core::screen::frame::Size::Standard, None, false)
             .await
             .is_err()
     );
-    let rows = atlas_client::activity_log::recent(&output, 5);
+    let rows = backstage_client::activity_log::recent(&output, 5);
     assert_eq!(rows.len(), 1);
     assert!(
-        atlas_client::overview::shown(&rows[0], 0).reason.is_some(),
+        backstage_client::overview::shown(&rows[0], 0)
+            .reason
+            .is_some(),
         "a failed capture says why: {:?}",
         rows[0]
     );
@@ -1996,16 +2003,16 @@ fn the_apps_activity_row_keeps_its_fields_and_values() {
     let dir = tempfile::tempdir().unwrap();
     let line = r#"{"at":"90000000000","operation":"input","ok":false,"code":"focus-changed","reason":"window","partial":true,"verb":"click","app":"Opie","label":"Save","session":"0123456789ab","capture":"1-capture.png","actionCount":1,"actor":"agent","command":"c1","before":"90000000000-before.jpg"}"#;
     std::fs::write(
-        dir.path().join(atlas_client::activity_log::FILE),
+        dir.path().join(backstage_client::activity_log::FILE),
         format!("{line}\n{{\"at\":\"1\",\"operation\":\"run\"}}\n"),
     )
     .unwrap();
-    let rows = atlas_client::activity_log::recent(dir.path(), 5);
+    let rows = backstage_client::activity_log::recent(dir.path(), 5);
     let shown: Vec<Value> = rows
         .iter()
         .map(|row| activity_row(row, 100_000_000_000, true))
         .collect();
-    // AtlasService decodes this same fixture, so producer and consumer cannot
+    // BackstageService decodes this same fixture, so producer and consumer cannot
     // silently drift while asserting separate copies of the wire contract.
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../tests/fixtures/activity-projection.json"
@@ -2016,7 +2023,7 @@ fn the_apps_activity_row_keeps_its_fields_and_values() {
 
 #[test]
 fn a_commands_logical_id_holds_from_start_to_end_and_an_input_runs_holds_as_it_grows() {
-    use atlas_client::activity_log::{FILE, Row, recent};
+    use backstage_client::activity_log::{FILE, Row, recent};
 
     let dir = tempfile::tempdir().unwrap();
     let start = json!({"at": "1000000000", "operation": "run", "started": true,
@@ -2051,7 +2058,7 @@ fn a_commands_logical_id_holds_from_start_to_end_and_an_input_runs_holds_as_it_g
     // The run keeps its first identity even across a log rotation.
     std::fs::rename(
         dir.path().join(FILE),
-        dir.path().join(atlas_client::test_support::PREVIOUS),
+        dir.path().join(backstage_client::test_support::PREVIOUS),
     )
     .unwrap();
     write(&[more_input]);
@@ -2076,8 +2083,8 @@ fn a_commands_logical_id_holds_from_start_to_end_and_an_input_runs_holds_as_it_g
 
 #[tokio::test]
 async fn sessions_json_never_carries_ids_paths_or_tokens() {
-    use atlas_client::host_session::store;
-    use atlas_core::host::{Host, HostSession};
+    use backstage_client::host_session::store;
+    use backstage_core::host::{Host, HostSession};
 
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
@@ -2086,7 +2093,7 @@ async fn sessions_json_never_carries_ids_paths_or_tokens() {
     let shot = "1700000005000000000-capture.png";
     std::fs::write(
         output.join(shot),
-        atlas_native::native::capture::sample_png(64, 40),
+        backstage_native::native::capture::sample_png(64, 40),
     )
     .unwrap();
     let session = HostSession::new(Host::Claude, "secret-host-id").unwrap();
@@ -2094,7 +2101,7 @@ async fn sessions_json_never_carries_ids_paths_or_tokens() {
         &client,
         &session,
         store::Kind::Screenshot,
-        Some(&atlas_client::doing::Doing::new("screenshot")),
+        Some(&backstage_client::doing::Doing::new("screenshot")),
         &Ok(json!({"ok": true, "path": output.join(shot)})),
     )
     .unwrap();
@@ -2102,15 +2109,15 @@ async fn sessions_json_never_carries_ids_paths_or_tokens() {
         &client,
         &session,
         store::Kind::Open,
-        Some(&atlas_client::doing::Doing::new("open").app(Some("Notes"))),
+        Some(&backstage_client::doing::Doing::new("open").app(Some("Notes"))),
         &Ok(json!({"ok": true})),
     )
     .unwrap();
-    let at = atlas_core::time::timestamp();
+    let at = backstage_core::time::timestamp();
     let row = json!({"at": at.to_string(), "operation": "open", "ok": true, "actor": "agent",
         "verb": "open", "app": "Notes", "command": "000000000001", "session": session.key()});
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         format!("{row}\n"),
     )
     .unwrap();
@@ -2144,8 +2151,8 @@ async fn sessions_json_never_carries_ids_paths_or_tokens() {
 
 #[test]
 fn a_quiet_session_has_no_known_end_and_is_listed_for_seven_days() {
-    use atlas_client::host_session::record::Record;
-    use atlas_core::host::{Host, HostSession};
+    use backstage_client::host_session::record::Record;
+    use backstage_core::host::{Host, HostSession};
 
     let now = 1_793_170_000_000_u64;
     let hour = 60 * 60 * 1000;
@@ -2157,18 +2164,18 @@ fn a_quiet_session_has_no_known_end_and_is_listed_for_seven_days() {
     };
     let mut working = record("now", 60_000);
     for (phase, at) in [
-        (atlas_client::environment::Phase::RollingBack, 3),
-        (atlas_client::environment::Phase::Applied, 2),
-        (atlas_client::environment::Phase::Applying, 1),
+        (backstage_client::environment::Phase::RollingBack, 3),
+        (backstage_client::environment::Phase::Applied, 2),
+        (backstage_client::environment::Phase::Applying, 1),
     ] {
-        working.planned(atlas_core::files::Token::new(), phase, at);
+        working.planned(backstage_core::files::Token::new(), phase, at);
     }
     let records = [
         working,
         record("quiet", 2 * hour),
         record("week", 8 * 24 * hour),
     ];
-    let history = atlas_client::session_view::HistorySource {
+    let history = backstage_client::session_view::HistorySource {
         records: &records,
         rows: &[],
         captures: &Default::default(),
@@ -2213,17 +2220,17 @@ async fn screenshots_json_names_each_shots_session() {
     for name in [shot, other] {
         std::fs::write(
             output.join(name),
-            atlas_native::native::capture::sample_png(64, 40),
+            backstage_native::native::capture::sample_png(64, 40),
         )
         .unwrap();
     }
     let session =
-        atlas_core::host::HostSession::new(atlas_core::host::Host::Claude, "left").unwrap();
-    atlas_client::host_session::store::note(
+        backstage_core::host::HostSession::new(backstage_core::host::Host::Claude, "left").unwrap();
+    backstage_client::host_session::store::note(
         &client,
         &session,
-        atlas_client::host_session::store::Kind::Screenshot,
-        Some(&atlas_client::doing::Doing::new("screenshot")),
+        backstage_client::host_session::store::Kind::Screenshot,
+        Some(&backstage_client::doing::Doing::new("screenshot")),
         &Ok(json!({"ok": true, "path": output.join(shot)})),
     )
     .unwrap();
@@ -2249,8 +2256,8 @@ async fn screenshots_are_listed_newest_first_and_served_only_by_a_capture_name()
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let output = viewer.client().output_dir().unwrap().to_path_buf();
-    let older = atlas_native::native::capture::sample_png(1280, 800);
-    let newer = atlas_native::native::capture::sample_png(640, 400);
+    let older = backstage_native::native::capture::sample_png(1280, 800);
+    let newer = backstage_native::native::capture::sample_png(640, 400);
     std::fs::write(output.join("1700000000000000000-capture.png"), &older).unwrap();
     std::fs::write(output.join("1700000005000000000-capture.png"), &newer).unwrap();
     std::os::unix::fs::symlink(
@@ -2311,12 +2318,12 @@ async fn a_picture_before_an_action_is_served_from_its_own_folder_by_its_own_nam
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let output = viewer.client().output_dir().unwrap().to_path_buf();
-    let folder = output.join(atlas_client::before::FOLDER);
+    let folder = output.join(backstage_client::before::FOLDER);
     std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
         .create(&folder)
         .unwrap();
-    let png = atlas_native::native::capture::sample_png(640, 400);
-    let (jpeg, _, _) = atlas_client::helper_info::jpeg(&png, (640, 0.6)).unwrap();
+    let png = backstage_native::native::capture::sample_png(640, 400);
+    let (jpeg, _, _) = backstage_client::helper_info::jpeg(&png, (640, 0.6)).unwrap();
     std::fs::write(folder.join("1700000000000000000-before.jpg"), &jpeg).unwrap();
     std::fs::write(output.join("1700000005000000000-before.jpg"), &jpeg).unwrap();
     std::os::unix::fs::symlink(
@@ -2365,7 +2372,7 @@ async fn a_picture_before_an_action_is_served_from_its_own_folder_by_its_own_nam
 
 #[tokio::test]
 async fn control_tokens_keep_their_validation_order_for_missing_and_non_string_fields()
--> atlas_core::error::Result<()> {
+-> backstage_core::error::Result<()> {
     let directory = tempfile::tempdir()?;
     let viewer = http::configured(client(directory.path()), "127.0.0.1:0".into(), None);
     for body in [
@@ -2393,7 +2400,7 @@ async fn control_tokens_keep_their_validation_order_for_missing_and_non_string_f
 
 async fn fresh_input_frame(viewer: &Viewer, key: &str) {
     let epoch = epoch();
-    let frame = atlas_core::screen::frame::Frame {
+    let frame = backstage_core::screen::frame::Frame {
         png: Arc::from(&b"stand-in frame"[..]),
         width: 1,
         height: 1,
@@ -2629,8 +2636,8 @@ async fn input_tells_the_frame_service_before_the_helper_finishes_it() {
     viewer.release(Some(&owner)).await.unwrap();
 }
 
-fn recovery_session(id: &str) -> atlas_core::host::HostSession {
-    use atlas_core::host::{Host, HostSession};
+fn recovery_session(id: &str) -> backstage_core::host::HostSession {
+    use backstage_core::host::{Host, HostSession};
     HostSession::new(Host::Named, id).unwrap()
 }
 
@@ -2653,7 +2660,7 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
                 continue;
             }
             let directory = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
-            let mut client = atlas_client::test_support::client(directory.path());
+            let mut client = backstage_client::test_support::client(directory.path());
             client.host_session = own.clone();
             client.controller = client.controller.labelled(own.as_ref());
             client.transport.peer_uid = nix::unistd::getuid().as_raw();
@@ -2661,8 +2668,8 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
             std::fs::write(&client.config.identity_probe, b"installed build").unwrap();
             let build = client.installed_build().unwrap();
             let other = recovery_session("worker");
-            let at = atlas_core::time::now_ms() - if other_owner { 120_001 } else { 0 };
-            atlas_client::host_session::store::Store::at(client.output_dir().unwrap())
+            let at = backstage_core::time::now_ms() - if other_owner { 120_001 } else { 0 };
+            backstage_client::host_session::store::Store::at(client.output_dir().unwrap())
                 .update(&other, at, &client.controller, |record| {
                     record.last_seen = at;
                     record.ended = None;
@@ -2675,7 +2682,7 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
                     .labelled(Some(&other))
                     .acquire(true)
                     .unwrap();
-                atlas_client::test_support::waiting_note(
+                backstage_client::test_support::waiting_note(
                     &directory.path().join("state"),
                     Some(&other),
                 );
@@ -2694,7 +2701,9 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
             let daemon = UnixListener::bind(&client.transport.path).unwrap();
             let mut input = UnixListener::bind(&client.config.input_socket).unwrap();
             let previous_pid = i32::MAX as u32;
-            assert!(!atlas_client::test_support::process_exists(previous_pid));
+            assert!(!backstage_client::test_support::process_exists(
+                previous_pid
+            ));
             let mut capture_pid = 123;
             let mut replaced = false;
             let mut changes = Vec::new();
@@ -2727,13 +2736,13 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
                             "ready": capture_pid == 123 || replaced,
                             "session": proof, "controlActive": false, "heldInput": false,
                             "build": if replaced { build.as_str() } else { "old build" },
-                            "capabilities": [atlas_core::session::SHUTDOWN],
+                            "capabilities": [backstage_core::session::SHUTDOWN],
                         }),
                         (false, "job") => {
                             json!({"ok": true, "op": "job", "action": "show", "jobs": []})
                         }
                         (false, "run") if request["argv"][1] == "session-info" => {
-                            atlas_client::test_support::completed(&proof.to_string())
+                            backstage_client::test_support::completed(&proof.to_string())
                         }
                         (true, "reset") => {
                             assert_eq!(request["epoch"]["processId"], previous_pid);
@@ -2771,7 +2780,7 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
                             changes.push("spawn");
                             input = UnixListener::bind(&client.config.input_socket).unwrap();
                             replaced = true;
-                            atlas_client::test_support::completed("456\n")
+                            backstage_client::test_support::completed("456\n")
                         }
                         _ => panic!("unexpected request: {request}"),
                     };
@@ -2799,7 +2808,7 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
             assert_eq!(outcome["ok"], true);
             assert_eq!(outcome["inputReplaced"], true);
             assert_eq!(outcome["session"]["daemon"]["pid"], 124);
-            let observation = atlas_core::session::Observation::decode(&outcome["session"]);
+            let observation = backstage_core::session::Observation::decode(&outcome["session"]);
             assert!(client.desktop().input_current(&observation, 456));
             assert_eq!(changes, ["reset", "restart", "shutdown", "spawn"]);
             assert!(client.controller.pending().unwrap().is_empty());
@@ -2818,7 +2827,7 @@ async fn recovery_replaces_stale_input_during_restart_despite_recent_work_and_wa
 }
 
 /// What the person typed while they had control never reaches the accounts
-/// Atlas records, the status it shows, or the activity log, even when the
+/// Backstage records, the status it shows, or the activity log, even when the
 /// helper saw a password field: only the app and the page's host do.
 #[tokio::test]
 async fn a_password_the_person_typed_reaches_no_record_status_or_log() {
@@ -2869,7 +2878,7 @@ async fn a_password_the_person_typed_reaches_no_record_status_or_log() {
     viewer.release(None).await.unwrap();
 
     let record =
-        std::fs::read_to_string(home.join("Library/Application Support/Atlas/sign-ins.json"))
+        std::fs::read_to_string(home.join("Library/Application Support/Backstage/sign-ins.json"))
             .unwrap();
     assert!(record.contains("github.com"), "{record}");
     assert!(!record.contains(CANARY));
@@ -2879,7 +2888,7 @@ async fn a_password_the_person_typed_reaches_no_record_status_or_log() {
         "the status lists the account"
     );
     assert!(!status.contains(CANARY));
-    let rows = atlas_client::activity_log::recent(&output, 5);
+    let rows = backstage_client::activity_log::recent(&output, 5);
     assert!(!rows.is_empty(), "the person's input is logged");
     assert!(!serde_json::to_string(&rows).unwrap().contains(CANARY));
     for file in walk(&output) {
@@ -2930,13 +2939,13 @@ async fn only_the_app_may_answer_change_accounts_sign_in_or_revoke() {
             let (status, reply) = posted_with(&viewer, route, "{}", secret).await;
             assert_eq!(status, 403, "{route} {secret:?}: {reply}");
             assert_eq!(reply["code"], "permission", "{route}");
-            assert_eq!(reply["error"], "Only the Atlas app can do this");
+            assert_eq!(reply["error"], "Only the Backstage app can do this");
         }
     }
     assert!(
         !dir.path().join("home").exists()
-            || atlas_client::sign_ins::listed_in(&dir.path().join("home"))
-                == atlas_client::sign_ins::Listed::Accounts(Vec::new()),
+            || backstage_client::sign_ins::listed_in(&dir.path().join("home"))
+                == backstage_client::sign_ins::Listed::Accounts(Vec::new()),
         "nothing was added"
     );
 
@@ -2966,11 +2975,11 @@ async fn signing_in_hides_the_screen_from_ordinary_viewer_reads() {
     let dir = tempfile::tempdir().unwrap();
     let viewer = http::configured(client(dir.path()), "127.0.0.1:0".into(), None);
     let controller = viewer.client().controller.clone();
-    let mut lease = atlas_control::Lease::default();
+    let mut lease = backstage_control::Lease::default();
     let token = lease.acquire(&controller).unwrap();
-    let hold = atlas_control::PrivateHold {
+    let hold = backstage_control::PrivateHold {
         site: "github.com".to_owned(),
-        kind: atlas_control::HoldKind::SignIn,
+        kind: backstage_control::HoldKind::SignIn,
     };
     lease.hide_screen(&controller, &token, &hold).unwrap();
 
@@ -3052,12 +3061,12 @@ async fn only_the_app_is_shown_which_account_a_row_acted_in() {
         "allowed": "task"});
     std::fs::create_dir_all(&output).unwrap();
     std::fs::write(
-        output.join(atlas_client::activity_log::FILE),
+        output.join(backstage_client::activity_log::FILE),
         format!("{row}\n"),
     )
     .unwrap();
 
-    // What `atlas watch --once` and a chat app's status read: no secret.
+    // What `backstage watch --once` and a chat app's status read: no secret.
     let url = viewer.url.clone();
     let (status, activity) = tokio::task::spawn_blocking(move || {
         let read = |route| {
@@ -3105,7 +3114,7 @@ async fn only_the_app_is_shown_which_account_a_row_acted_in() {
 
 #[tokio::test]
 async fn only_app_status_contains_populated_private_account_inventory_and_note() {
-    use atlas_client::sign_ins::{self, Entry, How, Kind, Level};
+    use backstage_client::sign_ins::{self, Entry, How, Kind, Level};
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;
     let home = dir.path().join("person");

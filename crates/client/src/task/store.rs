@@ -7,7 +7,7 @@ use super::{
     Task,
     record::{Owned, Record, State, VERSION},
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::Durability,
     host::Key,
@@ -110,7 +110,7 @@ impl Store {
             Read::Kept => {
                 return Err(Error::new(
                     Code::State,
-                    "This task's record cannot be read by this version of Atlas, so it was left as it is",
+                    "This task's record cannot be read by this version of Backstage, so it was left as it is",
                 ));
             }
         };

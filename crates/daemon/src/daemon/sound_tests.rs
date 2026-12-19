@@ -1,6 +1,6 @@
 use super::*;
-use atlas_core::error::{Code, Error};
-use atlas_native::native::audio::Unbuilt;
+use backstage_core::error::{Code, Error};
+use backstage_native::native::audio::Unbuilt;
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -31,7 +31,7 @@ fn an_older_macos_cannot_mute_and_sound_on_needs_nothing() {
 }
 
 #[test]
-fn atlas_asks_only_for_a_wanted_mute_never_answered_and_not_before_a_restart() {
+fn backstage_asks_only_for_a_wanted_mute_never_answered_and_not_before_a_restart() {
     assert!(asks(true, true, Access::Undetermined, false));
     assert!(!asks(false, true, Access::Undetermined, false));
     assert!(!asks(true, false, Access::Undetermined, false));
@@ -63,7 +63,7 @@ fn a_report_says_why_the_helper_cannot_be_muted() {
 #[test]
 fn the_helper_stays_silent_unless_sound_on_was_kept() {
     let folder = tempfile::tempdir().unwrap();
-    let note = folder.path().join(".atlas").join(NOTE);
+    let note = folder.path().join(".backstage").join(NOTE);
     assert!(wanted(&note));
 
     remember(&note, false).unwrap();
@@ -91,7 +91,7 @@ fn a_daemon_without_the_mute_answers_from_its_report() {
 }
 
 #[test]
-fn atlas_reads_whether_the_helper_is_on_screen_last_right_before_asking() {
+fn backstage_reads_whether_the_helper_is_on_screen_last_right_before_asking() {
     let steps = RefCell::new(Vec::new());
     let asked = ask_now(
         true,

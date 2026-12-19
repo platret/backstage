@@ -23,10 +23,10 @@
 //!
 //! With input only (`--input-only`), no frames are sent, and positions are
 //! points of the helper's screen from its top left, for a program that shows
-//! the window another way. Atlas still reads small pictures of its own: the
+//! the window another way. Backstage still reads small pictures of its own: the
 //! newest names the helper session the input is checked against.
 use super::{Command, ControlPhase, State, viewport::Projection};
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use nix::poll::{PollFd, PollFlags, poll};
 use serde_json::{Value, json};
 use std::{
@@ -314,7 +314,7 @@ fn takes_control(action: &Value) -> bool {
         || action["type"] == "type"
 }
 
-/// The Atlas action a line asks for, with its position in display points.
+/// The Backstage action a line asks for, with its position in display points.
 fn action(message: &Value, shown: &Shown) -> Option<Value> {
     let at = |value: &Value| shown.point(value["x"].as_f64()?, value["y"].as_f64()?);
     if let Some(pointer) = message.get("pointer") {

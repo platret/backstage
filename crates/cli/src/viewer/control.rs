@@ -2,9 +2,9 @@
 //! renewing and ending control under a lease, input sent under it, and
 //! recovery and cleanup, which wait until no control is held.
 use super::{LEASE_SECONDS, Viewer, frames::Observation, unpoisoned};
-use atlas_client::client::Client;
-use atlas_control::{ActionPermit, Beside};
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_control::{ActionPermit, Beside};
+use backstage_core::{
     error::{Code, Error, Result},
     session::Epoch,
 };
@@ -109,7 +109,7 @@ impl Viewer {
             None => Ok(None),
         };
         // A password the person typed while they had control names the
-        // account they signed in to: Atlas lists it. Never after a guided
+        // account they signed in to: Backstage lists it. Never after a guided
         // sign-in: Done adds its site itself, and Cancel adds nothing.
         if !guided && let Ok(Some(seen)) = &completion {
             super::accounts::note_sign_in(&self.accounts_home(), seen);
@@ -243,10 +243,10 @@ impl Viewer {
         self.require_no_control("Release control before cleaning up")
             .await?;
         let session = cleanup_session(session)?;
-        atlas_client::cleanup::for_person(
+        backstage_client::cleanup::for_person(
             &self.client(),
             &session,
-            atlas_client::cleanup::Mode::Apply,
+            backstage_client::cleanup::Mode::Apply,
         )
         .await
     }
@@ -378,8 +378,8 @@ pub(super) async fn release_native(
 }
 
 /// The session a cleanup route names, by its key.
-pub(super) fn cleanup_session(given: Option<&str>) -> Result<atlas_core::host::Key> {
+pub(super) fn cleanup_session(given: Option<&str>) -> Result<backstage_core::host::Key> {
     given
-        .and_then(atlas_core::host::Key::parse)
+        .and_then(backstage_core::host::Key::parse)
         .ok_or_else(|| Error::new(Code::Input, "Name a session by its key"))
 }

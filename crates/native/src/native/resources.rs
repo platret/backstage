@@ -1,7 +1,7 @@
 //! What a process uses, as the kernel accounts it: physical footprint, its
 //! lifetime peak, and resident size. Only this account's processes are read;
 //! another account's accounting would need its owner's rights.
-use atlas_core::{
+use backstage_core::{
     app_bundle::signature::executable_of,
     process::{self, Instance},
 };

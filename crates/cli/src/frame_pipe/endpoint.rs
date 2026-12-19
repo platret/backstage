@@ -3,7 +3,7 @@
 //! its record. A reachable or unverifiable socket is never taken over, an
 //! unsafe folder is refused rather than repaired, and only the sockets this
 //! instance bound are ever removed.
-use atlas_core::{
+use backstage_core::{
     context::context,
     error::{Code, Error, Result},
     files::{LockFile, LockOpen, open_lock_file},
@@ -31,7 +31,7 @@ const STALE: Duration = Duration::from_secs(1);
 /// sessions serve them.
 pub(crate) fn owner_key(controller: u32, helper: u32) -> [u8; 32] {
     let mut hash = Sha256::new();
-    hash.update(b"atlas-frame-owner-v1");
+    hash.update(b"backstage-frame-owner-v1");
     hash.update([0]);
     hash.update(controller.to_be_bytes());
     hash.update(helper.to_be_bytes());
@@ -40,7 +40,7 @@ pub(crate) fn owner_key(controller: u32, helper: u32) -> [u8; 32] {
 
 /// The broker's folder under `base`.
 fn folder(base: &Path, controller: u32, key: &[u8; 32]) -> PathBuf {
-    base.join(format!("atlas-fp.{controller}.{}", hex(&key[..8])))
+    base.join(format!("backstage-fp.{controller}.{}", hex(&key[..8])))
 }
 
 /// The sockets clients connect to.
@@ -100,7 +100,10 @@ impl Endpoint {
 fn unsafe_folder(folder: &Path, rule: &str) -> Error {
     Error::new(
         Code::Identity,
-        format!("{} must {rule}; Atlas does not repair it", folder.display()),
+        format!(
+            "{} must {rule}; Backstage does not repair it",
+            folder.display()
+        ),
     )
 }
 
@@ -125,7 +128,7 @@ fn prepare(folder: &Path, controller: u32) -> Result<Identity> {
     if metadata.mode() & 0o777 != 0o700 {
         return Err(unsafe_folder(folder, "have mode 0700"));
     }
-    if atlas_core::acl::present_on(&handle).map_err(context("Read the ACL of", folder))? {
+    if backstage_core::acl::present_on(&handle).map_err(context("Read the ACL of", folder))? {
         return Err(unsafe_folder(folder, "carry no ACL"));
     }
     Ok((metadata.dev(), metadata.ino()))
@@ -140,7 +143,7 @@ fn owner_lock(path: &Path, controller: u32) -> Result<LockFile> {
     if !metadata.is_file() || metadata.uid() != controller || metadata.mode() & 0o777 != 0o600 {
         return Err(unsafe_folder(path, "be a 0600 file of this account"));
     }
-    if atlas_core::acl::present_on(&file).map_err(context("Read the ACL of", path))? {
+    if backstage_core::acl::present_on(&file).map_err(context("Read the ACL of", path))? {
         return Err(unsafe_folder(path, "carry no ACL"));
     }
     Ok(LockFile(file))
@@ -185,7 +188,7 @@ async fn clear_stale(socket: &Path, controller: u32, place: Identity) -> Result<
     {
         return Err(unsafe_folder(socket, "be a 0600 socket of this account"));
     }
-    if atlas_core::acl::present(socket).map_err(context("Read the ACL of", socket))? {
+    if backstage_core::acl::present(socket).map_err(context("Read the ACL of", socket))? {
         return Err(unsafe_folder(socket, "carry no ACL"));
     }
     match tokio::time::timeout(STALE, UnixStream::connect(socket)).await {

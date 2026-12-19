@@ -228,7 +228,7 @@ fn refused(path: &Path, error: io::Error) -> Error {
         return Error::new(
             Code::Blocked,
             format!("This shell may not connect to helper socket {} (operation not permitted). An agent's \
-             sandbox blocks local sockets: run atlas outside the sandbox. The helper itself \
+             sandbox blocks local sockets: run backstage outside the sandbox. The helper itself \
              may be fine.", path.display()),
         )
         .with_source(error);
@@ -459,7 +459,7 @@ pub fn accepted(reply: Value) -> Result<Value> {
     }
 }
 
-/// A helper's refusal as an error: its code when it is one of Atlas's, its
+/// A helper's refusal as an error: its code when it is one of Backstage's, its
 /// words, and whether what it refused may have happened anyway.
 pub fn refusal(reply: &Value) -> Error {
     Error::refused(

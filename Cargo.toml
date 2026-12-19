@@ -16,16 +16,16 @@ version = "0.1.5"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
-repository = "https://github.com/InsaneArts/atlas"
+repository = "https://github.com/platret/backstage"
 
 [workspace.dependencies]
-atlas-agents = { path = "crates/agents" }
-atlas-cli = { path = "crates/cli" }
-atlas-client = { path = "crates/client" }
-atlas-control = { path = "crates/control" }
-atlas-core = { path = "crates/core" }
-atlas-daemon = { path = "crates/daemon" }
-atlas-native = { path = "crates/native" }
+backstage-agents = { path = "crates/agents" }
+backstage-cli = { path = "crates/cli" }
+backstage-client = { path = "crates/client" }
+backstage-control = { path = "crates/control" }
+backstage-core = { path = "crates/core" }
+backstage-daemon = { path = "crates/daemon" }
+backstage-native = { path = "crates/native" }
 
 axum = { version = "0.8", default-features = false }
 base64 = "0.22"

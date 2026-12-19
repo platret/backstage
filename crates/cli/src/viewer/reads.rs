@@ -8,7 +8,8 @@ use super::{
     http::{json_response, response},
     unpoisoned,
 };
-use atlas_client::{
+use axum::{body::Body, response::Response};
+use backstage_client::{
     activity_log::{self, Whose},
     before,
     client::Client,
@@ -21,13 +22,12 @@ use atlas_client::{
     },
     overview::{READ_DEADLINE, late},
 };
-use atlas_core::host::Key;
-use atlas_core::{
+use backstage_core::host::Key;
+use backstage_core::{
     account::Title,
     desktop::Kind,
     error::{Code, Error, Result},
 };
-use axum::{body::Body, response::Response};
 use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -87,11 +87,11 @@ impl Viewer {
     /// a look under way loses that leave the moment the service stops; any
     /// other viewer, as one made to render pictures, only looks. Every
     /// restart shares one allowance for the whole account.
-    pub(super) fn idle_look(&self) -> atlas_client::idle_time::Look {
+    pub(super) fn idle_look(&self) -> backstage_client::idle_time::Look {
         if self.idle_leave.holds() {
-            atlas_client::idle_time::Look::AndRestart(self.idle_leave.clone())
+            backstage_client::idle_time::Look::AndRestart(self.idle_leave.clone())
         } else {
-            atlas_client::idle_time::Look::Only
+            backstage_client::idle_time::Look::Only
         }
     }
 
@@ -99,7 +99,7 @@ impl Viewer {
     /// whether control is held: its recent rows as the person's own app
     /// shows them when the caller is that app (`person`), with the account
     /// each acted in and a browser's action said on its site. Any other
-    /// caller, as `atlas watch`, a chat app's view or a script, is shown
+    /// caller, as `backstage watch`, a chat app's view or a script, is shown
     /// them as an agent is.
     ///
     /// The look at the person's idle time may restart it (see
@@ -111,7 +111,7 @@ impl Viewer {
         self.follow_settings().await;
 
         let client = self.client();
-        let doctor = atlas_client::overview::report(&client, until, self.idle_look()).await;
+        let doctor = backstage_client::overview::report(&client, until, self.idle_look()).await;
 
         // Ending control waits on the helper too: it finishes by itself
         // when that takes longer than a moment.
@@ -121,7 +121,7 @@ impl Viewer {
 
         let active = self.lease.lock().await.active();
 
-        let (pending, total) = atlas_client::overview::pending(&client.controller);
+        let (pending, total) = backstage_client::overview::pending(&client.controller);
 
         // The status never waits for input to start; shutdown does.
         let _starting = self.start_input_after_login(
@@ -135,26 +135,30 @@ impl Viewer {
             activity_client
                 .output_dir()
                 .map(|directory| {
-                    atlas_client::activity_log::recent(directory, atlas_client::overview::ROWS)
+                    backstage_client::activity_log::recent(
+                        directory,
+                        backstage_client::overview::ROWS,
+                    )
                 })
                 .unwrap_or_default()
         })
         .await
         .unwrap_or_default();
-        let now = atlas_core::time::timestamp();
-        let overview = atlas_client::overview::overview(&doctor, active, pending, &activity, now);
-        let mut status = atlas_client::overview::Reading::new(doctor, overview, active, now);
+        let now = backstage_core::time::timestamp();
+        let overview =
+            backstage_client::overview::overview(&doctor, active, pending, &activity, now);
+        let mut status = backstage_client::overview::Reading::new(doctor, overview, active, now);
         // The recent rows as the person's app shows them, with the account
         // each acted in: no other caller's status carries it.
         if person {
             status.value["overview"]["activity"] = json!(
                 activity
                     .iter()
-                    .map(|row| atlas_client::overview::shown_to_person(row, now))
+                    .map(|row| backstage_client::overview::shown_to_person(row, now))
                     .collect::<Vec<_>>()
             );
         }
-        atlas_client::overview::add_host_sessions(&mut status, &client, now).await;
+        backstage_client::overview::add_host_sessions(&mut status, &client, now).await;
 
         if let Some(name) = status.value["overview"]["account"].as_str() {
             // A second login's account is one of this Mac's, named here.
@@ -163,7 +167,7 @@ impl Viewer {
                     account_title(
                         &self.account_name,
                         name,
-                        atlas_core::user::account::asked_real_name,
+                        backstage_core::user::account::asked_real_name,
                     )
                     .await
                 }
@@ -217,7 +221,7 @@ impl Viewer {
         let client = self.client();
         // A folder that can't be read is said, never shown as no sessions.
         client.output_dir()?;
-        let now = atlas_core::time::timestamp();
+        let now = backstage_core::time::timestamp();
         let facts = SessionFacts::local(&client.controller, now);
         let reading_client = client.clone();
         let reading = tokio::task::spawn_blocking(move || {
@@ -244,7 +248,7 @@ impl Viewer {
                 .as_ref()
                 .map_or_else(|| store.recent(), |reading| Arc::clone(&reading.seen));
             let records: Vec<_> = seen.iter().map(|seen| seen.record.clone()).collect();
-            let rows = atlas_client::activity_log::recent(output, ACTIVITY_ROWS);
+            let rows = backstage_client::activity_log::recent(output, ACTIVITY_ROWS);
             let captures = helper_info::captures(output, SHOTS)
                 .into_iter()
                 .map(|(_, name)| name)
@@ -262,12 +266,12 @@ impl Viewer {
                     (seen.record.key.clone(), apps)
                 })
                 .collect();
-            atlas_client::session_view::HistorySource {
+            backstage_client::session_view::HistorySource {
                 records: &records,
                 rows: &rows,
                 captures: &captures,
                 copies: &copies,
-                tasks: &atlas_client::task::store::Store::at(output).recent(),
+                tasks: &backstage_client::task::store::Store::at(output).recent(),
                 now: u64::try_from(now / 1_000_000).unwrap_or(u64::MAX),
             }
             .history_with(
@@ -393,7 +397,7 @@ impl Viewer {
     fn start_input_after_login(
         self: &Arc<Self>,
         client: &Arc<Client>,
-        session: &atlas_core::session::Observation,
+        session: &backstage_core::session::Observation,
         settled: bool,
     ) -> Option<tokio::task::JoinHandle<()>> {
         let native = &session.native;
@@ -446,10 +450,10 @@ impl Viewer {
         let client = self.client();
         tokio::time::timeout(
             READ_DEADLINE,
-            atlas_client::cleanup::for_person(
+            backstage_client::cleanup::for_person(
                 &client,
                 &session,
-                atlas_client::cleanup::Mode::Preview,
+                backstage_client::cleanup::Mode::Preview,
             ),
         )
         .await
@@ -527,7 +531,7 @@ pub(crate) async fn activity_of(
         let records = Store::at(&directory).recent();
         let (mut rows, cleared) = match &whose {
             None => (
-                atlas_client::activity_log::try_recent(&directory, most)?,
+                backstage_client::activity_log::try_recent(&directory, most)?,
                 None,
             ),
             Some(whose) => {
@@ -543,7 +547,7 @@ pub(crate) async fn activity_of(
                 (found.rows, Some(cleared))
             }
         };
-        let kept = atlas_client::before::Listing::of(&directory);
+        let kept = backstage_client::before::Listing::of(&directory);
         // A picture pruned or cleaned up since is no longer named. Each
         // kept one comes with the picture after it and its facts.
         let pictures = rows
@@ -552,7 +556,7 @@ pub(crate) async fn activity_of(
                 row.before = row.before.take().filter(|name| kept.has(name));
                 row.before.as_deref().map(|before| {
                     let after = row.at_ms().and_then(|ended| kept.after(before, ended));
-                    (after, atlas_client::before::facts(&directory, before))
+                    (after, backstage_client::before::facts(&directory, before))
                 })
             })
             .collect::<Vec<_>>();
@@ -562,7 +566,7 @@ pub(crate) async fn activity_of(
     .map_err(|error| unreadable().with_source(error))?
     .map_err(|error| unreadable().with_source(error))?;
 
-    let now = atlas_core::time::timestamp();
+    let now = backstage_core::time::timestamp();
     let rows = rows
         .iter()
         .zip(pictures)
@@ -590,7 +594,7 @@ pub(crate) async fn activity_of(
 /// A logged row as the app's activity lists it: what was done in words, by
 /// whom, how long ago, whether it worked and how many actions it sent, and
 /// the app, control and keys its words name, and the picture taken before
-/// it. Only these fields go, through [`atlas_client::overview::shown`]:
+/// it. Only these fields go, through [`backstage_client::overview::shown`]:
 /// never typed text, argv, coordinates or titles, which the log never keeps
 /// either.
 ///
@@ -598,14 +602,14 @@ pub(crate) async fn activity_of(
 /// acted in and what let it, and a browser's action is said on its site;
 /// for anyone else, as for agents, neither.
 pub(super) fn activity_row(
-    row: &atlas_client::activity_log::Row,
+    row: &backstage_client::activity_log::Row,
     now: u128,
     person: bool,
 ) -> Value {
     let shown = if person {
-        atlas_client::overview::shown_to_person(row, now)
+        backstage_client::overview::shown_to_person(row, now)
     } else {
-        atlas_client::overview::shown(row, now)
+        backstage_client::overview::shown(row, now)
     };
     let keys = shown.keys();
     let mut fields = json!(shown);
@@ -645,7 +649,7 @@ async fn sessions_named<'a>(
         let named = names(records());
         let reading = SessionReading::collect(client.output_dir().ok(), &client.controller);
         let processes = reading.as_ref().map(|reading| &reading.processes);
-        let now = atlas_core::time::now_ms();
+        let now = backstage_core::time::now_ms();
         let facts = SessionFacts::local(&client.controller, u128::from(now) * 1_000_000);
         let sessions: Map<String, Value> = records()
             .filter(|record| wanted.contains(record.key.as_str()))

@@ -325,7 +325,7 @@ impl Helper {
         let here = json!({"securitySessionId": self.session(), "displayId": 7});
         (*pin != here).then(|| {
             json!({"ok": false, "code": "session-changed", "uncertain": false,
-                "error": "The helper changed since Atlas checked it; look again"})
+                "error": "The helper changed since Backstage checked it; look again"})
         })
     }
 
@@ -391,10 +391,10 @@ impl Helper {
     fn hello(&self) -> Value {
         let capabilities: &[&str] = match (self.pins, self.parts) {
             (true, true) => &[
-                atlas_core::protocol::SESSION_PIN,
-                atlas_core::protocol::APP_PARTS,
+                backstage_core::protocol::SESSION_PIN,
+                backstage_core::protocol::APP_PARTS,
             ],
-            (true, false) => &[atlas_core::protocol::SESSION_PIN],
+            (true, false) => &[backstage_core::protocol::SESSION_PIN],
             (false, _) => &[],
         };
         json!({"ok": true, "user": {"uid": self.uid, "home": HOME},

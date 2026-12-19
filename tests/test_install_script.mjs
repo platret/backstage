@@ -1,4 +1,4 @@
-// install.sh replaces /Applications/Atlas.app only when it is Atlas. These
+// install.sh replaces /Applications/Backstage.app only when it is Backstage. These
 // tests run its replaceable check against app bundles in a temporary folder.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -28,9 +28,9 @@ function replaceable(app) {
 }
 
 function bundle(folder, identifier) {
-  const app = path.join(folder, 'Atlas.app');
+  const app = path.join(folder, 'Backstage.app');
   fs.mkdirSync(path.join(app, 'Contents', 'MacOS'), { recursive: true });
-  fs.writeFileSync(path.join(app, 'Contents', 'MacOS', 'atlas'), '');
+  fs.writeFileSync(path.join(app, 'Contents', 'MacOS', 'backstage'), '');
   if (identifier !== undefined) {
     fs.writeFileSync(
       path.join(app, 'Contents', 'Info.plist'),
@@ -47,7 +47,7 @@ function bundle(folder, identifier) {
 }
 
 function withFolder(body) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-install-'));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-install-'));
   try {
     body(folder);
   } finally {
@@ -57,19 +57,19 @@ function withFolder(body) {
 
 test('install.sh installs when no app is there', () => {
   withFolder((folder) => {
-    assert.ok(replaceable(path.join(folder, 'Atlas.app')));
+    assert.ok(replaceable(path.join(folder, 'Backstage.app')));
   });
 });
 
-test('install.sh replaces an app with the Atlas bundle id', { skip: !macOS }, () => {
+test('install.sh replaces an app with the Backstage bundle id', { skip: !macOS }, () => {
   withFolder((folder) => {
-    assert.ok(replaceable(bundle(folder, 'com.insanearts.atlas')));
+    assert.ok(replaceable(bundle(folder, 'com.platret.backstage')));
   });
 });
 
-test('install.sh leaves another app named Atlas untouched', { skip: !macOS }, () => {
+test('install.sh leaves another app named Backstage untouched', { skip: !macOS }, () => {
   withFolder((folder) => {
-    assert.equal(replaceable(bundle(folder, 'com.openai.atlas')), false);
+    assert.equal(replaceable(bundle(folder, 'com.openai.backstage')), false);
   });
 });
 

@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::error::Holder;
+use backstage_core::error::Holder;
 
 fn cancelled(state: &State) -> Option<(String, bool)> {
     let owner = state.owner.as_ref()?;
@@ -16,7 +16,9 @@ fn gate() -> Arc<Gate> {
 }
 
 fn owner(digit: char) -> String {
-    digit.to_string().repeat(2 * atlas_core::files::TOKEN_BYTES)
+    digit
+        .to_string()
+        .repeat(2 * backstage_core::files::TOKEN_BYTES)
 }
 
 fn code<T>(result: Result<T>) -> &'static str {
@@ -85,7 +87,10 @@ fn an_agent_finding_the_person_in_control_is_told_to_wait_for_them() {
     };
     assert_eq!(
         said(Who::Agent),
-        Some((Code::Busy, atlas_core::error::PERSON_HAS_CONTROL.to_owned()))
+        Some((
+            Code::Busy,
+            backstage_core::error::PERSON_HAS_CONTROL.to_owned()
+        ))
     );
     let holder = |gate: &Arc<Gate>, who| {
         gate.acquire_at(gate.lock().unwrap(), &owner('b'), who, now, || now)
@@ -112,7 +117,7 @@ fn an_agent_finding_the_person_in_control_is_told_to_wait_for_them() {
     );
     assert_ne!(
         said(Who::Person).map(|(_, error)| error),
-        Some(atlas_core::error::PERSON_HAS_CONTROL.to_owned()),
+        Some(backstage_core::error::PERSON_HAS_CONTROL.to_owned()),
         "another viewer is not told to wait for the person"
     );
 }
@@ -121,7 +126,7 @@ fn an_agent_finding_the_person_in_control_is_told_to_wait_for_them() {
 fn owners_are_control_tokens() {
     let now = Instant::now();
     let gate = gate();
-    assert_eq!(owner('a').len(), atlas_core::files::token().len());
+    assert_eq!(owner('a').len(), backstage_core::files::token().len());
 
     for bad in [
         String::new(),
@@ -140,7 +145,7 @@ fn owners_are_control_tokens() {
     assert_eq!(
         code(gate.acquire_at(
             gate.lock().unwrap(),
-            &atlas_core::files::token(),
+            &backstage_core::files::token(),
             Who::Agent,
             now,
             || now
@@ -166,7 +171,7 @@ fn acquisition_starts_the_ttl_when_the_deadline_is_set() {
                 .owner
                 .as_ref()
                 .map(|owner| owner.expires),
-            Some(assigned + atlas_core::session::GRANT_TTL)
+            Some(assigned + backstage_core::session::GRANT_TTL)
         );
         drop(grant.authorize_at(gate.lock().unwrap(), assigned).unwrap());
     }
@@ -193,7 +198,7 @@ fn renewal_starts_the_ttl_after_authorization() {
             .owner
             .as_ref()
             .map(|owner| owner.expires),
-        Some(assigned + atlas_core::session::GRANT_TTL)
+        Some(assigned + backstage_core::session::GRANT_TTL)
     );
     drop(grant.authorize_at(gate.lock().unwrap(), assigned).unwrap());
 }
@@ -222,7 +227,7 @@ fn refused_acquisitions_and_renewals_do_not_sample_deadline_time() {
     );
     for (owner, checked) in [
         (owner('b'), now),
-        (owner('a'), now + atlas_core::session::GRANT_TTL),
+        (owner('a'), now + backstage_core::session::GRANT_TTL),
     ] {
         assert_eq!(
             code(gate.renew_at(gate.lock().unwrap(), &owner, checked, || {
@@ -237,7 +242,7 @@ fn refused_acquisitions_and_renewals_do_not_sample_deadline_time() {
             .owner
             .as_ref()
             .map(|owner| owner.expires),
-        Some(now + atlas_core::session::GRANT_TTL)
+        Some(now + backstage_core::session::GRANT_TTL)
     );
 }
 
@@ -418,7 +423,7 @@ fn renewal_moves_only_the_current_owners_deadline() {
 #[test]
 fn cancellation_is_reported_once_to_an_action_but_not_a_keepalive() {
     let start = Instant::now();
-    let expires = start + atlas_core::session::GRANT_TTL;
+    let expires = start + backstage_core::session::GRANT_TTL;
     for stopped in [false, true] {
         let gate = gate();
         let grant = gate
@@ -479,7 +484,7 @@ fn cancellation_is_reported_once_to_an_action_but_not_a_keepalive() {
 #[test]
 fn observing_expiry_before_cancel_or_stop_leaves_no_cancellation_reason() {
     let start = Instant::now();
-    let expires = start + atlas_core::session::GRANT_TTL;
+    let expires = start + backstage_core::session::GRANT_TTL;
     for expired in [false, true] {
         for stopped in [false, true] {
             let gate = gate();
@@ -571,7 +576,7 @@ fn revocation_closure_and_a_new_owner_suppress_an_old_cancellation() {
 #[test]
 fn an_expired_owner_cannot_release_its_successor() {
     let start = Instant::now();
-    let expires = start + atlas_core::session::GRANT_TTL;
+    let expires = start + backstage_core::session::GRANT_TTL;
     let gate = gate();
     let first = gate
         .acquire_at(gate.lock().unwrap(), &owner('a'), Who::Agent, start, || {
@@ -603,7 +608,7 @@ fn an_expired_owner_cannot_release_its_successor() {
             .owner
             .as_ref()
             .map(|owner| owner.expires),
-        Some(expires + atlas_core::session::GRANT_TTL)
+        Some(expires + backstage_core::session::GRANT_TTL)
     );
     gate.cancel(Some(&owner('b'))).unwrap();
     gate.cancel(Some(&owner('b'))).unwrap();
@@ -622,7 +627,7 @@ fn a_persons_lease_can_expire_while_agents_remain_stopped() {
     use std::time::Duration;
 
     let start = Instant::now();
-    let expires = start + atlas_core::session::GRANT_TTL;
+    let expires = start + backstage_core::session::GRANT_TTL;
     let gate = gate();
     gate.hold(true).unwrap();
     let person = gate

@@ -18,7 +18,7 @@ pub(super) fn cleanup(value: &Value) -> Rendered {
         if preview {
             lines.push(format!(
                 "Cleaning up would take these steps ({} does it):",
-                style::cmd("atlas cleanup --apply")
+                style::cmd("backstage cleanup --apply")
             ));
         } else if value["ok"] == true {
             lines.push(format!("{} Cleaned up", style::ok()));
@@ -32,7 +32,7 @@ pub(super) fn cleanup(value: &Value) -> Rendered {
         .collect();
     if !left.is_empty() {
         lines.push(style::dim(format!(
-            "Opened by name, so not quit: {}. Close them with atlas close --app NAME.",
+            "Opened by name, so not quit: {}. Close them with backstage close --app NAME.",
             left.join(", ")
         )));
     }
@@ -52,13 +52,15 @@ pub(super) fn install_app(value: &Value) -> String {
         line.push_str(&format!(
             "\n  {}",
             style::dim(
-                "macOS has not registered it yet: atlas open --app NAME opens it from where it is"
+                "macOS has not registered it yet: backstage open --app NAME opens it from where it is"
             )
         ));
     }
     line.push_str(&format!(
         "\n  {}",
-        style::dim("atlas cleanup --apply moves it aside once the task is done, unless it changed")
+        style::dim(
+            "backstage cleanup --apply moves it aside once the task is done, unless it changed"
+        )
     ));
     line
 }
@@ -129,7 +131,7 @@ fn step(step: &Value) -> String {
         (Some("done"), _) if step["held"].is_string() => format!(
             " · held at {}; removed after {} days",
             text::printable(step["held"].as_str().unwrap_or_default()),
-            atlas_client::environment::HELD_DAYS
+            backstage_client::environment::HELD_DAYS
         ),
         (Some("kept"), Some(reason)) => format!(" · kept: {reason}"),
         (Some("failed"), Some(reason)) if step["retry"] == true => {
@@ -164,10 +166,10 @@ fn reason(reason: &str) -> &str {
         "changed" => "changed since it was installed",
         "replaced" => "something else is there now",
         "another-session" => "another session made it",
-        "label-unreadable" => "Atlas cannot tell whose it is",
+        "label-unreadable" => "Backstage cannot tell whose it is",
         "kept-targets" => "the helper changed some of its files since",
         "other-volume" => "it could not be moved aside without copying",
-        "unreadable" => "Atlas cannot read its record of it",
+        "unreadable" => "Backstage cannot read its record of it",
         "timeout" => "it did not quit in time",
         "in-use" => "still in use",
         "io" => "the file system refused",
@@ -176,7 +178,7 @@ fn reason(reason: &str) -> &str {
         "stopped" => "agents are stopped",
         "output-not-kept" => "a collected copy is missing or changed",
         "still-stopping" => "the job has not ended yet",
-        "identity" => "the job is no longer the process Atlas started",
+        "identity" => "the job is no longer the process Backstage started",
         "other-account" => "part of the job runs as another account",
         "daemon" => "the helper could not be reached",
         other => other,

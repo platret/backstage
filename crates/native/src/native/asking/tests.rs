@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::screen::elements::Reference;
+use backstage_core::screen::elements::Reference;
 
 /// A scripted helper: what lies at every point, what has focus, what a
 /// reference names, and the message a Return would send.
@@ -83,7 +83,7 @@ fn scripted(point: Target, focus: Target) -> Scripted {
         point,
         focus,
         referenced: Target::default(),
-        message: Message::whole("Atlas 0.1.1 is out"),
+        message: Message::whole("Backstage 0.1.1 is out"),
         messages: 0,
         unmoved: false,
         focus_reads: 0,
@@ -119,7 +119,7 @@ fn what(decision: &Decision) -> Option<&'static str> {
 fn a_draft_is_free_and_return_in_the_field_asks_with_the_message() {
     let asking = listing(Kind::Site, "slack.com", Level::Ask);
     let mut look = scripted(Target::default(), field("app.slack.com", true));
-    let draft = actions(json!([{"type": "type", "text": "Atlas 0.1.1 is out"}]));
+    let draft = actions(json!([{"type": "type", "text": "Backstage 0.1.1 is out"}]));
     assert_eq!(decide(&draft, &asking, &mut look), Decision::Free);
 
     let send = actions(json!([{"type": "key", "key": "return"}]));
@@ -130,7 +130,7 @@ fn a_draft_is_free_and_return_in_the_field_asks_with_the_message() {
     assert_eq!(question.account, "slack.com");
     assert_eq!(
         question.details()["message"]["preview"],
-        "Atlas 0.1.1 is out"
+        "Backstage 0.1.1 is out"
     );
     assert_eq!(question.details()["once"], true);
 
@@ -346,14 +346,14 @@ fn a_once_grant_covers_only_this_request_with_this_message_and_a_task_grant_only
     assert_eq!(decide(&send, &asking, &mut look), Decision::Free);
 
     // The same prefix with another ending is another message: it asks again.
-    look.message = Message::whole("Atlas 0.1.1 is out — and so is 0.1.2");
+    look.message = Message::whole("Backstage 0.1.1 is out — and so is 0.1.2");
     assert!(matches!(
         decide(&send, &asking, &mut look),
         Decision::Ask(_)
     ));
     // Another request asks again too.
     let other = actions(json!([{"type": "key", "key": "enter"}]));
-    look.message = Message::whole("Atlas 0.1.1 is out");
+    look.message = Message::whole("Backstage 0.1.1 is out");
     assert!(matches!(
         decide(&other, &asking, &mut look),
         Decision::Ask(_)
@@ -614,8 +614,8 @@ fn once(question: &Question) -> Allowance {
 }
 
 /// An input service's session on an 800 by 600 display.
-fn epoch() -> atlas_core::session::InputEpoch {
-    atlas_core::session::InputEpoch {
+fn epoch() -> backstage_core::session::InputEpoch {
+    backstage_core::session::InputEpoch {
         uid: 501,
         security_session_id: 1,
         display_id: 2,
@@ -990,14 +990,14 @@ fn while_the_list_cant_be_read_no_task_grant_covers_anything_and_none_is_offered
 
 #[test]
 fn a_floating_panel_or_menu_of_a_listed_app_over_another_app_is_judged_as_the_listed_app() {
-    let window = |number: i64, pid: i64, layer: i64| atlas_core::screen::windows::Window {
+    let window = |number: i64, pid: i64, layer: i64| backstage_core::screen::windows::Window {
         number,
         pid,
         owner: None,
         title: None,
         layer,
         alpha: 1.0,
-        bounds: atlas_core::screen::geometry::Bounds {
+        bounds: backstage_core::screen::geometry::Bounds {
             x: 0.0,
             y: 30.0,
             width: 400.0,
@@ -1005,7 +1005,7 @@ fn a_floating_panel_or_menu_of_a_listed_app_over_another_app_is_judged_as_the_li
         },
         system: None,
     };
-    let display = atlas_core::screen::geometry::Bounds::display(800.0, 600.0);
+    let display = backstage_core::screen::geometry::Bounds::display(800.0, 600.0);
     // Front to back: the listed app's floating panel, then its open menu
     // elsewhere, over an unlisted app's ordinary window.
     let panel = vec![window(11, 812, 3), window(10, 900, 0)];
@@ -1262,7 +1262,7 @@ fn a_host_written_with_its_final_dot_is_the_site_listed_without_it() {
 #[test]
 fn the_question_says_where_the_element_is_for_the_persons_picture_alone() {
     let asking = listing(Kind::Site, "github.com", Level::Ask);
-    let frame = atlas_core::screen::geometry::Bounds {
+    let frame = backstage_core::screen::geometry::Bounds {
         x: 10.0,
         y: 20.0,
         width: 80.0,
@@ -1291,7 +1291,7 @@ fn the_question_says_where_the_element_is_for_the_persons_picture_alone() {
 fn a_referenced_elements_question_shows_it_where_it_was_just_met_or_nowhere() {
     let asking = listing(Kind::App, SLACK, Level::Ask);
     let mut look = scripted(Target::default(), Target::default());
-    let stale = atlas_core::screen::geometry::Bounds {
+    let stale = backstage_core::screen::geometry::Bounds {
         x: 1.0,
         y: 1.0,
         width: 5.0,
@@ -1305,7 +1305,7 @@ fn a_referenced_elements_question_shows_it_where_it_was_just_met_or_nowhere() {
         ..Target::default()
     };
     let click = actions(json!([{"type": "reference", "ref": "8123abc.12"}]));
-    let now = atlas_core::screen::geometry::Bounds {
+    let now = backstage_core::screen::geometry::Bounds {
         x: 40.0,
         y: 300.0,
         width: 60.0,

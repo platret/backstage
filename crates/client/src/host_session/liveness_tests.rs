@@ -126,7 +126,7 @@ fn a_host_exit_is_seen_without_a_record_write() {
     use std::process::{Command, Stdio};
 
     let mut child = HostChild(
-        atlas_core::spawn::spawn(
+        backstage_core::spawn::spawn(
             Command::new("/bin/sh")
                 .args(["-c", "printf 'ready\\n'; read -r continuation"])
                 .stdin(Stdio::piped())
@@ -153,7 +153,9 @@ fn a_host_exit_is_seen_without_a_record_write() {
     });
     assert_eq!(ready, "ready\n");
     let pid = i32::try_from(child.0.id()).unwrap();
-    let instance = atlas_core::host::ancestry::process(pid).unwrap().instance;
+    let instance = backstage_core::host::ancestry::process(pid)
+        .unwrap()
+        .instance;
     let record = Record::new(
         &HostSession::new(Host::Codex, "root")
             .unwrap()
@@ -196,7 +198,7 @@ fn a_blocked_liveness_read_starts_only_one_worker() {
     let (completed, ended) = mpsc::channel();
     let calls = Arc::new(AtomicUsize::new(0));
     let key = BatchKey {
-        uid: atlas_core::test_support::UID,
+        uid: backstage_core::test_support::UID,
         output: "/tmp/one".into(),
         instances: vec![Instance::new(10, [1, 0])],
     };
@@ -236,7 +238,7 @@ fn a_blocked_liveness_read_starts_only_one_worker() {
 fn liveness_cache_keys_do_not_cross_accounts_outputs_or_instances() {
     let shared: &'static Shared<usize, BatchKey> = Box::leak(Box::new(Shared::new(FRESH)));
     let base = BatchKey {
-        uid: atlas_core::test_support::UID,
+        uid: backstage_core::test_support::UID,
         output: "/tmp/one".into(),
         instances: vec![Instance::new(10, [1, 0])],
     };

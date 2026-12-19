@@ -1,6 +1,6 @@
 //! Pictures of the helper's screen taken around agents' actions, for the
 //! person: one before each command, one after it when no next step's
-//! picture serves, and the facts Atlas.app needs to mark them, kept in the
+//! picture serves, and the facts Backstage.app needs to mark them, kept in the
 //! `before` folder of the private output folder for as many days as the
 //! settings say (a week unless set) and 500 MB in all. A file's name says
 //! when its picture was taken and whose action it came with, so keeping,
@@ -10,7 +10,7 @@
 //! The folder is opened without following a link, and each file is read,
 //! looked at, made and removed relative to it, never through a link either.
 use crate::helper_info::FRAME_LIMIT;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::{private_folder, read_up_to},
     host::Key,
@@ -62,7 +62,7 @@ enum Part {
     Before,
     /// The picture a moment after it.
     After,
-    /// What Atlas.app needs to mark it.
+    /// What Backstage.app needs to mark it.
     Facts,
 }
 
@@ -90,7 +90,7 @@ struct Named {
 }
 
 impl Named {
-    /// `name` read, when it is one Atlas gives:
+    /// `name` read, when it is one Backstage gives:
     /// `<nanoseconds>[-<session>[-<task>]]-before.jpg`, `-after.jpg` or
     /// `-facts.json`.
     fn read(name: &str) -> Option<Self> {
@@ -139,7 +139,7 @@ impl Named {
 }
 
 /// When the picture named `name`, before or after an action, was taken, in
-/// nanoseconds since 1970: only names Atlas gives a picture have one.
+/// nanoseconds since 1970: only names Backstage gives a picture have one.
 pub fn time(name: &str) -> Option<u128> {
     Named::picture(name).map(|named| named.at)
 }
@@ -169,7 +169,7 @@ pub(crate) fn after_name(before: &str) -> Option<String> {
 }
 
 name_type! {
-    /// The file name of a picture taken before or after an action: Atlas's
+    /// The file name of a picture taken before or after an action: Backstage's
     /// own name, never a path or a screenshot's name.
     pub struct Before;
     refused(name) = format!("{name} is not a picture's name");
@@ -235,7 +235,7 @@ pub fn read(output: &Path, name: &Before) -> Result<Vec<u8>> {
         .ok_or_else(|| Error::new(Code::BadRequest, "No picture has that name"))
 }
 
-/// What Atlas.app needs to mark the action `before` names, as it was
+/// What Backstage.app needs to mark the action `before` names, as it was
 /// recorded; none when its facts are not kept.
 pub fn facts(output: &Path, before: &str) -> Option<Value> {
     let name = sibling(before, Part::Facts)?;
@@ -264,7 +264,7 @@ static SAVED: Condvar = Condvar::new();
 pub(crate) fn save_aside(output: PathBuf, name: String, raw: Raw, keep: Duration) {
     *lock(&SAVING) += 1;
     let saving = std::thread::Builder::new()
-        .name("atlas-picture".into())
+        .name("backstage-picture".into())
         .spawn(move || {
             // A picture that cannot be saved is left out; its action stands.
             let _ = save(&output, &name, &raw, keep);
@@ -360,7 +360,7 @@ pub(crate) fn save(output: &Path, name: &str, raw: &Raw, keep: Duration) -> Resu
     Ok(())
 }
 
-/// Keep `facts` as what Atlas.app needs to mark the action `before` names,
+/// Keep `facts` as what Backstage.app needs to mark the action `before` names,
 /// in place of any kept so far.
 ///
 /// # Errors
@@ -386,7 +386,7 @@ fn unless_forgotten(folder: &OwnedFd, named: &Named, name: &str) {
     }
 }
 
-/// Prune the files in `output` to `keep` and 500 MB, as Atlas's viewer does
+/// Prune the files in `output` to `keep` and 500 MB, as Backstage's viewer does
 /// from when it starts, and say how long until the oldest left expires:
 /// `keep` when none is left, as any picture taken from now on expires
 /// later. A folder that cannot be opened is left as it is.
@@ -443,7 +443,7 @@ fn modified(stat: &FileStat) -> u128 {
     seconds * 1_000_000_000 + nanos
 }
 
-/// The plain files in `folder` that are Atlas's, read once.
+/// The plain files in `folder` that are Backstage's, read once.
 fn entries(folder: &OwnedFd) -> Vec<Entry> {
     let Some(listing) = folder.try_clone().ok().and_then(|fd| Dir::from_fd(fd).ok()) else {
         return Vec::new();

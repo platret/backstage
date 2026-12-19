@@ -6,16 +6,16 @@ use std::sync::OnceLock;
 pub(super) const UI_EXTENSION: &str = "io.modelcontextprotocol/ui";
 
 /// Where a result carries the helper's screen for the view.
-pub(super) const FRAME_META: &str = "atlas/frame";
+pub(super) const FRAME_META: &str = "backstage/frame";
 /// Where `screen_frame`'s result carries the tiles of the screen.
-pub(super) const TILES_META: &str = "atlas/tiles";
+pub(super) const TILES_META: &str = "backstage/tiles";
 
 /// Where a status result keeps its whole status for the view: activity and
 /// sessions included, which the model has no use for.
-pub(super) const STATUS_META: &str = "atlas/status";
+pub(super) const STATUS_META: &str = "backstage/status";
 
 /// The view's address and its MCP Apps type.
-pub(super) const SCREEN_URI: &str = "ui://atlas/screen.html";
+pub(super) const SCREEN_URI: &str = "ui://backstage/screen.html";
 
 pub(super) const APP_MIME: &str = "text/html;profile=mcp-app";
 
@@ -38,9 +38,9 @@ pub(super) fn initialized(params: &Value) -> Value {
     json!({
         "protocolVersion": version,
         "capabilities": {"tools": {"listChanged": false}, "resources": {"listChanged": false}},
-        "serverInfo": {"name": "atlas", "title": "Atlas", "version": atlas_core::VERSION},
-        "instructions": "Atlas runs Mac apps in a hidden helper login. Use the atlas command \
-            line to act there (see the atlas skill). Call show_screen once when visible work in \
+        "serverInfo": {"name": "backstage", "title": "Backstage", "version": backstage_core::VERSION},
+        "instructions": "Backstage runs Mac apps in a hidden helper login. Use the backstage command \
+            line to act there (see the backstage skill). Call show_screen once when visible work in \
             the helper starts, so the person can watch it and stop it.",
     })
 }
@@ -135,14 +135,14 @@ macro_rules! tools {
 }
 
 tools! { none;
-    Status => ("atlas_status", "Atlas status", "What is happening in Atlas's hidden helper now: whether an agent is working there, whether the person stopped agents, and the last actions. Read-only.", Any, Read, none, Public),
-    ShowScreen => ("show_screen", "Atlas", "Show the person the helper's screen live, with what the agent is doing and a Stop button. Call it once when visible work in the helper starts. Read-only.", Any, Read, none, Screen),
-    TakeScreenshot => ("take_screenshot", "Take screenshot", "Take a screenshot in the helper and see it, as atlas screenshot takes one: an app's windows (app), one of its windows (app and window, a number from atlas windows) or a region X,Y,W,H of the display (region, with or without app). Read-only.", Any, Read, json!({"type": "object", "properties": {"app": {"type": "string"}, "window": {"type": "integer"}, "region": {"type": "string"}}, "additionalProperties": false}), Public),
+    Status => ("backstage_status", "Backstage status", "What is happening in Backstage's hidden helper now: whether an agent is working there, whether the person stopped agents, and the last actions. Read-only.", Any, Read, none, Public),
+    ShowScreen => ("show_screen", "Backstage", "Show the person the helper's screen live, with what the agent is doing and a Stop button. Call it once when visible work in the helper starts. Read-only.", Any, Read, none, Screen),
+    TakeScreenshot => ("take_screenshot", "Take screenshot", "Take a screenshot in the helper and see it, as backstage screenshot takes one: an app's windows (app), one of its windows (app and window, a number from backstage windows) or a region X,Y,W,H of the display (region, with or without app). Read-only.", Any, Read, json!({"type": "object", "properties": {"app": {"type": "string"}, "window": {"type": "integer"}, "region": {"type": "string"}}, "additionalProperties": false}), Public),
     ScreenFrame => ("screen_frame", "Helper screen", "The helper's newest screen and status: the tiles that changed since the picture named by since, at most longest pixels on its longest side.", Any, Read, json!({"type": "object", "properties": {"since": {"type": "string"}, "longest": {"type": "integer", "minimum": 1}}, "additionalProperties": false}), App),
     StopAgent => ("stop_agent", "Stop Agent", "Stop agents in the helper until the person resumes them.", Any, Change, none, App),
     ResumeAgent => ("resume_agent", "Resume Agent", "Let agents act in the helper again.", Views, Change, none, App),
-    Recover => ("recover", "Recover", "Recover the helper, as Atlas's menu bar does.", Any, Change, none, App),
-    OpenViewer => ("open_viewer", "Open in Atlas", "Open Atlas's viewer window.", Any, Change, none, App),
+    Recover => ("recover", "Recover", "Recover the helper, as Backstage's menu bar does.", Any, Change, none, App),
+    OpenViewer => ("open_viewer", "Open in Backstage", "Open Backstage's viewer window.", Any, Change, none, App),
     TakeControl => ("take_control", "Take Control", "Take control of the helper for the person; agents wait.", Views, Change, none, App),
     KeepControl => ("keep_control", "Keep Control", "Keep the person's control a while longer.", Views, Change, none, App),
     GiveBack => ("give_back", "Give Back", "End the person's control of the helper.", Views, Change, none, App),
@@ -151,7 +151,7 @@ tools! { none;
     Picture => ("picture", "Picture", "One picture from the activity: a screenshot an agent took, or the screen just before an agent's step; as a thumbnail, or full size as the tiles that changed since the picture named by since.", Views, Read, json!({"type": "object", "properties": {"name": {"type": "string"}, "full": {"type": "boolean"}, "since": {"type": "string"}}, "required": ["name"], "additionalProperties": false}), App),
     SwitchHelper => ("switch_helper", "Switch to the Helper", "Lock the screen so the person can log in to the helper.", Views, Change, none, App),
     LogOutHelper => ("log_out_helper", "Log Out the Helper", "Log the helper out; its apps quit.", Views, Change, none, App),
-    CloseView => ("view_close", "", "Close this Atlas view's private context.", ViewContexts, Change, none, Context),
+    CloseView => ("view_close", "", "Close this Backstage view's private context.", ViewContexts, Change, none, Context),
 }
 
 /// The view's metadata: no network, no border of the app's own.
@@ -166,7 +166,7 @@ fn screen_meta() -> Value {
 pub(super) fn screen_resource() -> Value {
     json!({
         "uri": SCREEN_URI,
-        "name": "Atlas screen",
+        "name": "Backstage screen",
         "description": "The helper's screen, live, with what the agent is doing and Stop.",
         "mimeType": APP_MIME,
         "_meta": screen_meta(),
@@ -215,7 +215,7 @@ fn logos() -> &'static str {
 
 #[cfg(test)]
 #[test]
-fn the_tool_catalog_keeps_its_fields_and_order() -> atlas_core::error::Result<()> {
+fn the_tool_catalog_keeps_its_fields_and_order() -> backstage_core::error::Result<()> {
     let expected: Value = serde_json::from_str(include_str!("tools.fixture.json"))?;
     let catalog = Tool::ALL
         .into_iter()

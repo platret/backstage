@@ -1,14 +1,14 @@
-//! The inspection tool of the user desktop: the shared Atlas command it
+//! The inspection tool of the user desktop: the shared Backstage command it
 //! runs from this disk.
 use crate::client::{Client, Run};
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 use serde_json::Value;
 
-/// The element probe in the second login `login`, which runs the shared Atlas
+/// The element probe in the second login `login`, which runs the shared Backstage
 /// command from this disk.
 pub(crate) async fn probe_in(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
     run: Run<'_>,
     pid: i64,
 ) -> Result<Value> {

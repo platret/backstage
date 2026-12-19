@@ -10,7 +10,7 @@ fn writing_and_context_keep_the_original_cause() {
         let kind = original.kind();
         let message = if errno == libc::EPERM {
             "This shell may not write /records/pending.json (operation not permitted), usually because \
-                 an agent's sandbox blocks it: run atlas outside the sandbox. Outside one, \
+                 an agent's sandbox blocks it: run backstage outside the sandbox. Outside one, \
                  check the file's permissions and flags."
                 .to_owned()
         } else {

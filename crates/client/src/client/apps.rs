@@ -1,7 +1,7 @@
 //! The helper's running apps, decoded once so malformed observations never
 //! read as nothing running. Output payloads retain field presence and extensions.
 use super::{Client, Verified};
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     process::Start,
     protocol::SessionPin,
@@ -47,7 +47,7 @@ impl AppList {
         let malformed = || {
             Error::new(
                 Code::Protocol,
-                "The helper's list of running apps was malformed, so Atlas cannot tell what is running",
+                "The helper's list of running apps was malformed, so Backstage cannot tell what is running",
             )
         };
         if reply["ok"] != true {

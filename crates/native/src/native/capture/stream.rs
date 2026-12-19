@@ -14,7 +14,7 @@
 )]
 use super::{RawShot, permitted, raw::shaped, shape::Shape};
 use crate::native;
-use atlas_core::{
+use backstage_core::{
     buffer::Buffer,
     error::{Code, Error, Result},
     session::InputEpoch,
@@ -241,7 +241,7 @@ fn guard(expected: &InputEpoch) -> Result<()> {
     if !permitted() {
         return Err(Error::new(
             Code::Permission,
-            "Screen Recording is not allowed for Atlas in the helper account",
+            "Screen Recording is not allowed for Backstage in the helper account",
         ));
     }
     Ok(())
@@ -601,7 +601,7 @@ fn worker() -> Result<Worker> {
     let slot = Arc::new(Slot::default());
     let shared = slot.clone();
     std::thread::Builder::new()
-        .name("atlas-native-preview".into())
+        .name("backstage-native-preview".into())
         .spawn(move || run(incoming, shared))?;
     let worker = Worker { messages, slot };
     *cached = Some(worker.clone());
@@ -1626,7 +1626,7 @@ impl Callback {
 // state. Only callback methods touch them, and no native object is sent via Rust.
 define_class!(
     #[unsafe(super(NSObject))]
-    #[name = "AtlasExperimentalStreamOutput"]
+    #[name = "BackstageExperimentalStreamOutput"]
     #[ivars = Arc<Callback>]
     struct Output;
     // SAFETY: NSObjectProtocol has no additional requirements.
@@ -1698,7 +1698,7 @@ impl Running {
         let this = Output::alloc().set_ivars(state.clone());
         // SAFETY: NSObject initialization after all declared Rust ivars were set.
         let output: Retained<Output> = unsafe { msg_send![super(this), init] };
-        let queue = DispatchQueue::new("dev.atlas.preview.samples", None);
+        let queue = DispatchQueue::new("dev.backstage.preview.samples", None);
         // SCStreamConfiguration.colorSpaceName is assign, not retain: keep
         // its owned CFString alive through stop and callback-queue drain.
         let color_space = CFString::from_static_str("kCGColorSpaceSRGB");

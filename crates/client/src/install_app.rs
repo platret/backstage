@@ -1,6 +1,6 @@
-//! `atlas install-app`: put an app from this Mac into the helper's
+//! `backstage install-app`: put an app from this Mac into the helper's
 //! `~/Applications` for the current task, never over anything already
-//! there, and record it so `atlas cleanup --apply` moves it aside once the
+//! there, and record it so `backstage cleanup --apply` moves it aside once the
 //! task is done, unless it changed meanwhile. The install is claimed for
 //! the task before the helper is asked, so a crash on the way leaves it
 //! findable by its ID; and it is the task's own install that `open --app
@@ -11,7 +11,7 @@ use crate::{
     handoff::{self, Target},
     task::{Claims, Owned, State, store::Store as Tasks},
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     name::same_text,
@@ -34,8 +34,8 @@ pub async fn install(client: &Client, path: &Path) -> Result<Value> {
     let task = client.task.clone().ok_or_else(|| {
         Error::new(
             Code::Usage,
-            "Atlas installs an app only for a task, so atlas cleanup can remove it. Set \
-             ATLAS_SESSION=NAME before the task's first command, then install again.",
+            "Backstage installs an app only for a task, so backstage cleanup can remove it. Set \
+             BACKSTAGE_SESSION=NAME before the task's first command, then install again.",
         )
     })?;
     // Before anything is made or the helper asked: the person's sign-ins and secrets never reach it, by the path
@@ -46,7 +46,7 @@ pub async fn install(client: &Client, path: &Path) -> Result<Value> {
         std::slice::from_ref(&target),
         &handoff::Copies::of(&client.desktop()),
     )?;
-    let app = atlas_core::name::bounded(name.trim_end_matches(".app"));
+    let app = backstage_core::name::bounded(name.trim_end_matches(".app"));
     let output = client.output_dir()?;
     let claims = Claims::in_store(Tasks::at(output), task.clone());
     if let Some(earlier) = earlier_install(&Tasks::at(output), task.key(), &app) {
@@ -54,7 +54,7 @@ pub async fn install(client: &Client, path: &Path) -> Result<Value> {
             Code::Input,
             format!(
                 "This task already installed {app} (installId {earlier}). Clean it up with \
-                 atlas cleanup --apply before installing it again."
+                 backstage cleanup --apply before installing it again."
             ),
         )
         .with("installId", serde_json::json!(earlier)));
@@ -160,7 +160,7 @@ fn install_named(
 }
 
 /// Where the current task's own install of the app named `app` is in the
-/// helper, while the helper says its folder there is still the one Atlas
+/// helper, while the helper says its folder there is still the one Backstage
 /// placed; none for any other app, or when that cannot be told.
 pub(crate) async fn installed_path(client: &Client, app: &str) -> Option<String> {
     let task = client.task.as_ref()?;

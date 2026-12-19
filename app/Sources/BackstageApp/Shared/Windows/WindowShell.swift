@@ -1,0 +1,68 @@
+import AppKit
+import SwiftUI
+
+/// The AppKit host of every SwiftUI view Backstage puts on screen: each window, the alert, the menu bar panel
+/// and the drag ghost's overlay call one of these, so the hosting view and ``ShellRoot`` are written once. None sets
+/// an appearance: each follows the Mac's Light, Dark or Auto setting, and changes with it while open. Backstage's windows
+/// are opaque on `NSColor.ground`, which follows it too; the alert, the panel and the ghost are the clear ones,
+/// drawing their own surface inside the window's frame.
+enum WindowShell {
+  /// Makes a SwiftUI view an opaque window's content: on the ground, so a resize never flashes another colour, in a
+  /// hosting view that never resizes its window.
+  ///
+  /// - Parameters:
+  ///   - window: The window to fill.
+  ///   - content: Builds the window's view from its controller; called inside ``ShellRoot``'s body.
+  static func host<Content: View>(in window: NSWindow, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    window.backgroundColor = .ground
+    let hostingView = NSHostingView(rootView: ShellRoot(content: content))
+    // The window keeps the size it is given; the content fills it.
+    hostingView.sizingOptions = []
+    window.contentView = hostingView
+  }
+
+  /// Makes a SwiftUI view a clear window's content, the window following the view's size as its words change: the
+  /// alert window, whose alert draws its own corners and shadow.
+  ///
+  /// - Parameters:
+  ///   - window: The window to fill.
+  ///   - content: Builds the window's view from its controller; called inside ``ShellRoot``'s body.
+  static func hostFitting<Content: View>(
+    in window: NSWindow,
+    @ViewBuilder content: @escaping @MainActor () -> Content
+  ) {
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    // The view draws its own shadow inside the window's clear frame.
+    window.hasShadow = false
+    let controller = NSHostingController(rootView: ShellRoot(content: content))
+    // The window follows the view as its words change.
+    controller.sizingOptions = [.preferredContentSize]
+    window.contentViewController = controller
+  }
+
+  /// Makes a SwiftUI view a see-through overlay's content: a clear panel with no shadow, which its owner sizes and
+  /// places, as the menu bar panel and the drag ghost's overlay over System Settings are.
+  ///
+  /// - Parameters:
+  ///   - panel: The overlay.
+  ///   - content: Builds the overlay's view; called inside ``ShellRoot``'s body.
+  static func hostOverlay<Content: View>(in panel: NSPanel, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    let hostingView = NSHostingView(rootView: ShellRoot(content: content))
+    // The owner sizes the overlay; the view never resizes it.
+    hostingView.sizingOptions = []
+    panel.contentView = hostingView
+  }
+
+  /// A hosting view on its own, on no window: for drawing a view off screen, as the renders do, or measuring the size
+  /// it fits.
+  ///
+  /// - Parameter view: The view.
+  /// - Returns: The hosting view.
+  static func hostingView<Content: View>(_ view: Content) -> NSHostingView<Content> {
+    NSHostingView(rootView: view)
+  }
+}

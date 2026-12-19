@@ -6,19 +6,19 @@ use super::{
     resources::{FRAME_META, TILES_META},
 };
 use crate::frame_pipe::client::LONGEST;
-use atlas_client::{
+use backstage_client::{
     activity_log::Whose,
     helper_info::{read_capture, thumbnail},
     host_session::{names::names, store::Store},
     screen_tiles::{Pixels, Tiled},
 };
-use atlas_core::{
+use backstage_core::{
     buffer::Buffer,
     error::{Code, Error, Result},
     host::Key,
     transport::refusal,
 };
-use atlas_native::native::capture::{RawShot, png_rgb, rgb_fitted};
+use backstage_native::native::capture::{RawShot, png_rgb, rgb_fitted};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -130,12 +130,12 @@ impl Server {
         let output = self.client.output_dir()?.to_path_buf();
         let (status, _) = crate::watch::read(&self.client, &output, self.port)
             .await
-            .ok_or_else(|| Error::new(Code::Menubar, "Atlas's menu bar is busy; try again"))?;
+            .ok_or_else(|| Error::new(Code::Menubar, "Backstage's menu bar is busy; try again"))?;
         // The records and notes are read under their locks, off the runtime.
         let client = self.client.clone();
         let (recent, unrecorded) = tokio::task::spawn_blocking(move || {
             let recent = Store::at(&output).recent();
-            let unrecorded = atlas_client::host_session::reading::first_command_running(
+            let unrecorded = backstage_client::host_session::reading::first_command_running(
                 client.output_dir().ok(),
                 &client.controller,
                 &recent,
@@ -144,7 +144,7 @@ impl Server {
         })
         .await
         .map_err(|error| {
-            Error::new(Code::State, "Atlas could not read its sessions").with_source(error)
+            Error::new(Code::State, "Backstage could not read its sessions").with_source(error)
         })?;
         let named = names(recent.iter().map(|seen| &seen.record));
         let parent = nix::unistd::getppid().as_raw();
@@ -240,7 +240,7 @@ impl Server {
         .map_err(|error| unprepared().with_source(error))
     }
 
-    /// Everything done in the helper lately, newest first, as Atlas.app's
+    /// Everything done in the helper lately, newest first, as Backstage.app's
     /// Activity reads it: every session's rows, or the rows of the session
     /// `session` names by its key (an empty one is Terminal's), each with
     /// the pictures taken around it, and the sessions they name.
@@ -267,7 +267,7 @@ impl Server {
     }
 
     /// A screenshot the model takes in the helper, with the image itself:
-    /// `atlas screenshot` takes it, so its guards and its record are the
+    /// `backstage screenshot` takes it, so its guards and its record are the
     /// command's own. It runs as no session's: one server may serve several
     /// chats, so the session its environment names may not be the caller's,
     /// and a session's screenshot sets where its untargeted input goes. The
@@ -276,7 +276,7 @@ impl Server {
     pub(super) async fn take_screenshot(&self, arguments: &Value) -> Result<Value> {
         let argv = screenshot_argv(arguments)?;
         let program = std::env::current_exe().map_err(|error| {
-            Error::new(Code::Capture, "Atlas could not find itself").with_source(error)
+            Error::new(Code::Capture, "Backstage could not find itself").with_source(error)
         })?;
         let mut command = tokio::process::Command::new(program);
         command
@@ -286,15 +286,16 @@ impl Server {
             .args(argv)
             .stdin(Stdio::null())
             .kill_on_drop(true);
-        for variable in atlas_core::host::Host::session_variables() {
+        for variable in backstage_core::host::Host::session_variables() {
             command.env_remove(variable);
         }
-        let output = tokio::time::timeout(TAKING, atlas_core::spawn::output_async(&mut command))
-            .await
-            .map_err(|_| Error::new(Code::Capture, "The screenshot took too long"))?
-            .map_err(|error| {
-                Error::new(Code::Capture, "The screenshot did not start").with_source(error)
-            })?;
+        let output =
+            tokio::time::timeout(TAKING, backstage_core::spawn::output_async(&mut command))
+                .await
+                .map_err(|_| Error::new(Code::Capture, "The screenshot took too long"))?
+                .map_err(|error| {
+                    Error::new(Code::Capture, "The screenshot did not start").with_source(error)
+                })?;
         // A command says what it did on its output, and why it failed on its
         // errors.
         let said = if output.status.success() {
@@ -305,7 +306,7 @@ impl Server {
         let reply: Value = serde_json::from_slice(said).map_err(|error| {
             Error::new(
                 Code::Capture,
-                "The screenshot said nothing Atlas could read",
+                "The screenshot said nothing Backstage could read",
             )
             .with_source(error)
         })?;
@@ -395,7 +396,7 @@ pub(super) fn only_marks(facts: &mut Value) {
     }
 }
 
-/// The `atlas screenshot` command line for a `take_screenshot` call's
+/// The `backstage screenshot` command line for a `take_screenshot` call's
 /// `arguments`: an object of `app`, `window` and `region`, each optional.
 fn screenshot_argv(arguments: &Value) -> Result<Vec<String>> {
     let bad = |said: &str| Error::new(Code::BadRequest, said);

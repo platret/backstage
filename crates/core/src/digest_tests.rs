@@ -27,7 +27,7 @@ fn a_probe_follows_only_its_own_link_into_an_app() {
 
     let dir = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap();
-    let app = root.join("Atlas.app/Contents/MacOS/atlas");
+    let app = root.join("Backstage.app/Contents/MacOS/backstage");
     std::fs::create_dir_all(app.parent().unwrap()).unwrap();
     std::fs::write(&app, b"x").unwrap();
 

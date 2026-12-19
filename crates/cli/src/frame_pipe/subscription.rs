@@ -4,7 +4,7 @@
 //! the base that input may name. Every step names its credit and picture
 //! exactly; the same request again is answered without effect, and any other
 //! for a credit already settled ends the pair.
-use atlas_core::frame_pipe::{
+use backstage_core::frame_pipe::{
     diagnostics::Reason,
     model::{DropReason, Positive, Ref, ResyncReason},
 };

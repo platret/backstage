@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atlas</title>
+<title>Backstage</title>
 <style>
-/* Atlas's viewer, as in the app and on the website: the helper's screen
+/* Backstage's viewer, as in the app and on the website: the helper's screen
    first, frosted captions over it and capsule buttons under it. It follows
    the app's light or dark theme, or the Mac's when the app names none: each
    colour is light-dark(light, dark), picked where it is used, so the screen
@@ -160,7 +160,7 @@ button[disabled] { opacity: 0.35; cursor: default; }
 .card .round { width: var(--control-small); height: var(--control-small); }
 
 /* Fullscreen and side panels: the viewer fills the frame, its sessions
-   beside it as in Atlas.app. */
+   beside it as in Backstage.app. */
 body.full { background: var(--ground); }
 body.full .card { height: 100vh; display: flex; padding: 0; border-radius: 0; box-shadow: none; }
 .main { min-width: 0; display: flex; flex-direction: column; }
@@ -180,7 +180,7 @@ body.inline-expanded .card { height: var(--inline-height); max-height: var(--inl
 body.inline-expanded .card .footer { height: auto; min-height: var(--footer); display: flex; flex-wrap: wrap; padding: var(--space-m); gap: var(--space-s); }
 body.inline-expanded .footer .right { flex-wrap: wrap; }
 body.inline-expanded .content { min-height: 180px; overflow: auto; }
-/* The sessions, as Atlas.app's sidebar: All, then each session by what it
+/* The sessions, as Backstage.app's sidebar: All, then each session by what it
    is doing, and the helper at the foot. */
 .sidebar { flex: none; width: var(--sidebar); display: flex; flex-direction: column; padding: var(--space-m) var(--space-s) var(--space-s); gap: var(--space-2xs); overflow: hidden; }
 .side-groups { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--space-2xs); }
@@ -213,7 +213,7 @@ body.inline-expanded .content { min-height: 180px; overflow: auto; }
 .tabs button[aria-selected="true"] { background: var(--fill-on); color: var(--ink); box-shadow: inset 0 0 0 0.5px var(--line-selected); }
 .tabs.small button { height: 24px; padding: 0 11px; font-size: var(--text-s); }
 
-/* The activity, as Atlas.app's: runs of one session's work in one app,
+/* The activity, as Backstage.app's: runs of one session's work in one app,
    each folded to its summary, problems and pictures, or opened to its
    steps. */
 .panel { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
@@ -250,7 +250,7 @@ body.inline-expanded .content { min-height: 180px; overflow: auto; }
 .strip .more { color: var(--ink-2); }
 .in-place { position: relative; display: block; width: var(--shot-width); aspect-ratio: 16 / 10; margin: var(--space-xs) 0 var(--space-s) calc(var(--step-glyph) + var(--step-gap)); padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--fill); box-shadow: inset 0 0 0 0.5px var(--line-2); }
 
-/* Menus, as Atlas's own: frosted glass, blue under the pointer. */
+/* Menus, as Backstage's own: frosted glass, blue under the pointer. */
 .menu { position: fixed; z-index: 20; width: var(--menu-width); padding: 5px; border-radius: var(--radius-menu); background: var(--menu); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: var(--menu-shadow); display: flex; flex-direction: column; }
 .menu .head { padding: 6px 10px 3px; font: 600 var(--text-xs)/1.3 var(--font); color: var(--menu-quiet); }
 .menu .note { position: static; padding: var(--space-xs) 10px 6px; font: 400 var(--text-xs)/1.4 var(--font); color: var(--menu-quiet); }
@@ -330,7 +330,7 @@ body.inline-expanded .content { min-height: 180px; overflow: auto; }
     <div class="side-groups" data-session-groups></div>
     <div class="side-foot">
       <span class="side-icon"><svg class="orbit" width="24" height="14" aria-hidden="true"><use href="#orbit" width="100%" height="100%"/></svg><span class="dot" data-helper-dot></span></span>
-      <span class="side-words"><span class="side-name" data-helper-label>Atlas</span><span class="side-sub" data-helper-facts></span></span>
+      <span class="side-words"><span class="side-name" data-helper-label>Backstage</span><span class="side-sub" data-helper-facts></span></span>
     </div>
   </aside>
   <div class="main">
@@ -409,7 +409,7 @@ body.inline-expanded .content { min-height: 180px; overflow: auto; }
   <button type="button" role="menuitemradio" data-picture="paused"><span class="check" data-check></span><span>Paused</span></button>
   <hr>
   <button type="button" role="menuitem" data-recover>Recover…</button>
-  <button type="button" role="menuitem" data-open-atlas>Open in Atlas</button>
+  <button type="button" role="menuitem" data-open-backstage>Open in Backstage</button>
   <hr>
   <button type="button" role="menuitem" data-ask="switch">Switch to the Helper…</button>
   <button type="button" role="menuitem" data-ask="logout">Log Out the Helper…</button>

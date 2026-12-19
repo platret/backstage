@@ -8,8 +8,9 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 fn fixtures() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../app/Packages/AtlasService/Tests/AtlasServiceTests/Fixtures/FramePipe/v1")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+        "../../app/Packages/BackstageService/Tests/BackstageServiceTests/Fixtures/FramePipe/v1",
+    )
 }
 
 fn unhex(text: &str) -> Vec<u8> {

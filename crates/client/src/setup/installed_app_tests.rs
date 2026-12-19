@@ -1,17 +1,17 @@
 use super::*;
 
 #[test]
-fn the_command_replaces_only_a_missing_dead_or_atlas_link() {
+fn the_command_replaces_only_a_missing_dead_or_backstage_link() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     let bin = root.join("bin");
-    let executable = root.join("Applications/Atlas.app/Contents/MacOS/atlas");
-    let older = root.join("Old/Atlas.app/Contents/MacOS/atlas");
+    let executable = root.join("Applications/Backstage.app/Contents/MacOS/backstage");
+    let older = root.join("Old/Backstage.app/Contents/MacOS/backstage");
     for path in [&executable, &older] {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, b"").unwrap();
     }
-    let link = bin.join("atlas");
+    let link = bin.join("backstage");
 
     assert_eq!(link_command_in(&bin, &executable).unwrap()["changed"], true);
     assert_eq!(
@@ -26,7 +26,7 @@ fn the_command_replaces_only_a_missing_dead_or_atlas_link() {
         assert_eq!(fs::canonicalize(&link).unwrap(), executable);
     }
 
-    let other = root.join("other-atlas");
+    let other = root.join("other-backstage");
     fs::write(&other, b"another program").unwrap();
     fs::remove_file(&link).unwrap();
     std::os::unix::fs::symlink(&other, &link).unwrap();

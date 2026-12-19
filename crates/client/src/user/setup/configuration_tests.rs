@@ -7,20 +7,20 @@ fn a_selected_account_is_never_replaced_while_its_configuration_is_written() {
         name: "selected".into(),
         home: dir.path().join("selected"),
     };
-    let expected = atlas_daemon::identity::Identity {
+    let expected = backstage_daemon::identity::Identity {
         uid: helper.uid,
         name: helper.name.clone(),
         generated_uid: "6DB4B7AF-BE3C-486C-BD46-1B4558946919".into(),
     };
     let configuration = proposed(&helper).unwrap();
-    write_config(&dir.path().join("atlas.toml"), &configuration).unwrap();
+    write_config(&dir.path().join("backstage.toml"), &configuration).unwrap();
     let replacement = account::Account {
         name: "replacement".into(),
         home: dir.path().join("replacement"),
         ..helper.clone()
     };
     let recorded = std::cell::RefCell::new(None);
-    let record = |_: &account::Account, identity: &atlas_daemon::identity::Identity| {
+    let record = |_: &account::Account, identity: &backstage_daemon::identity::Identity| {
         recorded.replace(Some(identity.clone()));
         Ok(())
     };
@@ -45,11 +45,11 @@ fn a_configuration_is_never_written_over_another() {
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("Atlas/atlas.toml");
+    let path = dir.path().join("Backstage/backstage.toml");
     let helper = account::Account {
-        name: "atlas".into(),
+        name: "backstage".into(),
         uid: 503,
-        home: "/Users/atlas".into(),
+        home: "/Users/backstage".into(),
     };
     let config = proposed(&helper).unwrap();
     write_config(&path, &config).unwrap();
@@ -73,28 +73,28 @@ fn a_configuration_is_never_written_over_another() {
 #[test]
 fn a_new_configuration_uses_the_managed_layout() {
     let helper = account::Account {
-        name: "atlas".into(),
+        name: "backstage".into(),
         uid: 503,
-        home: "/Users/atlas".into(),
+        home: "/Users/backstage".into(),
     };
     let config = proposed(&helper).unwrap();
     assert_eq!(config.helper_uid, 503);
     assert_eq!(
         config.socket_path,
-        PathBuf::from("/Users/atlas/.atlas/helper/503.sock")
+        PathBuf::from("/Users/backstage/.backstage/helper/503.sock")
     );
     assert_eq!(
         config.input_socket,
-        PathBuf::from("/Users/atlas/.atlas/input/input.sock")
+        PathBuf::from("/Users/backstage/.backstage/input/input.sock")
     );
     assert_eq!(
         config.identity_probe,
-        PathBuf::from("/Users/Shared/Atlas/atlas")
+        PathBuf::from("/Users/Shared/Backstage/backstage")
     );
     assert!(
         config
             .output_dir
-            .ends_with("Library/Application Support/Atlas/runs")
+            .ends_with("Library/Application Support/Backstage/runs")
     );
 }
 
@@ -102,21 +102,21 @@ fn a_new_configuration_uses_the_managed_layout() {
 fn the_managed_layout_only_moves_sockets() {
     let config = Config {
         helper_uid: 502,
-        socket_path: "/tmp/atlas-live-502/502.sock".into(),
-        identity_probe: "/Users/Shared/Atlas/atlas".into(),
-        input_socket: "/tmp/atlas-input-502/input.sock".into(),
+        socket_path: "/tmp/backstage-live-502/502.sock".into(),
+        identity_probe: "/Users/Shared/Backstage/backstage".into(),
+        input_socket: "/tmp/backstage-input-502/input.sock".into(),
         output_dir: "/Users/c/runs".into(),
         activity: Default::default(),
     };
-    let layout = atlas_daemon::user::setup::Layout::new(502, "/Users/atlastest".into());
+    let layout = backstage_daemon::user::setup::Layout::new(502, "/Users/backstagetest".into());
     let target = managed(&config, &layout);
     assert_eq!(
         target.socket_path,
-        PathBuf::from("/Users/atlastest/.atlas/helper/502.sock")
+        PathBuf::from("/Users/backstagetest/.backstage/helper/502.sock")
     );
     assert_eq!(
         target.input_socket,
-        PathBuf::from("/Users/atlastest/.atlas/input/input.sock")
+        PathBuf::from("/Users/backstagetest/.backstage/input/input.sock")
     );
     assert_eq!(target.identity_probe, config.identity_probe);
     assert_eq!(target.output_dir, config.output_dir);
@@ -127,7 +127,7 @@ fn configuration_at(root: &Path) -> Config {
     Config {
         helper_uid: 60001,
         socket_path: root.join("helper.sock"),
-        identity_probe: root.join("atlas"),
+        identity_probe: root.join("backstage"),
         input_socket: root.join("input.sock"),
         output_dir: root.join("runs"),
         activity: Default::default(),
@@ -140,7 +140,7 @@ fn replacing_matching_settings_preserves_semantic_comparison_and_private_mode() 
 
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let path = root.join("atlas.toml");
+    let path = root.join("backstage.toml");
     let previous = configuration_at(&root);
     write_config(&path, &previous).unwrap();
     let formatted = format!(
@@ -172,7 +172,7 @@ fn replacing_matching_settings_preserves_semantic_comparison_and_private_mode() 
 fn replacing_stale_settings_refuses_without_changing_the_file_or_leaving_a_temporary() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let path = root.join("atlas.toml");
+    let path = root.join("backstage.toml");
     let current = configuration_at(&root);
     write_config(&path, &current).unwrap();
     let before = fs::read(&path).unwrap();
@@ -191,7 +191,7 @@ fn replacing_stale_settings_refuses_without_changing_the_file_or_leaving_a_tempo
     assert_eq!(
         error.error,
         format!(
-            "{} changed while Atlas was updating it; run atlas init again",
+            "{} changed while Backstage was updating it; run backstage init again",
             config::tilde(&path)
         )
     );
@@ -211,7 +211,7 @@ fn replacing_a_link_refuses_without_changing_the_link_or_its_target() {
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
     let target = root.join("target.toml");
-    let link = root.join("atlas.toml");
+    let link = root.join("backstage.toml");
     let previous = configuration_at(&root);
     write_config(&target, &previous).unwrap();
     symlink(&target, &link).unwrap();
@@ -227,7 +227,7 @@ fn replacing_a_link_refuses_without_changing_the_link_or_its_target() {
     assert_eq!(
         error.error,
         format!(
-            "{} is a link, and its helper account changed. Update the file it points to (or remove the link), then run atlas init again.",
+            "{} is a link, and its helper account changed. Update the file it points to (or remove the link), then run backstage init again.",
             config::tilde(&link)
         )
     );
@@ -249,7 +249,7 @@ fn a_new_configuration_creates_private_nested_directories() {
 
     let dir = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(dir.path()).unwrap();
-    let path = root.join("private/nested/atlas.toml");
+    let path = root.join("private/nested/backstage.toml");
     let config = configuration_at(&root);
 
     write_config(&path, &config).unwrap();

@@ -10,8 +10,8 @@ use super::{
     },
     endpoint::{self, Endpoint},
 };
-use atlas_client::client::Client;
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_core::{
     error::Result,
     files,
     frame_pipe::{

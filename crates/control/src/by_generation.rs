@@ -7,7 +7,7 @@
 //! place, to the kernel, at every change: one cut short reads as empty and
 //! loses its labels, nothing more. The list of which changes are commands
 //! decides what may go on beside them, so it is replaced whole instead.
-use atlas_core::{
+use backstage_core::{
     error::Result,
     files::{Durability, write_private_with},
 };
@@ -23,7 +23,7 @@ const LIMIT: u64 = 64 * 1024;
 /// The record at `path`; empty when it is missing, unreadable, malformed,
 /// too large or not this account's.
 pub(super) fn read<T: DeserializeOwned + Default>(path: &Path) -> T {
-    atlas_core::files::read_own(path, LIMIT)
+    backstage_core::files::read_own(path, LIMIT)
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
 }

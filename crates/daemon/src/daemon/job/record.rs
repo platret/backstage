@@ -1,7 +1,7 @@
 //! What the daemon keeps of one job: its validated identity, how far it
 //! got, how a stop is going and how it ended. The arguments it was started
 //! with are never kept: they may carry secrets.
-use atlas_core::{
+use backstage_core::{
     host::Key,
     process::{Instance, Start},
     protocol::{
@@ -31,7 +31,7 @@ pub(super) struct Stopping {
     /// Whether TERM reached its group.
     #[serde(default)]
     pub(super) term_sent: bool,
-    /// The last signal Atlas sent, if any.
+    /// The last signal Backstage sent, if any.
     #[serde(default)]
     pub(super) signal: Option<String>,
     /// When KILL was first sent, and last.
@@ -80,7 +80,7 @@ pub(super) struct Ended {
     pub(super) how: How,
     /// When, in milliseconds since 1970.
     pub(super) at: u64,
-    /// The last signal Atlas sent it, if any.
+    /// The last signal Backstage sent it, if any.
     #[serde(default)]
     pub(super) signal: Option<String>,
     /// Its leader's exit, when the daemon collected it.

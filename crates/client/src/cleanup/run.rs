@@ -17,7 +17,7 @@ use crate::{
     handoff::{Copies, CopyRemoval},
     host_session::Key,
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     protocol::{JobId, JobRefusal, JobState, Left, Shown},
@@ -75,7 +75,7 @@ pub(super) trait Hands {
     /// How far each of `ids` got, read without control.
     async fn plan_states(&self, ids: &[Token]) -> Result<Vec<PlanState>>;
     /// How each of `ids` stands in the helper, read without control: where
-    /// it is while its folder is the one Atlas placed, whether it is
+    /// it is while its folder is the one Backstage placed, whether it is
     /// unchanged, and what runs from it.
     async fn installs(&self, ids: &[Token]) -> Result<Vec<InstallState>>;
     /// Signal `processes`, each only while it runs from the folder it was
@@ -382,7 +382,7 @@ async fn find_jobs(hands: &impl Hands, receipt: &Receipt, session: &Key) -> Outc
     }
     let names: Vec<&str> = unstopped.iter().map(|job| job.name.as_str()).collect();
     Outcome::failed(Reason::NeedsStep).with(CameTo::failed(&format!(
-        "The helper lists background jobs no step stops yet ({}); run atlas cleanup --apply again",
+        "The helper lists background jobs no step stops yet ({}); run backstage cleanup --apply again",
         names.join(", ")
     )))
 }
@@ -407,7 +407,7 @@ fn check_outputs(hands: &impl Hands, outputs: &[Collection]) -> Outcome {
                 in_home: None,
             });
             said.push(format!(
-                "the receipt of collection {} is gone, so Atlas cannot tell which files it kept",
+                "the receipt of collection {} is gone, so Backstage cannot tell which files it kept",
                 collection.receipt
             ));
         }
@@ -546,7 +546,7 @@ async fn stop_job(hands: &impl Hands, task: &Key, id: &JobId) -> Outcome {
     };
     if shown.unreadable() {
         return Outcome::failed(Reason::Identity).with(CameTo::failed(
-            "Atlas cannot tell whether this job's process is running",
+            "Backstage cannot tell whether this job's process is running",
         ));
     }
     let end = if shown.state() == Some(JobState::Ended) {
@@ -559,7 +559,7 @@ async fn stop_job(hands: &impl Hands, task: &Key, id: &JobId) -> Outcome {
     };
     if !end.ended {
         return Outcome::failed(Reason::StillStopping).with(CameTo::failed(
-            "The job has not ended yet; Atlas keeps stopping it",
+            "The job has not ended yet; Backstage keeps stopping it",
         ));
     }
     Outcome::done().with(CameTo {

@@ -1,11 +1,11 @@
 use crate::test_support::client_in;
-use atlas_control::Controller;
-use atlas_core::digest::file_sha256;
+use backstage_control::Controller;
+use backstage_core::digest::file_sha256;
 use std::fs;
 
 #[test]
 fn an_interrupted_setup_can_repair_its_probe_without_settling_pending_work() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::install::tests::an_interrupted_setup_can_repair_its_probe_without_settling_pending_work",
     ) {
         return;

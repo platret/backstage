@@ -1,7 +1,7 @@
-//! `atlas activity` as a person reads it: one session's work in a few lines,
+//! `backstage activity` as a person reads it: one session's work in a few lines,
 //! or one line for each session. Words only; keys only with `--json`.
 use super::{items, style, text};
-use atlas_client::host_session::names::minute;
+use backstage_client::host_session::names::minute;
 use serde_json::Value;
 
 /// One line for each task the session named, with what it left.
@@ -104,7 +104,7 @@ fn one(value: &Value) -> String {
         let step = if value["next"].is_string() {
             format!(
                 ": take a screenshot, then run {}",
-                style::cmd("atlas restart")
+                style::cmd("backstage restart")
             )
         } else {
             String::new()
@@ -134,7 +134,7 @@ fn everyone(sessions: &[Value]) -> String {
         return format!("{} No agent session is recorded here", style::unknown());
     }
 
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     sessions
         .iter()
         .map(|session| {

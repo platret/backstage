@@ -17,7 +17,7 @@ fn the_first_line_of_output_is_bounded() {
 fn hex_is_lowercase_two_digits_a_byte_and_read_back_exactly() {
     assert_eq!(hex(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
     assert!(lower_hex("000fa0ff", 8));
-    assert!(!lower_hex("000FA0FF", 8), "uppercase is not Atlas's");
+    assert!(!lower_hex("000FA0FF", 8), "uppercase is not Backstage's");
     assert!(!lower_hex("000fa0f", 8), "every digit is there");
     for digits in [1, 6, 12, 48] {
         assert!(lower_hex(&random_hex(digits), digits), "{digits}");

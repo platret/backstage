@@ -1,18 +1,18 @@
 //! The person's choice to let agents copy sign-ins and secrets into the
 //! helper. It is off unless the person turned it on: while the record is
-//! missing, or can't be looked at, Atlas refuses such copies. Only the person
+//! missing, or can't be looked at, Backstage refuses such copies. Only the person
 //! turns it on; anyone may turn it off. Like Stop, it holds against agents
-//! using Atlas's commands, not against a shell that writes the record itself.
-use atlas_core::error::{Code, Error, Result};
+//! using Backstage's commands, not against a shell that writes the record itself.
+use backstage_core::error::{Code, Error, Result};
 use std::{fs, io::ErrorKind, path::Path};
 
 /// Where the choice is kept, under the person's home folder.
-const RECORD: &str = "Library/Application Support/Atlas/sign-in-copies";
+const RECORD: &str = "Library/Application Support/Backstage/sign-in-copies";
 
 /// Whether the person lets agents copy sign-ins and secrets into the helper.
 #[must_use]
 pub fn allowed() -> bool {
-    atlas_core::config::home().is_ok_and(|home| allowed_in(&home))
+    backstage_core::config::home().is_ok_and(|home| allowed_in(&home))
 }
 
 /// [`allowed`] for the home folder `home`.
@@ -28,7 +28,7 @@ pub(crate) fn allowed_in(home: &Path) -> bool {
 /// Returns `stopped` when an agent asks to allow copies, and file errors
 /// when the choice can't be written.
 pub fn set(allow: bool, by_person: bool) -> Result<bool> {
-    set_in(&atlas_core::config::home()?, allow, by_person)
+    set_in(&backstage_core::config::home()?, allow, by_person)
 }
 
 /// [`set`] for the home folder `home`.
@@ -38,7 +38,7 @@ pub(crate) fn set_in(home: &Path, allow: bool, by_person: bool) -> Result<bool> 
         if !by_person {
             return Err(Error::new(
                 Code::Stopped,
-                "Only the person lets agents copy sign-ins into the helper, from Atlas › Settings › \
+                "Only the person lets agents copy sign-ins into the helper, from Backstage › Settings › \
                  Privacy",
             ));
         }

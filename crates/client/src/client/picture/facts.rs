@@ -1,13 +1,13 @@
-//! What Atlas.app needs to mark an action's picture, kept beside it: what
+//! What Backstage.app needs to mark an action's picture, kept beside it: what
 //! the command's first input did and where, read from its request, and how
-//! the command went, read from each of its rows. Only Atlas.app reads it;
+//! the command went, read from each of its rows. Only Backstage.app reads it;
 //! the activity log an agent reads stays as it is.
 use crate::{
     activity_log::{Failure, Row},
     before::Typed,
     doing::{captioned, chords},
 };
-use atlas_core::{
+use backstage_core::{
     actions::Action,
     error::Code,
     screen::{elements::Element, geometry::Bounds, select::shown_name},
@@ -179,7 +179,7 @@ pub(in crate::client) fn finished(
         "at".into(),
         json!(u64::try_from(taken / 1_000_000).unwrap_or(u64::MAX)),
     );
-    facts.insert("endedAt".into(), json!(atlas_core::time::now_ms()));
+    facts.insert("endedAt".into(), json!(backstage_core::time::now_ms()));
 
     if facts.get("action") == Some(&json!("type")) {
         let batch = facts
@@ -230,7 +230,7 @@ fn typed_into(into: &[Option<String>]) -> Option<&str> {
         .then_some(first)?
 }
 
-/// How a command went, as Atlas.app marks it: it worked, nothing was sent
+/// How a command went, as Backstage.app marks it: it worked, nothing was sent
 /// (another app was in front before any of it), its outcome is unknown, or
 /// it failed.
 fn outcome(row: &Row) -> &'static str {

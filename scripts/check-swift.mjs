@@ -1,4 +1,4 @@
-// Runs Atlas.app's Swift checks: node scripts/check-swift.mjs.
+// Runs Backstage.app's Swift checks: node scripts/check-swift.mjs.
 //
 // For app/ and every local package under app/Packages, in that order, runs
 // `swift test` and then `swift format lint -rs` over its Sources and Tests,

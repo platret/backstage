@@ -7,8 +7,8 @@ use crate::{
     },
     test_support::client,
 };
-use atlas_control::Note;
-use atlas_core::{
+use backstage_control::Note;
+use backstage_core::{
     error::advice as hints,
     error::{Code, Error},
     host::ancestry,
@@ -53,7 +53,7 @@ fn holder(client: &Client, session: &HostSession, process: Instance) {
 }
 
 fn busy() -> Result<Value> {
-    Err(Error::new(Code::Busy, "Another Atlas command kept control.").held_by(Holder::Agent))
+    Err(Error::new(Code::Busy, "Another Backstage command kept control.").held_by(Holder::Agent))
 }
 
 #[test]
@@ -125,18 +125,19 @@ fn busy_from_the_person_never_names_a_session() {
     let client = client(directory.path());
     holder(&client, &session(Host::Codex, "right"), another_process());
 
-    let person =
-        Err(Error::new(Code::Busy, atlas_core::error::PERSON_HAS_CONTROL).held_by(Holder::Person));
+    let person = Err(
+        Error::new(Code::Busy, backstage_core::error::PERSON_HAS_CONTROL).held_by(Holder::Person),
+    );
     let error = reply(person, || Some(client.clone()), None).unwrap_err();
     assert!(error.details.is_empty());
 }
 
 /// A row `seconds_ago` of an agent's command in `app` for `session`.
 fn row(seconds_ago: u64, session: &HostSession, app: &str) -> Value {
-    let at = atlas_core::time::timestamp() - u128::from(seconds_ago) * 1_000_000_000;
+    let at = backstage_core::time::timestamp() - u128::from(seconds_ago) * 1_000_000_000;
     json!({
         "at": at.to_string(), "operation": "input", "ok": true, "elapsedMs": 4.0,
-        "actor": "agent", "verb": "click", "command": &atlas_core::files::token()[..12],
+        "actor": "agent", "verb": "click", "command": &backstage_core::files::token()[..12],
         "app": app, "session": session.key(),
     })
 }
@@ -254,7 +255,7 @@ fn abandoned(client: &Client, session: Option<&HostSession>) {
 fn uncertain() -> Result<Value> {
     Err(Error::new(
         Code::Uncertain,
-        "The last action's outcome is unknown; Atlas waits until it is recovered.",
+        "The last action's outcome is unknown; Backstage waits until it is recovered.",
     ))
 }
 
@@ -364,7 +365,7 @@ fn busy_from_a_running_command_names_the_session_that_started_it() {
     client.controller.clear_if(&command).unwrap();
 }
 
-/// A session named by ATLAS_SESSION in folder `left`, as its first
+/// A session named by BACKSTAGE_SESSION in folder `left`, as its first
 /// command resolves it.
 fn first_command(id: &str) -> HostSession {
     session(Host::Named, id).in_folder(Some("left"))

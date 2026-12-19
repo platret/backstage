@@ -1,5 +1,5 @@
 //! The user desktop's side of environments: plans and requests staged in
-//! folders beside the shared Atlas command on this disk, which the user's
+//! folders beside the shared Backstage command on this disk, which the user's
 //! account may read by an ACL, and the steps that hand them to its worker.
 //! What every kind shares (the model, the worker, replies, installs) is in
 //! [`crate::environment`].
@@ -23,8 +23,8 @@ use crate::{
     },
     task::{self, Claims},
 };
-use atlas_control::Ownership;
-use atlas_core::{
+use backstage_control::Ownership;
+use backstage_core::{
     error::{Code, Error, Result},
     files::{LockFile, Token},
 };
@@ -42,7 +42,7 @@ use std::{
 /// [`apply`] in the second login `login`.
 pub(crate) async fn apply_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     plan_id: &str,
 ) -> Result<Value> {
     let helper = helper_name(login.uid)?;
@@ -54,7 +54,7 @@ pub(crate) async fn apply_in(
 /// frozen plans here and its own transactions, labelled.
 pub(crate) async fn list_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     all: bool,
 ) -> Result<Value> {
     let helper = helper_name(login.uid)?;
@@ -66,7 +66,7 @@ pub(crate) async fn list_in(
 /// as `~/Applications/NAME` for install `id`, under `ownership`.
 pub(crate) async fn install_app_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     ownership: &Ownership,
     id: &Token,
     source: &Path,
@@ -85,7 +85,7 @@ pub(crate) async fn install_app_in(
 /// and nothing runs from it, under `ownership`.
 pub(crate) async fn remove_app_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     ownership: &Ownership,
     id: &Token,
 ) -> Result<Value> {
@@ -99,7 +99,7 @@ pub(crate) async fn remove_app_in(
 /// [`rollback`] in the second login `login`.
 pub(crate) async fn rollback_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     transaction_id: &str,
     apply: bool,
 ) -> Result<Value> {
@@ -131,7 +131,7 @@ pub(crate) async fn rollback_in(
 /// [`run`] in the second login `login`, once its arguments are valid.
 pub(crate) async fn run_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     argv: Vec<String>,
     timeout: Duration,
 ) -> Result<Value> {
@@ -159,9 +159,9 @@ pub(crate) async fn run_in(
 /// The helper's short name, as an ACL entry names it. Resolved once per
 /// operation and passed to every allow_helper of it.
 fn helper_name(uid: u32) -> Result<String> {
-    let identity = atlas_core::bounded::output(
+    let identity = backstage_core::bounded::output(
         Command::new("/usr/bin/id").args(["-un", &uid.to_string()]),
-        atlas_core::bounded::LOOKUP,
+        backstage_core::bounded::LOOKUP,
     )?;
     let name =
         String::from_utf8(identity.stdout).map_err(|_| problem("Invalid helper short name"))?;
@@ -192,11 +192,11 @@ fn allow_helper(path: &Path, helper: &str, executable: bool) -> Result<()> {
         "read,readattr,readsecurity"
     };
 
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/bin/chmod")
             .args(["+a", &format!("user:{helper} allow {rights}")])
             .arg(path),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr);
@@ -239,7 +239,7 @@ async fn send(
 /// [`install_states`] of the installs `unique` in the second login `login`.
 pub(crate) async fn install_states_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     unique: &[String],
 ) -> Result<Vec<InstallState>> {
     let helper = helper_name(login.uid)?;
@@ -268,7 +268,7 @@ pub(crate) async fn install_states_in(
 /// `helper`: the frozen plans here, and the helper's own transactions.
 async fn list_as(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     helper: &str,
     all: bool,
 ) -> Result<(Vec<Frozen>, Transactions)> {
@@ -350,7 +350,7 @@ fn held(stage: &Path) -> bool {
 /// [`plan_states`] of the plans `ids` in the second login `login`.
 pub(crate) async fn plan_states_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     ids: &[Token],
 ) -> Result<Vec<PlanState>> {
     let helper = helper_name(login.uid)?;
@@ -361,7 +361,7 @@ pub(crate) async fn plan_states_in(
         let there: Transactions = ask(client, &helper, true, asked).await?;
         if !there.all_read() {
             return Err(problem(
-                "Atlas could not read every record of the helper's copies, so it cannot tell \
+                "Backstage could not read every record of the helper's copies, so it cannot tell \
                  what undoing one would remove",
             ));
         }
@@ -404,7 +404,7 @@ pub(crate) async fn plan_states_in(
 /// [`undo_plan`] of plan `id` in the second login `login`.
 pub(crate) async fn undo_plan_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     ownership: &Ownership,
     id: &Token,
 ) -> Result<Undone> {
@@ -448,7 +448,7 @@ async fn undo_locked(
     if preview.never_started() {
         if requests(stage) {
             return Ok(Undone::Unfinished(
-                "A step of this copy into the helper has an outcome Atlas does not know".into(),
+                "A step of this copy into the helper has an outcome Backstage does not know".into(),
             ));
         }
         let frozen = !created && planned(stage);
@@ -494,9 +494,9 @@ async fn undo_locked(
     Ok(crate::environment::undo::rolled_back(reply))
 }
 
-/// Why undoing a plan is not finished when what Atlas kept for it would
+/// Why undoing a plan is not finished when what Backstage kept for it would
 /// not go.
-const UNREMOVED: &str = "Atlas could not remove what it kept for this copy into the helper";
+const UNREMOVED: &str = "Backstage could not remove what it kept for this copy into the helper";
 
 /// Discard `stage`, and whether it is gone: a folder still there is never
 /// taken for removed.
@@ -547,7 +547,7 @@ async fn readiness(client: &Client, profile: &Profile) -> Result<Value> {
 /// `bytes`, in the second login `login`.
 pub(crate) async fn sync_in(
     client: &Client,
-    login: &atlas_core::user::User,
+    login: &backstage_core::user::User,
     path: PathBuf,
     profile: Profile,
     bytes: Vec<u8>,
@@ -560,7 +560,7 @@ pub(crate) async fn sync_in(
     let temporary = tempfile::Builder::new()
         .prefix(&format!(
             "environment-profile-{}",
-            atlas_core::files::token()
+            backstage_core::files::token()
         ))
         .rand_bytes(0)
         .permissions(fs::Permissions::from_mode(0o700))

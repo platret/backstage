@@ -8,8 +8,8 @@ use crate::{
     doing::Doing,
     test_support::{client_in, end_group, leftover_group},
 };
-use atlas_core::host::Key;
-use atlas_core::{actions, error::Holder};
+use backstage_core::host::Key;
+use backstage_core::{actions, error::Holder};
 use nix::sys::signal::Signal;
 use std::fs;
 use tokio::io::AsyncBufReadExt;
@@ -215,9 +215,9 @@ fn an_element_action_is_confirmed_only_with_its_verification() {
 async fn the_client_transport_understands_the_daemon() {
     let dir = tempfile::tempdir().unwrap();
     let socket = dir.path().join("d.sock");
-    atlas_daemon::test_support::serve(tokio::net::UnixListener::bind(&socket).unwrap());
+    backstage_daemon::test_support::serve(tokio::net::UnixListener::bind(&socket).unwrap());
 
-    let transport = atlas_core::transport::Transport {
+    let transport = backstage_core::transport::Transport {
         path: socket,
         timeout: std::time::Duration::from_secs(10),
         peer_uid: nix::unistd::getuid().as_raw(),
@@ -228,7 +228,7 @@ async fn the_client_transport_understands_the_daemon() {
         .await
         .unwrap();
     assert_eq!(
-        atlas_core::transport::run_output(&reply, 64).unwrap(),
+        backstage_core::transport::run_output(&reply, 64).unwrap(),
         b"ok"
     );
     assert_eq!(
@@ -241,7 +241,7 @@ async fn the_client_transport_understands_the_daemon() {
     assert_eq!(hello["daemon"]["pid"], std::process::id());
 }
 
-/// Every byte other Atlas processes read, independent of how `request` builds it.
+/// Every byte other Backstage processes read, independent of how `request` builds it.
 #[test]
 fn each_mutation_sends_its_exact_request() {
     let actions = json!([{"type": "key", "key": "a"}]);
@@ -410,7 +410,7 @@ async fn a_run_that_ends_within_the_grace_is_settled() {
 
 #[tokio::test]
 async fn a_run_still_going_after_the_grace_is_cut_and_stays_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::mutate::tests::a_run_still_going_after_the_grace_is_cut_and_stays_pending",
     ) {
         return;
@@ -457,7 +457,7 @@ async fn malformed_uncertainty_after_a_sent_mutation_keeps_its_original_claim() 
         security_session_id: 1,
         display_id: 1,
     };
-    for flag in atlas_core::test_support::invalid_uncertainty_flags() {
+    for flag in backstage_core::test_support::invalid_uncertainty_flags() {
         for (mutation, op) in [
             (run_of(&["true"], 1000), "run"),
             (
@@ -525,7 +525,7 @@ async fn malformed_uncertainty_after_a_sent_mutation_keeps_its_original_claim() 
 
 #[tokio::test]
 async fn a_run_lets_go_of_control_once_its_request_is_sent() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::mutate::tests::a_run_lets_go_of_control_once_its_request_is_sent",
     ) {
         return;
@@ -559,7 +559,7 @@ async fn a_run_lets_go_of_control_once_its_request_is_sent() {
 
 #[tokio::test]
 async fn a_lost_run_reply_blocks_every_agent() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::mutate::tests::a_lost_run_reply_blocks_every_agent",
     ) {
         return;
@@ -592,7 +592,7 @@ async fn a_lost_run_reply_blocks_every_agent() {
 
 #[tokio::test]
 async fn a_run_that_let_go_and_is_cut_after_the_grace_stays_pending_for_everyone() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::mutate::tests::a_run_that_let_go_and_is_cut_after_the_grace_stays_pending_for_everyone",
     ) {
         return;
@@ -630,7 +630,7 @@ async fn a_run_that_let_go_and_is_cut_after_the_grace_stays_pending_for_everyone
 
 #[tokio::test]
 async fn two_runs_go_on_beside_each_other() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "client::mutate::tests::two_runs_go_on_beside_each_other",
     ) {
         return;
@@ -774,14 +774,14 @@ fn only_a_refusal_proven_to_have_sent_nothing_drops_its_picture() {
 
 #[tokio::test]
 async fn a_finished_run_that_left_work_running_keeps_its_group_until_it_ends() {
-    // `atlas run sh -c '(sleep 30; open …) &'`: the shell is gone once it
+    // `backstage run sh -c '(sleep 30; open …) &'`: the shell is gone once it
     // answers, and the work it handed on runs in its group.
     let group = leftover_group();
     let dir = tempfile::tempdir().unwrap();
     let mut client = client_in(dir.path());
     let me = nix::unistd::getuid().as_raw();
     client.config.helper_uid = me;
-    client.controller = atlas_control::Controller::at(me, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(me, &dir.path().join("state"));
     let reply = finished(group);
     assert_eq!(started_group(&reply), Some(group));
 
@@ -809,7 +809,7 @@ async fn a_run_whose_leftover_work_cant_be_noted_keeps_the_person_out_until_it_i
     let mut client = client_in(dir.path());
     let me = nix::unistd::getuid().as_raw();
     client.config.helper_uid = me;
-    client.controller = atlas_control::Controller::at(me, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(me, &dir.path().join("state"));
     let claim = client.controller.quarantine_command().unwrap();
     // The record of leftover work can't be written: a folder stands there.
     std::fs::create_dir_all(client.controller.run_groups_path()).unwrap();
@@ -830,7 +830,7 @@ async fn a_run_whose_leftover_work_cant_be_noted_keeps_the_person_out_until_it_i
             .to_string()
             .contains("could not be noted")
     );
-    let mut lease = atlas_control::Lease::default();
+    let mut lease = backstage_control::Lease::default();
     let refused = lease.acquire(&client.controller).unwrap_err();
     assert_eq!(
         refused.code,
@@ -852,7 +852,7 @@ async fn a_run_whose_leftover_work_cant_be_noted_keeps_the_person_out_until_it_i
 
 #[tokio::test]
 async fn an_environment_runs_leftover_work_keeps_the_person_from_signing_in() {
-    // `atlas environment run -- sh -c '(sleep 30; open …) &'`: its worker
+    // `backstage environment run -- sh -c '(sleep 30; open …) &'`: its worker
     // execs the command, a run under control the environment holds rather
     // than an agent's own, and the work the shell handed on runs in its
     // group once the shell is gone.
@@ -861,7 +861,7 @@ async fn an_environment_runs_leftover_work_keeps_the_person_from_signing_in() {
     let mut client = client_in(dir.path());
     let me = nix::unistd::getuid().as_raw();
     client.config.helper_uid = me;
-    client.controller = atlas_control::Controller::at(me, &dir.path().join("state"));
+    client.controller = backstage_control::Controller::at(me, &dir.path().join("state"));
     let claim = client.controller.quarantine().unwrap();
 
     client
@@ -893,7 +893,7 @@ async fn an_environment_runs_leftover_work_keeps_the_person_from_signing_in() {
         )
         .await
         .unwrap();
-    let mut lease = atlas_control::Lease::default();
+    let mut lease = backstage_control::Lease::default();
     assert_eq!(
         lease.acquire(&client.controller).unwrap_err().code,
         Code::Uncertain

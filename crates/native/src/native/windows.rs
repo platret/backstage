@@ -1,6 +1,6 @@
 use crate::native::cf;
-pub(crate) use atlas_core::screen::windows::{Bounds, Window};
-use atlas_core::{
+pub(crate) use backstage_core::screen::windows::{Bounds, Window};
+use backstage_core::{
     app_bundle::signature::executable_of,
     error::{Code, Error, Result},
     process::{self, Info},

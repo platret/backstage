@@ -10,7 +10,7 @@ use super::{
     endpoint::Listeners,
     subscription::{self, Ack, Subscription},
 };
-use atlas_core::frame_pipe::{
+use backstage_core::frame_pipe::{
     budget::{self, OBSERVERS_MAX},
     diagnostics::{Reason, Stage},
     model::{
@@ -23,7 +23,7 @@ use atlas_core::frame_pipe::{
     },
     wire::{Head, Kind, Lane},
 };
-use atlas_core::session::Epoch;
+use backstage_core::session::Epoch;
 use lane::{Event, Id, Outgoing};
 use source::{Answer, Latest, Picture};
 use std::{
@@ -48,7 +48,7 @@ const SOCKETS: usize = 4 * OBSERVERS_MAX as usize;
 pub(crate) type Witness = std::sync::Arc<dyn Fn(&str, &Epoch, Instant) + Send + Sync>;
 
 /// The screen's privacy as the broker serves it. While the person signs the
-/// helper in to an account, only an exempt peer (the Atlas app) is shown
+/// helper in to an account, only an exempt peer (the Backstage app) is shown
 /// pictures; every other observer's credits wait, and lapse. Afterwards an
 /// observer that isn't exempt is shown only a picture captured wholly under
 /// the privacy generation in force now.

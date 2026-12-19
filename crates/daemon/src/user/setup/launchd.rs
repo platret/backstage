@@ -1,6 +1,6 @@
 //! What launchd says of the helper's jobs, and the commands that change them.
 use super::{Layout, problem};
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
@@ -52,7 +52,7 @@ impl From<&Value> for JobReport {
 }
 
 impl JobReport {
-    /// Whether its definition is a file another version of Atlas wrote, not
+    /// Whether its definition is a file another version of Backstage wrote, not
     /// the `expected` one.
     pub fn outdated(&self, expected: &str) -> bool {
         match self.definition {
@@ -106,9 +106,9 @@ const NO_SUCH_DOMAIN: i32 = 125;
 /// a half, so launchctl gets a time limit; one that runs past it is an
 /// error, never absent.
 pub(super) fn job(layout: &Layout, label: &str) -> Result<Job> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/bin/launchctl").args(["print", &format!("{}/{label}", layout.domain())]),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )?;
     match output.status.code() {
         Some(0) => parse_job(&String::from_utf8_lossy(&output.stdout)),
@@ -131,7 +131,7 @@ pub fn job_pid(layout: &Layout, label: &str) -> Option<u32> {
 }
 
 pub(super) fn launchctl(operation: &str, arguments: &[&str]) -> Result<()> {
-    let output = atlas_core::spawn::output(
+    let output = backstage_core::spawn::output(
         Command::new("/bin/launchctl")
             .arg(operation)
             .args(arguments),

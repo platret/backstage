@@ -4,7 +4,7 @@
 //! display. Captures are kept for a week.
 use super::{Client, record::recorded_code};
 use crate::last_capture;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::{APP_PARTS, Crop, Part, Region},
     screen::{
@@ -60,7 +60,7 @@ pub(super) fn cropped(
         (Some(_), None) => {
             return Err(Error::new(
                 Code::Daemon,
-                "The helper is running an older Atlas that cannot crop screenshots; run atlas \
+                "The helper is running an older Backstage that cannot crop screenshots; run backstage \
                  restart, then try again",
             ));
         }
@@ -227,8 +227,8 @@ impl Client {
                 if !verified.observation.has_capability(APP_PARTS) {
                     return Err(Error::new(
                         Code::Daemon,
-                        "The helper is running an older Atlas that cannot capture one window or \
-                         an app's part of a region; run atlas restart, then try again",
+                        "The helper is running an older Backstage that cannot capture one window or \
+                         an app's part of a region; run backstage restart, then try again",
                     ));
                 }
                 request["pid"] = json!(pid);
@@ -256,7 +256,7 @@ impl Client {
             let reply = self.transport.call(&request).await?;
             if reply["ok"] != true {
                 if reply["code"].is_string() {
-                    return Err(atlas_core::transport::refusal(&reply));
+                    return Err(backstage_core::transport::refusal(&reply));
                 }
 
                 return Err(Error::new(

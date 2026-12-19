@@ -1,6 +1,6 @@
 //! Fresh session facts from one independent child, requested by nonce over
 //! private pipes. No proof is cached, prefetched, or shared between requests.
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::valid_challenge,
 };
@@ -46,7 +46,7 @@ pub fn serve_blocking() -> Result<()> {
     serve(
         io::stdin().lock(),
         io::stdout().lock(),
-        atlas_native::native::session_info,
+        backstage_native::native::session_info,
     )
 }
 
@@ -88,7 +88,7 @@ pub(super) struct Worker {
 
 impl Worker {
     fn spawn(command: &mut Command) -> Result<Self> {
-        let mut child = atlas_core::spawn::spawn_async(
+        let mut child = backstage_core::spawn::spawn_async(
             command
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())

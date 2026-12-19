@@ -3,7 +3,7 @@
 //! pair token, and only the same process may spend it on a frame lane. A
 //! role or a packet's own fields never grant anything; the launcher's
 //! capability bounds every right.
-use atlas_core::{
+use backstage_core::{
     frame_pipe::{
         budget::OBSERVERS_MAX,
         diagnostics::Reason,

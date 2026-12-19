@@ -7,7 +7,8 @@ use super::*;
 #[ignore = "needs the installed menu bar running on this Mac"]
 async fn the_terminal_shares_the_running_menu_bar_frame_service() {
     let config =
-        atlas_core::config::Config::load(&atlas_core::config::installed_path().unwrap()).unwrap();
+        backstage_core::config::Config::load(&backstage_core::config::installed_path().unwrap())
+            .unwrap();
     let client = Client::new(config).unwrap();
     let (url, descriptor) = shared(&client).await.expect("a running frame service");
     let mut frames = Frames::Shared {
@@ -48,7 +49,8 @@ async fn the_terminal_shares_the_running_menu_bar_frame_service() {
 #[ignore = "restarts the installed menu bar on this Mac"]
 async fn a_shared_terminal_follows_a_restarted_menu_bar() {
     let config =
-        atlas_core::config::Config::load(&atlas_core::config::installed_path().unwrap()).unwrap();
+        backstage_core::config::Config::load(&backstage_core::config::installed_path().unwrap())
+            .unwrap();
     let client = Client::new(config).unwrap();
     let (url, descriptor) = shared(&client).await.expect("a running frame service");
     let address = Arc::new(std::sync::Mutex::new(url.clone()));
@@ -63,15 +65,16 @@ async fn a_shared_terminal_follows_a_restarted_menu_bar() {
         sized: false,
     };
     frames.next().await.unwrap();
-    atlas_core::spawn::status(std::process::Command::new("pkill").args([
+    backstage_core::spawn::status(std::process::Command::new("pkill").args([
         "-TERM",
         "-f",
-        "atlas menubar --serve",
+        "backstage menubar --serve",
     ]))
     .unwrap();
     tokio::time::sleep(Duration::from_secs(3)).await;
-    atlas_core::spawn::status(
-        std::process::Command::new("/Applications/Atlas.app/Contents/MacOS/atlas").arg("menubar"),
+    backstage_core::spawn::status(
+        std::process::Command::new("/Applications/Backstage.app/Contents/MacOS/backstage")
+            .arg("menubar"),
     )
     .unwrap();
     let began = std::time::Instant::now();

@@ -1,4 +1,4 @@
-use atlas_client::setup::executor::without;
+use backstage_client::setup::executor::without;
 #[test]
 fn settings_are_absent_only_when_the_configuration_is_missing() {
     use std::os::unix::fs::symlink;
@@ -31,7 +31,7 @@ fn choosing_the_configured_helper_again_bypasses_the_replacement_refusal() {
     let config = Config {
         helper_uid: 502,
         socket_path: "/unused/daemon.sock".into(),
-        identity_probe: "/unused/atlas".into(),
+        identity_probe: "/unused/backstage".into(),
         input_socket: "/unused/input.sock".into(),
         output_dir: "/unused/runs".into(),
         activity: Default::default(),
@@ -44,13 +44,13 @@ fn choosing_the_configured_helper_again_bypasses_the_replacement_refusal() {
 
 #[test]
 fn setup_without_orphans_excludes_teardown_and_keeps_its_executor_after_caller_death() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::setup_without_orphans_excludes_teardown_and_keeps_its_executor_after_caller_death",
     ) {
         return;
     }
     for mode in ["selected", "allocated"] {
-        atlas_client::test_support::interrupted_executor(
+        backstage_client::test_support::interrupted_executor(
             "user::onboarding::tests::an_account_setup_test_caller",
             mode,
         );
@@ -59,12 +59,12 @@ fn setup_without_orphans_excludes_teardown_and_keeps_its_executor_after_caller_d
 
 #[test]
 fn interactive_creation_keeps_its_worker_claim_after_the_caller_dies() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::interactive_creation_keeps_its_worker_claim_after_the_caller_dies",
     ) {
         return;
     }
-    atlas_client::test_support::interrupted_executor(
+    backstage_client::test_support::interrupted_executor(
         "user::onboarding::tests::an_account_setup_test_caller",
         "interactive",
     );
@@ -73,11 +73,12 @@ fn interactive_creation_keeps_its_worker_claim_after_the_caller_dies() {
 /// A subprocess entry point using only temporary state and a harmless executor.
 #[test]
 fn an_account_setup_test_caller() {
-    let Some(directory) = atlas_core::test_support::directory() else {
+    let Some(directory) = backstage_core::test_support::directory() else {
         return;
     };
-    if std::env::var("ATLAS_MUTATION_TEST_MODE").unwrap() == "interactive" {
-        let controller = Controller::at(atlas_core::test_support::UID, &directory.join("state"));
+    if std::env::var("BACKSTAGE_MUTATION_TEST_MODE").unwrap() == "interactive" {
+        let controller =
+            Controller::at(backstage_core::test_support::UID, &directory.join("state"));
         setup::executor::setup_transaction(&controller, || {
             // Ignore terminal hangup before exec so the worker survives
             // its caller. The worker publishes readiness itself, with
@@ -103,7 +104,7 @@ fn an_account_setup_test_caller() {
         &[],
         |uid| Ok(Controller::at(uid, &directory.join("state"))),
         || {
-            atlas_client::test_support::pause_executor(&directory, WORKER);
+            backstage_client::test_support::pause_executor(&directory, WORKER);
             Ok(())
         },
         || true,
@@ -113,10 +114,10 @@ fn an_account_setup_test_caller() {
 /// A subprocess worker that stays alive until released, even without its terminal.
 #[test]
 fn an_interactive_setup_test_worker() {
-    let Some(directory) = atlas_core::test_support::directory() else {
+    let Some(directory) = backstage_core::test_support::directory() else {
         return;
     };
-    atlas_client::test_support::executor_ready(&directory, || {
+    backstage_client::test_support::executor_ready(&directory, || {
         fs::write(directory.join("changed"), b"").unwrap();
     })
     .unwrap();
@@ -124,7 +125,7 @@ fn an_interactive_setup_test_worker() {
 
 #[test]
 fn setup_requires_its_own_acknowledgement_even_when_every_orphan_is_gone() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::setup_requires_its_own_acknowledgement_even_when_every_orphan_is_gone",
     ) {
         return;
@@ -176,7 +177,7 @@ fn setup_requires_its_own_acknowledgement_even_when_every_orphan_is_gone() {
 }
 #[test]
 fn preparing_an_account_holds_every_orphan_and_records_interrupted_cleanup() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::preparing_an_account_holds_every_orphan_and_records_interrupted_cleanup",
     ) {
         return;
@@ -264,14 +265,14 @@ fn the_secret_is_cut_out_byte_for_byte() {
     assert_eq!(without(b"kept", b""), b"kept");
 }
 
-fn pairing(controller: u32) -> atlas_daemon::user::setup::pairing::Pairing {
-    atlas_daemon::user::setup::pairing::Pairing {
-        ticket: "a".repeat(atlas_core::files::TOKEN_BYTES * 2),
+fn pairing(controller: u32) -> backstage_daemon::user::setup::pairing::Pairing {
+    backstage_daemon::user::setup::pairing::Pairing {
+        ticket: "a".repeat(backstage_core::files::TOKEN_BYTES * 2),
         controller_uid: controller,
         controller_name: "person".into(),
         helper_uid: controller + 1,
         helper_name: "helper".into(),
-        helper_identity: atlas_daemon::identity::Identity {
+        helper_identity: backstage_daemon::identity::Identity {
             uid: controller + 1,
             name: "helper".into(),
             generated_uid: "6DB4B7AF-BE3C-486C-BD46-1B4558946919".into(),
@@ -288,42 +289,42 @@ fn a_request_is_trusted_only_from_its_controller() {
     let path = dir.path().join("onboarding.json");
     let me = nix::unistd::getuid().as_raw();
 
-    atlas_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
+    backstage_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         Some(pairing(me))
     );
 
     // Without a ticket: ignored.
     let mut unticketed: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     unticketed.as_object_mut().unwrap().remove("ticket");
-    atlas_core::files::write_atomic(&path, &serde_json::to_vec(&unticketed).unwrap(), 0o644)
+    backstage_core::files::write_atomic(&path, &serde_json::to_vec(&unticketed).unwrap(), 0o644)
         .unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         None
     );
 
     // Written by someone else than the controller it names: ignored.
-    atlas_daemon::user::setup::pairing::write_request(&path, &pairing(me + 7)).unwrap();
+    backstage_daemon::user::setup::pairing::write_request(&path, &pairing(me + 7)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         None
     );
 
     // Writable by others: ignored.
-    atlas_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
+    backstage_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o666)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         None
     );
 
     // In a folder others can change: ignored.
-    atlas_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
+    backstage_daemon::user::setup::pairing::write_request(&path, &pairing(me)).unwrap();
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o777)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         None
     );
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
@@ -332,7 +333,7 @@ fn a_request_is_trusted_only_from_its_controller() {
     let link = dir.path().join("link.json");
     std::os::unix::fs::symlink(&path, &link).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&link),
+        backstage_daemon::user::setup::pairing::read_request(&link),
         None
     );
 }
@@ -343,22 +344,22 @@ fn shared_requests_and_helper_text_never_wait_for_a_pipe_writer() {
     let path = dir.path().join("onboarding.json");
     nix::unistd::mkfifo(&path, nix::sys::stat::Mode::S_IRUSR).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_request(&path),
+        backstage_daemon::user::setup::pairing::read_request(&path),
         None
     );
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_text(&path, 64 * 1024),
+        backstage_daemon::user::setup::pairing::read_text(&path, 64 * 1024),
         None
     );
     fs::remove_file(&path).unwrap();
     fs::write(&path, "a".repeat(65)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_text(&path, 64),
+        backstage_daemon::user::setup::pairing::read_text(&path, 64),
         None
     );
     fs::write(&path, "a".repeat(64)).unwrap();
     assert_eq!(
-        atlas_daemon::user::setup::pairing::read_text(&path, 64),
+        backstage_daemon::user::setup::pairing::read_text(&path, 64),
         Some("a".repeat(64))
     );
 }
@@ -367,17 +368,17 @@ fn shared_requests_and_helper_text_never_wait_for_a_pipe_writer() {
 /// socket file left behind, or none, is silent.
 #[test]
 fn a_helper_answers_only_while_its_socket_listens() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::a_helper_answers_only_while_its_socket_listens",
     ) {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
-    let socket = dir.path().join("atlas.sock");
+    let socket = dir.path().join("backstage.sock");
     let config = Config {
         helper_uid: 502,
         socket_path: socket.clone(),
-        identity_probe: dir.path().join("atlas"),
+        identity_probe: dir.path().join("backstage"),
         input_socket: dir.path().join("input.sock"),
         output_dir: dir.path().join("runs"),
         activity: Default::default(),
@@ -392,7 +393,7 @@ fn a_helper_answers_only_while_its_socket_listens() {
     assert!(!answers(&config), "a socket nothing listens at");
 }
 
-/// A helper whose Atlas folder was prepared for this account may have
+/// A helper whose Backstage folder was prepared for this account may have
 /// its job installed, so its settings are not replaced by another's.
 #[test]
 fn a_helper_prepared_for_this_account_is_recognised() {
@@ -404,7 +405,7 @@ fn a_helper_prepared_for_this_account_is_recognised() {
     };
     assert!(!prepared(&helper), "nothing prepared");
 
-    let layout = atlas_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
+    let layout = backstage_daemon::user::setup::Layout::new(helper.uid, helper.home.clone());
     fs::create_dir_all(layout.paths().root()).unwrap();
     assert!(!prepared(&helper), "only its root");
 
@@ -448,13 +449,13 @@ fn opie() -> Identity {
 }
 
 fn sessions(
-    logins: &[(u32, u32, atlas_core::user::logins::Kind)],
-) -> atlas_core::user::logins::Sessions {
-    atlas_core::user::logins::Sessions {
+    logins: &[(u32, u32, backstage_core::user::logins::Kind)],
+) -> backstage_core::user::logins::Sessions {
+    backstage_core::user::logins::Sessions {
         logins: logins
             .iter()
             .map(|(uid, pid, kind)| {
-                let window = atlas_core::user::logins::Window {
+                let window = backstage_core::user::logins::Window {
                     uid: *uid,
                     pid: *pid,
                     age: Duration::from_secs(600),
@@ -468,7 +469,7 @@ fn sessions(
 
 #[test]
 fn a_login_under_the_helpers_user_id_is_closed_only_as_the_recorded_helpers() {
-    use atlas_core::user::logins::Kind;
+    use backstage_core::user::logins::Kind;
 
     let found = sessions(&[
         (7001, 11, Kind::Orphan),
@@ -493,7 +494,7 @@ fn a_login_under_the_helpers_user_id_is_closed_only_as_the_recorded_helpers() {
 
 #[test]
 fn every_leftover_login_closes_under_one_approval() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::every_leftover_login_closes_under_one_approval",
     ) {
         return;
@@ -547,7 +548,7 @@ fn every_leftover_login_closes_under_one_approval() {
 
 #[test]
 fn closing_leftover_logins_holds_the_helper_and_keeps_an_unknown_outcome() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::closing_leftover_logins_holds_the_helper_and_keeps_an_unknown_outcome",
     ) {
         return;
@@ -615,7 +616,7 @@ fn untouched(refusal: Refusal) -> as_root::Unclosed {
 
 #[test]
 fn the_helper_is_logged_out_as_root_only_under_control_held_throughout() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::the_helper_is_logged_out_as_root_only_under_control_held_throughout",
     ) {
         return;
@@ -666,7 +667,7 @@ fn the_helper_is_logged_out_as_root_only_under_control_held_throughout() {
 
 #[test]
 fn a_log_out_as_root_stays_pending_until_the_login_is_seen_gone() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::a_log_out_as_root_stays_pending_until_the_login_is_seen_gone",
     ) {
         return;
@@ -683,7 +684,8 @@ fn a_log_out_as_root_stays_pending_until_the_login_is_seen_gone() {
             assert_eq!(controller(dir.path()).pending().unwrap().len(), 1);
             Err(as_root::Unclosed {
                 refusal: Refusal::Failed(
-                    "Atlas stopped waiting for the approved step, which may still finish".into(),
+                    "Backstage stopped waiting for the approved step, which may still finish"
+                        .into(),
                 ),
                 exit: Exit::Unknown,
             })
@@ -711,7 +713,7 @@ fn a_log_out_as_root_stays_pending_until_the_login_is_seen_gone() {
 
 #[test]
 fn a_root_run_whose_reply_was_lost_stays_pending_though_the_login_looks_gone() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::a_root_run_whose_reply_was_lost_stays_pending_though_the_login_looks_gone",
     ) {
         return;
@@ -738,7 +740,7 @@ fn a_root_run_whose_reply_was_lost_stays_pending_though_the_login_looks_gone() {
 
 #[test]
 fn a_log_out_root_never_started_leaves_nothing_pending() {
-    if !atlas_core::test_support::isolated(
+    if !backstage_core::test_support::isolated(
         "user::onboarding::tests::a_log_out_root_never_started_leaves_nothing_pending",
     ) {
         return;
@@ -783,12 +785,12 @@ const WORKER: &str = "user::onboarding::tests::an_executor_test_worker";
 
 #[test]
 fn an_executor_test_worker() {
-    atlas_client::test_support::executor_worker();
+    backstage_client::test_support::executor_worker();
 }
 
 #[test]
 fn a_surviving_executor_keeps_recovery_excluded_until_its_observed_exit() {
-    atlas_client::test_support::interrupted_executor(
+    backstage_client::test_support::interrupted_executor(
         "user::onboarding::tests::an_account_setup_test_caller",
         "interactive",
     );

@@ -6,8 +6,8 @@ use crate::{
     client::{AppList, AppRow, Client, Finished, Verified, WINDOW_LOOKUP},
     handoff, task,
 };
-use atlas_control::{Ownership, SharedLease};
-use atlas_core::error::{Code, Error, Result};
+use backstage_control::{Ownership, SharedLease};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::{Value, json};
 use std::{
     path::Path,
@@ -227,7 +227,7 @@ pub(super) async fn open_in(
         app.filter(|app| opened && !from_install && copied.is_empty() && !app.contains('/'))
     {
         let launch = task::Owned::Launch {
-            app: atlas_core::name::bounded(app),
+            app: backstage_core::name::bounded(app),
         };
         let _ = task::Claims::of(client).claim(&launch, task::State::Made);
     }
@@ -394,7 +394,7 @@ fn not_opened(finished: &Finished, copied: &[crate::handoff::Copied]) -> Error {
         Error::new(
             Code::WaitFailed,
             "macOS did not finish opening that in time; it may still be launching: \
-             run atlas wait --app NAME, or look with atlas apps",
+             run backstage wait --app NAME, or look with backstage apps",
         )
         .with("timedOut", json!(true))
     } else {
@@ -408,7 +408,7 @@ fn not_opened(finished: &Finished, copied: &[crate::handoff::Copied]) -> Error {
             )
             .with(
                 "next",
-                json!(atlas_core::error::advice::OPEN_IN_ANOTHER_ACCOUNT),
+                json!(backstage_core::error::advice::OPEN_IN_ANOTHER_ACCOUNT),
             )
         } else {
             Error::new(

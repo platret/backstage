@@ -1,6 +1,6 @@
 //! Observe and control a configured hidden macOS helper login.
 //!
-//! A successful Rust [`atlas_core::error::Result`] containing JSON is a
+//! A successful Rust [`backstage_core::error::Result`] containing JSON is a
 //! received result, not necessarily a successful helper action: inspect the
 //! reply's `ok` field. Operations can retain individual failures in their JSON
 //! report. Inspect `uncertain` on both errors and replies; a missing
@@ -8,8 +8,8 @@
 //! replay.
 //!
 //! [`client::Client`] verifies identity and owns controller-side operations;
-//! [`atlas_control`] retains exclusion and pending work through cleanup.
-//! Observations from [`atlas_core::session`] describe one epoch and must be
+//! [`backstage_control`] retains exclusion and pending work through cleanup.
+//! Observations from [`backstage_core::session`] describe one epoch and must be
 //! rechecked before effects.
 
 pub mod activity_log;

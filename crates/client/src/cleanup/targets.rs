@@ -2,7 +2,7 @@
 //! task's own bundles, each chosen by where it runs from, never by its
 //! name, and only from a bundle proven to be the task's right now: a copy
 //! folder labelled for this session (or for none), an install whose
-//! destination still holds the exact folder Atlas placed. Each carries the
+//! destination still holds the exact folder Backstage placed. Each carries the
 //! node its bundle was proven to have, which the helper checks again
 //! before it signals.
 use super::{plan::Bundle, run::Hands};
@@ -13,7 +13,7 @@ use crate::{
     handoff,
     host_session::Key,
 };
-use atlas_core::files::Token;
+use backstage_core::files::Token;
 use std::path::Path;
 
 /// What the quit step signals and waits for, and what it leaves.
@@ -118,7 +118,7 @@ pub(super) fn targets(
 }
 
 /// An install's folder and node, when the helper verified that its
-/// destination holds the exact folder Atlas placed.
+/// destination holds the exact folder Backstage placed.
 fn proven_install(install: &InstallState) -> Option<Within> {
     if !install.verified() {
         return None;

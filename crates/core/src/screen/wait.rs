@@ -1,4 +1,4 @@
-//! Whether one scan of an app's elements shows the state `atlas wait`
+//! Whether one scan of an app's elements shows the state `backstage wait`
 //! waits for: an element there, gone, or the one element a named click
 //! would pick enabled, on screen or holding a value. Only what was read
 //! counts: a scan that could not see everything never proves absence or

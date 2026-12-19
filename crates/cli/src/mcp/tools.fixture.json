@@ -4,18 +4,18 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "What is happening in Atlas's hidden helper now: whether an agent is working there, whether the person stopped agents, and the last actions. Read-only.",
+    "description": "What is happening in Backstage's hidden helper now: whether an agent is working there, whether the person stopped agents, and the last actions. Read-only.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
-    "name": "atlas_status",
-    "title": "Atlas status"
+    "name": "backstage_status",
+    "title": "Backstage status"
   },
   {
     "_meta": {
-      "openai/outputTemplate": "ui://atlas/screen.html",
+      "openai/outputTemplate": "ui://backstage/screen.html",
       "openai/ui": {
         "entrypoints": [
           {
@@ -25,13 +25,13 @@
       },
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "model",
           "app"
         ]
       },
-      "ui/resourceUri": "ui://atlas/screen.html"
+      "ui/resourceUri": "ui://backstage/screen.html"
     },
     "annotations": {
       "openWorldHint": false,
@@ -44,14 +44,14 @@
       "type": "object"
     },
     "name": "show_screen",
-    "title": "Atlas"
+    "title": "Backstage"
   },
   {
     "annotations": {
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Take a screenshot in the helper and see it, as atlas screenshot takes one: an app's windows (app), one of its windows (app and window, a number from atlas windows) or a region X,Y,W,H of the display (region, with or without app). Read-only.",
+    "description": "Take a screenshot in the helper and see it, as backstage screenshot takes one: an app's windows (app), one of its windows (app and window, a number from backstage windows) or a region X,Y,W,H of the display (region, with or without app). Read-only.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -75,7 +75,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -107,7 +107,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -131,7 +131,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -155,7 +155,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -165,7 +165,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Recover the helper, as Atlas's menu bar does.",
+    "description": "Recover the helper, as Backstage's menu bar does.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -179,7 +179,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -189,21 +189,21 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Open Atlas's viewer window.",
+    "description": "Open Backstage's viewer window.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
     "name": "open_viewer",
-    "title": "Open in Atlas"
+    "title": "Open in Backstage"
   },
   {
     "_meta": {
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -227,7 +227,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -251,7 +251,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -275,7 +275,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -314,7 +314,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -342,7 +342,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -379,7 +379,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]
@@ -403,7 +403,7 @@
       "openai/visibility": "private",
       "openai/widgetAccessible": true,
       "ui": {
-        "resourceUri": "ui://atlas/screen.html",
+        "resourceUri": "ui://backstage/screen.html",
         "visibility": [
           "app"
         ]

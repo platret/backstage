@@ -47,7 +47,7 @@ fn with_input_only_a_position_is_a_point_of_the_display() {
 }
 
 #[test]
-fn input_lines_become_atlas_actions_at_display_points() {
+fn input_lines_become_backstage_actions_at_display_points() {
     let shown = shown();
     let line = |text: &str| action(&serde_json::from_str(text).unwrap(), &shown);
     assert_eq!(

@@ -139,23 +139,23 @@ fn refusals_say_what_the_store_is_and_never_the_home_folder() {
     let cases = [
         (
             "/Users/person/Library/Application Support/Firefox/Profiles/x/cookies.sqlite",
-            "Atlas won't copy Firefox's cookies.sqlite into the helper: it holds your sign-ins",
+            "Backstage won't copy Firefox's cookies.sqlite into the helper: it holds your sign-ins",
         ),
         (
             "/Users/person/dev/app/.env",
-            "Atlas won't copy .env into the helper: it often holds passwords and tokens",
+            "Backstage won't copy .env into the helper: it often holds passwords and tokens",
         ),
         (
             "/Users/person/Library/Application Support/Google/Chrome/Default",
-            "Atlas won't copy Default into the helper: it is part of Chrome's profiles, which holds your sign-ins",
+            "Backstage won't copy Default into the helper: it is part of Chrome's profiles, which holds your sign-ins",
         ),
         (
             "/Users/person/Library",
-            "Atlas won't copy Library into the helper: it holds your keychains, with your sign-ins",
+            "Backstage won't copy Library into the helper: it holds your keychains, with your sign-ins",
         ),
         (
             "/Users/person/Library/Keychains/login.keychain-db",
-            "Atlas won't copy the keychain login.keychain-db into the helper: it holds your sign-ins",
+            "Backstage won't copy the keychain login.keychain-db into the helper: it holds your sign-ins",
         ),
     ];
     for (path, said) in cases {

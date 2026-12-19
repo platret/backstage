@@ -1,7 +1,7 @@
 use super::*;
 use crate::agent::tests::refused;
 use crate::handoff::{Copied, Copies};
-use atlas_core::files::Token;
+use backstage_core::files::Token;
 use std::{ffi::OsString, os::unix::ffi::OsStringExt, path::PathBuf, time::Duration};
 
 #[test]
@@ -30,7 +30,7 @@ fn a_failed_launch_keeps_copied_paths_or_explicit_null_for_non_unicode_paths() {
             serde_json::to_value(error).unwrap(),
             json!({"ok": false, "code": "wait-failed", "uncertain": false,
                 "error": "macOS did not finish opening that in time; it may still be launching: \
-                              run atlas wait --app NAME, or look with atlas apps",
+                              run backstage wait --app NAME, or look with backstage apps",
                 "timedOut": true, "opened": false, "copied": expected})
         );
     }
@@ -52,7 +52,7 @@ fn an_app_open_in_another_account_says_so_and_not_that_it_may_be_missing() {
         json!({"ok": false, "code": "spawn-failed", "uncertain": false,
             "error": "That app runs in one account at a time, and it is already open in another \
                       account on this Mac.",
-            "next": atlas_core::error::advice::OPEN_IN_ANOTHER_ACCOUNT, "opened": false})
+            "next": backstage_core::error::advice::OPEN_IN_ANOTHER_ACCOUNT, "opened": false})
     );
 
     let missing = "Unable to find application named 'with error -10829.'";
@@ -71,7 +71,7 @@ fn an_app_open_in_another_account_says_so_and_not_that_it_may_be_missing() {
 #[tokio::test]
 async fn web_pages_for_a_running_browser_open_in_a_window_of_their_own() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let chrome = json!([{"pid": 7, "name": "Google Chrome", "bundleId": "com.google.Chrome"}]);
     let url = "https://example.com/".to_owned();
@@ -183,7 +183,7 @@ async fn an_app_opened_by_name_is_listed_for_the_task_and_nothing_else_is() {
         task::{Owned, State, Task, store::Store},
         test_support::{Helper, completed},
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (mut client, helper) = Helper::client(directory.path(), UID);
@@ -233,7 +233,7 @@ async fn an_app_opened_by_name_is_listed_for_the_task_and_nothing_else_is() {
 #[tokio::test]
 async fn an_open_whose_list_is_refused_copies_prunes_and_launches_nothing() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -275,7 +275,7 @@ async fn an_app_launch_services_cannot_find_opens_from_the_tasks_own_install() {
         task::{Claims, Owned, State, Task, store::Store},
         test_support::{Helper, completed, exited},
     };
-    use atlas_core::files::Token;
+    use backstage_core::files::Token;
 
     let directory = tempfile::tempdir().unwrap();
     let nobody = nix::unistd::User::from_name("nobody").unwrap().unwrap();
@@ -357,7 +357,7 @@ async fn an_app_launch_services_cannot_find_opens_from_the_tasks_own_install() {
 #[tokio::test]
 async fn an_app_no_task_installed_is_not_found_by_name_and_nothing_else_is_tried() {
     use crate::test_support::{Helper, completed, exited};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -402,7 +402,7 @@ async fn an_open_records_the_launched_apps_identity_without_keeping_its_window_t
         doing::Doing,
         test_support::{Helper, completed},
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -455,7 +455,7 @@ async fn an_open_stays_successful_when_its_identity_read_fails_or_the_session_ch
         doing::Doing,
         test_support::{Helper, completed},
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     for changed in [false, true] {
         let directory = tempfile::tempdir().unwrap();
@@ -637,8 +637,8 @@ fn every_file_named_and_every_path_that_exists_is_checked_as_given() {
 #[tokio::test]
 async fn a_persons_launch_is_never_sent_when_their_lease_runs_out_while_the_helper_is_verified() {
     use crate::test_support::{Helper, completed};
-    use atlas_control::{Lease, SharedLease};
-    use atlas_core::test_support::UID;
+    use backstage_control::{Lease, SharedLease};
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     let lease: SharedLease =
@@ -691,8 +691,8 @@ async fn a_persons_launch_is_never_sent_when_their_lease_runs_out_while_the_help
 #[tokio::test]
 async fn a_browsers_own_page_opens_for_the_person_once_its_new_window_shows() {
     use crate::test_support::{Helper, completed};
-    use atlas_control::{Lease, SharedLease};
-    use atlas_core::test_support::UID;
+    use backstage_control::{Lease, SharedLease};
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     let lease: SharedLease =
@@ -770,8 +770,8 @@ async fn a_browsers_own_page_opens_for_the_person_once_its_new_window_shows() {
 #[tokio::test]
 async fn a_web_page_opens_for_the_person_in_a_new_window_at_once() {
     use crate::test_support::{Helper, completed};
-    use atlas_control::{Lease, SharedLease};
-    use atlas_core::test_support::UID;
+    use backstage_control::{Lease, SharedLease};
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     let lease: SharedLease =

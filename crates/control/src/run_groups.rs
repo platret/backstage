@@ -1,5 +1,5 @@
 //! The process groups of commands agents ran that finished while something
-//! they started still ran: `atlas run` lets its command's group go on once
+//! they started still ran: `backstage run` lets its command's group go on once
 //! the command itself exits. Each is kept until nothing in it runs as the
 //! helper, so the person never signs in beside an agent's work. A group is
 //! never let go while it runs: past [`KEPT`], the record is marked
@@ -9,7 +9,7 @@
 //! beside the marker when it can be, until a later look records it or finds
 //! it ended.
 use super::{Controller, Pending, Purpose, busy::busy_command};
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::{read_own, write_atomic},
 };
@@ -172,7 +172,7 @@ fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>> {
         .ok_or_else(|| {
             Error::new(
                 Code::State,
-                "Atlas couldn't read which agents' commands left work running. Try again.",
+                "Backstage couldn't read which agents' commands left work running. Try again.",
             )
         })
 }

@@ -9,7 +9,7 @@ use super::{
     target::{Target, target_expect},
 };
 use crate::client::{Client, Run, Seen, Verified, WINDOW_LOOKUP, require_looks};
-use atlas_core::{
+use backstage_core::{
     actions::{Action, Batch, Button},
     desktop::Kind,
     error::{Code, Error, Result},
@@ -211,7 +211,7 @@ impl Scanned {
                 Code::NoWindow,
                 format!(
                     "No window {number} of that app is on screen: --window takes a number from \
-                     atlas windows or a listing's windows"
+                     backstage windows or a listing's windows"
                 ),
             ));
         }
@@ -446,7 +446,7 @@ pub async fn click_reference(
 }
 
 /// Do `action` to the element its `ref` names through Accessibility alone,
-/// one action as `atlas input` takes it (`{"type": "press", "ref": …}`).
+/// one action as `backstage input` takes it (`{"type": "press", "ref": …}`).
 /// The input service finds that very object again and proves it twice,
 /// the second time just before the one request that acts; no pointer or
 /// key event is sent and nothing is asked to take focus. With `target`,
@@ -503,7 +503,7 @@ async fn referenced(client: &Client, target: Option<&Target>, action: &Value) ->
             .is_some_and(|text| text.as_str().and_then(Reference::parse).is_none())
     });
     if malformed {
-        return Err(stale("That is not a ref from atlas elements").with("performed", json!(0)));
+        return Err(stale("That is not a ref from backstage elements").with("performed", json!(0)));
     }
 
     let ownership = client.controller.acquire_beside_commands()?;
@@ -604,7 +604,9 @@ pub async fn screenshot(
         (_, Some(number), _) if error.code == Code::NoWindow => no_window(number),
         (Some(Target::Name(name)), None, Some(_)) if error.code == Code::NoWindow => Error::new(
             Code::NoWindow,
-            format!("That region shows none of {name}'s windows: check them with atlas windows"),
+            format!(
+                "That region shows none of {name}'s windows: check them with backstage windows"
+            ),
         ),
         (Some(Target::Name(name)), None, None) if error.code == Code::NoWindow => Error::new(
             Code::NoWindow,
@@ -622,7 +624,7 @@ fn no_window(number: i64) -> Error {
     Error::new(
         Code::NoWindow,
         format!(
-            "No window {number} of that app is on screen: --window takes a number from atlas \
+            "No window {number} of that app is on screen: --window takes a number from backstage \
              windows or a listing's windows"
         ),
     )
@@ -870,7 +872,10 @@ pub(super) fn choose<'a>(elements: &'a [Element], filter: &ElementFilter) -> Res
             Code::Input,
             "The selected control is disabled; no click was sent",
         )
-        .with("next", json!(atlas_core::error::advice::DISABLED_CONTROL)));
+        .with(
+            "next",
+            json!(backstage_core::error::advice::DISABLED_CONTROL),
+        ));
     }
 
     Ok(element)
@@ -891,15 +896,15 @@ fn not_one(elements: &[&Element], matching: &[&Element], filter: &ElementFilter)
         Code::Elements,
         match matching.len() {
             0 if menu_open => format!(
-                "No item of the open menu matches. Run atlas elements --app NAME to see it, \
+                "No item of the open menu matches. Run backstage elements --app NAME to see it, \
                  or press escape to close the menu.{closest}"
             ),
             0 => format!(
-                "No visible element matches. Run atlas elements --app NAME to see what is \
+                "No visible element matches. Run backstage elements --app NAME to see what is \
                  there.{closest}"
             ),
             count => format!(
-                "{count} elements match. Run atlas elements with the same --name to \
+                "{count} elements match. Run backstage elements with the same --name to \
                  tell them apart, then add --role, or click the one you mean at its point."
             ),
         },

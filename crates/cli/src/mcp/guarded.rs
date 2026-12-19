@@ -5,7 +5,7 @@ use super::{
     resources::{Access, Tool},
     success,
 };
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -15,10 +15,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(super) const ARGUMENT: &str = "_atlasView";
+pub(super) const ARGUMENT: &str = "_backstageView";
 /// The argument that asks for a new context as the view opens.
-const OPEN: &str = "_atlasOpen";
-const META: &str = "com.insanearts.atlas/view";
+const OPEN: &str = "_backstageOpen";
+const META: &str = "com.platret.backstage/view";
 const LIMIT: usize = 16;
 const IDLE: Duration = Duration::from_secs(15 * 60);
 
@@ -106,7 +106,7 @@ impl Entry {
         child.picture_decoded = root.picture_decoded.clone();
         child.views.store(true, Ordering::Relaxed);
         Self {
-            token: atlas_core::files::token(),
+            token: backstage_core::files::token(),
             child: Arc::new(child),
             used,
             closing: false,
@@ -157,7 +157,7 @@ impl Registry {
     }
 
     fn matches(left: &str, right: &str) -> bool {
-        left.len() == atlas_core::files::TOKEN_BYTES * 2
+        left.len() == backstage_core::files::TOKEN_BYTES * 2
             && left.len() == right.len()
             && left
                 .bytes()
@@ -281,7 +281,7 @@ impl Registry {
         }
         let unconfirmed = Error::new(
             Code::Menubar,
-            "A view's cleanup is unconfirmed; Atlas retains pending native work for recovery",
+            "A view's cleanup is unconfirmed; Backstage retains pending native work for recovery",
         );
         Err(match cause {
             Some(cause) => unconfirmed.with_source(cause),

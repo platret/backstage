@@ -1,4 +1,4 @@
-//! Atlas's settings: which account is the helper, where its sockets, the
+//! Backstage's settings: which account is the helper, where its sockets, the
 //! shared command and the screenshots live, and what the activity keeps,
 //! read from a small TOML file whose relative paths resolve against the
 //! file itself.
@@ -14,13 +14,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(crate) const DEFAULT_PATH: &str = "atlas.local.toml";
+pub(crate) const DEFAULT_PATH: &str = "backstage.local.toml";
 
-/// The configuration's place in a home, as `atlas init` keeps it.
-pub const SETTINGS: &str = ".config/atlas.toml";
+/// The configuration's place in a home, as `backstage init` keeps it.
+pub const SETTINGS: &str = ".config/backstage.toml";
 
-/// Where `atlas init` keeps the configuration: `~/.config/atlas.toml`.
-/// Screenshots, logs and records stay in `~/Library/Application Support/Atlas`.
+/// Where `backstage init` keeps the configuration: `~/.config/backstage.toml`.
+/// Screenshots, logs and records stay in `~/Library/Application Support/Backstage`.
 ///
 /// # Errors
 ///
@@ -29,12 +29,12 @@ pub fn installed_path() -> Result<PathBuf> {
     Ok(home()?.join(SETTINGS))
 }
 
-/// The configuration to use: `path` as given (by --config or ATLAS_CONFIG),
+/// The configuration to use: `path` as given (by --config or BACKSTAGE_CONFIG),
 /// otherwise the installed one. Only a development build, run from a
-/// checkout, uses the checkout's own `atlas.local.toml`; installed Atlas
+/// checkout, uses the checkout's own `backstage.local.toml`; installed Backstage
 /// never picks up a file just because it is in the current folder.
 pub fn effective(given: Option<PathBuf>) -> PathBuf {
-    // A file asked for by --config or ATLAS_CONFIG is always the one used.
+    // A file asked for by --config or BACKSTAGE_CONFIG is always the one used.
     if let Some(path) = given {
         return path;
     }
@@ -76,7 +76,7 @@ fn default_output() -> PathBuf {
 #[serde(deny_unknown_fields)]
 pub struct Activity {
     /// Whether a picture of the helper's screen is kept right before each
-    /// agent action, for the person to see in Atlas.app. On unless turned
+    /// agent action, for the person to see in Backstage.app. On unless turned
     /// off.
     #[serde(default = "on")]
     pub pictures_before_actions: bool,
@@ -211,8 +211,8 @@ impl Config {
                 Error::new(
                     Code::ConfigInvalid,
                     format!(
-                        "Atlas could not read its settings in {}: {error}. Repair or remove that \
-                         file, then run atlas init.",
+                        "Backstage could not read its settings in {}: {error}. Repair or remove that \
+                         file, then run backstage init.",
                         tilde(path)
                     ),
                 )
@@ -226,7 +226,7 @@ impl Config {
             Error::new(
                 Code::ConfigInvalid,
                 format!(
-                    "Atlas could not read its settings in {}: {}",
+                    "Backstage could not read its settings in {}: {}",
                     tilde(&path),
                     error.error
                 ),
@@ -457,7 +457,7 @@ fn set_activity(path: &Path, key: &str, value: Option<toml_edit::Value>) -> Resu
                 return Err(Error::new(
                     Code::Config,
                     format!(
-                        "{} changed while Atlas was updating it; try again",
+                        "{} changed while Backstage was updating it; try again",
                         tilde(&path)
                     ),
                 ));
@@ -471,7 +471,7 @@ fn missing(path: &Path) -> Error {
     Error::new(
         Code::Config,
         format!(
-            "Atlas is not set up yet (no {}). Run atlas init.",
+            "Backstage is not set up yet (no {}). Run backstage init.",
             tilde(path)
         ),
     )

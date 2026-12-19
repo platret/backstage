@@ -10,10 +10,10 @@ use serde_json::json;
 /// `local` lacks.
 pub(crate) async fn verified_by_user(
     client: &Client,
-    _login: &atlas_core::user::User,
+    _login: &backstage_core::user::User,
     local: Option<HostSession>,
 ) -> Option<HostSession> {
-    let mut claims = atlas_core::host::verification::from_env();
+    let mut claims = backstage_core::host::verification::from_env();
     if let Ok(output) = client.output_dir() {
         let store = store::Store::at(output);
         for claim in &mut claims {

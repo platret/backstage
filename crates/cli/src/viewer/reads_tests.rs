@@ -1,7 +1,7 @@
 use super::*;
 use crate::viewer::http::configured;
-use atlas_client::test_support::Helper;
-use atlas_core::{session::Observation, test_support::UID};
+use backstage_client::test_support::Helper;
+use backstage_core::{session::Observation, test_support::UID};
 use std::future::{Future, poll_fn};
 
 /// A stand-in for the helper's input service at `socket`, running build
@@ -161,20 +161,20 @@ async fn an_account_title_is_asked_again_after_no_answer_and_kept_once_answered(
     fn ask(_: &str) -> Title {
         match ASKED.fetch_add(1, Ordering::SeqCst) {
             0 => Title::Unknown,
-            1 => Title::Titled("Atlas".to_owned()),
+            1 => Title::Titled("Backstage".to_owned()),
             _ => Title::Titled("Not asked".to_owned()),
         }
     }
     let known = std::sync::Mutex::new(None);
 
-    assert_eq!(account_title(&known, "atlas", ask).await, None);
+    assert_eq!(account_title(&known, "backstage", ask).await, None);
     assert_eq!(
-        account_title(&known, "atlas", ask).await.as_deref(),
-        Some("Atlas")
+        account_title(&known, "backstage", ask).await.as_deref(),
+        Some("Backstage")
     );
     assert_eq!(
-        account_title(&known, "atlas", ask).await.as_deref(),
-        Some("Atlas")
+        account_title(&known, "backstage", ask).await.as_deref(),
+        Some("Backstage")
     );
     assert_eq!(ASKED.load(Ordering::SeqCst), 2);
 }
@@ -189,8 +189,8 @@ async fn an_account_with_no_full_name_is_asked_once() {
     }
     let known = std::sync::Mutex::new(None);
 
-    assert_eq!(account_title(&known, "atlas", ask).await, None);
-    assert_eq!(account_title(&known, "atlas", ask).await, None);
+    assert_eq!(account_title(&known, "backstage", ask).await, None);
+    assert_eq!(account_title(&known, "backstage", ask).await, None);
     assert_eq!(ASKED.load(Ordering::SeqCst), 1);
 }
 

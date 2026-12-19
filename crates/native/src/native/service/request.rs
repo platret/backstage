@@ -1,6 +1,6 @@
 //! Wire decoding preserves last-member values and deferred field refusals.
 use crate::native::lease::Who;
-use atlas_core::{
+use backstage_core::{
     actions::{Action, Expect},
     error::{Code, Error, Result},
     files::Token,

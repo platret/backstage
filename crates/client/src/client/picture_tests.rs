@@ -5,7 +5,7 @@ use crate::{
     host_session::{Host, HostSession},
     test_support::{Helper, Pictures},
 };
-use atlas_core::{
+use backstage_core::{
     session::{FOCUS_APP, TYPED_FIELDS},
     test_support::UID,
 };
@@ -126,7 +126,7 @@ async fn a_named_click_marks_its_element_window_and_task_and_its_reply_stays_as_
         task::Task,
         test_support::completed,
     };
-    use atlas_core::{
+    use backstage_core::{
         actions::Button,
         screen::select::ElementFilter,
         session::{FOCUS_APP, FOCUS_DOCK, FOCUS_WINDOW},
@@ -196,7 +196,7 @@ async fn a_named_click_marks_its_element_window_and_task_and_its_reply_stays_as_
 
 #[tokio::test]
 async fn a_referenced_click_or_press_marks_the_element_the_input_service_reached() {
-    use atlas_core::session::{ELEMENT_ACTIONS, FOCUS_APP, LOOKS};
+    use backstage_core::session::{ELEMENT_ACTIONS, FOCUS_APP, LOOKS};
 
     let reached = json!({"frame": {"x": 20, "y": 30, "width": 20, "height": 20},
         "role": "AXButton", "name": "Save"});
@@ -232,7 +232,7 @@ async fn a_referenced_click_or_press_marks_the_element_the_input_service_reached
                         &client,
                         None,
                         "8123abc.12",
-                        atlas_core::actions::Button::Left,
+                        backstage_core::actions::Button::Left,
                         1,
                         &[],
                     ),
@@ -287,7 +287,7 @@ async fn the_picture_after_an_action_is_taken_only_when_no_next_step_serves() {
         let directory = tempfile::tempdir().unwrap();
         let (client, helper) = agent(directory.path(), Pictures::Taken, "key");
         let output = client.config.output_dir.clone();
-        let at = atlas_core::time::timestamp() - 5_000_000_000;
+        let at = backstage_core::time::timestamp() - 5_000_000_000;
         let first = before::name(at, None, None);
         let ended = u64::try_from(at / 1_000_000).unwrap() + 100;
         std::os::unix::fs::DirBuilderExt::mode(&mut std::fs::DirBuilder::new(), 0o700)
@@ -323,7 +323,7 @@ async fn the_picture_after_an_action_is_taken_only_when_no_next_step_serves() {
 async fn a_picture_after_the_helper_never_answers_gives_up_in_time() {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = agent(directory.path(), Pictures::Late, "key");
-    let at = atlas_core::time::timestamp() - 5_000_000_000;
+    let at = backstage_core::time::timestamp() - 5_000_000_000;
     let first = before::name(at, None, None);
     let ended = u64::try_from(at / 1_000_000).unwrap() + 100;
 
@@ -685,7 +685,7 @@ async fn a_lost_reply_keeps_its_picture_and_only_a_refusal_proven_to_send_nothin
         .serve(client.input(&key(), None, None), |request| {
             if request["op"] == "input" {
                 return Some(json!({"ok": false, "code": "waiting-for-person",
-                    "error": "Atlas asked the person", "performed": 0}));
+                    "error": "Backstage asked the person", "performed": 0}));
             }
             input_service(&client, false, request)
         })
@@ -744,7 +744,7 @@ async fn a_question_to_the_person_has_its_own_picture_and_activity_keeps_none_wh
             );
         }
         let asks = client.controller.asks();
-        let open = asks.open(atlas_core::time::now_ms());
+        let open = asks.open(backstage_core::time::now_ms());
         let picture = open[0].picture.clone().expect("the question has a picture");
         assert!(asks.folder().join(&picture).exists(), "keeping {keeping}");
         // Where the element is, in the picture's own pixels: the display
@@ -773,12 +773,12 @@ async fn a_question_to_the_person_has_its_own_picture_and_activity_keeps_none_wh
 
 /// The person's lease on `client`'s helper, hiding its screen for a
 /// sign-in to github.com.
-fn signing_in(client: &Client) -> atlas_control::Lease {
-    let mut lease = atlas_control::Lease::default();
+fn signing_in(client: &Client) -> backstage_control::Lease {
+    let mut lease = backstage_control::Lease::default();
     let token = lease.acquire(&client.controller).unwrap();
-    let hold = atlas_control::PrivateHold {
+    let hold = backstage_control::PrivateHold {
         site: "github.com".to_owned(),
-        kind: atlas_control::HoldKind::SignIn,
+        kind: backstage_control::HoldKind::SignIn,
     };
     lease
         .hide_screen(&client.controller, &token, &hold)
@@ -790,7 +790,7 @@ fn signing_in(client: &Client) -> atlas_control::Lease {
 async fn no_picture_after_an_action_is_taken_while_the_person_signs_in() {
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = agent(directory.path(), Pictures::Taken, "key");
-    let at = atlas_core::time::timestamp() - 5_000_000_000;
+    let at = backstage_core::time::timestamp() - 5_000_000_000;
     let first = before::name(at, None, None);
     let ended = u64::try_from(at / 1_000_000).unwrap() + 100;
     let mut lease = signing_in(&client);
@@ -871,7 +871,7 @@ async fn an_agents_screenshot_is_refused_while_the_person_signs_in() {
         .unwrap_err();
 
     assert_eq!(refused.code, Code::Busy);
-    assert_eq!(refused.holder, Some(atlas_core::error::Holder::Person));
+    assert_eq!(refused.holder, Some(backstage_core::error::Holder::Person));
     assert!(helper.log().is_empty(), "{:?}", helper.log());
     client.controller.end_private().unwrap();
     lease.release();

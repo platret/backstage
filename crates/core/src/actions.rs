@@ -331,11 +331,11 @@ impl<'a> Batch<'a> {
     /// # Examples
     ///
     /// ```
-    /// use atlas_core::{actions::Batch, session::Display};
+    /// use backstage_core::{actions::Batch, session::Display};
     /// let display = Display { width: 800.0, height: 600.0, scale: 1.0 };
     /// let batch = serde_json::json!([{"type":"move","x":10,"y":20}]);
     /// Batch::decode(&batch)?.check(&display)?;
-    /// # Ok::<(), atlas_core::error::Error>(())
+    /// # Ok::<(), backstage_core::error::Error>(())
     /// ```
     pub fn check(&self, display: &Display) -> Result<()> {
         check(&self.actions, display)
@@ -368,7 +368,7 @@ fn one() -> u8 {
 }
 
 /// The longest field name an expectation may carry, in characters: longer
-/// than any label `atlas elements` shows whole.
+/// than any label `backstage elements` shows whole.
 const FIELD_MAX: usize = 256;
 
 /// The app an agent's batch is for: its process in the helper and, when
@@ -383,7 +383,7 @@ pub struct Expect {
     /// The window's number, as the window list gives it.
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<u32>,
-    /// The field's name, as `atlas elements --name` matches it.
+    /// The field's name, as `backstage elements --name` matches it.
     #[serde(skip_serializing_if = "Option::is_none")]
     field: Option<String>,
 }
@@ -399,10 +399,10 @@ impl Expect {
     /// # Examples
     ///
     /// ```
-    /// use atlas_core::actions::Expect;
+    /// use backstage_core::actions::Expect;
     /// let expected = Expect::new(812)?.in_window(42)?.in_field("Search")?;
     /// assert_eq!(expected.pid(), 812);
-    /// # Ok::<(), atlas_core::error::Error>(())
+    /// # Ok::<(), backstage_core::error::Error>(())
     /// ```
     pub fn new(pid: i64) -> Result<Self> {
         i32::try_from(pid)
@@ -888,7 +888,7 @@ impl Action {
             Self::Key { key } => (
                 unless(
                     valid_key(key),
-                    "the key is not a known name (see atlas key --help)",
+                    "the key is not a known name (see backstage key --help)",
                 ),
                 KEY_MS,
             ),

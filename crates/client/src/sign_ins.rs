@@ -1,23 +1,23 @@
-//! The accounts the helper is signed in to, as Atlas recorded them: a site
-//! or an app, when it was added and how. Atlas adds one when the person
+//! The accounts the helper is signed in to, as Backstage recorded them: a site
+//! or an app, when it was added and how. Backstage adds one when the person
 //! types a password in the helper while they have control, and the person
 //! adds or removes them by hand. It never holds a user name, a password,
 //! a cookie or anything typed, and it doesn't prove a sign-in: it lists
-//! what the person signed in to as Atlas saw it.
+//! what the person signed in to as Backstage saw it.
 //!
 //! One file on the person's side, written whole and private. A missing file
-//! is the empty list; one that can't be read, or that a newer Atlas wrote,
+//! is the empty list; one that can't be read, or that a newer Backstage wrote,
 //! is unknown and is never taken as empty or written over. Only the person
-//! changes it: the viewer serves its changes to the Atlas app alone.
-use atlas_core::error::{Code, Error, Result};
+//! changes it: the viewer serves its changes to the Backstage app alone.
+use backstage_core::error::{Code, Error, Result};
 use serde::{Deserialize, Serialize};
 use std::{io::ErrorKind, net::IpAddr, path::Path};
 
 /// Where the record is kept, under the person's home folder.
-const RECORD: &str = "Library/Application Support/Atlas/sign-ins.json";
+const RECORD: &str = "Library/Application Support/Backstage/sign-ins.json";
 /// The lock every change holds from reading the record to replacing it, so
 /// two changes at once never lose one another.
-const LOCK: &str = "Library/Application Support/Atlas/sign-ins.lock";
+const LOCK: &str = "Library/Application Support/Backstage/sign-ins.lock";
 
 /// The record's format; a file of a later one is unknown here.
 const VERSION: u32 = 1;
@@ -95,14 +95,14 @@ struct File {
 }
 
 /// The list as read: the accounts, or unknown when the record can't be
-/// read or is newer than this Atlas.
+/// read or is newer than this Backstage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Listed {
     Accounts(Vec<Entry>),
     Unknown,
 }
 
-/// What Atlas saw when the person typed a password in the helper: the app,
+/// What Backstage saw when the person typed a password in the helper: the app,
 /// and for a page in a browser, its host. Never what was typed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -120,7 +120,7 @@ pub struct Seen {
 /// The accounts in the person's record.
 #[must_use]
 pub fn listed() -> Listed {
-    atlas_core::config::home().map_or(Listed::Unknown, |home| listed_in(&home))
+    backstage_core::config::home().map_or(Listed::Unknown, |home| listed_in(&home))
 }
 
 /// [`listed`] for the home folder `home`.
@@ -209,7 +209,7 @@ pub fn set_level_in(
     Ok(true)
 }
 
-/// The account a password typed where Atlas `seen` it belongs to, added at
+/// The account a password typed where Backstage `seen` it belongs to, added at
 /// `now`: the page's registrable domain in a browser, else the app.
 #[must_use]
 pub fn account_of(seen: &Seen, now: u64) -> Entry {
@@ -242,7 +242,7 @@ pub fn account_of(seen: &Seen, now: u64) -> Entry {
 /// is kept whole.
 #[must_use]
 pub fn site_key(host: &str) -> String {
-    let host = atlas_core::name::web_host(host);
+    let host = backstage_core::name::web_host(host);
     if host.parse::<IpAddr>().is_ok() {
         return host;
     }
@@ -250,8 +250,8 @@ pub fn site_key(host: &str) -> String {
 }
 
 /// The record's lock, held by this caller alone until it is dropped.
-fn locked(home: &Path) -> Result<atlas_core::files::LockFile> {
-    atlas_core::files::locked(&home.join(LOCK))
+fn locked(home: &Path) -> Result<backstage_core::files::LockFile> {
+    backstage_core::files::locked(&home.join(LOCK))
 }
 
 /// The accounts, when the record may be written over: only one that was
@@ -261,7 +261,7 @@ fn writable(home: &Path) -> Result<Vec<Entry>> {
         Listed::Accounts(accounts) => Ok(accounts),
         Listed::Unknown => Err(Error::new(
             Code::State,
-            "Atlas can't read its accounts list; it was not changed",
+            "Backstage can't read its accounts list; it was not changed",
         )),
     }
 }
@@ -272,7 +272,7 @@ fn save(home: &Path, accounts: Vec<Entry>) -> Result<()> {
         version: VERSION,
         accounts,
     };
-    atlas_core::files::save_private(&home.join(RECORD), &serde_json::to_vec_pretty(&file)?)
+    backstage_core::files::save_private(&home.join(RECORD), &serde_json::to_vec_pretty(&file)?)
 }
 
 #[cfg(test)]

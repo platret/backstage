@@ -9,7 +9,7 @@ use crate::{
     },
     session_view::{self, Scene, Who},
 };
-use atlas_control::Controller;
+use backstage_control::Controller;
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 /// What a status says that the sessions' states depend on.
@@ -28,10 +28,10 @@ pub struct SessionFacts {
 pub struct SessionReading {
     pub seen: Arc<[Seen]>,
     pub(crate) rows: Vec<crate::activity_log::Row>,
-    pub(crate) causes: Vec<atlas_control::Cause>,
-    pub(crate) holder: Option<atlas_control::Note>,
-    pub(crate) waiting: Vec<atlas_control::Note>,
-    pub(crate) running: Vec<atlas_control::Note>,
+    pub(crate) causes: Vec<backstage_control::Cause>,
+    pub(crate) holder: Option<backstage_control::Note>,
+    pub(crate) waiting: Vec<backstage_control::Note>,
+    pub(crate) running: Vec<backstage_control::Note>,
     pub processes: Snapshot,
 }
 
@@ -43,13 +43,13 @@ pub(crate) const SESSION_ROWS: usize = 64;
 /// running commands', naming a session that has no record among `seen`:
 /// each such session once.
 pub(crate) fn unrecorded<'a>(
-    holder: Option<&'a atlas_control::Note>,
-    waiting: &'a [atlas_control::Note],
-    running: &'a [atlas_control::Note],
+    holder: Option<&'a backstage_control::Note>,
+    waiting: &'a [backstage_control::Note],
+    running: &'a [backstage_control::Note],
     seen: &[Seen],
-) -> Vec<&'a atlas_control::Note> {
+) -> Vec<&'a backstage_control::Note> {
     let notes = holder.into_iter().chain(waiting).chain(running);
-    let mut found: Vec<&atlas_control::Note> = Vec::new();
+    let mut found: Vec<&backstage_control::Note> = Vec::new();
     for note in notes {
         let Some(key) = &note.session else { continue };
         let known = seen.iter().any(|seen| seen.record.key == *key)
@@ -87,7 +87,7 @@ impl SessionReading {
     pub(crate) fn collect_with(
         output: Option<&Path>,
         controller: &Controller,
-        sample: impl FnOnce(&std::path::Path, Vec<atlas_core::process::Instance>) -> Snapshot,
+        sample: impl FnOnce(&std::path::Path, Vec<backstage_core::process::Instance>) -> Snapshot,
     ) -> Option<Self> {
         let output = output?;
         let seen = Store::at(output).recent();
@@ -119,7 +119,7 @@ impl SessionReading {
     pub(crate) fn sample(
         mut self,
         output: &std::path::Path,
-        sample: impl FnOnce(&std::path::Path, Vec<atlas_core::process::Instance>) -> Snapshot,
+        sample: impl FnOnce(&std::path::Path, Vec<backstage_core::process::Instance>) -> Snapshot,
     ) -> Self {
         let instances = self
             .holder
@@ -165,7 +165,7 @@ pub(crate) struct Listed<'a> {
 
 pub(crate) enum Source<'a> {
     Recorded(&'a Seen, usize, Lifetime),
-    First(&'a atlas_control::Note),
+    First(&'a backstage_control::Note),
     Terminal { started: u64, now: u64 },
 }
 

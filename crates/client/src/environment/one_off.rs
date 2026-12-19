@@ -8,7 +8,7 @@ use super::{
     reply::{InstallState, Installed, InstalledApp, WorkerReply},
     *,
 };
-use atlas_core::files::Token;
+use backstage_core::files::Token;
 
 /// The most of an install's output read for the app it placed: an install's
 /// answer is a few hundred bytes.
@@ -19,7 +19,7 @@ const INSTALLED_OUTPUT: usize = 64 * 1024;
 /// `malformed`, never read as an empty answer.
 pub(crate) fn read(answer: Value, field: &str, malformed: &str) -> Result<Value> {
     if answer["ok"] == false {
-        return Err(atlas_core::transport::refusal(&answer));
+        return Err(backstage_core::transport::refusal(&answer));
     }
     if answer["ok"] != true || !answer[field].is_array() {
         return Err(Error::new(Code::Protocol, malformed.to_owned()));

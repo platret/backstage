@@ -4,7 +4,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const skillFolder = fileURLToPath(new URL('../agents/atlas/skills/atlas/', import.meta.url));
+const skillFolder = fileURLToPath(
+  new URL('../agents/backstage/skills/backstage/', import.meta.url),
+);
 
 function linkedReferences() {
   const skill = fs.readFileSync(path.join(skillFolder, 'SKILL.md'), 'utf8');

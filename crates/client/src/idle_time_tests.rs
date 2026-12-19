@@ -463,7 +463,7 @@ fn taking_leave_back_waits_for_a_restart_under_way() {
 #[test]
 fn the_allowance_folder_is_made_when_missing() {
     let dir = tempfile::tempdir().unwrap();
-    let folder = dir.path().join("Library/Application Support/Atlas");
+    let folder = dir.path().join("Library/Application Support/Backstage");
     let resets = Cell::new(0);
     assert!(restart_at(&folder, SystemTime::now(), &resets));
     assert_eq!(resets.get(), 1);

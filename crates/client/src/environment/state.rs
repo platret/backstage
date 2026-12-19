@@ -1,6 +1,6 @@
 //! Private write-ahead state. Preview opens existing state without creating it.
 use super::{model::*, *};
-use atlas_core::files::{Held, Lock, LockFile, lock_retrying};
+use backstage_core::files::{Held, Lock, LockFile, lock_retrying};
 
 /// How long a lock that looks held is retried, as [`lock_retrying`] says.
 const LOCK_PATIENCE: std::time::Duration = std::time::Duration::from_millis(250);

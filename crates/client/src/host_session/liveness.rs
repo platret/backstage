@@ -3,8 +3,8 @@ use super::{
     Instance,
     record::{ACTIVE_FOR, Record},
 };
-use atlas_control::{NOTES_READ, Note};
-use atlas_core::{process::State, single_flight::Shared};
+use backstage_control::{NOTES_READ, Note};
+use backstage_core::{process::State, single_flight::Shared};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -118,7 +118,7 @@ impl Snapshot {
                 active: false,
             };
         }
-        let recent = now.saturating_sub(record.last_seen) <= atlas_core::time::ms(ACTIVE_FOR);
+        let recent = now.saturating_sub(record.last_seen) <= backstage_core::time::ms(ACTIVE_FOR);
         let (ended, live, active) = match record.host_process.map(|instance| self.state(instance)) {
             Some(State::Gone) if !work => (Some(record.last_seen), false, false),
             Some(State::Running | State::Stopped) => (None, true, recent || work),
@@ -126,7 +126,7 @@ impl Snapshot {
             None => (
                 None,
                 work || now.saturating_sub(record.last_seen)
-                    <= atlas_core::time::ms(crate::session_view::LIVE_FOR),
+                    <= backstage_core::time::ms(crate::session_view::LIVE_FOR),
                 recent || work,
             ),
         };

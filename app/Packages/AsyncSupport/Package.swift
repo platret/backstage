@@ -13,7 +13,7 @@ let strict: [SwiftSetting] = [
   .enableUpcomingFeature("InferIsolatedConformances"),
 ]
 
-// The shared waits and the manual clock of every Atlas test target, as a
+// The shared waits and the manual clock of every Backstage test target, as a
 // library only test targets depend on. Nothing here ships.
 //
 // Level 0. Testing, Observation and os only.

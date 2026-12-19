@@ -1,5 +1,5 @@
 use super::*;
-use atlas_core::user::logins::Blocker;
+use backstage_core::user::logins::Blocker;
 
 fn console_proof() -> Value {
     json!({"uid": 503, "hasGraphicAccess": true, "onConsole": true})
@@ -20,7 +20,7 @@ fn an_off_console_or_unknown_session_cannot_lock_or_switch_accounts() {
         assert_eq!(error.code, Code::NotReady);
         assert_eq!(
             error.error,
-            "Atlas can't switch yet: this login must be on screen at the Mac to switch accounts or lock the screen."
+            "Backstage can't switch yet: this login must be on screen at the Mac to switch accounts or lock the screen."
         );
     }
 }
@@ -108,18 +108,17 @@ fn an_on_console_session_is_checked_before_locking_and_success_requires_confirma
 
 #[test]
 fn only_ordinary_logins_are_offered() {
-    let listing =
-        "_spotlight 89\nroot 0\ndaemon 1\n_unknown 99\natlastest 502\ntheiskaa 501\nnobody -2\n";
+    let listing = "_spotlight 89\nroot 0\ndaemon 1\n_unknown 99\nbackstagetest 502\ntheiskaa 501\nnobody -2\n";
     assert_eq!(
         parse_accounts(listing).unwrap(),
-        vec![("atlastest".into(), 502), ("theiskaa".into(), 501)]
+        vec![("backstagetest".into(), 502), ("theiskaa".into(), 501)]
     );
 }
 
 #[test]
 fn account_lists_refuse_garbage_instead_of_omitting_an_account() {
     for line in ["garbage", "broken NaN", "large 4294967296"] {
-        let listing = format!("nobody -2\ndaemon 1\n_unknown 99\n{line}\natlas 502\n");
+        let listing = format!("nobody -2\ndaemon 1\n_unknown 99\n{line}\nbackstage 502\n");
         assert!(
             listed(&listing, 501, Some(502), |_| None).is_err(),
             "{line}"
@@ -129,8 +128,8 @@ fn account_lists_refuse_garbage_instead_of_omitting_an_account() {
 
 #[test]
 fn the_helper_is_listed_first_and_this_login_never() {
-    let listing = "zed 504\nme 501\natlas 503\nann 502\n_hidden 600\n";
-    let named = |name: &str| (name == "atlas").then(|| "Atlas".to_owned());
+    let listing = "zed 504\nme 501\nbackstage 503\nann 502\n_hidden 600\n";
+    let named = |name: &str| (name == "backstage").then(|| "Backstage".to_owned());
     let accounts = listed(listing, 501, Some(503), named).unwrap();
     let order: Vec<(&str, bool)> = accounts
         .iter()
@@ -139,10 +138,10 @@ fn the_helper_is_listed_first_and_this_login_never() {
 
     assert_eq!(
         order,
-        [("atlas", true), ("ann", false), ("zed", false)],
+        [("backstage", true), ("ann", false), ("zed", false)],
         "the helper first, then by user ID, never this login"
     );
-    assert_eq!(accounts[0].real_name.as_deref(), Some("Atlas"));
+    assert_eq!(accounts[0].real_name.as_deref(), Some("Backstage"));
 
     let without = listed(listing, 501, None, |_| None).unwrap();
     assert!(without.iter().all(|account| !account.helper));
@@ -157,7 +156,7 @@ fn this_mac_lists_only_other_ordinary_logins() {
     assert!(
         accounts
             .iter()
-            .all(|account| account.uid >= atlas_core::account::FIRST_USER_UID)
+            .all(|account| account.uid >= backstage_core::account::FIRST_USER_UID)
     );
 }
 
@@ -199,19 +198,19 @@ fn a_new_login_waits_while_another_could_hang_it() {
     let cases = [
         (
             Blocker::Orphan { uid: 502 },
-            "Atlas can't switch yet: a deleted account is still logged in.",
+            "Backstage can't switch yet: a deleted account is still logged in.",
         ),
         (
             Blocker::HelperLeftover { uid: 503 },
-            "Atlas can't switch yet: a deleted account is still logged in.",
+            "Backstage can't switch yet: a deleted account is still logged in.",
         ),
         (
             Blocker::StuckLogin { uid: 504 },
-            "Atlas can't switch yet: another account is still logging in.",
+            "Backstage can't switch yet: another account is still logging in.",
         ),
         (
             Blocker::AccountUpdating,
-            "Atlas can't switch yet: macOS is still setting up an account.",
+            "Backstage can't switch yet: macOS is still setting up an account.",
         ),
     ];
     for (blocker, words) in cases {
@@ -220,7 +219,7 @@ fn a_new_login_waits_while_another_could_hang_it() {
 
     assert_eq!(
         refusal(&helper(), None),
-        "Atlas can't switch yet: macOS didn't list its logins. Try again."
+        "Backstage can't switch yet: macOS didn't list its logins. Try again."
     );
 }
 
@@ -247,16 +246,16 @@ fn a_helpers_running_dock_never_lets_a_switch_pass_a_leftover() {
     };
     assert_eq!(
         refusal(&running, Some(&leftover)),
-        "Atlas can't switch yet: a deleted account is still logged in."
+        "Backstage can't switch yet: a deleted account is still logged in."
     );
     assert_eq!(
         refusal(&running, Some(&[Blocker::Orphan { uid: 502 }])),
-        "Atlas can't switch yet: a deleted account is still logged in.",
+        "Backstage can't switch yet: a deleted account is still logged in.",
         "the helper is never switched back to"
     );
     assert_eq!(
         refusal(&back(), Some(&leftover)),
-        "Atlas can't switch yet: a deleted account is still logged in.",
+        "Backstage can't switch yet: a deleted account is still logged in.",
         "not even when switching back"
     );
 }
@@ -296,11 +295,11 @@ fn only_the_persons_own_verified_desktop_counts_as_switching_back() {
 
 #[test]
 fn a_helper_job_names_the_person_it_works_for() {
-    use atlas_daemon::user::setup::{Agent, plist};
+    use backstage_daemon::user::setup::{Agent, plist};
 
     let agent = Agent {
-        label: "com.insanearts.atlas.helper".into(),
-        program: "/Applications/Atlas.app/Contents/MacOS/atlas".into(),
+        label: "com.platret.backstage.helper".into(),
+        program: "/Applications/Backstage.app/Contents/MacOS/backstage".into(),
         uid: 503,
         controller_uid: 501,
         socket: "/Users/opie/s.sock".into(),
@@ -320,28 +319,28 @@ fn the_helper_must_be_a_standard_account_with_its_own_home_off_screen() {
                 exists: false,
                 ..helper()
             },
-            "Atlas can't switch yet: the helper account no longer exists.",
+            "Backstage can't switch yet: the helper account no longer exists.",
         ),
         (
             Target {
                 home_owned: false,
                 ..helper()
             },
-            "Atlas can't switch yet: the helper's home folder is missing or isn't its own.",
+            "Backstage can't switch yet: the helper's home folder is missing or isn't its own.",
         ),
         (
             Target {
                 administrator: None,
                 ..helper()
             },
-            "Atlas can't switch yet: the helper must be a standard account, not an administrator.",
+            "Backstage can't switch yet: the helper must be a standard account, not an administrator.",
         ),
         (
             Target {
                 on_console: true,
                 ..helper()
             },
-            "Atlas can't switch yet: the helper is already on screen.",
+            "Backstage can't switch yet: the helper is already on screen.",
         ),
     ];
     for (target, words) in cases {

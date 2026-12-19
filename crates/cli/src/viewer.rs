@@ -1,7 +1,7 @@
-//! The local service Atlas.app talks to: a capability URL on the loopback
+//! The local service Backstage.app talks to: a capability URL on the loopback
 //! interface that answers status, pictures of the helper, control and input
 //! for one menu bar, and keeps a private record of itself in the output
-//! directory so `atlas monitor` and the login item can find it.
+//! directory so `backstage monitor` and the login item can find it.
 mod accounts;
 mod app;
 mod control;
@@ -24,9 +24,9 @@ pub(crate) use reads::{Named, activity_of};
 pub(crate) use terminal::{TerminalFrames, TerminalService};
 
 use crate::menubar::Line;
-use atlas_client::client::Client;
-use atlas_control::SharedLease;
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_control::SharedLease;
+use backstage_core::{
     error::{Code, Error},
     session::Epoch,
 };
@@ -38,7 +38,7 @@ use tokio::sync::{Mutex, Notify, RwLock, RwLockReadGuard, Semaphore};
 const LEASE_SECONDS: u64 = 10;
 /// What the viewer's own address answers, so it is told apart from any
 /// other program on its port.
-const SERVICE: &str = "atlas-viewer";
+const SERVICE: &str = "backstage-viewer";
 
 /// The record of the running viewer, in the output folder.
 pub(crate) const MENUBAR_RECORD: &str = "menubar.json";
@@ -95,7 +95,7 @@ struct Viewer {
     authority: String,
     /// The helper account's short name and what directory services said of
     /// its full name, once they answered.
-    account_name: std::sync::Mutex<Option<(String, atlas_core::account::Title)>>,
+    account_name: std::sync::Mutex<Option<(String, backstage_core::account::Title)>>,
     /// The app this viewer serves, when it serves one.
     app: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedSender<Line>>>,
     /// The helper daemon and display input was last started or re-pinned
@@ -110,16 +110,16 @@ struct Viewer {
     sign_in: Mutex<Option<sign_in::SignIn>>,
     /// The app this viewer serves, as macOS names its process once started:
     /// the frame service shows it the screen while agents may not see it.
-    app_process: std::sync::Mutex<Option<atlas_core::process::Instance>>,
+    app_process: std::sync::Mutex<Option<backstage_core::process::Instance>>,
     /// The secret the app names itself by, given only to the app this
     /// viewer starts, on its standard input; never written anywhere.
     app_secret: String,
     /// The menu bar's hold on the folder its record is kept in, while it
     /// serves: taken before the record moves into another, after `record`.
-    alone: std::sync::Mutex<Option<atlas_core::files::LockFile>>,
+    alone: std::sync::Mutex<Option<backstage_core::files::LockFile>>,
     /// Leave to restart the person's idle time, given while the menu bar
     /// holds its folder alone and taken back as it stops.
-    idle_leave: atlas_client::idle_time::Leave,
+    idle_leave: backstage_client::idle_time::Leave,
 }
 
 impl Viewer {

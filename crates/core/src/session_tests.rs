@@ -18,7 +18,10 @@ fn discovery_requires_an_absolute_helper_home() {
         let observation = Observation::decode(&json!({"user": {"home": value}}));
         let error = observation.helper_home().unwrap_err();
         assert_eq!(error.code, "identity");
-        assert_eq!(error.error, "The helper home is unknown; run atlas doctor");
+        assert_eq!(
+            error.error,
+            "The helper home is unknown; run backstage doctor"
+        );
     }
     let observation = Observation::decode(&json!({"user": {"home": "/Users/helper"}}));
     assert_eq!(
@@ -146,9 +149,9 @@ fn only_a_helper_that_did_not_answer_is_explained() {
 #[test]
 fn a_logged_out_helper_says_how_to_log_it_in() {
     let mut report = diagnosis(json!({"ok": false, "code": "io"}), 501).value;
-    Absence::LoggedOut("atlas".into()).explain(&mut report);
+    Absence::LoggedOut("backstage".into()).explain(&mut report);
     assert_eq!(report["absence"], "loggedOut");
-    assert_eq!(report["account"], "atlas");
+    assert_eq!(report["account"], "backstage");
     assert_eq!(report["checks"][0]["nextStep"], LOGGED_OUT);
     assert_eq!(report["nextSteps"][0], LOGGED_OUT);
 
@@ -169,14 +172,14 @@ fn a_helper_that_cannot_be_reached_keeps_the_cause_of_the_failure() {
         (error.code, error.error),
         (
             Code::Transport,
-            format!("The helper is not answering: {cause}. Run atlas doctor.")
+            format!("The helper is not answering: {cause}. Run backstage doctor.")
         )
     );
 
     let error = require_hidden(&json!({"ok": false}), uid).unwrap_err();
     assert_eq!(
         error.error,
-        "The helper is not answering. Run atlas doctor."
+        "The helper is not answering. Run backstage doctor."
     );
 }
 

@@ -1,6 +1,6 @@
 //! The Unix socket a helper-side service listens on, and reading one bounded
 //! request line from it. Shared by the helper daemon and the input service.
-use atlas_core::{
+use backstage_core::{
     context::context,
     error::{Code, Error, Result},
     files::{LockFile, LockOpen, open_lock_file},
@@ -56,10 +56,10 @@ fn refuse(role: &str, rule: &str) -> Error {
 
 /// Give the controller search access to `directory`, as setup does.
 fn grant_search(directory: &Path, controller: u32) -> Result<()> {
-    let name = atlas_core::account::account_with_uid(controller)?
+    let name = backstage_core::account::account_with_uid(controller)?
         .ok_or_else(|| Error::new(Code::Identity, "The controller account does not exist"))?
         .name;
-    let granted = atlas_core::spawn::status(
+    let granted = backstage_core::spawn::status(
         std::process::Command::new("/bin/chmod")
             .args(["+a", &format!("user:{name} allow search")])
             .arg(directory),
@@ -101,7 +101,7 @@ fn prepare(parent: &Path, uid: u32, role: &str, policy: Directory) -> Result<()>
         // An ACL may grant writes the mode bits do not show.
         Directory::Shared(_) => {
             if metadata.mode() & 0o022 != 0
-                || atlas_core::acl::allows_write(parent)
+                || backstage_core::acl::allows_write(parent)
                     .map_err(context("Read socket directory ACL", parent))?
             {
                 return Err(refuse(role, "deny writes by others"));
@@ -112,8 +112,8 @@ fn prepare(parent: &Path, uid: u32, role: &str, policy: Directory) -> Result<()>
                 return Err(refuse(role, "give no access by mode to others"));
             }
 
-            let lines = atlas_core::acl::acl_lines(parent)?;
-            match atlas_core::acl::acl_policy(&lines, Some(controller)) {
+            let lines = backstage_core::acl::acl_lines(parent)?;
+            match backstage_core::acl::acl_policy(&lines, Some(controller)) {
                 Ok(true) => {}
                 Ok(false) => grant_search(parent, controller)?,
                 Err(entry) => return Err(refuse(role, &format!("not carry {entry}"))),

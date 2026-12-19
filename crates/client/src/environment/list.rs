@@ -1,4 +1,4 @@
-//! `environment list`: every copy into the helper Atlas knows of, from the
+//! `environment list`: every copy into the helper Backstage knows of, from the
 //! helper's transactions and the frozen plans here, labelled with the session
 //! and task that made each one. It only reads.
 use super::{
@@ -7,12 +7,12 @@ use super::{
     undo::PlanPhase,
     *,
 };
-use atlas_core::lenient::Lenient;
+use backstage_core::lenient::Lenient;
 
 /// The most plans `list` shows; `more` counts the rest.
 pub(super) const SHOWN: usize = 50;
 
-/// Every copy into the helper Atlas knows of, newest first: the helper's
+/// Every copy into the helper Backstage knows of, newest first: the helper's
 /// transactions joined with the frozen plans here that it never started,
 /// labelled with the session and task that made each one. Files are named
 /// by their targets, never their contents. Reads only: it takes no control

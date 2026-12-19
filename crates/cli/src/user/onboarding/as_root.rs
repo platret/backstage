@@ -2,7 +2,7 @@
 //! for its first login under the person's one approval, and closing the
 //! desktop logins macOS leaves behind when an account is deleted while
 //! logged in. Only Apple's own tools run as root, from a script fixed here
-//! that takes everything it acts on as arguments. Atlas itself runs only
+//! that takes everything it acts on as arguments. Backstage itself runs only
 //! as the helper, from a root-owned copy verified after copying, readying
 //! that account (`setup-helper`).
 //!
@@ -10,18 +10,18 @@
 //! that ends a login: a person's user ID that no directory has an account
 //! for, not the account on screen and not the one asking. Only a login
 //! under the helper's user ID is closed while its account exists, and only
-//! while that account is still the one Atlas recorded, by asking launchd to
+//! while that account is still the one Backstage recorded, by asking launchd to
 //! end it, never by killing its processes.
-use atlas_client::setup::{
+use backstage_client::setup::{
     self,
     executor::{
         APPROVAL, BECOME_ROOT, EXECUTOR, MARK, ROOT_PATH, finish_executor, last_words, staging,
         start_executor, tracked_output, wait_until_ended,
     },
 };
-use atlas_core::app_bundle::signed_executable;
-use atlas_daemon::identity::Identity;
-use atlas_native::approval::{self, Refusal};
+use backstage_core::app_bundle::signed_executable;
+use backstage_daemon::identity::Identity;
+use backstage_native::approval::{self, Refusal};
 use serde_json::Value;
 use std::{path::Path, process::Command, time::Instant};
 
@@ -34,12 +34,12 @@ fn steps() -> String {
 ///   - `orphan:UID`, a deleted account's login;
 ///   - `leftover:UID:NAME:GENERATEDUID:PID`, a deleted account's login at
 ///     process PID under the user ID the helper NAME was given after it;
-///   - `helper:UID:NAME:GENERATEDUID`, the helper's own login, whose Atlas
+///   - `helper:UID:NAME:GENERATEDUID`, the helper's own login, whose Backstage
 ///     cannot log it out;
 /// - `remove-helper UID NAME GENERATEDUID`: delete the logged-out helper;
 /// - `create NAME EXECUTABLE UID FULL-NAME PICTURE [UID…]` (the picture in
 ///   base64) or `choose NAME EXECUTABLE UID GENERATEDUID [UID…]`, where UID
-///   (and GENERATEDUID) is the account the asking Atlas chose or checked,
+///   (and GENERATEDUID) is the account the asking Backstage chose or checked,
 ///   and the user IDs after it are deleted accounts' logins to close first.
 ///
 /// Every check runs again just before each step that ends a login or
@@ -49,7 +49,7 @@ fn steps() -> String {
 /// taken for none.
 ///
 /// Each outcome is a line starting with [`MARK`].
-const STEPS: &str = r##"refuse() { print -r -- "@atlas error $*"; exit 1 }
+const STEPS: &str = r##"refuse() { print -r -- "@backstage error $*"; exit 1 }
 : ${asker:=$UID}
 # Who owns the screen now, into $console.
 on_screen() {
@@ -104,12 +104,12 @@ orphan() {
   done
   off_screen $u
 }
-# The helper's account as Atlas recorded it, looked up: user ID $1 is still
+# The helper's account as Backstage recorded it, looked up: user ID $1 is still
 # the standard account $2 with GeneratedUID $3, the account read last.
 helper_lookups() {
   local u=$1 name=$2 guid=$3
   person $u
-  [[ $name =~ '^[A-Za-z0-9_][A-Za-z0-9._-]*$' && $name != <-> ]] || refuse "$name is not an account name Atlas uses"
+  [[ $name =~ '^[A-Za-z0-9_][A-Za-z0-9._-]*$' && $name != <-> ]] || refuse "$name is not an account name Backstage uses"
   [[ $guid =~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$' ]] || refuse "$guid is not an account's identity"
   /usr/sbin/dseditgroup -o checkmember -m $name admin >/dev/null </dev/null
   [[ $? == 67 ]] || refuse "user ID $u is an administrator, or macOS could not tell"
@@ -203,7 +203,7 @@ close_orphan() {
       wait_empty $u || refuse "macOS didn't close the login of user ID $u"
     fi
   fi
-  print -r -- "@atlas closed $u"
+  print -r -- "@backstage closed $u"
 }
 # End the login of user ID $1 through launchd, never by killing: its GUI
 # session, then the whole user. The check after it ($2 onward) runs again
@@ -226,7 +226,7 @@ check_target() {
     (orphan:2) orphan $parts[2] ;;
     (leftover:5) leftover "${(@)parts[2,5]}" ;;
     (helper:4) helper_account "${(@)parts[2,4]}" ;;
-    (*) refuse "$1 is not a login Atlas closes" ;;
+    (*) refuse "$1 is not a login Backstage closes" ;;
   esac
 }
 # Close one login, as `close` names it.
@@ -234,8 +234,8 @@ close_target() {
   local parts=("${(@s.:.)1}")
   case $parts[1] in
     (orphan) close_orphan $parts[2] ;;
-    (leftover) end_login $parts[2] leftover "${(@)parts[2,5]}"; print -r -- "@atlas closed $parts[2]" ;;
-    (helper) end_login $parts[2] helper_account "${(@)parts[2,4]}"; print -r -- "@atlas closed $parts[2]" ;;
+    (leftover) end_login $parts[2] leftover "${(@)parts[2,5]}"; print -r -- "@backstage closed $parts[2]" ;;
+    (helper) end_login $parts[2] helper_account "${(@)parts[2,4]}"; print -r -- "@backstage closed $parts[2]" ;;
   esac
 }
 mode=$1
@@ -244,9 +244,9 @@ case $mode in
     shift
     (( $# )) || refuse "no login to close"
     for target in "$@"; do check_target $target; done
-    print -r -- "@atlas acting"
+    print -r -- "@backstage acting"
     for target in "$@"; do close_target $target; done
-    print -r -- "@atlas done"
+    print -r -- "@backstage done"
     exit 0
     ;;
   (remove-helper)
@@ -261,7 +261,7 @@ case $mode in
     /usr/sbin/sysadminctl -deleteUser $name </dev/null >/dev/null
     [[ -z $(/usr/bin/id -u -- $name </dev/null) ]] || refuse "macOS did not delete $name"
     if runs $u; then close_orphan $u; fi
-    print -r -- "@atlas removed $u"
+    print -r -- "@backstage removed $u"
     exit 0
     ;;
 esac
@@ -269,7 +269,7 @@ name=$2 executable=$3 expected=$4
 # Checked again here, as root: an account name (never only digits, which id
 # reads as a user ID), and only a person's account: macOS gives the user IDs
 # below 501 to itself.
-[[ $name =~ '^[A-Za-z0-9_][A-Za-z0-9._-]*$' && $name != <-> ]] || refuse "$name is not an account name Atlas uses"
+[[ $name =~ '^[A-Za-z0-9_][A-Za-z0-9._-]*$' && $name != <-> ]] || refuse "$name is not an account name Backstage uses"
 [[ $expected == <501-60000> ]] || refuse "$name is not a person's account"
 if [[ $mode == create || $mode == create-terminal ]]; then orphans=("${@[7,-1]}"); else guid=$5 orphans=("${@[6,-1]}"); fi
 # Verify a protected copy before closing logins, creating an account or
@@ -306,11 +306,11 @@ if [[ $mode == create ]]; then
   [[ -s $folder/picture ]] && arguments+=(-picture $folder/picture)
   # script gives sysadminctl a terminal. script refuses a socket (or a named
   # pipe) as its input, so it runs as a coprocess on plain pipes: its output
-  # passes on, and each password question gets the line Atlas sends then.
+  # passes on, and each password question gets the line Backstage sends then.
   # sysadminctl's status follows its last words on a line of its own.
   # A sysadminctl silent for five minutes is stopped rather than left waiting.
   unused_uid $expected
-  coproc /usr/bin/script -q /dev/null /bin/zsh -f -c '"$@"; made=$?; print; print -r -- "@atlas created $made"' zsh /usr/sbin/sysadminctl $arguments
+  coproc /usr/bin/script -q /dev/null /bin/zsh -f -c '"$@"; made=$?; print; print -r -- "@backstage created $made"' zsh /usr/sbin/sysadminctl $arguments
   child=$!
   heard="" answers=0
   while IFS= read -r -t 300 -k 1 -p c 2>/dev/null; do
@@ -329,23 +329,23 @@ if [[ $mode == create ]]; then
   uid=$(/usr/bin/id -u -- $name)
   [[ -n $uid ]] || refuse "macOS did not create $name"
 fi
-[[ $uid == $expected ]] || refuse "$name does not have the user ID Atlas checked"
+[[ $uid == $expected ]] || refuse "$name does not have the user ID Backstage checked"
 # The account just made is known by the GeneratedUID macOS gave it; one
-# chosen, by the one Atlas checked.
+# chosen, by the one Backstage checked.
 if [[ $mode == create ]]; then
   guid=$(/usr/bin/dscl . -read /Users/$name GeneratedUID </dev/null)
   guid=${guid#GeneratedUID: }
 fi
 [[ $guid =~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$' ]] || refuse "macOS could not say which account $name is"
-# The account Atlas chose or made, checked again right before each step on
+# The account Backstage chose or made, checked again right before each step on
 # it: a standard account (dseditgroup answers 67 for one outside the
 # group), and, read last, still $name with user ID $expected and
 # GeneratedUID $guid.
 chosen() {
   /usr/sbin/dseditgroup -o checkmember -m $name admin >/dev/null </dev/null
   [[ $? == 67 ]] || refuse "$name is an administrator, or macOS could not tell"
-  [[ $(/usr/bin/dscl . -read /Users/$name GeneratedUID </dev/null) == "GeneratedUID: $guid" ]] || refuse "$name is not the account Atlas checked"
-  [[ $(/usr/bin/id -u -- $name </dev/null) == $expected && $(/usr/bin/id -nu -- $expected </dev/null) == $name ]] || refuse "$name does not have the user ID Atlas checked"
+  [[ $(/usr/bin/dscl . -read /Users/$name GeneratedUID </dev/null) == "GeneratedUID: $guid" ]] || refuse "$name is not the account Backstage checked"
+  [[ $(/usr/bin/id -u -- $name </dev/null) == $expected && $(/usr/bin/id -nu -- $expected </dev/null) == $name ]] || refuse "$name does not have the user ID Backstage checked"
 }
 chosen
 /usr/sbin/createhomedir -c -u $name >/dev/null </dev/null
@@ -366,10 +366,10 @@ else
 fi
 [[ -n $readied ]] || readied=$(<$errors)
 /bin/rm -f -- $errors
-print -r -- "@atlas readied $readied"
+print -r -- "@backstage readied $readied"
 "##;
 
-/// The helper account's picture, Atlas's mark, carried in Atlas's signed
+/// The helper account's picture, Backstage's mark, carried in Backstage's signed
 /// executable rather than read from the app's folder.
 const PICTURE: &[u8] = include_bytes!("../../../../../app/Resources/HelperPicture.png");
 
@@ -398,7 +398,7 @@ pub(super) fn create(
     };
     let executable = executable().map_err(untouched)?;
     let uid = uid.to_string();
-    let prompt = format!("Atlas will create “{name}” and get it ready to be its helper.");
+    let prompt = format!("Backstage will create “{name}” and get it ready to be its helper.");
 
     readying(
         &prompt,
@@ -426,7 +426,7 @@ pub(super) fn create_in_terminal(
     .concat();
     let asker = format!("SUDO_UID={}", nix::unistd::getuid().as_raw());
     let uid = uid.to_string();
-    let picture = atlas_client::user::setup::account::helper_picture().unwrap_or_default();
+    let picture = backstage_client::user::setup::account::helper_picture().unwrap_or_default();
     let orphans = numbers(orphans);
     let mut arguments = vec![
         "/usr/bin/env",
@@ -471,7 +471,7 @@ pub(super) fn ready(helper: &Identity, orphans: &[u32]) -> Result<(), Unclosed> 
     let executable = executable().map_err(untouched)?;
     let name = helper.name.as_str();
     let uid = helper.uid.to_string();
-    let prompt = format!("Atlas will get “{name}” ready to be its helper.");
+    let prompt = format!("Backstage will get “{name}” ready to be its helper.");
 
     readying(
         &prompt,
@@ -504,7 +504,7 @@ fn untouched(refusal: Refusal) -> Unclosed {
 }
 
 /// What a run (`ran`, and whether its process was seen to exit) said. A
-/// cancelled or unavailable run did nothing; one that failed, or that Atlas
+/// cancelled or unavailable run did nothing; one that failed, or that Backstage
 /// stopped waiting for, may have acted before it ended.
 fn reported((ran, exited): (Result<String, Refusal>, bool)) -> Result<(String, bool), Unclosed> {
     let text = ran.map_err(|refusal| {
@@ -549,7 +549,7 @@ pub(crate) enum Target {
     /// while the account there is still `helper` and the login is older
     /// than it.
     Leftover { helper: Identity, pid: u32 },
-    /// The helper's own login, whose Atlas cannot log it out: ended through
+    /// The helper's own login, whose Backstage cannot log it out: ended through
     /// launchd only, while the account there is still this one.
     Helper(Identity),
 }
@@ -622,7 +622,7 @@ pub(crate) fn close(targets: &[Target], via: Via) -> Result<Vec<u32>, Unclosed> 
 /// What a `close` run said of `targets`: every one closed, or why not.
 /// It ended only when its exact process was seen to exit.
 fn closed_all(text: &str, targets: &[Target], ended: bool) -> Result<Vec<u32>, Unclosed> {
-    let acted = text.contains("@atlas acting");
+    let acted = text.contains("@backstage acting");
     let unclosed = |refusal| Unclosed {
         refusal,
         exit: Exit::of(acted, ended),
@@ -662,9 +662,9 @@ fn numbers(uids: &[u32]) -> Vec<String> {
 }
 
 /// Run the steps and report whether they are known to have ended: they never
-/// started, or their process was seen to exit. Atlas waits for that exit
+/// started, or their process was seen to exit. Backstage waits for that exit
 /// even after it gave up on their reply, so a run cut short is never left
-/// acting behind a claim Atlas settled or control it let go.
+/// acting behind a claim Backstage settled or control it let go.
 fn run_to_end(
     via: Via,
     arguments: &[&str],
@@ -714,7 +714,7 @@ fn run_to_end(
 }
 
 fn refused(text: &str) -> Result<(), Refusal> {
-    match marked(text, "@atlas error ") {
+    match marked(text, "@backstage error ") {
         Some(why) => Err(Refusal::Failed(why.to_owned())),
         None => Ok(()),
     }
@@ -733,7 +733,7 @@ fn closed(text: &str) -> Result<Vec<u32>, Refusal> {
 
     let uids: Vec<u32> = text
         .lines()
-        .filter_map(|line| line.trim().strip_prefix("@atlas closed "))
+        .filter_map(|line| line.trim().strip_prefix("@backstage closed "))
         .filter_map(|uid| uid.trim().parse().ok())
         .collect();
     if uids.is_empty() {
@@ -749,8 +749,8 @@ fn closed(text: &str) -> Result<Vec<u32>, Refusal> {
 /// after its mark.
 fn outcome(text: &str) -> Result<(), Refusal> {
     let before = text.split(MARK).next().unwrap_or_default();
-    if let Some(refused) = marked(text, "@atlas error ") {
-        let why = match marked(text, "@atlas created ") {
+    if let Some(refused) = marked(text, "@backstage error ") {
+        let why = match marked(text, "@backstage created ") {
             Some(status) => match last_words(before) {
                 Some(said) => said.to_owned(),
                 None if status != "0" => {
@@ -764,14 +764,14 @@ fn outcome(text: &str) -> Result<(), Refusal> {
     }
 
     let readied = text
-        .split_once("@atlas readied ")
+        .split_once("@backstage readied ")
         .map(|(_, reply)| reply.trim())
         .ok_or_else(|| Refusal::Failed("The approved step did not finish".into()))?;
     let reply: Value = serde_json::from_str(readied).unwrap_or(Value::Null);
     if reply["ok"] != true {
         let why = match reply["error"].as_str() {
             Some(error) => error,
-            None => last_words(readied).unwrap_or("Atlas could not get the account ready"),
+            None => last_words(readied).unwrap_or("Backstage could not get the account ready"),
         };
         return Err(Refusal::Failed(why.to_owned()));
     }

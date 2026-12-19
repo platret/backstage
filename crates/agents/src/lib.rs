@@ -1,12 +1,12 @@
-//! `atlas agents`: connect coding agents to Atlas. The
-//! plugin ships inside Atlas.app, matching this CLI. Claude Code and Codex
+//! `backstage agents`: connect coding agents to Backstage. The
+//! plugin ships inside Backstage.app, matching this CLI. Claude Code and Codex
 //! use a local marketplace; Pi references the package, and opencode loads
-//! a symlinked plugin. Each gets the Atlas skill, MCP and a session brief.
-use atlas_client::{
+//! a symlinked plugin. Each gets the Backstage skill, MCP and a session brief.
+use backstage_client::{
     client::Client,
     host_session::{Asker, Recovery, brief},
 };
-use atlas_core::{
+use backstage_core::{
     config::Config,
     desktop::Kind,
     error::{Code, Error, Result},
@@ -34,12 +34,12 @@ use project::taught;
 pub use project::{forget, project};
 
 /// The marketplace and plugin name in the marketplace-based agents.
-const NAME: &str = "atlas";
+const NAME: &str = "backstage";
 /// The plugin as both agents name it: `NAME@NAME`, the plugin in its marketplace.
-const PLUGIN: &str = "atlas@atlas";
-/// The homepage Atlas's plugin manifests give, which marks a marketplace
-/// folder as Atlas's own wherever it is.
-const HOMEPAGE: &str = "https://github.com/InsaneArts/atlas";
+const PLUGIN: &str = "backstage@backstage";
+/// The homepage Backstage's plugin manifests give, which marks a marketplace
+/// folder as Backstage's own wherever it is.
+const HOMEPAGE: &str = "https://github.com/platret/backstage";
 
 /// How long a question to an agent's tool may take.
 const ASK: Duration = Duration::from_secs(10);
@@ -54,7 +54,7 @@ fn problem(message: impl Into<String>) -> Error {
 /// agent's name and display name are its [`Host`]'s.
 macro_rules! agents {
     ($($agent:ident => $restart:expr),+ $(,)?) => {
-        /// The agents Atlas can connect, and their command-line tools.
+        /// The agents Backstage can connect, and their command-line tools.
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum Agent { $($agent),+ }
 
@@ -114,18 +114,18 @@ impl Agent {
     }
 
     /// The argv that connect it to `marketplace`, given where its
-    /// marketplace named atlas comes from (`source`, unknown when `None`).
+    /// marketplace named backstage comes from (`source`, unknown when `None`).
     /// One from another
-    /// folder of Atlas's own gives way first (Codex refuses to add over it;
+    /// folder of Backstage's own gives way first (Codex refuses to add over it;
     /// Claude Code replaces it itself); anyone else's is never touched.
-    /// Claude Code would replace one it cannot tell is Atlas's too, so it is
+    /// Claude Code would replace one it cannot tell is Backstage's too, so it is
     /// not connected while its marketplaces cannot be read.
     fn connecting(self, marketplace: &Path, source: Option<&Source>) -> Result<Vec<Vec<String>>> {
         let mut steps = Vec::new();
 
         match source {
             Some(Source::Folder(folder)) if same_place(folder, marketplace) => {}
-            Some(Source::Folder(folder)) if atlas_folder(folder) => match self {
+            Some(Source::Folder(folder)) if backstage_folder(folder) => match self {
                 Agent::Codex => steps.push(argv(&["plugin", "marketplace", "remove", NAME])),
                 Agent::Claude | Agent::Pi | Agent::Opencode | Agent::Cursor => {}
             },
@@ -144,11 +144,11 @@ impl Agent {
         Ok(steps)
     }
 
-    /// Its marketplace named atlas is someone else's, from `place`.
+    /// Its marketplace named backstage is someone else's, from `place`.
     fn another(self, place: &str) -> Error {
         problem(format!(
-            "{} has another marketplace named atlas, from {place}. Remove it with {} plugin \
-             marketplace remove atlas, then connect again",
+            "{} has another marketplace named backstage, from {place}. Remove it with {} plugin \
+             marketplace remove backstage, then connect again",
             self.display_name(),
             self.name()
         ))
@@ -209,7 +209,7 @@ impl Agent {
     }
 
     /// Whether a removal of every agent includes this one: Cursor's only
-    /// when Atlas recorded registering it.
+    /// when Backstage recorded registering it.
     fn removable(self) -> bool {
         match self {
             Self::Cursor => cursor::recorded(),
@@ -217,7 +217,7 @@ impl Agent {
         }
     }
 
-    /// Whether this agent uses the Atlas plugin from this Atlas's own
+    /// Whether this agent uses the Backstage plugin from this Backstage's own
     /// marketplace (unknown when its lists cannot be read); an error when it
     /// does not answer.
     fn connected(self) -> Result<Option<bool>> {
@@ -231,17 +231,17 @@ impl Agent {
         }
 
         Ok(self.source()?.map(|source| match source {
-            Source::Folder(folder) => this_atlas(&folder),
+            Source::Folder(folder) => this_backstage(&folder),
             Source::Absent | Source::Elsewhere(_) => false,
         }))
     }
 
-    /// Whether the Atlas plugin is installed in this agent, from whichever
+    /// Whether the Backstage plugin is installed in this agent, from whichever
     /// marketplace (unknown when its list cannot be read); an error when it
     /// does not answer.
     fn installed(self) -> Result<Option<bool>> {
         // Codex's whole list asks its remote marketplaces too, which can
-        // take longer than ASK; Atlas's own marketplace answers at once.
+        // take longer than ASK; Backstage's own marketplace answers at once.
         let list: &[&str] = match self {
             Self::Claude => &["plugin", "list", "--json"],
             Self::Codex => &["plugin", "list", "--marketplace", NAME, "--json"],
@@ -259,7 +259,7 @@ impl Agent {
         Ok(self.listed(&output.stdout))
     }
 
-    /// Whether the plugin list this agent printed names the Atlas plugin.
+    /// Whether the plugin list this agent printed names the Backstage plugin.
     fn listed(self, stdout: &[u8]) -> Option<bool> {
         let list: Value = serde_json::from_slice(stdout).ok()?;
         let plugins = match self {
@@ -274,7 +274,7 @@ impl Agent {
         }))
     }
 
-    /// Where its marketplace named atlas comes from (unknown when its list
+    /// Where its marketplace named backstage comes from (unknown when its list
     /// cannot be read); an error when it does not answer. Codex's whole list
     /// fails while any of its local marketplace folders is missing, so its
     /// settings, where adding a marketplace records it, are read first.
@@ -297,7 +297,7 @@ impl Agent {
         }
     }
 
-    /// Where the marketplace named atlas comes from, in the marketplace list
+    /// Where the marketplace named backstage comes from, in the marketplace list
     /// this agent printed.
     fn source_in(self, stdout: &[u8]) -> Option<Source> {
         let list: Value = serde_json::from_slice(stdout).ok()?;
@@ -341,7 +341,7 @@ pub struct Metadata {
 }
 
 /// The folder Codex keeps its settings in, as its tool finds it with
-/// Atlas's environment.
+/// Backstage's environment.
 fn codex_home() -> Option<PathBuf> {
     std::env::var_os("CODEX_HOME")
         .filter(|value| !value.is_empty())
@@ -349,7 +349,7 @@ fn codex_home() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".codex")))
 }
 
-/// Where an agent's marketplace named atlas comes from.
+/// Where an agent's marketplace named backstage comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Source {
     /// It has none.
@@ -369,24 +369,25 @@ pub fn same_place(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Whether `folder` is this Atlas's marketplace, or (when this Atlas
-/// carries none) a marketplace of Atlas's own.
-fn this_atlas(folder: &Path) -> bool {
+/// Whether `folder` is this Backstage's marketplace, or (when this Backstage
+/// carries none) a marketplace of Backstage's own.
+fn this_backstage(folder: &Path) -> bool {
     match marketplace() {
         Ok(ours) => same_place(folder, &ours),
-        Err(_) => atlas_folder(folder),
+        Err(_) => backstage_folder(folder),
     }
 }
 
-/// Whether `folder` is a marketplace of Atlas's own: this Atlas's, or one
-/// whose plugin manifest gives Atlas's homepage, such as another Atlas.app's
+/// Whether `folder` is a marketplace of Backstage's own: this Backstage's, or one
+/// whose plugin manifest gives Backstage's homepage, such as another Backstage.app's
 /// or a checkout's.
-fn atlas_folder(folder: &Path) -> bool {
-    marketplace().is_ok_and(|ours| same_place(folder, &ours)) || atlas_plugin(&folder.join(NAME))
+fn backstage_folder(folder: &Path) -> bool {
+    marketplace().is_ok_and(|ours| same_place(folder, &ours))
+        || backstage_plugin(&folder.join(NAME))
 }
 
-/// Whether `plugin` is Atlas's plugin: a manifest of it gives Atlas's homepage.
-fn atlas_plugin(plugin: &Path) -> bool {
+/// Whether `plugin` is Backstage's plugin: a manifest of it gives Backstage's homepage.
+fn backstage_plugin(plugin: &Path) -> bool {
     [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]
         .iter()
         .filter_map(|manifest| fs::read(plugin.join(manifest)).ok())
@@ -394,7 +395,7 @@ fn atlas_plugin(plugin: &Path) -> bool {
         .any(|manifest| manifest["name"] == NAME && manifest["homepage"] == HOMEPAGE)
 }
 
-/// Where Codex's marketplace named atlas comes from, as the settings in
+/// Where Codex's marketplace named backstage comes from, as the settings in
 /// `home` record it: None when they cannot be read.
 fn codex_recorded(home: &Path) -> Option<Source> {
     match fs::read_to_string(home.join("config.toml")) {
@@ -404,8 +405,8 @@ fn codex_recorded(home: &Path) -> Option<Source> {
     }
 }
 
-/// Where the marketplace named atlas comes from, in Codex's settings:
-/// `[marketplaces.atlas]` with `source_type` and `source`.
+/// Where the marketplace named backstage comes from, in Codex's settings:
+/// `[marketplaces.backstage]` with `source_type` and `source`.
 fn codex_recorded_in(text: &str) -> Option<Source> {
     let settings: toml::Table = text.parse().ok()?;
     let Some(found) = settings
@@ -429,20 +430,26 @@ fn argv(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
-/// Serialize Atlas's multi-step local registrations without taking the host's own settings lock.
-fn connection_lock() -> Result<atlas_core::files::LockFile> {
+/// Serialize Backstage's multi-step local registrations without taking the host's own settings lock.
+fn connection_lock() -> Result<backstage_core::files::LockFile> {
     connection_lock_in(&std::env::temp_dir())
 }
 
 /// The connection lock in `directory`, also used by the Claude app's writer.
-pub(crate) fn connection_lock_in(directory: &Path) -> Result<atlas_core::files::LockFile> {
+pub(crate) fn connection_lock_in(directory: &Path) -> Result<backstage_core::files::LockFile> {
     use fs2::FileExt;
-    let path = directory.join(format!("atlas-agents-{}.lock", nix::unistd::Uid::current()));
-    let file = atlas_core::files::open_lock_file(&path, atlas_core::files::LockOpen::WriteOnly)
-        .map_err(|error| problem(format!("Could not open the agent connection lock: {error}")))?;
+    let path = directory.join(format!(
+        "backstage-agents-{}.lock",
+        nix::unistd::Uid::current()
+    ));
+    let file =
+        backstage_core::files::open_lock_file(&path, backstage_core::files::LockOpen::WriteOnly)
+            .map_err(|error| {
+                problem(format!("Could not open the agent connection lock: {error}"))
+            })?;
     file.try_lock_exclusive()
         .map_err(|error| problem(format!("Another agent connection is running: {error}")))?;
-    Ok(atlas_core::files::LockFile(file))
+    Ok(backstage_core::files::LockFile(file))
 }
 
 /// Whether an agent's tool is on this Mac.
@@ -456,7 +463,7 @@ enum Presence {
 /// What was found of one agent, kept typed for what decides on it.
 struct Probe {
     presence: Presence,
-    /// Whether Atlas is connected, or why that could not be told; none when
+    /// Whether Backstage is connected, or why that could not be told; none when
     /// it was not asked.
     connection: Option<Result<Option<bool>>>,
     /// What the connection's word rests on, when it is not the agent's own.
@@ -505,30 +512,32 @@ impl Presence {
     }
 }
 
-/// The plugin marketplace shipped with this CLI: inside Atlas.app, or
+/// The plugin marketplace shipped with this CLI: inside Backstage.app, or
 /// in a development checkout its `agents/` folder.
 pub(crate) fn marketplace() -> Result<PathBuf> {
-    if let Ok(app) = atlas_core::app_bundle::installed_app() {
+    if let Ok(app) = backstage_core::app_bundle::installed_app() {
         let bundled = app.join("Contents/Resources/agents");
         if bundled.is_dir() {
             return Ok(bundled);
         }
     }
 
-    // Release builds ship only inside Atlas.app; the build machine's checkout
+    // Release builds ship only inside Backstage.app; the build machine's checkout
     // means nothing on another Mac.
     #[cfg(debug_assertions)]
     {
-        let checkout = atlas_core::app_bundle::checkout().join("agents");
+        let checkout = backstage_core::app_bundle::checkout().join("agents");
         if checkout.is_dir() {
             return Ok(checkout);
         }
     }
 
-    Err(problem("This Atlas carries no agent plugin; reinstall it"))
+    Err(problem(
+        "This Backstage carries no agent plugin; reinstall it",
+    ))
 }
 
-/// Each agent on this Mac and whether Atlas is connected to it.
+/// Each agent on this Mac and whether Backstage is connected to it.
 pub fn status() -> Value {
     let mut agents: Vec<Value> = probes()
         .into_iter()
@@ -570,7 +579,7 @@ fn probes() -> Vec<Option<(Agent, Probe)>> {
     })
 }
 
-/// Whether `agent`'s tool is here, and whether Atlas is connected to it.
+/// Whether `agent`'s tool is here, and whether Backstage is connected to it.
 fn probe(agent: Agent) -> Probe {
     match agent {
         Agent::Cursor => cursor::probe(),
@@ -589,7 +598,7 @@ fn probe(agent: Agent) -> Probe {
     }
 }
 
-/// Whether a change connects Atlas or disconnects it.
+/// Whether a change connects Backstage or disconnects it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
     Connect,
@@ -606,7 +615,7 @@ pub struct Covering {
 }
 
 /// Make `change` for the chosen agents, or every installed one. Only a
-/// marketplace named atlas that is Atlas's own is replaced or removed; an
+/// marketplace named backstage that is Backstage's own is replaced or removed; an
 /// agent whose is someone else's is refused when connecting and left alone
 /// when disconnecting.
 ///
@@ -732,7 +741,7 @@ fn change_agent(agent: Agent, presence: &Presence, marketplace: Option<&Path>) -
 }
 
 /// Connect `agent` to `marketplace`, given where its marketplace named
-/// atlas comes from (`source`, unknown when unreadable): the steps stop at
+/// backstage comes from (`source`, unknown when unreadable): the steps stop at
 /// a failure.
 fn connect_agent(
     agent: Agent,
@@ -756,18 +765,18 @@ fn connect_agent(
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Removal {
     Changed,
-    /// It had no marketplace named atlas.
+    /// It had no marketplace named backstage.
     Nothing,
-    /// Its marketplace named atlas is someone else's, from this place.
+    /// Its marketplace named backstage is someone else's, from this place.
     Kept(String),
 }
 
-/// Disconnect `agent` when its marketplace named atlas (from `source`) is
-/// Atlas's own: every step runs, tolerating parts already gone, then the
+/// Disconnect `agent` when its marketplace named backstage (from `source`) is
+/// Backstage's own: every step runs, tolerating parts already gone, then the
 /// plugin must be gone.
 fn disconnect_agent(agent: Agent, source: Result<Option<Source>>) -> Result<Removal> {
     match source? {
-        Some(Source::Folder(folder)) if atlas_folder(&folder) => {}
+        Some(Source::Folder(folder)) if backstage_folder(&folder) => {}
         Some(Source::Folder(folder)) => return Ok(Removal::Kept(folder.display().to_string())),
         Some(Source::Elsewhere(place)) => return Ok(Removal::Kept(place)),
         Some(Source::Absent) => return Ok(Removal::Nothing),
@@ -794,7 +803,7 @@ fn removed(agent: Agent, failures: Vec<Error>, installed: Result<Option<bool>>) 
         Ok(Some(false)) => Ok(()),
         Ok(Some(true)) => Err(first.unwrap_or_else(|| {
             problem(format!(
-                "{} still lists the Atlas plugin",
+                "{} still lists the Backstage plugin",
                 agent.display_name()
             ))
         })),
@@ -834,45 +843,47 @@ pub fn refresh() -> Value {
 /// For host `session`, it says what that session left in the helper, and
 /// lets it recover an unknown action that is all its own.
 pub async fn brief(config_path: &Path, session: Option<&HostSession>) -> String {
-    let version = atlas_core::VERSION;
+    let version = backstage_core::VERSION;
 
     let Ok(config) = Config::load(config_path) else {
-        return "Atlas is installed but not set up. If the person wants GUI testing, \
-                ask them to open Atlas to finish setup."
+        return "Backstage is installed but not set up. If the person wants GUI testing, \
+                ask them to open Backstage to finish setup."
             .to_owned();
     };
 
     let Ok(client) = Client::new(config.clone()) else {
-        return format!("Atlas {version}: run atlas doctor before using it.");
+        return format!("Backstage {version}: run backstage doctor before using it.");
     };
 
     if let Some(session) = session {
-        let _ = atlas_client::host_session::store::touch(&client, session);
+        let _ = backstage_client::host_session::store::touch(&client, session);
     }
 
     let causes = client.controller.pending_causes().unwrap_or_default();
     if let Some(recovery) = Recovery::of(&causes, Asker::Agent(session.map(HostSession::key))) {
-        return format!("Atlas {version}: {}", recovery.step());
+        return format!("Backstage {version}: {}", recovery.step());
     }
 
     let Ok(status) = tokio::time::timeout(Duration::from_millis(1500), client.status()).await
     else {
-        return format!("Atlas {version}: the helper is not answering; run atlas doctor.");
+        return format!("Backstage {version}: the helper is not answering; run backstage doctor.");
     };
 
     if status["inputService"]["held"] == true {
         return format!(
-            "Atlas {version}: the person stopped agents in the helper; ask them before using it."
+            "Backstage {version}: the person stopped agents in the helper; ask them before using it."
         );
     }
 
     let ready = match config.desktop().kind() {
-        Kind::User(login) => atlas_client::user::capability::doctor(status, login)["ready"] == true,
+        Kind::User(login) => {
+            backstage_client::user::capability::doctor(status, login)["ready"] == true
+        }
     };
     if ready {
         let mut line = format!(
-            "Atlas {version}: ready. After any change a person could see, check it in the \
-             hidden helper with the atlas skill before saying it works."
+            "Backstage {version}: ready. After any change a person could see, check it in the \
+             hidden helper with the backstage skill before saying it works."
         );
         if let Some(left) = session.and_then(|session| brief::leftovers(&client, session)) {
             line.push(' ');
@@ -880,7 +891,9 @@ pub async fn brief(config_path: &Path, session: Option<&HostSession>) -> String 
         }
         line
     } else {
-        format!("Atlas {version}: not ready; run atlas doctor and tell the person what it says.")
+        format!(
+            "Backstage {version}: not ready; run backstage doctor and tell the person what it says."
+        )
     }
 }
 

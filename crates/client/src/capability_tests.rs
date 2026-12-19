@@ -13,17 +13,17 @@ fn a_doctor_that_is_not_ready_keeps_every_check_for_programs() {
 
     assert_eq!(summed["ok"], true);
     assert_eq!(summed["ready"], false);
-    assert_eq!(summed["helper"], json!({"name": "atlas", "uid": 502}));
+    assert_eq!(summed["helper"], json!({"name": "backstage", "uid": 502}));
     assert_eq!(summed["display"], json!({"width": 1920, "height": 1080}));
     assert_eq!(summed["checks"], json!([{"kind": "input", "ok": false}]));
-    assert_eq!(summed["nextSteps"], json!(["Run atlas start-input."]));
+    assert_eq!(summed["nextSteps"], json!(["Run backstage start-input."]));
     assert_eq!(
         summed["warnings"],
         json!(["The display changed.", compact_warning(NativeState::Failed)])
     );
     assert_eq!(summed["capabilities"]["nativeDialogs"]["state"], "failed");
     assert_eq!(summed["absence"], "loggedOut");
-    assert_eq!(summed["account"], "atlas");
+    assert_eq!(summed["account"], "backstage");
     assert!(summed.get("session").is_none());
 }
 
@@ -51,7 +51,7 @@ fn a_summary_uses_the_readiness_fact_instead_of_the_projection() {
 
 #[test]
 fn unsupported_report_roots_return_a_certain_error_instead_of_panicking() {
-    let outcomes: Vec<_> = atlas_core::test_support::unsupported_report_roots()
+    let outcomes: Vec<_> = backstage_core::test_support::unsupported_report_roots()
         .into_iter()
         .map(|value| std::panic::catch_unwind(|| summary(value)))
         .collect();

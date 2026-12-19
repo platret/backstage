@@ -22,7 +22,7 @@ async fn an_install_that_changed_is_kept_and_one_in_use_is_tried_again() {
     fake.removals.borrow_mut().insert(
         changed.clone(),
         json!({"ok": true, "outcome": "kept", "reason": "changed",
-            "sideEffects": {"kept": [{"path": "Library/Preferences/test.atlas.install-probe.plist",
+            "sideEffects": {"kept": [{"path": "Library/Preferences/test.backstage.install-probe.plist",
                 "existedBefore": false}]}}),
     );
     fake.removals

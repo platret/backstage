@@ -105,7 +105,7 @@ fn the_current_session_lists_windows() {
 
 fn process(pid: i32, uid: u32, start: u64) -> Info {
     Info {
-        instance: atlas_core::process::Instance::new(pid, [start, 0]),
+        instance: backstage_core::process::Instance::new(pid, [start, 0]),
         ppid: 1,
         pgid: pid,
         uid,
@@ -201,7 +201,7 @@ fn each_process_is_asked_about_once_and_marks_all_its_windows() {
         pid,
         owner: Some("Notification Center".into()),
         title: None,
-        layer: atlas_core::screen::windows::WIDGET_LAYER,
+        layer: backstage_core::screen::windows::WIDGET_LAYER,
         alpha: 1.0,
         bounds: Bounds {
             x: 8.0,

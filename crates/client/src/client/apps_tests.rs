@@ -84,7 +84,7 @@ fn malformed_app_rows_never_become_an_empty_running_list() {
             assert!(!error.uncertain);
             assert_eq!(
                 error.error,
-                "The helper's list of running apps was malformed, so Atlas cannot tell what is running"
+                "The helper's list of running apps was malformed, so Backstage cannot tell what is running"
             );
         }
     }
@@ -176,7 +176,7 @@ fn only_an_ok_reply_with_an_app_array_is_a_list() {
 #[tokio::test]
 async fn process_identities_stay_internal_to_app_resolution() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     let dir = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(dir.path(), UID);
     let reply = json!({"ok":true,"apps":[{"pid":812,"name":"Editor"}],"starts":{"812":[123,456]}});
@@ -202,7 +202,7 @@ async fn process_identities_stay_internal_to_app_resolution() {
 #[tokio::test]
 async fn an_app_list_read_is_never_uncertain() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -216,7 +216,7 @@ async fn an_app_list_read_is_never_uncertain() {
 #[tokio::test]
 async fn public_apps_discard_malformed_starts_without_rejecting_valid_rows() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
     for starts in [Value::Null, json!([1]), json!({"812": [123]}), json!(false)] {

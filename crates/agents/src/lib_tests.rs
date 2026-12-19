@@ -3,11 +3,11 @@ use super::*;
 #[test]
 fn the_plugin_is_found_in_each_agents_list() {
     assert_eq!(PLUGIN, format!("{NAME}@{NAME}"));
-    let claude = br#"[{"id":"other@x"},{"id":"atlas@atlas","version":"1"}]"#;
+    let claude = br#"[{"id":"other@x"},{"id":"backstage@backstage","version":"1"}]"#;
     assert_eq!(Agent::Claude.listed(claude), Some(true));
     assert_eq!(Agent::Claude.listed(br#"[{"id":"other@x"}]"#), Some(false));
 
-    let codex = br#"{"installed":[{"pluginId":"atlas@atlas"}]}"#;
+    let codex = br#"{"installed":[{"pluginId":"backstage@backstage"}]}"#;
     assert_eq!(Agent::Codex.listed(codex), Some(true));
     assert_eq!(Agent::Codex.listed(br#"{"installed":[]}"#), Some(false));
     assert_eq!(Agent::Codex.listed(claude), None, "not Codex's shape");
@@ -24,7 +24,7 @@ fn removing_checks_the_plugin_is_gone() {
     let error = removed(Agent::Claude, failed(), Ok(Some(true))).unwrap_err();
     assert!(error.error.contains("uninstall failed"));
     let error = removed(Agent::Codex, Vec::new(), Ok(Some(true))).unwrap_err();
-    assert_eq!(error.error, "Codex still lists the Atlas plugin");
+    assert_eq!(error.error, "Codex still lists the Backstage plugin");
     assert!(removed(Agent::Claude, Vec::new(), Ok(None)).is_ok());
     assert!(removed(Agent::Claude, failed(), Ok(None)).is_err());
     assert!(removed(Agent::Claude, failed(), Err(problem("silent"))).is_err());
@@ -32,7 +32,7 @@ fn removing_checks_the_plugin_is_gone() {
 
 #[test]
 fn connecting_registers_the_local_marketplace_then_installs() {
-    let path = Path::new("/Applications/Atlas.app/Contents/Resources/agents");
+    let path = Path::new("/Applications/Backstage.app/Contents/Resources/agents");
     assert_eq!(
         Agent::Claude.connect(path),
         [
@@ -44,52 +44,60 @@ fn connecting_registers_the_local_marketplace_then_installs() {
                 "--scope",
                 "user"
             ],
-            vec!["plugin", "install", "atlas@atlas", "--scope", "user"],
+            vec![
+                "plugin",
+                "install",
+                "backstage@backstage",
+                "--scope",
+                "user"
+            ],
         ]
     );
     assert_eq!(
         Agent::Codex.connect(path),
         [
             vec!["plugin", "marketplace", "add", path.to_str().unwrap()],
-            vec!["plugin", "add", "atlas@atlas"],
+            vec!["plugin", "add", "backstage@backstage"],
         ]
     );
     assert_eq!(
         Agent::Codex.disconnect()[0],
-        ["plugin", "remove", "atlas@atlas"]
+        ["plugin", "remove", "backstage@backstage"]
     );
     assert_eq!(
         Agent::Claude.disconnect()[1],
-        ["plugin", "marketplace", "remove", "atlas"]
+        ["plugin", "marketplace", "remove", "backstage"]
     );
 }
 
 #[test]
 fn the_marketplace_source_is_read_from_each_agents_list() {
     let claude = br#"[{"name":"other","source":"github","repo":"o/r"},
-            {"name":"atlas","source":"directory","path":"/a/agents","installLocation":"/a/agents"}]"#;
+            {"name":"backstage","source":"directory","path":"/a/agents","installLocation":"/a/agents"}]"#;
     assert_eq!(
         Agent::Claude.source_in(claude),
         Some(Source::Folder("/a/agents".into()))
     );
-    let repository = br#"[{"name":"atlas","source":"github","repo":"someone/atlas"}]"#;
+    let repository = br#"[{"name":"backstage","source":"github","repo":"someone/backstage"}]"#;
     assert_eq!(
         Agent::Claude.source_in(repository),
-        Some(Source::Elsewhere("someone/atlas".into()))
+        Some(Source::Elsewhere("someone/backstage".into()))
     );
     assert_eq!(Agent::Claude.source_in(b"[]"), Some(Source::Absent));
 
-    let codex = br#"{"marketplaces":[{"name":"atlas","root":"/a/agents",
+    let codex = br#"{"marketplaces":[{"name":"backstage","root":"/a/agents",
             "marketplaceSource":{"sourceType":"local","source":"/a/agents"}}]}"#;
     assert_eq!(
         Agent::Codex.source_in(codex),
         Some(Source::Folder("/a/agents".into()))
     );
-    let git = br#"{"marketplaces":[{"name":"atlas","root":"/cache",
-            "marketplaceSource":{"sourceType":"git","source":"https://example.com/atlas.git"}}]}"#;
+    let git = br#"{"marketplaces":[{"name":"backstage","root":"/cache",
+            "marketplaceSource":{"sourceType":"git","source":"https://example.com/backstage.git"}}]}"#;
     assert_eq!(
         Agent::Codex.source_in(git),
-        Some(Source::Elsewhere("https://example.com/atlas.git".into()))
+        Some(Source::Elsewhere(
+            "https://example.com/backstage.git".into()
+        ))
     );
     assert_eq!(
         Agent::Codex.source_in(br#"{"marketplaces":[]}"#),
@@ -100,60 +108,60 @@ fn the_marketplace_source_is_read_from_each_agents_list() {
 }
 
 #[test]
-fn only_atlas_own_folders_count_as_its_marketplace() {
+fn only_backstage_own_folders_count_as_its_marketplace() {
     let dir = tempfile::tempdir().unwrap();
     let checkout = dir.path().join("checkout/agents");
-    let manifest = checkout.join("atlas/.claude-plugin");
+    let manifest = checkout.join("backstage/.claude-plugin");
     fs::create_dir_all(&manifest).unwrap();
     fs::write(
         manifest.join("plugin.json"),
-        format!(r#"{{"name":"atlas","homepage":"{HOMEPAGE}"}}"#),
+        format!(r#"{{"name":"backstage","homepage":"{HOMEPAGE}"}}"#),
     )
     .unwrap();
-    assert!(atlas_folder(&checkout), "a checkout's, by its homepage");
+    assert!(backstage_folder(&checkout), "a checkout's, by its homepage");
 
     let someone = dir.path().join("someone/agents");
-    let manifest = someone.join("atlas/.claude-plugin");
+    let manifest = someone.join("backstage/.claude-plugin");
     fs::create_dir_all(&manifest).unwrap();
     fs::write(
         manifest.join("plugin.json"),
-        r#"{"name":"atlas","homepage":"https://example.com"}"#,
+        r#"{"name":"backstage","homepage":"https://example.com"}"#,
     )
     .unwrap();
-    assert!(!atlas_folder(&someone));
-    assert!(!atlas_folder(&dir.path().join("missing")));
+    assert!(!backstage_folder(&someone));
+    assert!(!backstage_folder(&dir.path().join("missing")));
     assert!(
-        !atlas_folder(Path::new(
-            "/Volumes/Old/Atlas.app/Contents/Resources/agents"
+        !backstage_folder(Path::new(
+            "/Volumes/Old/Backstage.app/Contents/Resources/agents"
         )),
         "a removed app's has no manifest to read"
     );
 
-    // Another Atlas.app's, by its plugin's manifest; an app without one
-    // is not Atlas's.
+    // Another Backstage.app's, by its plugin's manifest; an app without one
+    // is not Backstage's.
     let other = dir.path().join("Other.app/Contents/Resources/agents");
-    let manifest = other.join("atlas/.codex-plugin");
+    let manifest = other.join("backstage/.codex-plugin");
     fs::create_dir_all(&manifest).unwrap();
-    assert!(!atlas_folder(&other));
+    assert!(!backstage_folder(&other));
     fs::write(
         manifest.join("plugin.json"),
-        format!(r#"{{"name":"atlas","homepage":"{HOMEPAGE}"}}"#),
+        format!(r#"{{"name":"backstage","homepage":"{HOMEPAGE}"}}"#),
     )
     .unwrap();
-    assert!(atlas_folder(&other));
+    assert!(backstage_folder(&other));
 }
 
 #[test]
-fn the_manifests_give_the_homepage_that_marks_atlas_own() {
-    let root = atlas_core::app_bundle::checkout().join("agents");
-    assert!(atlas_folder(&root));
+fn the_manifests_give_the_homepage_that_marks_backstage_own() {
+    let root = backstage_core::app_bundle::checkout().join("agents");
+    assert!(backstage_folder(&root));
 
     for manifest in [
         ".claude-plugin/plugin.json",
         ".codex-plugin/plugin.json",
         ".cursor-plugin/plugin.json",
     ] {
-        let text = std::fs::read_to_string(root.join("atlas").join(manifest)).unwrap();
+        let text = std::fs::read_to_string(root.join("backstage").join(manifest)).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["homepage"], HOMEPAGE, "{manifest}");
     }
@@ -163,7 +171,7 @@ fn the_manifests_give_the_homepage_that_marks_atlas_own() {
 /// manifest names hooks.json, which holds the same hooks without them.
 #[test]
 fn codex_reads_the_same_hooks_without_claude_code_modules() {
-    let plugin = atlas_core::app_bundle::checkout().join("agents/atlas");
+    let plugin = backstage_core::app_bundle::checkout().join("agents/backstage");
     let read = |name: &str| -> Value {
         serde_json::from_str(&std::fs::read_to_string(plugin.join(name)).unwrap()).unwrap()
     };
@@ -176,21 +184,23 @@ fn codex_reads_the_same_hooks_without_claude_code_modules() {
 }
 
 /// Codex will not add over a marketplace of the same name, so another
-/// of Atlas's own goes first; anyone else's stops the connection.
+/// of Backstage's own goes first; anyone else's stops the connection.
 #[test]
-fn connecting_replaces_only_a_marketplace_of_atlas_own() {
+fn connecting_replaces_only_a_marketplace_of_backstage_own() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("Atlas.app/Contents/Resources/agents");
+    let path = dir.path().join("Backstage.app/Contents/Resources/agents");
     fs::create_dir_all(&path).unwrap();
-    let older = dir.path().join("Old/Atlas.app/Contents/Resources/agents");
-    fs::create_dir_all(older.join("atlas/.claude-plugin")).unwrap();
+    let older = dir
+        .path()
+        .join("Old/Backstage.app/Contents/Resources/agents");
+    fs::create_dir_all(older.join("backstage/.claude-plugin")).unwrap();
     fs::write(
-        older.join("atlas/.claude-plugin/plugin.json"),
-        format!(r#"{{"name":"atlas","homepage":"{HOMEPAGE}"}}"#),
+        older.join("backstage/.claude-plugin/plugin.json"),
+        format!(r#"{{"name":"backstage","homepage":"{HOMEPAGE}"}}"#),
     )
     .unwrap();
     let old = Source::Folder(older);
-    let remove = argv(&["plugin", "marketplace", "remove", "atlas"]);
+    let remove = argv(&["plugin", "marketplace", "remove", "backstage"]);
 
     for agent in [Agent::Claude, Agent::Codex] {
         for source in [Some(&Source::Absent), Some(&Source::Folder(path.clone()))] {
@@ -204,8 +214,8 @@ fn connecting_replaces_only_a_marketplace_of_atlas_own() {
         fs::create_dir_all(dir.path().join("someone")).unwrap();
         let someone = Source::Folder(dir.path().join("someone"));
         let error = agent.connecting(&path, Some(&someone)).unwrap_err();
-        assert!(error.error.contains("another marketplace named atlas"));
-        let elsewhere = Source::Elsewhere("someone/atlas".into());
+        assert!(error.error.contains("another marketplace named backstage"));
+        let elsewhere = Source::Elsewhere("someone/backstage".into());
         assert!(agent.connecting(&path, Some(&elsewhere)).is_err());
     }
 
@@ -219,11 +229,11 @@ fn connecting_replaces_only_a_marketplace_of_atlas_own() {
     );
 }
 
-/// Claude Code replaces a marketplace named atlas without asking, so an
+/// Claude Code replaces a marketplace named backstage without asking, so an
 /// unknown one stops it; Codex refuses to add over another itself.
 #[test]
 fn claude_code_is_not_connected_over_an_unknown_marketplace() {
-    let path = Path::new("/Applications/Atlas.app/Contents/Resources/agents");
+    let path = Path::new("/Applications/Backstage.app/Contents/Resources/agents");
     let error = Agent::Claude.connecting(path, None).unwrap_err();
     assert_eq!(error.error, "Claude Code's marketplaces could not be read");
     assert_eq!(
@@ -239,8 +249,8 @@ fn claude_code_is_not_connected_over_an_unknown_marketplace() {
     );
 }
 
-/// Removing leaves an agent alone unless its marketplace named atlas is
-/// Atlas's own, and says whose it left (these cases run no tool).
+/// Removing leaves an agent alone unless its marketplace named backstage is
+/// Backstage's own, and says whose it left (these cases run no tool).
 #[test]
 fn removing_never_touches_someone_elses_marketplace() {
     let dir = tempfile::tempdir().unwrap();
@@ -249,10 +259,10 @@ fn removing_never_touches_someone_elses_marketplace() {
         disconnect_agent(Agent::Claude, Ok(someone)).unwrap(),
         Removal::Kept(dir.path().display().to_string())
     );
-    let elsewhere = Some(Source::Elsewhere("someone/atlas".into()));
+    let elsewhere = Some(Source::Elsewhere("someone/backstage".into()));
     assert_eq!(
         disconnect_agent(Agent::Codex, Ok(elsewhere)).unwrap(),
-        Removal::Kept("someone/atlas".into())
+        Removal::Kept("someone/backstage".into())
     );
     assert_eq!(
         disconnect_agent(Agent::Codex, Ok(Some(Source::Absent))).unwrap(),
@@ -265,8 +275,8 @@ fn removing_never_touches_someone_elses_marketplace() {
 /// Codex records where each marketplace comes from in its settings,
 /// which stay readable while any marketplace folder is missing.
 #[test]
-fn codex_settings_say_where_its_atlas_marketplace_comes_from() {
-    let local = "model = \"x\"\n\n[marketplaces.atlas]\nsource_type = \"local\"\n\
+fn codex_settings_say_where_its_backstage_marketplace_comes_from() {
+    let local = "model = \"x\"\n\n[marketplaces.backstage]\nsource_type = \"local\"\n\
                      source = \"/a/agents\"\n\n[marketplaces.other]\nsource_type = \"local\"\n\
                      source = \"/gone\"\n";
     assert_eq!(
@@ -274,7 +284,7 @@ fn codex_settings_say_where_its_atlas_marketplace_comes_from() {
         Some(Source::Folder("/a/agents".into()))
     );
     let git =
-        "[marketplaces.atlas]\nsource_type = \"git\"\nsource = \"https://example.com/a.git\"\n";
+        "[marketplaces.backstage]\nsource_type = \"git\"\nsource = \"https://example.com/a.git\"\n";
     assert_eq!(
         codex_recorded_in(git),
         Some(Source::Elsewhere("https://example.com/a.git".into()))
@@ -299,17 +309,17 @@ fn codex_settings_say_where_its_atlas_marketplace_comes_from() {
 /// command reference are exactly what this CLI generates.
 #[test]
 fn the_plugin_matches_this_cli() {
-    let root = atlas_core::app_bundle::checkout().join("agents");
+    let root = backstage_core::app_bundle::checkout().join("agents");
 
     for manifest in [
         ".claude-plugin/plugin.json",
         ".codex-plugin/plugin.json",
         ".cursor-plugin/plugin.json",
     ] {
-        let text = std::fs::read_to_string(root.join("atlas").join(manifest)).unwrap();
+        let text = std::fs::read_to_string(root.join("backstage").join(manifest)).unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["name"], NAME, "{manifest}");
-        assert_eq!(value["version"], atlas_core::VERSION, "{manifest}");
+        assert_eq!(value["version"], backstage_core::VERSION, "{manifest}");
     }
 
     for marketplace in [
@@ -321,20 +331,20 @@ fn the_plugin_matches_this_cli() {
         assert_eq!(value["name"], NAME, "{marketplace}");
     }
 
-    let skill = std::fs::read_to_string(root.join("atlas/skills/atlas/SKILL.md")).unwrap();
+    let skill = std::fs::read_to_string(root.join("backstage/skills/backstage/SKILL.md")).unwrap();
     assert_eq!(
         skill,
         crate::guide::skill(),
-        "the plugin's skill is what atlas agent-guide --skill prints"
+        "the plugin's skill is what backstage agent-guide --skill prints"
     );
 }
 
 /// Every error code the CLI can report is explained to the agent.
 #[test]
 fn every_error_code_is_in_the_troubleshooting_reference() {
-    let root = atlas_core::app_bundle::checkout();
+    let root = backstage_core::app_bundle::checkout();
     let reference = std::fs::read_to_string(
-        root.join("agents/atlas/skills/atlas/references/troubleshooting.md"),
+        root.join("agents/backstage/skills/backstage/references/troubleshooting.md"),
     )
     .unwrap();
 

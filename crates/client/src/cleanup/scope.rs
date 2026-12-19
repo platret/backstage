@@ -19,7 +19,7 @@ use crate::{
         store::Store as Tasks,
     },
 };
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     time::now_ms,
 };
@@ -42,16 +42,16 @@ pub(super) struct Scope {
 
 impl Scope {
     /// What a command of `client` covers: the session `session` names, or
-    /// its own; the task `task` names, or the one ATLAS_TASK names for its
+    /// its own; the task `task` names, or the one BACKSTAGE_TASK names for its
     /// own session, or every task.
     pub(super) fn of(client: &Client, session: Option<&Key>, task: Option<&Key>) -> Result<Self> {
         let own = client.host_session.as_ref().map(|host| host.key());
         let session = session.or(own).cloned().ok_or_else(|| {
             Error::new(
                 Code::Usage,
-                "Atlas cannot tell which session this is, so it has nothing to clean up. Set \
-                 ATLAS_SESSION=NAME before the task's first command, or pass --session KEY \
-                 (atlas activity --all lists sessions).",
+                "Backstage cannot tell which session this is, so it has nothing to clean up. Set \
+                 BACKSTAGE_SESSION=NAME before the task's first command, or pass --session KEY \
+                 (backstage activity --all lists sessions).",
             )
         })?;
         let own_task = client
@@ -67,7 +67,7 @@ impl Scope {
         })
     }
 
-    /// The person's cleanup of `session`'s work, through Atlas.app.
+    /// The person's cleanup of `session`'s work, through Backstage.app.
     pub(super) fn for_person(session: &Key) -> Self {
         Self {
             session: session.clone(),
@@ -79,7 +79,7 @@ impl Scope {
 }
 
 /// Who takes over another session's work: an agent's session, or the
-/// person through Atlas.app.
+/// person through Backstage.app.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Adopter {
     Session(Key),
@@ -109,7 +109,7 @@ pub(super) struct Loaded {
 
 impl Loaded {
     /// The records of `scope`'s session in `output`; a key the command
-    /// named that names no record is said. A task named by ATLAS_TASK with
+    /// named that names no record is said. A task named by BACKSTAGE_TASK with
     /// no record yet has nothing to clean up.
     pub(super) fn of(output: &Path, scope: &Scope) -> Result<Self> {
         let record = Sessions::at(output).read_file(&scope.session);
@@ -117,7 +117,7 @@ impl Loaded {
         let nothing = || {
             Error::new(
                 Code::Input,
-                "No session or task with that key is recorded here; atlas activity --all lists them",
+                "No session or task with that key is recorded here; backstage activity --all lists them",
             )
         };
         if scope.named && record.as_ref().is_none() && tasks.is_empty() {
@@ -233,7 +233,7 @@ impl Loaded {
                 && work.state == State::Made
                 && !apps
                     .iter()
-                    .any(|known| atlas_core::name::same_text(known, app))
+                    .any(|known| backstage_core::name::same_text(known, app))
             {
                 apps.push(app);
             }
@@ -251,7 +251,7 @@ impl Loaded {
                     .rows()
                     .iter()
                     .filter_map(|listed| listed.name())
-                    .any(|name| atlas_core::name::same_text(name, app))
+                    .any(|name| backstage_core::name::same_text(name, app))
             })
         };
         self.opened_by_name()
@@ -307,7 +307,7 @@ pub(super) fn alive(record: &SessionRecord) -> bool {
 /// record is gone. A cleanup's own notes are written once the work is
 /// taken over, so they never count.
 fn task_alive(task: &TaskRecord, now: u64) -> bool {
-    let within = atlas_core::time::ms(ACTIVE_FOR);
+    let within = backstage_core::time::ms(ACTIVE_FOR);
     task.adopted_by.is_none() && now.saturating_sub(task.updated) <= within
 }
 
@@ -317,7 +317,7 @@ pub(super) fn may_adopt(record: &SessionRead, tasks: &[TaskRecord]) -> Result<()
     if matches!(record, SessionRead::Kept) {
         return Err(Error::new(
             Code::Input,
-            "That session's record cannot be read by this version of Atlas and may still be working; ask the person.",
+            "That session's record cannot be read by this version of Backstage and may still be working; ask the person.",
         ));
     }
     let now = now_ms();

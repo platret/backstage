@@ -14,7 +14,7 @@ fn the_close_tool_is_listed_with_only_its_own_fields() {
         catalog(Tool::CloseView),
         json!({
             "name": "view_close",
-            "description": "Close this Atlas view's private context.",
+            "description": "Close this Backstage view's private context.",
             "inputSchema": {
                 "type": "object",
                 "properties": {ARGUMENT: {"type": "string"}},
@@ -22,7 +22,7 @@ fn the_close_tool_is_listed_with_only_its_own_fields() {
                 "additionalProperties": false,
             },
             "_meta": {
-                "ui": {"resourceUri": "ui://atlas/screen.html", "visibility": ["app"]},
+                "ui": {"resourceUri": "ui://backstage/screen.html", "visibility": ["app"]},
                 "openai/visibility": "private",
                 "openai/widgetAccessible": true,
             },
@@ -54,11 +54,11 @@ async fn bootstrap_credentials_are_private_and_public_calls_never_claim_control(
         .call(
             &root,
             &json!(2),
-            &json!({"name":"show_screen","arguments":{"_atlasOpen":true}}),
+            &json!({"name":"show_screen","arguments":{"_backstageOpen":true}}),
         )
         .await;
     let token = opened.value["result"]["_meta"][META].as_str().unwrap();
-    assert_eq!(token.len(), atlas_core::files::TOKEN_BYTES * 2);
+    assert_eq!(token.len(), backstage_core::files::TOKEN_BYTES * 2);
     let mut visible = opened.value.clone();
     visible["result"].as_object_mut().unwrap().remove("_meta");
     assert!(!visible.to_string().contains(token));
@@ -135,7 +135,7 @@ async fn guarded_cli_and_read_only_sessions_never_offer_mutations() {
     assert_eq!(
         names,
         [
-            "atlas_status",
+            "backstage_status",
             "show_screen",
             "take_screenshot",
             "screen_frame"
@@ -151,7 +151,7 @@ async fn guarded_cli_and_read_only_sessions_never_offer_mutations() {
         .call(
             &root,
             &json!(1),
-            &json!({"name":"show_screen","arguments":{"_atlasOpen":true}}),
+            &json!({"name":"show_screen","arguments":{"_backstageOpen":true}}),
         )
         .await;
     assert!(reply.value["result"]["_meta"][META].is_null());
@@ -295,11 +295,11 @@ impl Viewer {
         let acquire = Arc::new(Mutex::new(Acquire::Granted));
         let acquired = Arc::new(Mutex::new(Vec::new()));
         let released = Arc::new(Mutex::new(Vec::new()));
-        let png = atlas_native::native::capture::sample_png(64, 36);
+        let png = backstage_native::native::capture::sample_png(64, 36);
         let app = Router::new()
             .route(
                 "/viewer/",
-                get(|| async { Json(json!({"service": "atlas-viewer", "pid": std::process::id()})) }),
+                get(|| async { Json(json!({"service": "backstage-viewer", "pid": std::process::id()})) }),
             )
             .route(
                 "/viewer/status.json",

@@ -1,7 +1,7 @@
 //! Persistent raw preview reads. Every readiness byte follows an independent
 //! session proof; no picture captured before that checkpoint can be accepted.
 use super::Client;
-use atlas_core::{
+use backstage_core::{
     buffer::Buffer,
     error::{Code, Error, Result},
     frame_pipe::{
@@ -404,7 +404,7 @@ impl LiveStream {
             if instance.is_some_and(|instance| client.desktop().exited(instance)) {
                 return Ok(());
             }
-            let query = atlas_core::files::token()[..32].to_owned();
+            let query = backstage_core::files::token()[..32].to_owned();
             let reply = tokio::time::timeout_at(
                 until,
                 drain_query(client, daemon, generation, &query, until),
@@ -585,7 +585,7 @@ impl Pixels for FramePixels {
 struct Served {
     daemon: u32,
     generation: u64,
-    instance: Option<atlas_core::process::Instance>,
+    instance: Option<backstage_core::process::Instance>,
 }
 
 /// One acquisition's record as it goes: the stage it is in and when that
@@ -644,7 +644,7 @@ struct Received {
 
 /// A fresh, unpredictable ID for one stop request.
 fn stop_request_id() -> u64 {
-    let token = atlas_core::files::token();
+    let token = backstage_core::files::token();
     u64::from_str_radix(&token[..16], 16).unwrap_or_default()
 }
 

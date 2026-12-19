@@ -70,7 +70,7 @@ pub enum StopReason {
     Person,
     /// The helper came on screen.
     OnConsole,
-    /// Atlas is logging the helper out or being uninstalled.
+    /// Backstage is logging the helper out or being uninstalled.
     Stopped,
 }
 
@@ -187,7 +187,7 @@ pub struct Left {
 /// `group` or in a group a listed process was in, so work a survivor handed
 /// to a child before it exited is still counted. Descendants are followed
 /// through their groups only: one that moved to a new group, and lost its
-/// parent before Atlas looked, isn't seen. Processes that can't be read or
+/// parent before Backstage looked, isn't seen. Processes that can't be read or
 /// listed may run.
 pub fn left_may_run(left: &[Left], group: Option<i32>, uid: u32) -> bool {
     let listed_runs = left
@@ -223,7 +223,7 @@ pub enum JobRefusal {
     /// No record names the job, its record cannot be read, or it has not
     /// finished starting.
     Unknown,
-    /// The job is no longer the process Atlas started.
+    /// The job is no longer the process Backstage started.
     Identity,
     /// Its processes could not be read.
     Unobserved,
@@ -305,7 +305,7 @@ pub struct EndedView {
     pub how: How,
     /// When, in milliseconds since 1970.
     pub ended_at: u64,
-    /// The last signal Atlas sent it, if any.
+    /// The last signal Backstage sent it, if any.
     pub signal: Option<String>,
     /// Its leader's exit, when the daemon collected it.
     pub exit_code: Option<i32>,
@@ -321,7 +321,7 @@ pub struct EndedView {
 /// A stop under way.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct StoppingView {
-    /// The last signal Atlas sent, if any.
+    /// The last signal Backstage sent, if any.
     pub signal: Option<String>,
     /// How many of its processes outlived KILL.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -603,7 +603,7 @@ impl JobFailure {
         }
     }
 
-    /// The refusal as it goes on the wire, in the shape every Atlas
+    /// The refusal as it goes on the wire, in the shape every Backstage
     /// failure has.
     pub fn into_value(self) -> Value {
         let mut reply = failure(Code::Job, "");

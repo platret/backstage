@@ -1,8 +1,8 @@
 use super::*;
 use crate::test_support::child::Processes;
 use crate::test_support::{session, synthetic};
-use atlas_core::protocol::{Crop, JobRequest, Region};
-use atlas_core::screen::windows::{Bounds, Dock, Window};
+use backstage_core::protocol::{Crop, JobRequest, Region};
+use backstage_core::screen::windows::{Bounds, Dock, Window};
 use std::os::fd::AsRawFd;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
@@ -145,7 +145,7 @@ async fn a_restart_cut_before_it_happened_is_not_remembered_as_done() {
     assert!(filled > 0);
     assert_eq!(full.kind(), std::io::ErrorKind::WouldBlock);
     let (_reader, mut writer) = UnixStream::from_std(server).unwrap().into_split();
-    let change = atlas_core::files::Token::parse(CHANGE).unwrap();
+    let change = backstage_core::files::Token::parse(CHANGE).unwrap();
     let remembering = daemon.outcomes.begin(change);
     let restarted = AtomicBool::new(false);
     {
@@ -340,7 +340,7 @@ async fn a_queued_command_rechecks_admission_before_it_starts() {
             } else {
                 failure(
                     Code::SessionChanged,
-                    "The helper changed since Atlas checked it; look again",
+                    "The helper changed since Backstage checked it; look again",
                 )
             };
             assert_eq!(bytes, format!("{refusal}\n").as_bytes());
@@ -731,7 +731,7 @@ async fn the_helpers_own_processes_may_only_say_hello() {
     }
 }
 
-/// A read pinned to the session Atlas verified is served only in that
+/// A read pinned to the session Backstage verified is served only in that
 /// session: one that logged in again, or moved to another display, is
 /// refused before anything runs.
 #[tokio::test]
@@ -966,7 +966,7 @@ async fn a_capture_is_refused_when_the_display_epoch_changes() {
             reply,
             vec![failure(
                 Code::SessionChanged,
-                "The helper changed since Atlas checked it; look again"
+                "The helper changed since Backstage checked it; look again"
             )]
         );
     }
@@ -1605,7 +1605,7 @@ async fn unavailable_jobs_refuse_hello_instead_of_reporting_zero() {
 #[tokio::test]
 async fn recovered_job_history_reports_a_complete_idle_census() {
     let (folder, daemon) = with_jobs(false);
-    let now = atlas_core::time::now_ms();
+    let now = backstage_core::time::now_ms();
     for number in 0..129 {
         let id = format!("{number:012x}");
         let record = json!({
@@ -1884,7 +1884,7 @@ async fn parts_waiting_to_be_delivered_are_dropped_once_the_session_changes() {
         } else {
             Err(failure(
                 Code::SessionChanged,
-                "The helper changed since Atlas checked it; look again",
+                "The helper changed since Backstage checked it; look again",
             ))
         }
     };
@@ -1900,7 +1900,7 @@ async fn parts_waiting_to_be_delivered_are_dropped_once_the_session_changes() {
 
 #[tokio::test]
 async fn no_screenshot_is_taken_while_a_live_source_is_quarantined() {
-    use atlas_native::native::capture::source::Source;
+    use backstage_native::native::capture::source::Source;
     let mut daemon = Daemon::new(
         "Aqua".into(),
         |_, _, _| -> Result<capture::Shot> { panic!("no capture while quarantined") },
@@ -1917,7 +1917,7 @@ async fn no_screenshot_is_taken_while_a_live_source_is_quarantined() {
     }));
     let owner = daemon
         .source
-        .admit(atlas_core::protocol::CaptureBackend::ScreenCaptureKit)
+        .admit(backstage_core::protocol::CaptureBackend::ScreenCaptureKit)
         .unwrap();
     assert!(daemon.source.stop(owner, None).is_err());
     let reply = &exchange(Arc::new(daemon), r#"{"op":"screenshot"}"#).await[0];

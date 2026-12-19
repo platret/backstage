@@ -186,7 +186,7 @@ fn pruning_keeps_a_week_and_the_newest_within_their_room() {
 }
 
 #[test]
-fn old_pictures_go_when_atlas_starts_and_it_says_when_the_next_expires() {
+fn old_pictures_go_when_backstage_starts_and_it_says_when_the_next_expires() {
     let directory = tempfile::tempdir().unwrap();
     let output = output(directory.path());
     let now = SystemTime::now();
@@ -428,7 +428,7 @@ fn settings_count_the_pictures_and_delete_all_of_them() {
     assert_eq!(
         names(&output),
         ["all.forgotten", "notes.txt"],
-        "only Atlas's own files go, and it marks when"
+        "only Backstage's own files go, and it marks when"
     );
 }
 

@@ -6,7 +6,7 @@ use super::{
     target::{Absent, Target, target_expect},
 };
 use crate::client::{Client, WINDOW_LOOKUP, require_looks};
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     name::same_text,
     screen::{
@@ -120,7 +120,7 @@ pub async fn wait(
         if matching.is_empty() == gone {
             return Ok(json!({
                 "ok": true,
-                "waitedMs": atlas_core::time::ms(started.elapsed()),
+                "waitedMs": backstage_core::time::ms(started.elapsed()),
                 "windows": matching,
             }));
         }
@@ -198,7 +198,7 @@ pub async fn wait_for_element(
             Observed::Met(found) => {
                 let mut said = json!({
                     "ok": true,
-                    "waitedMs": atlas_core::time::ms(started.elapsed()),
+                    "waitedMs": backstage_core::time::ms(started.elapsed()),
                     "state": state.word(),
                     "matched": true,
                 });

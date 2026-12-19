@@ -1,4 +1,4 @@
-//! `atlas activity`: what a host session did in the helper, or every
+//! `backstage activity`: what a host session did in the helper, or every
 //! session's, read from the activity log, the session records, the copy
 //! folders and the marker. It changes nothing and never takes control, so
 //! it works while another command or the person has control, and after a
@@ -18,8 +18,8 @@ use crate::{
         record::{installs_of, unfinished_cleanup_of},
     },
 };
-use atlas_control::Cause;
-use atlas_core::{
+use backstage_control::Cause;
+use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
 };
@@ -102,7 +102,7 @@ pub fn list(
         processes,
         work,
         rows: activity_log::recent(output, ROWS),
-        now: atlas_core::time::timestamp(),
+        now: backstage_core::time::timestamp(),
         store: &store,
         records: &records,
         tasks: crate::task::store::Store::at(output).all(),
@@ -112,7 +112,7 @@ pub fn list(
         let record = reading.record(key).ok_or_else(|| {
             Error::new(
                 Code::Input,
-                format!("No session {key} is recorded here; atlas activity --all lists them"),
+                format!("No session {key} is recorded here; backstage activity --all lists them"),
             )
         })?;
         let own = own.filter(|own| own.key() == key);
@@ -413,7 +413,7 @@ impl Reading<'_> {
             .collect()
     }
 
-    /// The tasks the session of `record` named with ATLAS_TASK, each with
+    /// The tasks the session of `record` named with BACKSTAGE_TASK, each with
     /// what it left: its copy folders still there, and its plans the
     /// session's record still lists as applied.
     fn tasks(&self, record: &Record) -> Vec<Value> {

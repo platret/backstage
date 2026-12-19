@@ -2,7 +2,7 @@
 //! asked. What is under way (a pending change, or a step that reports how
 //! far it got) may finish within a grace, after which it is cut and left
 //! as it is: pending when unacknowledged.
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use nix::sys::signal::Signal;
 use std::{
     future::Future,
@@ -217,7 +217,7 @@ impl Interrupt {
             None => Ok(()),
             Some(signal) => Err(interrupted(
                 signal,
-                " while waiting for another Atlas command to finish; nothing was done.",
+                " while waiting for another Backstage command to finish; nothing was done.",
             )
             .with("waited", serde_json::json!(crate::seconds(waited)))),
         }

@@ -61,7 +61,7 @@ fn quitting(request: &Value) -> bool {
 #[tokio::test]
 async fn a_close_whose_first_list_is_refused_quits_nothing_and_keeps_every_copy() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -87,7 +87,7 @@ async fn a_close_whose_first_list_is_refused_quits_nothing_and_keeps_every_copy(
 #[tokio::test]
 async fn a_close_whose_list_fails_after_the_signal_keeps_the_copies_and_says_what_was_signalled() {
     use crate::test_support::{Helper, completed};
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -125,7 +125,7 @@ async fn a_close_whose_list_fails_after_the_signal_keeps_the_copies_and_says_wha
 #[tokio::test]
 async fn a_malformed_list_never_reads_as_not_running() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -146,7 +146,7 @@ async fn a_malformed_list_never_reads_as_not_running() {
 #[tokio::test]
 async fn an_empty_list_still_means_not_running() {
     use crate::test_support::Helper;
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);
@@ -173,7 +173,7 @@ async fn removed_copies_are_settled_in_the_task_that_claimed_them() {
         task::{Claims, Owned, State, Task, store::Store},
         test_support::Helper,
     };
-    use atlas_core::{files::Token, test_support::UID};
+    use backstage_core::{files::Token, test_support::UID};
     use std::os::unix::fs::DirBuilderExt;
 
     let directory = tempfile::tempdir().unwrap();
@@ -218,7 +218,7 @@ async fn a_close_keeps_the_apps_identity_after_it_has_quit() {
         doing::Doing,
         test_support::{Helper, completed},
     };
-    use atlas_core::test_support::UID;
+    use backstage_core::test_support::UID;
 
     let directory = tempfile::tempdir().unwrap();
     let (client, helper) = Helper::client(directory.path(), UID);

@@ -2,8 +2,8 @@
 //! every surface that words a step for them: the asking session recovers
 //! its own, waits for others', or the person recovers.
 use super::Key;
-use atlas_control::Cause;
-use atlas_core::error::advice as hints;
+use backstage_control::Cause;
+use backstage_core::error::advice as hints;
 
 /// Whether every one of `causes` (the pending changes) was claimed by
 /// session `own` and none is still being carried out: only then may that
@@ -21,7 +21,7 @@ pub(super) fn owns_every_unknown(causes: &[Cause], own: &Key) -> bool {
 pub enum Asker<'a> {
     /// An agent's command, of this host session when it has one.
     Agent(Option<&'a Key>),
-    /// The person: from Atlas, or at a terminal with no host session.
+    /// The person: from Backstage, or at a terminal with no host session.
     Person,
 }
 

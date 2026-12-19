@@ -1,6 +1,6 @@
 use super::*;
 use crate::test_support::{Helper, completed};
-use atlas_core::files::Lock;
+use backstage_core::files::Lock;
 use std::os::unix::fs::DirBuilderExt;
 
 /// A helper home, kept beside the shared command, holding one applied copy
@@ -27,7 +27,7 @@ impl Applied {
             executable: false,
         }];
         let uid = nix::unistd::getuid().as_raw();
-        let id = atlas_core::files::token();
+        let id = backstage_core::files::token();
         let preview = worker::preview(&home, uid, &id, files, &|| Ok(())).unwrap();
         let plan: Plan = serde_json::from_value(preview["plan"].clone()).unwrap();
         let applied = worker::apply_plan(&home, &plan, &|| Ok(())).unwrap();
@@ -54,7 +54,7 @@ impl Applied {
         .unwrap();
     }
 
-    /// Keep the frozen plan here, as a copy Atlas has yet to send.
+    /// Keep the frozen plan here, as a copy Backstage has yet to send.
     fn freeze_here(&self) {
         let stage = self.root.join(format!("environment-plan-{}", self.plan.id));
         fs::DirBuilder::new().mode(0o700).create(&stage).unwrap();

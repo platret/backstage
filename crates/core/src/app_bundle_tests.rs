@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn installed_application_identity_uses_the_fixed_path_and_refuses_unreachable_builds() {
-    let expected = Path::new("/Applications/Atlas.app/Contents/MacOS/atlas");
+    let expected = Path::new("/Applications/Backstage.app/Contents/MacOS/backstage");
     let executable = app_executable_using(|path| {
         assert_eq!(path, expected);
         true
@@ -18,17 +18,17 @@ fn installed_application_identity_uses_the_fixed_path_and_refuses_unreachable_bu
     assert_eq!(error.code, "init");
     assert_eq!(
         error.error,
-        "Atlas.app must be in /Applications so the helper account can run it"
+        "Backstage.app must be in /Applications so the helper account can run it"
     );
     assert!(!error.uncertain);
 }
 
 #[test]
-fn the_bundle_ships_the_app_beside_atlas() {
+fn the_bundle_ships_the_app_beside_backstage() {
     let dir = tempfile::tempdir().unwrap();
-    let macos = dir.path().join("Atlas.app/Contents/MacOS");
+    let macos = dir.path().join("Backstage.app/Contents/MacOS");
     fs::create_dir_all(&macos).unwrap();
-    let executable = macos.join("atlas");
+    let executable = macos.join("backstage");
     assert_eq!(bundled(&executable), None, "no app yet");
     fs::write(macos.join(APP_EXECUTABLE), b"").unwrap();
     assert_eq!(bundled(&executable), Some(macos.join(APP_EXECUTABLE)));
@@ -36,7 +36,11 @@ fn the_bundle_ships_the_app_beside_atlas() {
     let loose = dir.path().join("bin");
     fs::create_dir_all(&loose).unwrap();
     fs::write(loose.join(APP_EXECUTABLE), b"").unwrap();
-    assert_eq!(bundled(&loose.join("atlas")), None, "only inside the app");
+    assert_eq!(
+        bundled(&loose.join("backstage")),
+        None,
+        "only inside the app"
+    );
 
     fs::remove_file(macos.join(APP_EXECUTABLE)).unwrap();
     std::os::unix::fs::symlink(loose.join(APP_EXECUTABLE), macos.join(APP_EXECUTABLE)).unwrap();
@@ -49,8 +53,8 @@ fn the_bundle_ships_the_app_beside_atlas() {
 
 /// Artifact qualification, independent of the source checkout's bundle fixtures.
 #[test]
-#[ignore = "requires an installed Atlas.app signed by the team this build trusts"]
+#[ignore = "requires an installed Backstage.app signed by the team this build trusts"]
 fn the_installed_app_meets_this_builds_signing_requirement() {
-    let installed = Path::new("/Applications/Atlas.app/Contents/MacOS").join(APP_EXECUTABLE);
+    let installed = Path::new("/Applications/Backstage.app/Contents/MacOS").join(APP_EXECUTABLE);
     assert!(app_signed(&installed));
 }

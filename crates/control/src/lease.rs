@@ -3,7 +3,7 @@
 //! controller lock until every input and release under it has settled. An
 //! [`ActionPermit`] marks one input under way.
 use super::{Beside, Controller, Ownership, PrivateHold};
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::token,
 };

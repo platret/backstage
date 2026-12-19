@@ -1,16 +1,16 @@
 # Command-line guide
 
-The `atlas` command checks the helper, observes its desktop and sends actions to apps there. Run it from your own account. This page helps you choose a command and interpret its result; the [generated command reference](../agents/atlas/skills/atlas/references/commands.md) lists every public command's exact options.
+The `backstage` command checks the helper, observes its desktop and sends actions to apps there. Run it from your own account. This page helps you choose a command and interpret its result; the [generated command reference](../agents/backstage/skills/backstage/references/commands.md) lists every public command's exact options.
 
 ## Find a command
 
-`atlas` alone or `atlas --help` shows the command groups. Add `--help` at any level to read its options without performing the operation:
+`backstage` alone or `backstage --help` shows the command groups. Add `--help` at any level to read its options without performing the operation:
 
 ```sh
-atlas --help
-atlas screenshot --help
-atlas agents install --help
-atlas environment rollback --help
+backstage --help
+backstage screenshot --help
+backstage agents install --help
+backstage environment rollback --help
 ```
 
 ### Get started
@@ -22,7 +22,7 @@ atlas environment rollback --help
 | `agents`  | Show or change [agent connections](agents.md).                                                                                                                                                                                 |
 | `menubar` | Start the menu bar panel. `--login on`, `--login off` and `--login status` manage Open at Login.                                                                                                                               |
 
-`atlas agents status` reports connections, and `atlas agents status --brief` gives a short session summary. `install` and `remove` accept host selectors. `project DIR` adds project instructions; `forget DIR` removes Atlas's sections. See the [connection guide](agents.md) for the selectors and refresh steps.
+`backstage agents status` reports connections, and `backstage agents status --brief` gives a short session summary. `install` and `remove` accept host selectors. `project DIR` adds project instructions; `forget DIR` removes Backstage's sections. See the [connection guide](agents.md) for the selectors and refresh steps.
 
 `--cursor` selects the local Cursor connection. Its status checks registration files; verify actual loading in a fresh Cursor session. An owned Cursor registration can be removed even if the host has already been uninstalled.
 
@@ -35,11 +35,11 @@ atlas environment rollback --help
 | `elements`   | Inspect accessibility elements by app, role or name: 50 at most (`--max` changes it). Repeat `--name` for any of several names; `--page` keeps only what a web page shows; `--values` keeps each element's role, name, value and state; `--full` shows every attribute. A `--name` that matches nothing lists the closest names in `candidates`, and with several names `unmatched` says which. `look` names the listing for `click --ref LOOK.INDEX`.                                                                                                                                        |
 | `apps`       | List running helper apps and their names: apps with a Dock icon and menu bar apps that are not part of macOS. `--all` adds macOS's own background processes.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `status`     | Inspect the helper's identity, session and permissions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `activity`   | List what this agent session did in the helper: recent actions, screenshots, open copies, applied environment plans and unknown outcomes. `--all` lists every session's; `--session KEY` another one's. Claude Code, Codex, opencode and Pi name their session themselves; set `ATLAS_SESSION=NAME` elsewhere. Each task named with `ATLAS_TASK=NAME` is listed with what it left.                                                                                                                                                                                                            |
+| `activity`   | List what this agent session did in the helper: recent actions, screenshots, open copies, applied environment plans and unknown outcomes. `--all` lists every session's; `--session KEY` another one's. Claude Code, Codex, opencode and Pi name their session themselves; set `BACKSTAGE_SESSION=NAME` elsewhere. Each task named with `BACKSTAGE_TASK=NAME` is listed with what it left.                                                                                                                                                                                                    |
 
 Use `doctor` to decide whether a task can start. Use the observation commands to decide what to do inside an app. A screenshot's pixels are not necessarily display points: the display point for pixel (px, py) is `origin` + pixel × `pointsPerPixel`, and `origin` is 0,0 for a full screenshot.
 
-Read web pages with `atlas elements --app "Google Chrome" --name LABEL`, or the whole page without the browser's controls with `--page`; use named
+Read web pages with `backstage elements --app "Google Chrome" --name LABEL`, or the whole page without the browser's controls with `--page`; use named
 clicks and `type --field LABEL`, and screenshots to check visibility. Secure field
 values are omitted. Default listings omit empty groups before applying `--max`; only `scanned`
 counts them. `--full` and filters keep them. `scanIncomplete` and `scan` report unread content or limits.
@@ -62,32 +62,32 @@ counts them. `--full` and filters keep them. `scanIncomplete` and `scan` report 
 | `wait`    | Wait for a matching window to appear or, with `--gone`, disappear.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `run`     | Run a command as the helper and return its output and process result. Other agents may act while it runs. For a server or worker that must keep running, use `job start`.                                                                                                                                                                                                                                                                                                                                                                          |
 | `job`     | Keep a server or worker running in the helper: `job start -- PROGRAM ARGS` starts it in a session and process group of its own and returns its `id` (`--name`, `--timeout` up to a day, an hour unless given); `job list` shows this task's jobs (`--all` every job), `job log ID` the end of its output (`--task KEY` for another task's job), and `job stop ID` ends it by its identity, TERM then KILL after `--grace` seconds, saying which processes still run. The person's Stop, the helper coming on screen and its time limit end it too. |
-| `collect` | Copy regular files the helper owns, in its home or `/tmp`, into Atlas's private folder and reply with each copy's path, size and SHA-256. At most 16 files and 1 GiB a call, 64 MiB a file unless `--max-size` allows up to 1G. The files in the helper are left as they are.                                                                                                                                                                                                                                                                      |
+| `collect` | Copy regular files the helper owns, in its home or `/tmp`, into Backstage's private folder and reply with each copy's path, size and SHA-256. At most 16 files and 1 GiB a call, 64 MiB a file unless `--max-size` allows up to 1G. The files in the helper are left as they are.                                                                                                                                                                                                                                                                  |
 
-Check the screen before acting, and verify the effect afterward. The [daily use guide](using-atlas.md) shows a complete open, inspect, act and close sequence. `close --all` is broader than closing the app you are testing: it includes ordinary app bundles and non-Apple menu bar apps, another agent's too, while leaving Atlas and macOS system apps alone.
+Check the screen before acting, and verify the effect afterward. The [daily use guide](using-backstage.md) shows a complete open, inspect, act and close sequence. `close --all` is broader than closing the app you are testing: it includes ordinary app bundles and non-Apple menu bar apps, another agent's too, while leaving Backstage and macOS system apps alone.
 
 `run` takes the program after `--`. The command starts in the helper's home. Quote a shell expression so that the helper's shell, rather than your own shell, expands its variables:
 
 ```sh
-atlas run -- /bin/sh -c 'ls "$HOME/atlas-work"'
+backstage run -- /bin/sh -c 'ls "$HOME/backstage-work"'
 ```
 
-This example expects an `atlas-work` folder in the helper. A missing folder is a child-command failure. The default command timeout is 20 seconds; `--timeout` accepts 1 to 600 seconds. An agent keeps the timeout, plus any wait for its turn and about 10 seconds for Atlas to stop the command and send its output, under its host's shell time limit (see [Agent connections](agents.md#several-agents-and-time-limits)). See [Helper files and environment](environment.md) for tool paths and selected variables.
+This example expects a `backstage-work` folder in the helper. A missing folder is a child-command failure. The default command timeout is 20 seconds; `--timeout` accepts 1 to 600 seconds. An agent keeps the timeout, plus any wait for its turn and about 10 seconds for Backstage to stop the command and send its output, under its host's shell time limit (see [Agent connections](agents.md#several-agents-and-time-limits)). See [Helper files and environment](environment.md) for tool paths and selected variables.
 
-Named input follows the rules in the [bundled limits reference](../agents/atlas/skills/atlas/references/limits.md).
+Named input follows the rules in the [bundled limits reference](../agents/backstage/skills/backstage/references/limits.md).
 
 Within a session, `screenshot`, `elements` and `windows` remember the on-screen windows and their process instances. Untargeted points from a later `click`, `scroll`, `drag` (at its start) or `move` use the window that was on top at that point, through the same window checks. An explicit `--app` or `--window` bypasses this memory; named controls, fields, keys and typing are unchanged. With nothing remembered, or when the point was not on an app window, behavior is unchanged. An identified window that closed, changed owner or cannot be validated as the same process instance refuses input; a changed helper session also refuses. After a window moves, look again. Redrawn content in the same window is not detected. Coordinates remain display points, including for cropped screenshots: convert pixels using `origin` and `pointsPerPixel` above.
 
-A job's `left` list names processes still running. After `leader-gone`, they may still be in the job's group; Atlas signals none of them. A descendant that calls `setsid` leaves the job's group and session, so Atlas never stops it. If Atlas did not see it before its parent exited, it may also be missing from reports.
+A job's `left` list names processes still running. After `leader-gone`, they may still be in the job's group; Backstage signals none of them. A descendant that calls `setsid` leaves the job's group and session, so Backstage never stops it. If Backstage did not see it before its parent exited, it may also be missing from reports.
 
 ### Prepare the helper
 
-| Command         | Use it to                                                                                                                                                                                                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readiness`     | Check selected tools with `--tool` and apps with `--app`. Tool checks execute a `--version` probe; app sign-in and launch are not verified.                                                                                                                                                     |
-| `environment`   | Preview and apply selected files or an environment profile. `list` shows every copy into the helper and its state, never its contents.                                                                                                                                                          |
-| `install-app`   | Install an `.app` into the helper's `~/Applications` for this task, never over anything already there, registered so `open --app NAME` finds it. `cleanup --apply` moves it aside in the helper unless it changed, and it is removed 7 days later. Needs an agent session (or `ATLAS_SESSION`). |
-| `verify-native` | Exercise real Save/Open dialogs with the compiled DesktopFixture app and record the result. This performs UI actions.                                                                                                                                                                           |
+| Command         | Use it to                                                                                                                                                                                                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readiness`     | Check selected tools with `--tool` and apps with `--app`. Tool checks execute a `--version` probe; app sign-in and launch are not verified.                                                                                                                                                         |
+| `environment`   | Preview and apply selected files or an environment profile. `list` shows every copy into the helper and its state, never its contents.                                                                                                                                                              |
+| `install-app`   | Install an `.app` into the helper's `~/Applications` for this task, never over anything already there, registered so `open --app NAME` finds it. `cleanup --apply` moves it aside in the helper unless it changed, and it is removed 7 days later. Needs an agent session (or `BACKSTAGE_SESSION`). |
+| `verify-native` | Exercise real Save/Open dialogs with the compiled DesktopFixture app and record the result. This performs UI actions.                                                                                                                                                                               |
 
 `environment MANIFEST` previews files. Its public subcommands are `discover`, `profile`, `apply`, `list`, `rollback` and `run`. See the [environment guide](environment.md) before applying or undoing a plan. `verify-native --fixture PATH` is for a prepared native test session; see [Contributing](../CONTRIBUTING.md).
 
@@ -96,42 +96,42 @@ A job's `left` list names processes still running. After `leader-gone`, they may
 | Command       | Use it to                                                                                      |
 | ------------- | ---------------------------------------------------------------------------------------------- |
 | `switch`      | Lock the screen so you can choose another login. `--list` only lists accounts.                 |
-| `monitor`     | Open Atlas's native viewer, or use `--terminal` for a Kitty graphics terminal pane.            |
+| `monitor`     | Open Backstage's native viewer, or use `--terminal` for a Kitty graphics terminal pane.        |
 | `restart`     | Recover the helper and confirm a new hidden session before clearing an unknown action outcome. |
 | `logout`      | Log the helper out. Apps quit and you must log in again before using it.                       |
 | `start-input` | Start or reset the helper's input service.                                                     |
 
 Coordinate switching, locking and logging out with the person at the Mac. `logout --force` can discard unsaved work. Do not use recovery to repeat an action whose outcome is unknown. Follow [Troubleshooting](troubleshooting.md).
 
-### Look after Atlas
+### Look after Backstage
 
 | Command       | Use it to                                                                                                                                                                                  |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `update`      | Check or install a verified release.                                                                                                                                                       |
-| `uninstall`   | Remove Atlas, with separate choices for keeping configuration or deleting the helper account.                                                                                              |
+| `uninstall`   | Remove Backstage, with separate choices for keeping configuration or deleting the helper account.                                                                                          |
 | `install`     | Put the current executable where the helper can run it. This is not the public download installer.                                                                                         |
 | `setup`       | Inspect setup, or finish or re-check the first setup `init` started. This is an advanced repair command.                                                                                   |
 | `config`      | Show the selected settings and resolved paths.                                                                                                                                             |
 | `sound`       | Show whether apps in the helper can be heard; `on` lets them play, `off` keeps them silent.                                                                                                |
 | `agent-guide` | Print the Markdown guide supplied to agents. `--skill` prints the short version the agent plugins load, `--commands` every command and its options, `--errors` what each error code means. |
 
-See [Maintenance](maintenance.md) before updating, removing or repairing Atlas. See [Configuration](configuration.md) for settings selection and storage paths.
+See [Maintenance](maintenance.md) before updating, removing or repairing Backstage. See [Configuration](configuration.md) for settings selection and storage paths.
 
 ## Global options and output
 
-`--config FILE` selects a settings file and takes precedence over `ATLAS_CONFIG`. `--json` requests JSON output. Both are global options, so you can put them before or after a subcommand, but before the `--` that begins a child command's arguments.
+`--config FILE` selects a settings file and takes precedence over `BACKSTAGE_CONFIG`. `--json` requests JSON output. Both are global options, so you can put them before or after a subcommand, but before the `--` that begins a child command's arguments.
 
 `--allow-disrupt` permits service replacement while other sessions or background
 jobs are active. It applies to updates, restarts and setup repairs; it preserves
 controller exclusion and pending-outcome checks. Without it, another session's
-Atlas use within two minutes, a holder, a waiter, a running command or a
+Backstage use within two minutes, a holder, a waiter, a running command or a
 background job defers replacement. The caller's own recent activity is excluded.
 `update --force` only permits reinstalling a release that is not newer. See
 [Maintenance](maintenance.md) for examples.
 
-Ordinary command results are readable text in a terminal and JSON when redirected or piped. `ATLAS_JSON` can override that default; explicit `--json` wins. Help, version and `atlas agents status --brief` output are text, and `atlas agent-guide` prints Markdown. Interactive setup and commands that open a UI are not a stream of JSON results.
+Ordinary command results are readable text in a terminal and JSON when redirected or piped. `BACKSTAGE_JSON` can override that default; explicit `--json` wins. Help, version and `backstage agents status --brief` output are text, and `backstage agent-guide` prints Markdown. Interactive setup and commands that open a UI are not a stream of JSON results.
 
-In JSON mode, each result is one line of JSON. A returned action result goes to stdout, including a result with `ok: false`. Command, configuration and connection errors go to stderr. On failure, read both streams. Do not assume an empty stdout means nothing happened. Every failure carries `next`, one sentence on what to do about it, and `busy` carries `holder`: `person` or `agent`. Commands that change the helper first wait up to 30 seconds for another Atlas command, in the order they began (`--wait SECONDS` or `ATLAS_WAIT`, up to 600, 0 for none), and `busy` then carries `waited`, the seconds waited. They never wait while the person has control or has stopped agents. `busy` names the agent session that has control in `heldBy`, `focus-changed` the session that last used the app in front in `lastUsedBy`, and the `uncertain` refusal says in `yours` whether the unknown action was this session's.
+In JSON mode, each result is one line of JSON. A returned action result goes to stdout, including a result with `ok: false`. Command, configuration and connection errors go to stderr. On failure, read both streams. Do not assume an empty stdout means nothing happened. Every failure carries `next`, one sentence on what to do about it, and `busy` carries `holder`: `person` or `agent`. Commands that change the helper first wait up to 30 seconds for another Backstage command, in the order they began (`--wait SECONDS` or `BACKSTAGE_WAIT`, up to 600, 0 for none), and `busy` then carries `waited`, the seconds waited. They never wait while the person has control or has stopped agents. `busy` names the agent session that has control in `heldBy`, `focus-changed` the session that last used the app in front in `lastUsedBy`, and the `uncertain` refusal says in `yours` whether the unknown action was this session's.
 
 The process exits with status 0 for success, 1 for a failed result or execution error, and 2 for invalid command syntax. A command that changes the helper and is stopped by SIGTERM, SIGHUP or SIGINT exits with 128 plus the signal's number (143, 129 or 130), even when it printed its own result, and a failure it prints has the code `interrupted`. Two useful exceptions to treating `ok` as success are:
 
@@ -141,15 +141,15 @@ The process exits with status 0 for success, 1 for a failed result or execution 
 For a script, capture both channels without retrying automatically. This read-only example keeps the doctor's output for inspection:
 
 ```sh
-atlas_check_dir=$(mktemp -d)
-if atlas doctor --json >"$atlas_check_dir/stdout.json" 2>"$atlas_check_dir/stderr.txt"; then
-  cat "$atlas_check_dir/stdout.json"
+backstage_check_dir=$(mktemp -d)
+if backstage doctor --json >"$backstage_check_dir/stdout.json" 2>"$backstage_check_dir/stderr.txt"; then
+  cat "$backstage_check_dir/stdout.json"
 else
-  atlas_exit=$?
-  cat "$atlas_check_dir/stdout.json" "$atlas_check_dir/stderr.txt" >&2
-  printf 'Atlas exited with status %s\n' "$atlas_exit" >&2
+  backstage_exit=$?
+  cat "$backstage_check_dir/stdout.json" "$backstage_check_dir/stderr.txt" >&2
+  printf 'Backstage exited with status %s\n' "$backstage_exit" >&2
 fi
-printf 'Check output: %s\n' "$atlas_check_dir"
+printf 'Check output: %s\n' "$backstage_check_dir"
 ```
 
 Inspect the result before deciding what to do next. An `uncertain: true` error means the action may have happened. Preserve its evidence, observe if possible and follow the [recovery steps](troubleshooting.md#an-actions-outcome-is-unknown).

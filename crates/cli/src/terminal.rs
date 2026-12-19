@@ -1,6 +1,6 @@
 //! A Kitty graphics terminal front end to the existing local viewer service.
 //! Control is acquired only by a terminal shortcut. It uses the same frame keys,
-//! leases, cancellation and pending recovery as Atlas.app; no VNC or HID path.
+//! leases, cancellation and pending recovery as Backstage.app; no VNC or HID path.
 mod chrome;
 mod graphics;
 mod input;
@@ -12,8 +12,8 @@ mod tiles;
 mod viewport;
 
 use crate::viewer::{self, SharedFrame};
-use atlas_client::client::Client;
-use atlas_core::{
+use backstage_client::client::Client;
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::CaptureBackend,
 };
@@ -129,12 +129,15 @@ pub async fn monitor(
 ) -> Result<()> {
     let pipe = output != Output::Terminal;
     if pipe && app.is_none() {
-        return Err(Error::new(Code::Usage, "atlas monitor --pipe needs --app"));
+        return Err(Error::new(
+            Code::Usage,
+            "backstage monitor --pipe needs --app",
+        ));
     }
     if !pipe && (!std::io::stdin().is_terminal() || !std::io::stdout().is_terminal()) {
         return Err(Error::new(
             Code::Usage,
-            "atlas monitor --terminal requires an interactive terminal for both input and output",
+            "backstage monitor --terminal requires an interactive terminal for both input and output",
         ));
     }
     // While the person signs the helper in to an account its screen is
@@ -248,7 +251,7 @@ enum Frames {
         address: Address,
         /// The controller of the helper the menu bar serves for this
         /// terminal: its sign-in hold hides the screen here too.
-        controller: Box<atlas_control::Controller>,
+        controller: Box<backstage_control::Controller>,
         /// The longest side asked of the service.
         longest: u32,
         /// Whether this view asks for the detail it needs, as one app's
@@ -593,13 +596,13 @@ async fn follow_window(
     display: (f64, f64),
     commands: mpsc::Sender<Command>,
 ) {
-    let filter = atlas_client::agent::WindowFilter {
+    let filter = backstage_client::agent::WindowFilter {
         app: Some(app),
         ..Default::default()
     };
     let mut last = None;
     loop {
-        let listed = atlas_client::agent::list(&client, &filter);
+        let listed = backstage_client::agent::list(&client, &filter);
         if let Ok(windows) = client.controller.shown(listed).await {
             let region = region_of(&windows, display);
             if region != last {
@@ -616,7 +619,7 @@ async fn follow_window(
 /// Where the front ordinary window is, as fractions of the display.
 /// Without one, the front window of any kind, such as an alert.
 fn region_of(
-    windows: &[atlas_core::screen::windows::Window],
+    windows: &[backstage_core::screen::windows::Window],
     display: (f64, f64),
 ) -> Option<viewport::Region> {
     let window = windows
@@ -979,7 +982,7 @@ impl Session {
                 if let Err(error) = result {
                     change(states, |state| {
                         state.message = format!(
-                            "Cleanup unconfirmed: {}. Open Atlas to recover.",
+                            "Cleanup unconfirmed: {}. Open Backstage to recover.",
                             error.error
                         )
                     });
@@ -995,7 +998,7 @@ impl Session {
                 }
             }
             (Operation::Stop, Ok(_)) => change(states, |state| {
-                state.message = "Agents stopped. Resume from Atlas when ready.".into()
+                state.message = "Agents stopped. Resume from Backstage when ready.".into()
             }),
             (Operation::Input, Ok(_)) => {
                 if !self.releasing && self.lease.is_some() {
@@ -1114,7 +1117,7 @@ fn merge_text(previous: &mut Value, next: &Value, limit: usize) -> bool {
     let Some((before, after)) = ascii_text(previous).zip(ascii_text(next)) else {
         return false;
     };
-    if before.len() + after.len() > limit.min(atlas_core::actions::TEXT_MAX) {
+    if before.len() + after.len() > limit.min(backstage_core::actions::TEXT_MAX) {
         return false;
     }
     previous["text"] = json!(format!("{before}{after}"));

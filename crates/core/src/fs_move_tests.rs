@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn only_a_plain_file_name_is_one() {
-    for plain in ["Probe.app", ".atlas-removing-x", "a b"] {
+    for plain in ["Probe.app", ".backstage-removing-x", "a b"] {
         assert!(FileName::new(plain).is_some(), "{plain}");
     }
     for not in ["", ".", "..", "a/b", "/", "a\0b"] {

@@ -7,18 +7,18 @@ use super::{
     unpoisoned,
 };
 use crate::menubar::Line;
-use atlas_client::client::Client;
-use atlas_control::{HoldKind, Lease};
-use atlas_core::screen::frame::Frame;
-use atlas_core::{
-    error::{Code, Error, Result},
-    files,
-};
 use axum::{
     body::{Body, Bytes, to_bytes},
     extract::Request,
     http::{HeaderMap, HeaderValue, Method, StatusCode},
     response::Response,
+};
+use backstage_client::client::Client;
+use backstage_control::{HoldKind, Lease};
+use backstage_core::screen::frame::Frame;
+use backstage_core::{
+    error::{Code, Error, Result},
+    files,
 };
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc, time::Duration};
@@ -42,9 +42,9 @@ const HEADER_DEADLINE: Duration = Duration::from_secs(15);
 pub(super) const FIRST_REQUEST: Duration = Duration::from_secs(3);
 /// The largest request body, in bytes.
 const MAX_BODY: usize = 32768;
-/// The header the Atlas app names itself by on every request: the secret
+/// The header the Backstage app names itself by on every request: the secret
 /// the viewer gave it on its standard input when it started it.
-pub(super) const APP_SECRET_HEADER: &str = "x-atlas-app-secret";
+pub(super) const APP_SECRET_HEADER: &str = "x-backstage-app-secret";
 
 /// Bind the viewer for `client` on `port` (0 picks a free one). With
 /// `settings`, it follows that file when it names another helper.
@@ -76,8 +76,8 @@ pub(super) fn configured(
 ) -> Arc<Viewer> {
     // Everything this viewer does in the helper is the person's doing, and
     // their input is gathered into a row a span.
-    client.actor = atlas_client::client::Actor::Viewer;
-    client.person_input = Some(atlas_client::client::PersonInput::default());
+    client.actor = backstage_client::client::Actor::Viewer;
+    client.person_input = Some(backstage_client::client::PersonInput::default());
     let prefix = format!("/{}/", files::token());
     let outputs = vec![client.config.output_dir.clone()];
     Arc::new(Viewer {
@@ -105,14 +105,14 @@ pub(super) fn configured(
         authority,
         app: std::sync::Mutex::new(None),
         account_name: std::sync::Mutex::new(None),
-        accounts_home: std::sync::Mutex::new(atlas_core::config::home().ok()),
+        accounts_home: std::sync::Mutex::new(backstage_core::config::home().ok()),
         sign_in: Mutex::new(None),
         app_process: std::sync::Mutex::new(None),
-        app_secret: atlas_core::name::random_hex(64),
+        app_secret: backstage_core::name::random_hex(64),
         input_started: std::sync::Mutex::new(None),
         record: std::sync::Mutex::new(None),
         alone: std::sync::Mutex::new(None),
-        idle_leave: atlas_client::idle_time::Leave::default(),
+        idle_leave: backstage_client::idle_time::Leave::default(),
     })
 }
 
@@ -315,7 +315,7 @@ routes! {
         Frame => "frame.png",
         // How to pair with the frame service, when this viewer runs one.
         Pipe => "pipe.json",
-        // What Atlas asks the person before an agent sends, with what would
+        // What Backstage asks the person before an agent sends, with what would
         // be sent: theirs alone.
         Asks => "asks.json",
     }
@@ -349,7 +349,7 @@ routes! {
 }
 
 impl Route {
-    /// Whether only the Atlas app may ask for it: the person's questions
+    /// Whether only the Backstage app may ask for it: the person's questions
     /// with what would be sent, their answers, accounts and sign-ins, and
     /// the menu bar's emergency stop, which ends a sign-in. Taking,
     /// renewing, giving back and using control, and Stop, stay open to the
@@ -687,7 +687,7 @@ fn frame_reply(key: String, frame: &Frame) -> Response {
 
 /// What a request for the app's own routes hears from anyone else.
 fn not_the_app() -> Error {
-    Error::new(Code::Permission, "Only the Atlas app can do this")
+    Error::new(Code::Permission, "Only the Backstage app can do this")
 }
 
 /// Whether `given` is the app's `secret`, compared in time that doesn't

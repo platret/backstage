@@ -22,7 +22,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-/// What a record is named by: one of Atlas's own names, so a file name
+/// What a record is named by: one of Backstage's own names, so a file name
 /// that is not one is never read as a record.
 pub trait RecordName: Display + Sized {
     fn parse(text: &str) -> Option<Self>;
@@ -462,7 +462,7 @@ impl<K: RecordName> RecordFolder<K> {
             Error::new(
                 Code::Busy,
                 format!(
-                    "Another Atlas command is writing the {} records",
+                    "Another Backstage command is writing the {} records",
                     self.records.noun
                 ),
             )

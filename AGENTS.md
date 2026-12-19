@@ -1,4 +1,4 @@
-# Working on Atlas
+# Working on Backstage
 
 - Use the Rust workspace under crates/ and the fmt, clippy and test checks
   listed below. No Python runtime. The Kitty graphics terminal viewer is the
@@ -7,11 +7,11 @@
   FFI that has none lives in a module or function marked
   allow(unsafe_code) with its reason, and every unsafe block has a SAFETY note.
 - All controlled applications, screenshots and injected events belong to the
-  configured hidden helper login. Atlas.app's viewer window may run on the main
+  configured hidden helper login. Backstage.app's viewer window may run on the main
   desktop.
 - Keep UID, graphical-session, off-console and exact display-epoch guards.
   Post only to the session event tap; never fall back to global HID input.
-- Use normal macOS consent. Do not modify TCC. The helper daemon is Atlas's
+- Use normal macOS consent. Do not modify TCC. The helper daemon is Backstage's
   own Developer ID-signed app, whose consent persists across updates signed by
   the same identity; never ship it unsigned or ad-hoc signed. The shared Rust
   input executable is a separate process.
@@ -27,10 +27,10 @@
   node scripts/check-swift.mjs (swift test and swift format lint -rs Sources
   Tests in app/ and every app/Packages/ package; Swift 6 mode).
 - Keep app/ Swift separated by responsibility. The domain packages
-  under app/Packages (AtlasService, AtlasCommands, AtlasControl, AtlasStatus,
-  AtlasOnboarding) hold rules and the service client; AtlasUI, its own package
+  under app/Packages (BackstageService, BackstageCommands, BackstageControl, BackstageStatus,
+  BackstageOnboarding) hold rules and the service client; BackstageUI, its own package
   under app/Packages/, holds the design system, components, each window's state
-  and events, views and previews, and never imports them; AtlasApp holds the
+  and events, views and previews, and never imports them; BackstageApp holds the
   AppKit shells, one controller and presenter per window.
   A view draws its state and sends events. Use tokens, never literal sizes;
   one type per file; one chained call per line; sentence-named tests.

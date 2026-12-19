@@ -1725,7 +1725,7 @@ fn pointer_needs() -> [Need; 2] {
         Need::Drag {
             from: (30.0, 60.0),
             to: (40.0, 70.0),
-            button: atlas_core::actions::Button::Left,
+            button: backstage_core::actions::Button::Left,
         },
     ]
 }
@@ -1812,7 +1812,7 @@ fn a_point_three_pixels_outside_the_named_document_refuses_before_readiness_or_w
         Need::Drag {
             from: (701.0, 310.0),
             to: (300.0, 310.0),
-            button: atlas_core::actions::Button::Left,
+            button: backstage_core::actions::Button::Left,
         },
     ] {
         let mut fake = Fake::new();
@@ -2123,7 +2123,7 @@ fn a_focused_sheet_blocks_pointer_and_drag_preparation_in_an_inactive_app() {
         Need::Drag {
             from: (20.0, 260.0),
             to: (60.0, 80.0),
-            button: atlas_core::actions::Button::Left,
+            button: backstage_core::actions::Button::Left,
         },
     ] {
         for expect in [named(), Expect::new(812).unwrap()] {
@@ -2519,7 +2519,7 @@ fn a_sheet_that_moves_or_closes_during_button_preparation_prevents_the_click() {
 fn the_live_backend_resolves_a_process_launched_after_it_was_created() {
     let mut backend = Live;
     let mut child =
-        atlas_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("1")).unwrap();
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("1")).unwrap();
     let pid = i64::from(child.id());
     let app = backend.app(pid);
     let _ = child.kill();
@@ -2641,7 +2641,7 @@ fn app_only_admission_refuses_a_sheet_focused_after_the_initial_document_read() 
     }
 }
 
-fn process_info(pid: i32, start: atlas_core::process::Start) -> Info {
+fn process_info(pid: i32, start: backstage_core::process::Start) -> Info {
     Info {
         instance: Instance::new(pid, start),
         ppid: 1,
@@ -2725,7 +2725,10 @@ fn the_native_target_retains_and_rechecks_the_kernel_start_time() {
     let target = application(pid.into()).unwrap();
     assert_eq!(
         target,
-        atlas_core::process::info(pid).unwrap().unwrap().instance
+        backstage_core::process::info(pid)
+            .unwrap()
+            .unwrap()
+            .instance
     );
     check_application(Some(target)).unwrap();
     check_application(None).unwrap();
@@ -2940,7 +2943,7 @@ fn a_press_on_a_widget_refuses_with_what_the_final_check_finds_there() {
             pid: 31082,
             owner: Some("Notification Center".into()),
             title: Some("Month".into()),
-            layer: atlas_core::screen::windows::WIDGET_LAYER,
+            layer: backstage_core::screen::windows::WIDGET_LAYER,
             alpha: 1.0,
             bounds: Bounds {
                 x: 500.0,
@@ -2948,7 +2951,7 @@ fn a_press_on_a_widget_refuses_with_what_the_final_check_finds_there() {
                 width: 180.0,
                 height: 180.0,
             },
-            system: Some(atlas_core::screen::windows::System::NotificationCenter),
+            system: Some(backstage_core::screen::windows::System::NotificationCenter),
         });
         let deadline = fake.now.get() + Duration::from_millis(450);
         prepare(
@@ -3020,7 +3023,7 @@ fn move_with_its_source_changed(reuse: bool) -> (Result<Option<&'static str>>, u
     let need = Need::Drag {
         from: (200.0, 35.0),
         to: (900.0, 700.0),
-        button: atlas_core::actions::Button::Left,
+        button: backstage_core::actions::Button::Left,
     };
     let expect = Expect::new(812).unwrap();
     let mut fake = Fake::new();

@@ -1,11 +1,11 @@
 use super::{crop, facts};
-use atlas_core::screen::windows::{Dock, Window};
-use atlas_core::{
+use backstage_core::screen::windows::{Dock, Window};
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::{Crop, Policy, Region, Request, failure, refused},
     session::InputEpoch,
 };
-use atlas_native::native::capture;
+use backstage_native::native::capture;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use serde_json::{Map, Value, json};

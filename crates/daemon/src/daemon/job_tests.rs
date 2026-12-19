@@ -5,7 +5,7 @@ use super::{
     verdict::{Observation, verdict},
     *,
 };
-use atlas_core::{
+use backstage_core::{
     host::Key,
     process::{Info, Instance, Start},
     protocol::Left,
@@ -484,12 +484,12 @@ fn job_history_probes_the_complete_entry_bound_and_preserves_an_overflow() {
     assert!(store.scan().complete);
     assert_scan_lock(store.directory());
     let existing = std::fs::read_dir(store.directory()).unwrap().count();
-    for index in existing..atlas_core::record_folder::CLEANUP_ENTRIES {
+    for index in existing..backstage_core::record_folder::CLEANUP_ENTRIES {
         std::fs::write(store.directory().join(format!("unrelated-{index}")), b"").unwrap();
     }
     assert_eq!(
         std::fs::read_dir(store.directory()).unwrap().count(),
-        atlas_core::record_folder::CLEANUP_ENTRIES
+        backstage_core::record_folder::CLEANUP_ENTRIES
     );
     assert!(
         store.scan().complete,
@@ -614,7 +614,7 @@ fn job_history_complete_pass_byte_exhaustion_never_authorizes_retention() {
         store.write(&ended).unwrap();
         std::fs::write(store.log_path(&ended.id), b"").unwrap();
     }
-    assert!(encoded > 128 * 1024 * atlas_core::record_folder::LISTED);
+    assert!(encoded > 128 * 1024 * backstage_core::record_folder::LISTED);
     let before = raw_job_files(directory.path());
     assert!(!store.scan().complete);
     assert!(!store.prune(u64::MAX));
@@ -629,7 +629,7 @@ fn job_history_beyond_the_cheap_scan_is_adopted_and_still_supervised() {
     let cheap_names = || {
         std::fs::read_dir(store.directory())
             .unwrap()
-            .take(atlas_core::record_folder::LISTED)
+            .take(backstage_core::record_folder::LISTED)
             .map(|entry| entry.unwrap().file_name())
             .collect::<std::collections::HashSet<_>>()
     };
@@ -797,7 +797,7 @@ fn a_settled_job_is_retained_at_the_seven_day_boundary() {
         left: Vec::new(),
     });
     store.write(&ended).unwrap();
-    let week = atlas_core::time::ms(Duration::from_secs(7 * 24 * 60 * 60));
+    let week = backstage_core::time::ms(Duration::from_secs(7 * 24 * 60 * 60));
     store.prune(5 + week);
     assert!(matches!(store.read(&ended.id), Some(Found::Record(found)) if *found == ended));
     store.prune(6 + week);
@@ -974,7 +974,7 @@ fn listing_jobs_refuses_when_the_bounded_scan_cannot_account_for_every_record() 
     let table = Table::with(vec![leader()]);
     let (directory, jobs) = jobs_with(&record(), &table);
     let folder = directory.path().join("jobs");
-    for index in 0..atlas_core::record_folder::CLEANUP_ENTRIES {
+    for index in 0..backstage_core::record_folder::CLEANUP_ENTRIES {
         std::fs::write(folder.join(format!("unrelated-{index}")), "").unwrap();
     }
     let reply = jobs.show(None);
@@ -1016,7 +1016,7 @@ impl Incomplete {
         use std::os::unix::fs::PermissionsExt;
         match self {
             Self::Bounded => {
-                for index in 0..atlas_core::record_folder::CLEANUP_ENTRIES {
+                for index in 0..backstage_core::record_folder::CLEANUP_ENTRIES {
                     std::fs::write(folder.join(format!("unrelated-{index}")), "").unwrap();
                 }
             }
@@ -1030,7 +1030,7 @@ impl Incomplete {
         use std::os::unix::fs::PermissionsExt;
         match self {
             Self::Bounded => {
-                for index in 0..atlas_core::record_folder::CLEANUP_ENTRIES {
+                for index in 0..backstage_core::record_folder::CLEANUP_ENTRIES {
                     std::fs::remove_file(folder.join(format!("unrelated-{index}"))).unwrap();
                 }
             }
@@ -1429,7 +1429,7 @@ fn a_record_that_cannot_be_read_is_counted_unresolved_and_named_by_a_stop_of_eve
     assert_eq!(table.signals(), [(4312, Signal::SIGTERM)]);
 }
 
-/// Every reply as it goes on the wire: Atlas.app and older builds read
+/// Every reply as it goes on the wire: Backstage.app and older builds read
 /// these keys and values.
 #[test]
 fn the_replies_keep_their_wire_shape() {
@@ -1565,7 +1565,7 @@ fn the_replies_keep_their_wire_shape() {
         ),
         (
             "stop-identity",
-            r#"{"code":"job","error":"The job is no longer the process Atlas started, so nothing was signalled","id":"7c2e91a04b3f","ok":false,"reason":"identity","uncertain":false}"#,
+            r#"{"code":"job","error":"The job is no longer the process Backstage started, so nothing was signalled","id":"7c2e91a04b3f","ok":false,"reason":"identity","uncertain":false}"#,
         ),
         (
             "stop-signalled",
@@ -1605,15 +1605,15 @@ fn the_replies_keep_their_wire_shape() {
         ),
         (
             "stop-unobserved",
-            r#"{"code":"job","error":"Atlas could not read the job's processes, so nothing was signalled; try again","id":"7c2e91a04b3f","ok":false,"reason":"unobserved","uncertain":false}"#,
+            r#"{"code":"job","error":"Backstage could not read the job's processes, so nothing was signalled; try again","id":"7c2e91a04b3f","ok":false,"reason":"unobserved","uncertain":false}"#,
         ),
         (
             "show-all-unreadable",
-            r#"{"action":"show","jobs":[{"error":"Atlas cannot tell whether this job's process is running","id":"0123456789ab","state":"unknown"},{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":18446744073709551615,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"session":null,"start":[1761650000,123456],"startedAt":1,"state":"running","task":null,"uid":502}],"ok":true,"op":"job"}"#,
+            r#"{"action":"show","jobs":[{"error":"Backstage cannot tell whether this job's process is running","id":"0123456789ab","state":"unknown"},{"adopted":true,"boot":"6A1E0000-0000-0000-0000-000000000000","endsAt":18446744073709551615,"id":"7c2e91a04b3f","logResets":0,"name":"nc","pgid":4312,"pid":4312,"session":null,"start":[1761650000,123456],"startedAt":1,"state":"running","task":null,"uid":502}],"ok":true,"op":"job"}"#,
         ),
         (
             "stop-unreadable",
-            r#"{"code":"job","error":"Atlas cannot tell whether this job's process is running","id":"0123456789ab","ok":false,"reason":"unknown","uncertain":false}"#,
+            r#"{"code":"job","error":"Backstage cannot tell whether this job's process is running","id":"0123456789ab","ok":false,"reason":"unknown","uncertain":false}"#,
         ),
         (
             "stop-all-unreadable",
@@ -1895,13 +1895,13 @@ async fn failed_observation_preserves_records_and_child_identity() {
             state.children.remove(&id).unwrap()
         };
         let pid = child.id().unwrap();
-        let identity = atlas_core::process::start(i32::try_from(pid).unwrap()).unwrap();
+        let identity = backstage_core::process::start(i32::try_from(pid).unwrap()).unwrap();
         assert!(
             child.try_wait().unwrap().is_none(),
             "the child was retained alive"
         );
         assert_eq!(
-            atlas_core::process::start(i32::try_from(pid).unwrap()).unwrap(),
+            backstage_core::process::start(i32::try_from(pid).unwrap()).unwrap(),
             identity
         );
         child.kill().await.unwrap();
@@ -2052,7 +2052,7 @@ async fn a_launcher_kept_before_its_own_session_is_reaped_once_it_exits_and_neve
         // Ended, or killed by its cleanup, it is left unreaped; wait until
         // the kernel shows it so. Outer watchdog only.
         let until = Instant::now() + Duration::from_secs(10);
-        while !atlas_core::process::info(pid)
+        while !backstage_core::process::info(pid)
             .unwrap()
             .is_some_and(|info| info.zombie)
         {
@@ -2071,7 +2071,7 @@ async fn a_launcher_kept_before_its_own_session_is_reaped_once_it_exits_and_neve
         assert_eq!(job["state"], "ended", "unrecorded {unrecorded}: {job}");
         assert_eq!(jobs.census().unwrap().running, 1, "only the fixture's job");
         assert!(
-            atlas_core::process::info(pid)
+            backstage_core::process::info(pid)
                 .unwrap()
                 .is_none_or(|info| info.instance.start != started),
             "the launcher was reaped"
@@ -2140,7 +2140,7 @@ async fn a_panicked_launch_confirmation_retains_the_launched_child() {
         );
         assert_eq!(
             record.start,
-            Some(atlas_core::process::start(record.pid.unwrap()).unwrap())
+            Some(backstage_core::process::start(record.pid.unwrap()).unwrap())
         );
         child
     };
@@ -2426,7 +2426,7 @@ fn an_ended_jobs_record_is_kept_while_a_process_it_left_still_runs() {
     let directory = tempfile::tempdir().unwrap();
     let mut store = Store::open(directory.path()).unwrap();
     let mut child =
-        atlas_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let mut job = record();
     job.uid = nix::unistd::getuid().as_raw();
     job.state = JobState::Ended;
@@ -2459,7 +2459,7 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
     let directory = tempfile::tempdir().unwrap();
     let mut store = Store::open(directory.path()).unwrap();
     // A survivor in a group of its own starts a child, and exits.
-    let mut survivor = atlas_core::spawn::spawn(
+    let mut survivor = backstage_core::spawn::spawn(
         std::process::Command::new("/bin/sh")
             .args(["-c", "/bin/sleep 30 >/dev/null 2>&1 & echo $!"])
             .stdout(std::process::Stdio::piped())
@@ -2471,7 +2471,7 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
     std::io::Read::read_to_string(survivor.stdout.as_mut().unwrap(), &mut said).unwrap();
     survivor.wait().unwrap();
     let child: i32 = said.trim().parse().unwrap();
-    assert_eq!(atlas_core::process::info(survivor_pid).unwrap(), None);
+    assert_eq!(backstage_core::process::info(survivor_pid).unwrap(), None);
 
     let mut job = record();
     job.uid = nix::unistd::getuid().as_raw();
@@ -2502,7 +2502,7 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
     )
     .unwrap();
     for _ in 0..100 {
-        if atlas_core::process::info(child)
+        if backstage_core::process::info(child)
             .unwrap()
             .is_none_or(|info| info.zombie)
         {

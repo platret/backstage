@@ -13,7 +13,7 @@ fn session(id: &str) -> HostSession {
 
 /// `session` applied an environment plan, and so left it in the helper.
 fn applied(client: &Client, session: &HostSession) {
-    let reply = json!({"ok": true, "planId": atlas_core::files::token(), "phase": "applied"});
+    let reply = json!({"ok": true, "planId": backstage_core::files::token(), "phase": "applied"});
     note(
         client,
         session,
@@ -50,7 +50,7 @@ fn the_brief_mentions_leftovers_only_when_there_are_some() {
     assert_eq!(
         leftovers(&client, &own).as_deref(),
         Some(
-            "This session left 1 applied environment plan in the helper; atlas activity lists it."
+            "This session left 1 applied environment plan in the helper; backstage activity lists it."
         )
     );
 }
@@ -64,7 +64,7 @@ fn the_brief_after_clear_points_to_the_session_before_it() {
     applied(&client, &before);
 
     let said = format!(
-        "The session before /clear left 2 applied environment plans in the helper; atlas activity --session {} lists them.",
+        "The session before /clear left 2 applied environment plans in the helper; backstage activity --session {} lists them.",
         before.key()
     );
     assert_eq!(
@@ -90,7 +90,7 @@ fn an_unfinished_cleanup_is_a_leftover_the_brief_points_to() {
     clicked(&client, &own);
     let task = Task::of(own.key(), None).unwrap();
     let tasks = Tasks::at(client.output_dir().unwrap());
-    let receipt = atlas_core::files::Token::new();
+    let receipt = backstage_core::files::Token::new();
     tasks
         .update(&task, 1, |record| {
             record.noted_cleanup(&receipt, CleanupState::Incomplete, 1);
@@ -99,15 +99,15 @@ fn an_unfinished_cleanup_is_a_leftover_the_brief_points_to() {
         .unwrap();
     assert_eq!(
         leftovers(&client, &own).as_deref(),
-        Some("This session's cleanup is unfinished: atlas cleanup shows what is left.")
+        Some("This session's cleanup is unfinished: backstage cleanup shows what is left.")
     );
 
     applied(&client, &own);
     assert_eq!(
         leftovers(&client, &own).as_deref(),
         Some(
-            "This session left 1 applied environment plan in the helper; atlas activity \
-                 lists it. Its cleanup is unfinished: atlas cleanup shows what is left."
+            "This session left 1 applied environment plan in the helper; backstage activity \
+                 lists it. Its cleanup is unfinished: backstage cleanup shows what is left."
         )
     );
 
@@ -122,7 +122,7 @@ fn an_unfinished_cleanup_is_a_leftover_the_brief_points_to() {
 
 fn left(copies: usize, plans: usize, uncertain: usize) -> Leftovers {
     Leftovers {
-        copies: vec![atlas_core::files::Token::new(); copies],
+        copies: vec![backstage_core::files::Token::new(); copies],
         plans,
         uncertain,
         running: 0,

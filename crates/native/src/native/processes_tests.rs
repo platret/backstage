@@ -46,5 +46,5 @@ fn a_denied_helper_lookup_refuses_instead_of_returning_unpinned_rows() {
         |_| Err(std::io::Error::from_raw_os_error(libc::EPERM).into()),
     )
     .unwrap_err();
-    assert_eq!(error.code, atlas_core::error::Code::Io);
+    assert_eq!(error.code, backstage_core::error::Code::Io);
 }

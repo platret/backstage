@@ -6,7 +6,7 @@ use super::{
     selectable_variable,
 };
 use crate::client::Client;
-use atlas_core::error::Result;
+use backstage_core::error::Result;
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
@@ -41,7 +41,7 @@ pub(crate) struct Reference {
 
 /// Read, parse and validate a TOML profile.
 pub(crate) fn load(path: &Path) -> Result<Profile> {
-    let profile: Profile = atlas_core::config::parse_toml(
+    let profile: Profile = backstage_core::config::parse_toml(
         &super::files::read_limited(path, super::MAX_MANIFEST)?,
         path,
     )?;

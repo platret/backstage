@@ -1,9 +1,9 @@
 [package]
-name = "atlas-agents"
+name = "backstage-agents"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Connect coding agents to Atlas: plugins, project sections and the guide"
+description = "Connect coding agents to Backstage: plugins, project sections and the guide"
 license.workspace = true
 repository.workspace = true
 
@@ -12,8 +12,8 @@ repository.workspace = true
 test-support = []
 
 [dependencies]
-atlas-client.workspace = true
-atlas-core.workspace = true
+backstage-client.workspace = true
+backstage-core.workspace = true
 fs2.workspace = true
 nix = { workspace = true, features = ["process", "signal", "user"] }
 rand = { workspace = true, features = ["thread_rng"] }
@@ -24,7 +24,7 @@ tokio = { workspace = true, features = ["time"] }
 toml.workspace = true
 
 [dev-dependencies]
-atlas-core = { workspace = true, features = ["test-support"] }
+backstage-core = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 

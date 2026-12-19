@@ -8,7 +8,7 @@ use crate::{
     host_session::{Key, liveness::Lifetime, record::Seen},
     session_view,
 };
-use atlas_control::Controller;
+use backstage_control::Controller;
 use serde_json::{Value, json};
 
 /// The most host sessions a status lists.
@@ -195,7 +195,7 @@ fn host_session(seen: &Seen, name: &str, uncertain: usize, lifetime: Lifetime) -
 /// runs as a command started with `run`, and so has no record yet, from
 /// its note: named by its host and folder, and
 /// started when its command did, as its record will say.
-fn first_command(note: &atlas_control::Note, name: &str) -> Value {
+fn first_command(note: &backstage_control::Note, name: &str) -> Value {
     json!({
         "key": note.session,
         "host": note.host,
@@ -215,7 +215,7 @@ fn first_command(note: &atlas_control::Note, name: &str) -> Value {
 /// record: from `started` to `last_seen`.
 fn terminal(started: u64, last_seen: u64, now: u64) -> Value {
     let active = now.saturating_sub(last_seen)
-        <= atlas_core::time::ms(crate::host_session::record::ACTIVE_FOR);
+        <= backstage_core::time::ms(crate::host_session::record::ACTIVE_FOR);
     json!({
         "key": "",
         "host": "none",

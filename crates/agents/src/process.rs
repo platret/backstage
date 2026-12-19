@@ -1,6 +1,6 @@
 //! Agent tool discovery, output collection and process-group lifetime.
 use super::{ASK, Agent, CHANGE, Presence, problem};
-use atlas_core::error::{Code, Result};
+use backstage_core::error::{Code, Result};
 use std::{
     fs,
     io::Read,
@@ -10,14 +10,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// The agent tools Atlas runs: their process groups, the leaders of those
-/// whose end could not be confirmed, and how far a stop of Atlas has got.
+/// The agent tools Backstage runs: their process groups, the leaders of those
+/// whose end could not be confirmed, and how far a stop of Backstage has got.
 struct Tools {
     groups: Vec<i32>,
     /// Kept, never reaped elsewhere, so their groups stay safe to signal:
     /// a group stays listed while its leader is held here.
     held: Vec<Child>,
-    /// Atlas is being stopped: no tool starts from now on.
+    /// Backstage is being stopped: no tool starts from now on.
     stopping: bool,
     /// The stop's final group kill was posted: supervisors may reap now,
     /// and each kills its tool through its own handle if still running.
@@ -37,7 +37,7 @@ impl Tools {
     }
 }
 
-/// The tools Atlas runs, and the signal that one left the list or was held.
+/// The tools Backstage runs, and the signal that one left the list or was held.
 struct Registry {
     tools: Mutex<Tools>,
     changed: Condvar,
@@ -66,9 +66,9 @@ impl Registry {
 
 static RUNNING: Registry = Registry::new();
 
-/// The grace a tool has to end on request when Atlas is stopped.
+/// The grace a tool has to end on request when Backstage is stopped.
 const GRACE: Duration = Duration::from_millis(300);
-/// How long a stop of Atlas waits, after killing its tools, for each to be
+/// How long a stop of Backstage waits, after killing its tools, for each to be
 /// confirmed ended.
 const REAPED: Duration = Duration::from_secs(2);
 
@@ -92,9 +92,9 @@ fn locked(registry: &Registry) -> MutexGuard<'_, Tools> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Stop every agent tool Atlas is running (Atlas itself is being stopped,
+/// Stop every agent tool Backstage is running (Backstage itself is being stopped,
 /// and ends once this returns). No tool starts from now on, so none
-/// outlives Atlas.
+/// outlives Backstage.
 pub fn stop_running() {
     stop_all(&RUNNING, GRACE, REAPED);
 }
@@ -181,7 +181,7 @@ fn reap_held(registry: &Registry, mut held: Vec<Child>, deadline: Instant) -> Ve
     }
 }
 
-/// Whether Atlas is being stopped: whatever runs now stops at its next step.
+/// Whether Backstage is being stopped: whatever runs now stops at its next step.
 pub fn stopping() -> bool {
     locked(&RUNNING).stopping
 }
@@ -200,10 +200,10 @@ fn halt(registry: &Registry) -> Vec<i32> {
 fn start(tools: &'static Registry, command: &mut Command) -> Result<Tool> {
     let mut list = locked(tools);
     if list.stopping {
-        return Err(problem("Atlas is stopping"));
+        return Err(problem("Backstage is stopping"));
     }
 
-    let child = atlas_core::spawn::spawn(command)?;
+    let child = backstage_core::spawn::spawn(command)?;
     let group = i32::try_from(child.id()).ok();
     if let Some(group) = group {
         list.groups.push(group);
@@ -217,7 +217,7 @@ fn start(tools: &'static Registry, command: &mut Command) -> Result<Tool> {
     })
 }
 
-/// A tool Atlas started: the process leading its group and the group's
+/// A tool Backstage started: the process leading its group and the group's
 /// listing, owned together.
 struct Tool {
     leader: Child,
@@ -241,7 +241,7 @@ impl Tool {
         let mut tools = locked(self.running.tools);
         let mut wait = || {
             if tools.stopping && !tools.ending && !after_kill {
-                atlas_core::process::child_exited(self.leader.id()).map(|_| None)
+                backstage_core::process::child_exited(self.leader.id()).map(|_| None)
             } else {
                 self.leader.try_wait()
             }
@@ -302,7 +302,7 @@ impl Tool {
     }
 
     /// The leader's exit status once it exits, or None at `deadline` or once
-    /// a stop of Atlas says to kill it ([`Tool::ending`]); a wait that is
+    /// a stop of Backstage says to kill it ([`Tool::ending`]); a wait that is
     /// interrupted is asked again.
     fn exited_by(&mut self, deadline: Instant) -> std::io::Result<Option<ExitStatus>> {
         loop {
@@ -316,7 +316,7 @@ impl Tool {
         }
     }
 
-    /// Whether a stop of Atlas has given up waiting for tools to end on
+    /// Whether a stop of Backstage has given up waiting for tools to end on
     /// request, so this one is to be killed now.
     fn ending(&self) -> bool {
         locked(self.running.tools).ending
@@ -362,13 +362,13 @@ impl Tool {
 
 /// `what` happened to a tool and then its end could not be confirmed, for
 /// `cause`: whatever it was doing may have happened.
-fn unknown_end(what: &str, cause: std::io::Error) -> atlas_core::error::Error {
+fn unknown_end(what: &str, cause: std::io::Error) -> backstage_core::error::Error {
     problem(format!("{what}; whether it stopped is unknown"))
         .with_source(cause)
         .uncertain()
 }
 
-/// Whether a wait failed because the process is no child of Atlas's (any
+/// Whether a wait failed because the process is no child of Backstage's (any
 /// more): something else reaped it, so its identity is lost.
 fn lost(error: &std::io::Error) -> bool {
     error.raw_os_error() == Some(nix::errno::Errno::ECHILD as i32)
@@ -376,7 +376,7 @@ fn lost(error: &std::io::Error) -> bool {
 
 /// Run an agent's tool with no input and stop it after `limit`. Output is
 /// collected as it arrives, so a background process the tool leaves holding
-/// its output open cannot keep Atlas waiting.
+/// its output open cannot keep Backstage waiting.
 pub(super) fn exec(
     agent: Agent,
     argv: &[impl AsRef<std::ffi::OsStr>],
@@ -398,7 +398,7 @@ pub(super) fn exec_in(
 }
 
 /// The tool's arguments and environment, with one absolute config home
-/// shared by Atlas's reader and the tool's writer.
+/// shared by Backstage's reader and the tool's writer.
 fn command(agent: Agent, argv: &[impl AsRef<std::ffi::OsStr>], cwd: Option<&Path>) -> Command {
     use std::os::unix::process::CommandExt;
 
@@ -422,7 +422,7 @@ fn command(agent: Agent, argv: &[impl AsRef<std::ffi::OsStr>], cwd: Option<&Path
     command
 }
 
-/// A process group Atlas started, listed while it is waited for, so
+/// A process group Backstage started, listed while it is waited for, so
 /// stop_running reaches it.
 struct Running {
     tools: &'static Registry,
@@ -442,7 +442,7 @@ impl Drop for Running {
 }
 
 /// The tool's executable, and the PATH to run it with. Opened from the
-/// Finder or at login, Atlas has launchd's PATH, not the shell's, so the
+/// Finder or at login, Backstage has launchd's PATH, not the shell's, so the
 /// places the tools install to are searched as well, and last the shell
 /// is asked for its PATH. The tool gets every place searched, as a tool
 /// installed with npm needs node beside it.
@@ -559,7 +559,7 @@ fn install_places() -> Vec<PathBuf> {
 
 /// The PATH the person's shell sets up, asked once and for a few seconds
 /// at most; nothing when the shell does not answer. Never asked from a
-/// terminal: Atlas then has the shell's PATH already, and an interactive
+/// terminal: Backstage then has the shell's PATH already, and an interactive
 /// shell started there in a process group of its own would be stopped
 /// for reading the terminal (SIGTTIN) until the time ran out.
 fn shell_path() -> &'static [PathBuf] {
@@ -574,7 +574,7 @@ fn shell_path() -> &'static [PathBuf] {
 
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
         // An interactive shell may print other things: the answer is marked.
-        let script = "printf '\\n<atlas-path>%s</atlas-path>\\n' \"$PATH\"";
+        let script = "printf '\\n<backstage-path>%s</backstage-path>\\n' \"$PATH\"";
         let mut command = Command::new(shell);
         command
             .args(["-ilc", script])
@@ -600,12 +600,12 @@ fn shell_path() -> &'static [PathBuf] {
         }
 
         // A background job the shell left holding the pipe open cannot keep
-        // Atlas waiting.
+        // Backstage waiting.
         marked_path(&String::from_utf8_lossy(&take(output)))
     })
 }
 
-/// Whether Atlas has a controlling terminal: it was started from a shell
+/// Whether Backstage has a controlling terminal: it was started from a shell
 /// (its output may still go elsewhere). Only opened, never read.
 fn from_terminal() -> bool {
     fs::File::open("/dev/tty").is_ok()
@@ -614,9 +614,9 @@ fn from_terminal() -> bool {
 /// The PATH between the markers in a shell's output, split into places.
 fn marked_path(output: &str) -> Vec<PathBuf> {
     output
-        .split("<atlas-path>")
+        .split("<backstage-path>")
         .nth(1)
-        .and_then(|rest| rest.split("</atlas-path>").next())
+        .and_then(|rest| rest.split("</backstage-path>").next())
         .map(|path| std::env::split_paths(path).collect())
         .unwrap_or_default()
 }
@@ -662,19 +662,19 @@ fn take((collected, ended): Collected) -> Vec<u8> {
 }
 
 /// Wait for `tool` within `limit`, collecting its output. A tool that does
-/// not answer in time, that cannot be waited for, or that a stop of Atlas
+/// not answer in time, that cannot be waited for, or that a stop of Backstage
 /// gave up waiting for, is stopped; one whose
 /// end cannot be confirmed is an uncertain failure that says so.
 fn supervise(agent: Agent, mut tool: Tool, limit: Duration) -> Result<Output> {
     let stdout = collect(tool.leader.stdout.take());
     let stderr = collect(tool.leader.stderr.take());
-    let untracked = format!("Atlas lost track of {}", agent.display_name());
+    let untracked = format!("Backstage lost track of {}", agent.display_name());
 
     let status = match tool.exited_by(Instant::now() + limit) {
         Ok(Some(status)) => status,
         Ok(None) => {
             let why = if tool.ending() {
-                "Atlas is stopping".to_owned()
+                "Backstage is stopping".to_owned()
             } else {
                 format!(
                     "{} did not answer within {} seconds",
@@ -721,7 +721,8 @@ pub(super) fn run(agent: Agent, argv: &[String]) -> Result<()> {
         "{} {} failed: {}",
         agent.name(),
         argv.join(" "),
-        atlas_core::name::first_line(&output.stderr, 300).unwrap_or_else(|| "no output".to_owned())
+        backstage_core::name::first_line(&output.stderr, 300)
+            .unwrap_or_else(|| "no output".to_owned())
     )))
 }
 

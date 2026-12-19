@@ -13,7 +13,7 @@ use super::{
     references::{Found, Looks, Reached, kept, meet},
     tree::Retraced,
 };
-use atlas_core::{
+use backstage_core::{
     actions::{ACT, ElementAction, Expect, RESOLVE, Verification},
     error::{Code, Error, Result, advice::DISABLED_CONTROL},
     process::Instance,
@@ -43,7 +43,8 @@ const ACTIONS: usize = 64;
 const TEXT_ROLES: [&str; 4] = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"];
 
 /// What an agent does about an element that does not take an action.
-const INSTEAD: &str = "Click it with atlas click --ref instead, or run atlas elements again.";
+const INSTEAD: &str =
+    "Click it with backstage click --ref instead, or run backstage elements again.";
 
 /// What an action on an element came to: whether it reads as asked, the
 /// process it acted in, whether the app took a request to change it (not
@@ -256,7 +257,7 @@ fn plan(action: &ElementAction, met: &Met, deadline: Instant) -> Result<(Effect,
             if secure(role, element.subrole.as_deref()) {
                 return Err(Error::new(
                     Code::Input,
-                    "Atlas never sets a password field's value; nothing was sent",
+                    "Backstage never sets a password field's value; nothing was sent",
                 ));
             }
             if !settable(object, "AXValue", deadline)? {
@@ -352,7 +353,7 @@ fn plan(action: &ElementAction, met: &Met, deadline: Instant) -> Result<(Effect,
 }
 
 /// Whether an element of `role` and `subrole` holds a password, whose value
-/// Atlas never sets.
+/// Backstage never sets.
 fn secure(role: Option<&str>, subrole: Option<&str>) -> bool {
     [role, subrole].contains(&Some("AXSecureTextField"))
 }
@@ -571,11 +572,11 @@ fn unsupported(what: &str) -> Error {
 fn in_web_page() -> Error {
     Error::new(
         Code::Input,
-        "Atlas acts only on an app's own controls this way, not a web page's; nothing was sent",
+        "Backstage acts only on an app's own controls this way, not a web page's; nothing was sent",
     )
     .with(
         "next",
-        json!("In a web page, click it with atlas click --ref, or click and type."),
+        json!("In a web page, click it with backstage click --ref, or click and type."),
     )
 }
 

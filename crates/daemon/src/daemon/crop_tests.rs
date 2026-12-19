@@ -196,7 +196,7 @@ fn windows_of_others_in_front_are_reported_as_overlapping() {
     dock.owner = Some("Dock".into());
     let mut center = window(4, 23, 0.0, 0.0, 1000.0, 800.0);
     center.owner = Some("Notification Center".into());
-    center.system = Some(atlas_core::screen::windows::System::NotificationCenter);
+    center.system = Some(backstage_core::screen::windows::System::NotificationCenter);
     let mut alert = window(5, 8, 250.0, 250.0, 200.0, 120.0);
     alert.owner = Some("System Events".into());
     let mut gone = window(9, 0, 120.0, 120.0, 50.0, 50.0);

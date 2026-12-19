@@ -1,0 +1,38 @@
+{
+  "name": "backstage",
+  "version": "0.1.5",
+  "description": "Test and operate macOS GUI apps in a hidden second login, without touching the person's desktop; guides setup when Backstage is missing.",
+  "author": {
+    "name": "platret"
+  },
+  "homepage": "https://github.com/platret/backstage",
+  "keywords": [
+    "macos",
+    "gui",
+    "testing",
+    "screenshots",
+    "automation"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks.json",
+  "interface": {
+    "displayName": "Backstage",
+    "shortDescription": "Test Mac apps in a hidden second desktop",
+    "longDescription": "Run, click through and screenshot macOS apps in a hidden helper login while the person keeps using their own desktop. Guides installation and setup when Backstage is not ready.",
+    "developerName": "platret",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "composerIcon": "./assets/backstage.svg",
+    "logo": "./assets/backstage.svg",
+    "defaultPrompt": [
+      "Open this app in Backstage and show me its first screen",
+      "Check that the Save dialog works in the helper desktop",
+      "Set up Backstage on this Mac"
+    ],
+    "brandColor": "#1C1C1E"
+  }
+}

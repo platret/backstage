@@ -187,7 +187,7 @@ async fn a_preserved_session_with_stale_tasks_cannot_be_adopted() {
         assert_eq!(error.code, "input");
         assert_eq!(
             error.error,
-            "That session's record cannot be read by this version of Atlas and may still be working; ask the person."
+            "That session's record cannot be read by this version of Backstage and may still be working; ask the person."
         );
         assert_eq!(fs::read(&path).unwrap(), bytes);
         assert_eq!(fs::read(&task_path).unwrap(), task_bytes);
@@ -207,7 +207,7 @@ async fn a_recent_read_protects_an_unreadable_neighbour_with_old_tasks_from_clea
     let output = client.output_dir().unwrap();
     let sessions = Sessions::at(output);
     let unreadable = crate::host_session::Instance::new(1, [1, 0]);
-    assert_eq!(unreadable.state(), atlas_core::process::State::Unknown);
+    assert_eq!(unreadable.state(), backstage_core::process::State::Unknown);
     let long_ago = sessions.read(neighbour.key()).unwrap().last_seen;
     sessions
         .update(&neighbour, long_ago, &client.controller, |record| {
@@ -243,7 +243,7 @@ async fn a_recent_read_protects_an_unreadable_neighbour_with_old_tasks_from_clea
 #[tokio::test]
 async fn a_session_that_acts_while_adoption_waits_for_control_is_not_adopted() {
     use crate::host_session::store::{Kind, note};
-    use atlas_control::WaitEvent;
+    use backstage_control::WaitEvent;
 
     let directory = tempfile::tempdir().unwrap();
     let (mut client, neighbour) = ended_neighbour(directory.path());

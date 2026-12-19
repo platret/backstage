@@ -2,12 +2,12 @@
 //! only after the controller has checked its independent session proof and
 //! sent READY. The next capture cannot start until delivery has completed.
 use super::Daemon;
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     protocol::{CaptureBackend, SessionPin, refused},
     session::InputEpoch,
 };
-use atlas_native::native::capture::{
+use backstage_native::native::capture::{
     self, RawShot,
     source::{Drain, Owner, Source},
 };

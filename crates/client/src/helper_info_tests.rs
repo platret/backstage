@@ -36,7 +36,7 @@ fn only_files_an_agents_capture_wrote_are_screenshots() {
 #[test]
 fn a_screenshot_name_outside_the_capture_pattern_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let png = atlas_native::native::capture::sample_png(64, 40);
+    let png = backstage_native::native::capture::sample_png(64, 40);
     std::fs::write(dir.path().join("5-capture.png"), &png).unwrap();
     std::fs::write(dir.path().join("u.toml"), b"secret").unwrap();
     std::fs::write(dir.path().join("5-capture.png.partial"), &png).unwrap();
@@ -63,7 +63,7 @@ fn a_screenshot_name_outside_the_capture_pattern_is_refused() {
 #[test]
 fn a_linked_screenshot_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let png = atlas_native::native::capture::sample_png(64, 40);
+    let png = backstage_native::native::capture::sample_png(64, 40);
     std::fs::write(dir.path().join("5-capture.png"), &png).unwrap();
     std::os::unix::fs::symlink(
         dir.path().join("5-capture.png"),

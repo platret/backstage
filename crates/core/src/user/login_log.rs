@@ -1,16 +1,16 @@
-//! How long a login of the helper takes, step by step. Atlas notes markers
-//! in the unified log as a login goes (`com.insanearts.atlas`, category
+//! How long a login of the helper takes, step by step. Backstage notes markers
+//! in the unified log as a login goes (`com.platret.backstage`, category
 //! `Login`): the switch, the helper's first-login opener and its daemon.
 //! Each is public and names user IDs only, never an account's name or a
-//! password. `atlas doctor --login-timing` reads them back beside macOS's
+//! password. `backstage doctor --login-timing` reads them back beside macOS's
 //! own milestones for the same login: loginwindow's, and those of the
 //! UserAccountUpdater macOS runs at a login to bring the account up to date.
 use crate::error::{Code, Error, Result};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, process::Command, sync::OnceLock, time::Duration};
 
-/// The unified log subsystem Atlas's markers go to.
-const SUBSYSTEM: &str = "com.insanearts.atlas";
+/// The unified log subsystem Backstage's markers go to.
+const SUBSYSTEM: &str = "com.platret.backstage";
 /// The category of the login markers.
 const CATEGORY: &str = "Login";
 
@@ -32,12 +32,12 @@ pub fn seconds(duration: std::time::Duration) -> String {
     format!("{:.1}s", duration.as_secs_f64())
 }
 
-/// How far back `atlas doctor --login-timing` looks.
+/// How far back `backstage doctor --login-timing` looks.
 const LOOK_BACK: &str = "2h";
 
-/// What `log show` is asked for: Atlas's markers, loginwindow's milestones
+/// What `log show` is asked for: Backstage's markers, loginwindow's milestones
 /// and the account updater's lines.
-const PREDICATE: &str = "(subsystem == \"com.insanearts.atlas\" AND category == \"Login\") OR \
+const PREDICATE: &str = "(subsystem == \"com.platret.backstage\" AND category == \"Login\") OR \
      (process == \"loginwindow\" AND category == \"KeyMilestone\") OR \
      process == \"UserAccountUpdater\"";
 
@@ -96,7 +96,7 @@ fn extract(command: &mut Command, limit: Duration, cap: usize) -> Result<Value> 
 /// Who wrote a line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
-    Atlas,
+    Backstage,
     LoginWindow,
     Updater,
 }
@@ -115,7 +115,7 @@ struct Event {
 fn event(line: &str) -> Option<Event> {
     let value: Value = serde_json::from_str(line).ok()?;
     let source = if value["subsystem"] == SUBSYSTEM {
-        Source::Atlas
+        Source::Backstage
     } else {
         match value["processImagePath"].as_str()? {
             image if image.ends_with("/UserAccountUpdater") => Source::Updater,
@@ -207,7 +207,7 @@ fn loaded(message: &str) -> Option<&str> {
 
 /// Where the login to tell starts: the password accepted for a new login
 /// (loginwindow goes on to create its session, which unlocking a screen
-/// does not). The first one after Atlas last locked the screen for the
+/// does not). The first one after Backstage last locked the screen for the
 /// helper, else the last one.
 fn last_login(events: &[Event]) -> Option<&Event> {
     let logins: Vec<&Event> = events
@@ -223,10 +223,9 @@ fn last_login(events: &[Event]) -> Option<&Event> {
                 .is_some()
         })
         .collect();
-    let locked = events
-        .iter()
-        .rev()
-        .find(|event| event.source == Source::Atlas && event.message.starts_with("switch.locked"));
+    let locked = events.iter().rev().find(|event| {
+        event.source == Source::Backstage && event.message.starts_with("switch.locked")
+    });
 
     match locked {
         Some(locked) => logins
@@ -238,7 +237,7 @@ fn last_login(events: &[Event]) -> Option<&Event> {
     }
 }
 
-/// The last login in `events`, from the password to Atlas's window: how
+/// The last login in `events`, from the password to Backstage's window: how
 /// long each step took, the account updater's slowest plugin, and any of
 /// its plugins that never finished.
 fn summarize(events: &[Event]) -> Value {
@@ -293,7 +292,7 @@ fn summarize(events: &[Event]) -> Value {
 
     let marker = |name: &str| {
         first_after(events, password.at, |event| {
-            event.source == Source::Atlas && event.message.starts_with(name)
+            event.source == Source::Backstage && event.message.starts_with(name)
         })
     };
     let desktop = marker("opener.desktop");
@@ -301,7 +300,7 @@ fn summarize(events: &[Event]) -> Value {
     let assistant = desktop.map(|event| event.message.contains("setupAssistant=true"));
     let markers: Vec<Value> = events
         .iter()
-        .filter(|event| event.source == Source::Atlas && event.at >= password.at)
+        .filter(|event| event.source == Source::Backstage && event.at >= password.at)
         .map(|event| {
             json!({
                 "after": tenths(event.at - password.at),
@@ -319,7 +318,7 @@ fn summarize(events: &[Event]) -> Value {
             "updater": if unfinished.is_empty() { between(updater, finished) } else { None },
             "setupAssistant": assistant,
             "loginCompleteToDesktop": between(complete, desktop),
-            "desktopToAtlas": between(desktop, window),
+            "desktopToBackstage": between(desktop, window),
             "passwordToDesktop": between(Some(password), desktop),
         },
         "slowestPlugin": slowest,

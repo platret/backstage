@@ -40,7 +40,7 @@ async fn the_input_timer_keeps_a_newer_command_first_in_recent_activity() {
 
 #[tokio::test(start_paused = true)]
 async fn input_on_either_side_of_local_midnight_stays_separate_when_buffered_and_read() {
-    if !atlas_core::test_support::in_timezone(
+    if !backstage_core::test_support::in_timezone(
         "client::record::tests::input_on_either_side_of_local_midnight_stays_separate_when_buffered_and_read",
         "Asia/Tbilisi",
     ) {
@@ -395,7 +395,7 @@ fn an_install_row_keeps_the_installed_apps_bundle_id() {
     let dir = tempfile::tempdir().unwrap();
     let client =
         client_in(dir.path()).doing(Doing::new("install").app(Some("/tmp/Secret/Probe.app")));
-    let run = json!({"op": "run", "argv": ["atlas", "environment-worker"]});
+    let run = json!({"op": "run", "argv": ["backstage", "environment-worker"]});
     let answered = |answer: Value| {
         let output = STANDARD.encode(answer.to_string());
         let reply = json!({"ok": true, "exitCode": 0, "timedOut": false, "signal": null,
@@ -411,9 +411,12 @@ fn an_install_row_keeps_the_installed_apps_bundle_id() {
             "version": "1.0 (1)", "registered": true})
     };
 
-    let row = answered(installed("Probe", json!("test.atlas.install-probe")));
+    let row = answered(installed("Probe", json!("test.backstage.install-probe")));
     assert_eq!(crate::doing::says(&row), "installed Probe");
-    assert_eq!(row.bundle_id.as_deref(), Some("test.atlas.install-probe"));
+    assert_eq!(
+        row.bundle_id.as_deref(),
+        Some("test.backstage.install-probe")
+    );
     let text =
         std::fs::read_to_string(client.output_dir().unwrap().join(activity_log::FILE)).unwrap();
     assert!(
@@ -698,7 +701,7 @@ fn recorded_rows_name_the_actor_and_what_was_done_but_never_typed_text() {
 
 #[test]
 fn recording_refuses_non_files_without_waiting_for_a_reader() {
-    const WORKER: &str = "ATLAS_TEST_METADATA_DIRECTORY";
+    const WORKER: &str = "BACKSTAGE_TEST_METADATA_DIRECTORY";
     if let Some(directory) = std::env::var_os(WORKER) {
         let client = client_in(Path::new(&directory));
         assert!(client.record_start_blocking(&json!({"op": "run"})).is_err());
@@ -745,8 +748,8 @@ fn recording_refuses_non_files_without_waiting_for_a_reader() {
 
             // The synchronous open cannot be interrupted by a Tokio timeout.
             // Confine it to a child we always reap, even on the old blocking path.
-            let mut child = atlas_core::spawn::spawn(
-                atlas_core::test_support::rerun(
+            let mut child = backstage_core::spawn::spawn(
+                backstage_core::test_support::rerun(
                     "client::record::tests::recording_refuses_non_files_without_waiting_for_a_reader",
                 )
                 .env(WORKER, dir.path())

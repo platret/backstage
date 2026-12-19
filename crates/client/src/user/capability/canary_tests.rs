@@ -2,18 +2,18 @@ use super::*;
 #[test]
 fn launcher_output_must_name_a_canary_directory() {
     assert_eq!(
-        launched("123 /private/tmp/atlas-canary.Ab12Cd\n"),
-        Some((123, "/private/tmp/atlas-canary.Ab12Cd".into()))
+        launched("123 /private/tmp/backstage-canary.Ab12Cd\n"),
+        Some((123, "/private/tmp/backstage-canary.Ab12Cd".into()))
     );
 
     for output in [
-        "123 /private/tmp/atlas-canary.",
+        "123 /private/tmp/backstage-canary.",
         "123 /private/tmp/other.Ab12Cd",
-        "123 /private/tmp/atlas-canary.x/nested",
-        "123 /private/tmp/atlas-canary.a-b",
-        "123 /tmp/atlas-canary.Ab12Cd",
-        "1 /private/tmp/atlas-canary.Ab12Cd",
-        "x /private/tmp/atlas-canary.Ab12Cd",
+        "123 /private/tmp/backstage-canary.x/nested",
+        "123 /private/tmp/backstage-canary.a-b",
+        "123 /tmp/backstage-canary.Ab12Cd",
+        "1 /private/tmp/backstage-canary.Ab12Cd",
+        "x /private/tmp/backstage-canary.Ab12Cd",
         "",
     ] {
         assert_eq!(launched(output), None, "{output:?}");

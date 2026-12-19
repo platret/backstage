@@ -13,7 +13,7 @@ pub(crate) use retained::HISTORY;
 pub use session::{Reach, SessionRows, Whose, session_rows};
 pub use snapshot::{recent, try_recent};
 
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     files::{LockOpen, open_lock_file},
 };
@@ -100,7 +100,7 @@ impl From<Op> for String {
     }
 }
 
-/// Why a row's request failed: one of Atlas's error codes or, for a
+/// Why a row's request failed: one of Backstage's error codes or, for a
 /// command run in the helper, that it ran too long (`timeout`) or ended
 /// with a failure (`exit`). A word this build does not know is kept as it
 /// was written.
@@ -384,7 +384,7 @@ fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned>(
 /// command's newest step stands for it, so the row shown for a command
 /// under way is another one, with another id, once it ends.
 fn id(value: &Value) -> String {
-    atlas_core::name::hex(&Sha256::digest(value.to_string().as_bytes())[..8])
+    backstage_core::name::hex(&Sha256::digest(value.to_string().as_bytes())[..8])
 }
 
 /// Append `row` to the log in `directory`, under the log's lock, starting
@@ -393,7 +393,7 @@ fn id(value: &Value) -> String {
 /// writers, so it runs off any async runtime.
 pub(crate) fn append(directory: &Path, row: &Row) -> Result<()> {
     append_using(directory, row, |file, bytes| file.write_all(bytes)).map_err(
-        atlas_core::context::context("Append activity log in", directory),
+        backstage_core::context::context("Append activity log in", directory),
     )
 }
 
@@ -409,7 +409,7 @@ fn append_using(
             "The activity lock is not a plain file",
         ));
     }
-    let lock = atlas_core::files::LockFile(lock);
+    let lock = backstage_core::files::LockFile(lock);
     FileExt::lock_exclusive(&lock.0)?;
 
     let path = directory.join(FILE);
@@ -495,7 +495,7 @@ pub(crate) fn checked_since(directory: &Path, since: u64) -> Option<Vec<Row>> {
     let mut rotated = false;
     for name in [FILE, PREVIOUS] {
         let path = directory.join(name);
-        match atlas_core::files::try_open_plain(&path).ok()? {
+        match backstage_core::files::try_open_plain(&path).ok()? {
             Some(file) => {
                 rotated |= name == PREVIOUS;
                 files.push(file);
@@ -634,7 +634,7 @@ fn gathered(rows: &mut [Row], row: &Row, oldest_at: Option<u64>) -> bool {
         && row.at_ms().zip(oldest_at).is_some_and(|(older, newer)| {
             older <= newer
                 && newer - older <= INPUT_GAP_MS
-                && atlas_core::time::same_local_day(older, newer)
+                && backstage_core::time::same_local_day(older, newer)
         })
     {
         newer.first_input_id = Some(row.logical_id().to_owned());

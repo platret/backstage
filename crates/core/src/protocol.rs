@@ -464,7 +464,7 @@ impl Policy {
     }
 }
 
-/// A refusal in the shape every Atlas failure has, so a reader needs one
+/// A refusal in the shape every Backstage failure has, so a reader needs one
 /// parser. Nothing here is of unknown outcome: the request never ran.
 pub fn failure(code: Code, error: impl Into<String>) -> Value {
     json!({"ok": false, "code": code, "error": error.into(), "uncertain": false})

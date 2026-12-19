@@ -1,12 +1,12 @@
 //! The busy replies: who holds control when a command cannot take it (the
-//! person through a viewer, another Atlas command, or a command an agent
+//! person through a viewer, another Backstage command, or a command an agent
 //! started with `run`), and how long it waited first.
 use super::Purpose;
-use atlas_core::error::{Code, Error, Holder};
+use backstage_core::error::{Code, Error, Holder};
 use std::time::Duration;
 
 /// A wait in whole seconds, rounded to the nearest, as a reply says how
-/// long Atlas waited: a full 30-second wait that ends a few milliseconds
+/// long Backstage waited: a full 30-second wait that ends a few milliseconds
 /// short of it is 30, as its message says.
 pub(crate) fn seconds(waited: Duration) -> u64 {
     waited.saturating_add(Duration::from_millis(500)).as_secs()
@@ -16,24 +16,24 @@ pub(crate) fn seconds(waited: Duration) -> u64 {
 /// `waited` is how long a controller given a wait had waited by then.
 pub(super) fn busy_person(waited: Option<Duration>) -> Error {
     let error =
-        Error::new(Code::Busy, atlas_core::error::PERSON_HAS_CONTROL).held_by(Holder::Person);
+        Error::new(Code::Busy, backstage_core::error::PERSON_HAS_CONTROL).held_by(Holder::Person);
     match waited {
         Some(waited) => error.with("waited", serde_json::json!(seconds(waited))),
         None => error,
     }
 }
 
-/// Busy because another Atlas command kept control for all of `wait`, after
+/// Busy because another Backstage command kept control for all of `wait`, after
 /// this try `waited` that long; a controller given no wait answers at once.
-/// A command Atlas.app runs takes the lock too, so "agent" is another Atlas
+/// A command Backstage.app runs takes the lock too, so "agent" is another Backstage
 /// command, usually another agent's.
 pub(super) fn busy_agent(waited: Option<Duration>, wait: Duration) -> Error {
     let message = match waited {
         Some(_) => format!(
-            "Another Atlas command, often another agent's, kept control for all of the {} seconds Atlas could wait.",
+            "Another Backstage command, often another agent's, kept control for all of the {} seconds Backstage could wait.",
             seconds(wait)
         ),
-        None => "Another Atlas controller is active: wait for it to finish, or release it in the viewer."
+        None => "Another Backstage controller is active: wait for it to finish, or release it in the viewer."
             .to_owned(),
     };
 
@@ -41,7 +41,10 @@ pub(super) fn busy_agent(waited: Option<Duration>, wait: Duration) -> Error {
     match waited {
         Some(waited) => error
             .with("waited", serde_json::json!(seconds(waited)))
-            .with("next", serde_json::json!(atlas_core::error::advice::WAITED)),
+            .with(
+                "next",
+                serde_json::json!(backstage_core::error::advice::WAITED),
+            ),
         None => error,
     }
 }
@@ -55,7 +58,7 @@ pub(super) fn busy_running(message: impl Into<String>) -> Error {
         .with("running", serde_json::json!("command"))
         .with(
             "next",
-            serde_json::json!(atlas_core::error::advice::COMMAND_RUNNING),
+            serde_json::json!(backstage_core::error::advice::COMMAND_RUNNING),
         )
 }
 

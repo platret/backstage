@@ -9,7 +9,7 @@ use super::{
     text::{TEXT_LIMIT, TEXT_ROLES, bounded_string, prefix_range, prefix_text},
     tree::{reachable, sheet_window, unreachable},
 };
-use atlas_core::screen::elements::{ABSENT as ABSENT_CODES, Stop, telling, why};
+use backstage_core::screen::elements::{ABSENT as ABSENT_CODES, Stop, telling, why};
 use objc2_application_services::{AXError, AXUIElement};
 use objc2_core_foundation::{
     CFArray, CFBoolean, CFIndex, CFNumber, CFRetained, CFString, CFType, Type,
@@ -240,12 +240,14 @@ fn scan_stops_are_said_in_plain_words() {
     assert_eq!(why([Stop::Time]).as_deref(), Some("it ran out of time"));
     assert_eq!(
         why([Stop::Count, Stop::Unread]).as_deref(),
-        Some("the app has more elements than Atlas reads and part of the app could not be read")
+        Some(
+            "the app has more elements than Backstage reads and part of the app could not be read"
+        )
     );
     assert_eq!(
         why([Stop::Depth, Stop::Count, Stop::Time]).as_deref(),
         Some(
-            "some elements are nested too deep, the app has more elements than Atlas reads \
+            "some elements are nested too deep, the app has more elements than Backstage reads \
              and it ran out of time"
         )
     );

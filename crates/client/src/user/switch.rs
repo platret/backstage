@@ -1,11 +1,11 @@
-//! `atlas switch`: switching to another login, such as the helper. It
+//! `backstage switch`: switching to another login, such as the helper. It
 //! locks the screen; the person picks the account on the lock screen and
 //! types its password there. Nothing here sees or stores a password.
 //!
 //! The login framework's per-account switch takes an undocumented
 //! dictionary, and its login-window call does nothing from a command-line
 //! process, so the screen lock (confirmed by the window server) is used.
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::process::Command;
@@ -38,7 +38,7 @@ fn parse_accounts(listing: &str) -> Result<Vec<(String, u32)>> {
         let uid = u32::try_from(uid).map_err(|_| unreadable())?;
         // System accounts live below the first user ID or start with an
         // underscore.
-        if uid >= atlas_core::account::FIRST_USER_UID && !name.starts_with('_') {
+        if uid >= backstage_core::account::FIRST_USER_UID && !name.starts_with('_') {
             accounts.push((name.to_owned(), uid));
         }
     }
@@ -52,9 +52,9 @@ fn parse_accounts(listing: &str) -> Result<Vec<(String, u32)>> {
 /// Returns account-enumeration or identity failures instead of reporting an incomplete list
 /// as complete.
 pub fn accounts(helper: Option<u32>) -> Result<Vec<Account>> {
-    let output = atlas_core::bounded::output(
+    let output = backstage_core::bounded::output(
         Command::new("/usr/bin/dscl").args([".", "-list", "/Users", "UniqueID"]),
-        atlas_core::bounded::LOOKUP,
+        backstage_core::bounded::LOOKUP,
     )?;
 
     // A failed listing is an error, never "no other accounts".
@@ -74,7 +74,7 @@ pub fn accounts(helper: Option<u32>) -> Result<Vec<Account>> {
             .map_err(|_| Error::new(Code::Switch, "Could not read the accounts"))?,
         me,
         helper,
-        atlas_core::user::account::real_name,
+        backstage_core::user::account::real_name,
     )
 }
 
@@ -110,7 +110,9 @@ fn listed(
 pub fn standard_accounts() -> Result<Vec<Account>> {
     Ok(accounts(None)?
         .into_iter()
-        .filter(|account| atlas_core::user::account::administrator(&account.name) == Some(false))
+        .filter(|account| {
+            backstage_core::user::account::administrator(&account.name) == Some(false)
+        })
         .collect())
 }
 
@@ -144,8 +146,8 @@ fn login_symbol(symbol: &std::ffi::CStr) -> Result<extern "C" fn() -> i32> {
 /// when the window server gave no session to read. An unlocked session has
 /// no lock entry at all.
 fn lock_state() -> Option<bool> {
-    let record = atlas_native::native::cf::session()?;
-    Some(atlas_native::native::cf::boolean(&record, "CGSSessionScreenIsLocked") == Some(true))
+    let record = backstage_native::native::cf::session()?;
+    Some(backstage_native::native::cf::boolean(&record, "CGSSessionScreenIsLocked") == Some(true))
 }
 
 /// Whether this login's screen is locked now, from the window server.
@@ -179,7 +181,7 @@ pub fn lock_screen() -> Result<Value> {
     let lock = login_symbol(c"SACLockScreenImmediate")?;
     lock_screen_using(
         nix::unistd::getuid().as_raw(),
-        atlas_native::native::session_info,
+        backstage_native::native::session_info,
         || {
             lock();
         },
@@ -228,7 +230,10 @@ const SETTLE: std::time::Duration = std::time::Duration::from_millis(1500);
 pub async fn until_back(limit: std::time::Duration) -> Result<()> {
     let uid = nix::unistd::getuid().as_raw();
     until_back_using(
-        || Ok(on_screen(uid, atlas_native::native::session_info)? && lock_state() == Some(false)),
+        || {
+            Ok(on_screen(uid, backstage_native::native::session_info)?
+                && lock_state() == Some(false))
+        },
         limit,
     )
     .await
@@ -265,7 +270,7 @@ fn on_screen(uid: u32, session: impl FnOnce() -> Result<Value>) -> Result<bool> 
     if proof["uid"].as_u64() != Some(u64::from(uid)) || proof["hasGraphicAccess"] != true {
         return Err(Error::new(
             Code::Identity,
-            "Atlas could not verify this login's graphical session.",
+            "Backstage could not verify this login's graphical session.",
         ));
     }
 
@@ -277,7 +282,7 @@ fn on_screen(uid: u32, session: impl FnOnce() -> Result<Value>) -> Result<bool> 
 struct Target {
     /// Its user ID.
     uid: u32,
-    /// It is the configured helper, whose account must be fit for Atlas.
+    /// It is the configured helper, whose account must be fit for Backstage.
     helper: bool,
     /// It is the person this account is the helper of: switching to it is
     /// switching back.
@@ -294,9 +299,9 @@ struct Target {
     on_console: bool,
 }
 
-/// The refusal for a switch that must wait, after "Atlas can't switch yet:".
+/// The refusal for a switch that must wait, after "Backstage can't switch yet:".
 fn not_ready(why: &str) -> Error {
-    Error::new(Code::NotReady, format!("Atlas can't switch yet: {why}"))
+    Error::new(Code::NotReady, format!("Backstage can't switch yet: {why}"))
 }
 
 /// Whether the switch to `target` may go ahead, given what would make a
@@ -309,17 +314,17 @@ fn not_ready(why: &str) -> Error {
 /// it.
 fn ready_to_switch(
     target: &Target,
-    blockers: Option<&[atlas_core::user::logins::Blocker]>,
+    blockers: Option<&[backstage_core::user::logins::Blocker]>,
 ) -> Result<()> {
     let Some(blockers) = blockers else {
         return Err(not_ready("macOS didn't list its logins. Try again."));
     };
     let back = target.back && !target.helper && target.logged_in && target.exists;
-    let holds = |blocker: &atlas_core::user::logins::Blocker| {
+    let holds = |blocker: &backstage_core::user::logins::Blocker| {
         !back
             || matches!(
                 blocker,
-                atlas_core::user::logins::Blocker::HelperLeftover { .. }
+                backstage_core::user::logins::Blocker::HelperLeftover { .. }
             )
             || blocker.uid() == Some(target.uid)
     };
@@ -354,18 +359,18 @@ fn ready_to_switch(
 fn person_of_this_helper() -> Option<u32> {
     let me = nix::unistd::getuid().as_raw();
     if let Some(pairing) =
-        atlas_daemon::user::setup::pairing::request().filter(|pairing| pairing.helper_uid == me)
+        backstage_daemon::user::setup::pairing::request().filter(|pairing| pairing.helper_uid == me)
     {
         return Some(pairing.controller_uid);
     }
 
-    let layout = atlas_daemon::user::setup::Layout {
+    let layout = backstage_daemon::user::setup::Layout {
         uid: me,
-        home: atlas_core::config::home().ok()?,
+        home: backstage_core::config::home().ok()?,
         guard: None,
     };
     let plist =
-        std::fs::read_to_string(layout.agent_plist(atlas_daemon::user::setup::LABEL)).ok()?;
+        std::fs::read_to_string(layout.agent_plist(backstage_daemon::user::setup::LABEL)).ok()?;
     controller_in(&plist)
 }
 
@@ -387,7 +392,7 @@ fn controller_in(plist: &str) -> Option<u32> {
 fn target(account: &Account) -> Target {
     use std::os::unix::fs::MetadataExt;
 
-    let found = atlas_core::account::account_with_uid(account.uid)
+    let found = backstage_core::account::account_with_uid(account.uid)
         .ok()
         .flatten();
     let home_owned = found.as_ref().is_some_and(|found| {
@@ -399,11 +404,11 @@ fn target(account: &Account) -> Target {
         uid: account.uid,
         helper: account.helper,
         back: !account.helper && person_of_this_helper() == Some(account.uid),
-        logged_in: atlas_core::user::logins::desktop_runs(account.uid) == Some(true),
+        logged_in: backstage_core::user::logins::desktop_runs(account.uid) == Some(true),
         exists: found.is_some(),
         home_owned,
-        administrator: atlas_core::user::account::administrator(&account.name),
-        on_console: atlas_core::user::logins::console_owner() == Some(account.uid),
+        administrator: backstage_core::user::account::administrator(&account.name),
+        on_console: backstage_core::user::logins::console_owner() == Some(account.uid),
     }
 }
 
@@ -415,8 +420,8 @@ fn target(account: &Account) -> Target {
 /// Rejects a changed, missing or unsuitable account before switching can be requested.
 pub fn check(account: &Account) -> Result<()> {
     let helper = account.helper.then_some(account.uid);
-    let blockers = atlas_core::user::logins::blockers_now(helper);
-    atlas_core::user::login_log::mark(&format!(
+    let blockers = backstage_core::user::logins::blockers_now(helper);
+    backstage_core::user::login_log::mark(&format!(
         "switch.check blockers={}",
         blockers.as_ref().map_or(-1, |found| found.len() as i64)
     ));
@@ -435,7 +440,7 @@ pub fn to(account: &Account) -> Result<Value> {
     check(account)?;
     let mut reply = lock_screen()?;
     if account.helper {
-        atlas_core::user::login_log::mark(&format!("switch.locked helper={}", account.uid));
+        backstage_core::user::login_log::mark(&format!("switch.locked helper={}", account.uid));
     }
     let name = account.real_name.as_deref().unwrap_or(&account.name);
     reply["choose"] = json!(name);

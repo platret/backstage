@@ -1,4 +1,4 @@
-// The decisions of Atlas's screen view (crates/cli/src/mcp/screen.js), run without
+// The decisions of Backstage's screen view (crates/cli/src/mcp/screen.js), run without
 // a page: the script defines them first and wires the page only when there
 // is a document.
 import assert from 'node:assert/strict';
@@ -95,7 +95,7 @@ test('Take Control is offered only where the app may call it and nobody else has
   assert.equal(
     view.take({ canControl: true, status: null }).enabled,
     false,
-    'not before Atlas has said',
+    'not before Backstage has said',
   );
 });
 
@@ -122,19 +122,19 @@ test('the status reads as the viewer says it', () => {
   assert.equal(view.label(idle, true), 'You have control');
   assert.equal(
     view.label({ state: 'control', label: 'You have control' }),
-    'In use in Atlas',
+    'In use in Backstage',
     'not the person here',
   );
   assert.equal(view.hint({ status: idle }), 'Last: clicked Save · 2 min ago');
-  assert.equal(view.hint({ status: { state: 'working' } }), 'Atlas · Live');
+  assert.equal(view.hint({ status: { state: 'working' } }), 'Backstage · Live');
   assert.equal(
     view.hint({ status: { state: 'working' }, picture: 'paused' }),
-    'Atlas · Picture paused',
+    'Backstage · Picture paused',
   );
-  assert.equal(view.hint({ status: { state: 'control' } }), 'Someone has control in Atlas');
+  assert.equal(view.hint({ status: { state: 'control' } }), 'Someone has control in Backstage');
   assert.equal(
     view.hint({ status: { state: 'stopped' }, canResume: false }),
-    'Resume from the Atlas menu bar',
+    'Resume from the Backstage menu bar',
   );
   assert.match(view.hint({ status: idle, ours: true }), /The agent waits/);
   assert.match(
@@ -155,7 +155,7 @@ test("a result's screen comes from _meta, and a missing one dims the last", () =
         screen: true,
         points: { width: 1440, height: 900 },
       },
-      _meta: { 'atlas/tiles': frame },
+      _meta: { 'backstage/tiles': frame },
     },
   );
   assert.equal(first.frame.id, 'a');
@@ -179,7 +179,7 @@ test('a paused picture keeps its frame while the status moves on', () => {
   };
   const next = view.merge(paused, {
     structuredContent: { status: { state: 'idle' }, points: { width: 900, height: 1440 } },
-    _meta: { 'atlas/tiles': { id: 'new' } },
+    _meta: { 'backstage/tiles': { id: 'new' } },
   });
   assert.equal(next.frame.id, 'old');
   assert.equal(next.status.state, 'idle');
@@ -389,7 +389,15 @@ function screenView() {
       points: { width, height },
     },
     _meta: {
-      'atlas/tiles': { id, key, mimeType: 'image/jpeg', width: 4, height: 3, base: id, tiles: [] },
+      'backstage/tiles': {
+        id,
+        key,
+        mimeType: 'image/jpeg',
+        width: 4,
+        height: 3,
+        base: id,
+        tiles: [],
+      },
     },
   });
   const notifyFrame = (...args) =>
@@ -432,7 +440,7 @@ async function guardedView() {
   });
   await turns();
   const frame = page.calls('screen_frame')[0];
-  assert.equal(frame.params.arguments._atlasView, undefined);
+  assert.equal(frame.params.arguments._backstageView, undefined);
   await page.receive({
     id: frame.id,
     result: {
@@ -446,19 +454,19 @@ async function guardedView() {
   });
   await turns();
   const bootstrap = page.calls('show_screen')[0];
-  same(bootstrap.params.arguments, { _atlasOpen: true });
+  same(bootstrap.params.arguments, { _backstageOpen: true });
   const credential = 'a'.repeat(48);
   await page.receive({
     id: bootstrap.id,
     result: {
       structuredContent: { canControl: false, canResume: false },
-      _meta: { 'com.insanearts.atlas/view': credential },
+      _meta: { 'com.platret.backstage/view': credential },
     },
   });
   await turns();
   await page.advance(4000);
   const authenticated = page.calls('screen_frame').at(-1);
-  assert.equal(authenticated.params.arguments._atlasView, credential);
+  assert.equal(authenticated.params.arguments._backstageView, credential);
   await page.receive({
     id: authenticated.id,
     result: page.result('guarded', 'frame-key', 100, 100),
@@ -472,7 +480,7 @@ test('a raw frame bootstraps private controls after Cursor omits initial metadat
   assert.equal(page.node('[data-action]').hidden, false);
   const stopping = page.node('[data-action]').fire('click');
   const request = page.calls('stop_agent')[0];
-  assert.equal(request.params.arguments._atlasView, page.credential);
+  assert.equal(request.params.arguments._backstageView, page.credential);
   await page.receive({
     id: request.id,
     result: {
@@ -503,7 +511,7 @@ test('expired private authority disables controls with guidance and never reboot
   assert.match(page.node('[data-note]').textContent, /Reload the view/);
   await page.advance(4000);
   assert.equal(page.calls('show_screen').length, 1);
-  assert.equal(page.calls('screen_frame').at(-1).params.arguments._atlasView, page.credential);
+  assert.equal(page.calls('screen_frame').at(-1).params.arguments._backstageView, page.credential);
 });
 
 test('background polling hides expired person controls immediately without reauthorizing the card', async () => {
@@ -521,7 +529,7 @@ test('background polling hides expired person controls immediately without reaut
   assert.match(page.node('[data-note]').textContent, /Reload the view/);
   await page.advance(4000);
   assert.equal(page.calls('show_screen').length, 1);
-  assert.equal(page.calls('screen_frame').at(-1).params.arguments._atlasView, page.credential);
+  assert.equal(page.calls('screen_frame').at(-1).params.arguments._backstageView, page.credential);
 });
 
 test('a teardown while bootstrap answers closes the eventual context without enabling it', async () => {
@@ -538,11 +546,11 @@ test('a teardown while bootstrap answers closes the eventual context without ena
   await page.receive({ id: 'teardown', method: 'ui/resource-teardown' });
   await page.receive({
     id: bootstrap.id,
-    result: { _meta: { 'com.insanearts.atlas/view': 'b'.repeat(48) } },
+    result: { _meta: { 'com.platret.backstage/view': 'b'.repeat(48) } },
   });
   await turns();
   assert.equal(page.calls('view_close').length, 1);
-  assert.equal(page.calls('view_close')[0].params.arguments._atlasView, 'b'.repeat(48));
+  assert.equal(page.calls('view_close')[0].params.arguments._backstageView, 'b'.repeat(48));
   assert.equal(page.calls('take_control').length, 0);
 });
 
@@ -617,15 +625,15 @@ for (const [state, tool] of [
     };
     openMore();
     assert.equal(node('[data-recover]').hidden, false);
-    assert.equal(node('[data-open-atlas]').hidden, false);
+    assert.equal(node('[data-open-backstage]').hidden, false);
     await status(false);
     assert.equal(node('[data-action]').hidden, true);
     assert.equal(node('[data-action]').dataset.tool, '');
     assert.equal(node('[data-recover]').hidden, true);
-    assert.equal(node('[data-open-atlas]').hidden, true);
+    assert.equal(node('[data-open-backstage]').hidden, true);
     await node('[data-action]').fire('click');
     await node('[data-recover]').fire('click');
-    await node('[data-open-atlas]').fire('click');
+    await node('[data-open-backstage]').fire('click');
     for (const name of ['stop_agent', 'resume_agent', 'recover', 'open_viewer']) {
       assert.equal(calls(name).length, 0, name);
     }
@@ -653,7 +661,7 @@ async function pictureStrip() {
       },
     },
   });
-  const picture = (data) => ({ _meta: { 'atlas/frame': { mimeType: 'image/jpeg', data } } });
+  const picture = (data) => ({ _meta: { 'backstage/frame': { mimeType: 'image/jpeg', data } } });
   for (const request of calls('picture'))
     await receive({ id: request.id, result: picture(`thumb-${request.params.arguments.name}`) });
   await turns();
@@ -668,7 +676,7 @@ async function pictureStrip() {
       id: request.id,
       result: {
         _meta: {
-          'atlas/tiles': {
+          'backstage/tiles': {
             id: data,
             mimeType: 'image/jpeg',
             width: 4,
@@ -691,7 +699,7 @@ async function pictureStrip() {
 
 for (const [message, expected] of [
   ['IPC not available for MCP tool call', ''],
-  ['Temporary connection failure', "Atlas isn't answering"],
+  ['Temporary connection failure', "Backstage isn't answering"],
 ]) {
   test(`a rejected first frame explains ${message} and recovers on the next poll`, async () => {
     const { node, messages, calls, receive, advance, result } = screenView();
@@ -707,7 +715,7 @@ for (const [message, expected] of [
     if (!expected)
       assert.equal(
         node('[data-empty-words]').textContent,
-        "This app can't show the live screen here. Use Atlas to watch it.",
+        "This app can't show the live screen here. Use Backstage to watch it.",
         'refused by the app, the screen itself says so',
       );
     await advance(4000);
@@ -825,7 +833,7 @@ test('a retired card ignores its held activity result without starting more read
 
 {
   const rows = [{ actor: 'agent', app: 'TextEdit', says: 'copied text', ok: true, startedAt: 5 }];
-  const fallback = "Atlas couldn't load activity";
+  const fallback = "Backstage couldn't load activity";
   const emptyText = 'Nothing here yet.';
   const failure = {
     isError: true,
@@ -847,7 +855,7 @@ test('a retired card ignores its held activity result without starting more read
     [
       'unsupported',
       { error: { code: -32603, message: 'IPC not available for MCP tool call' } },
-      "This app can't show the live screen here. Use Atlas to watch it.",
+      "This app can't show the live screen here. Use Backstage to watch it.",
     ],
     ['malformed', { result: {} }, fallback],
   ]) {
@@ -1181,7 +1189,7 @@ const step = (says, minutes, extra = {}) => ({
   ...extra,
 });
 
-test('the activity forms runs as Atlas.app does: one session in one app, two minutes apart', () => {
+test('the activity forms runs as Backstage.app does: one session in one app, two minutes apart', () => {
   const rows = [
     step('typed Hello', 10, { app: 'TextEdit', count: 5 }),
     step('clicked Save', 9, { app: 'TextEdit' }),
@@ -1425,7 +1433,7 @@ test('input goes in requests the helper takes: at most 32 actions, 256 character
 test('a paused picture still moves while the person controls the helper', () => {
   const next = view.merge(
     { picture: 'paused', frame: { id: 'old' }, ours: true },
-    { _meta: { 'atlas/tiles': { id: 'new' } } },
+    { _meta: { 'backstage/tiles': { id: 'new' } } },
   );
   assert.equal(next.frame.id, 'new');
 });
@@ -1442,7 +1450,7 @@ const codex = {
   key: 'bbbb33334444',
   host: 'codex',
   hostLabel: 'Codex',
-  name: 'Codex · atlas-landing',
+  name: 'Codex · backstage-landing',
   state: 'waiting',
   waitingFor: 'helper',
   waitingSeconds: 8,
@@ -1473,14 +1481,14 @@ const twoSessions = (extra = {}) => ({
 const plainData = (value) => JSON.parse(JSON.stringify(value));
 const terminal = { key: '', host: 'none', hostLabel: '', name: 'Terminal', state: 'acting' };
 
-test('sessions show only while Atlas says two or more are live', () => {
+test('sessions show only while Backstage says two or more are live', () => {
   assert.equal(view.sessionsShown(null), false);
   assert.equal(view.sessionsShown({ state: 'working' }), false, 'an older status names none');
   assert.equal(view.sessionsShown(twoSessions({ sessionsShown: false })), false);
   assert.equal(view.sessionsShown(twoSessions()), true);
 });
 
-test('the holder is the session with the helper, and this chat only when Atlas knows which chat it is', () => {
+test('the holder is the session with the helper, and this chat only when Backstage knows which chat it is', () => {
   const status = twoSessions();
   assert.equal(view.holder(status, null).session.name, 'Claude Code · understudy');
   assert.equal(view.holder(status, null).thisChat, null, 'unknown, never guessed');
@@ -1523,7 +1531,10 @@ test('with this chat known, it is This chat while it acts and Waiting while anot
     view.label(twoSessions({ state: 'stopped', label: 'Stopped' }), false, codex.key),
     'Stopped',
   );
-  assert.equal(view.label(twoSessions({ state: 'control' }), false, codex.key), 'In use in Atlas');
+  assert.equal(
+    view.label(twoSessions({ state: 'control' }), false, codex.key),
+    'In use in Backstage',
+  );
 });
 
 test('with this chat unknown nothing says This chat, the hint names who acts and every agent caption carries its icon', () => {
@@ -1536,7 +1547,7 @@ test('with this chat unknown nothing says This chat, the hint names who acts and
     view.captions(status, 3, null).map((line) => [line.text, line.icon ? line.icon.name : null]),
     [
       ['You sent 1 action', null],
-      ['Opened Notes', 'Codex · atlas-landing'],
+      ['Opened Notes', 'Codex · backstage-landing'],
       ['Clicking Show Center in Opie', 'Claude Code · understudy'],
     ],
   );
@@ -1557,7 +1568,7 @@ test('while the helper needs the person, the hint says whose action may not have
   assert.equal(view.label(status('type'), false, codex.key), 'Needs you');
   assert.equal(
     view.hint({ status: status('type') }),
-    'Typing by Codex · atlas-landing may not have finished',
+    'Typing by Codex · backstage-landing may not have finished',
   );
   assert.equal(
     view.hint({ status: status('type'), self: codex.key }),
@@ -1565,11 +1576,11 @@ test('while the helper needs the person, the hint says whose action may not have
   );
   assert.equal(
     view.hint({ status: status('right-click'), self: claude.key }),
-    'A click by Codex · atlas-landing may not have finished',
+    'A click by Codex · backstage-landing may not have finished',
   );
   assert.equal(
     view.hint({ status: status(null) }),
-    'An action by Codex · atlas-landing may not have finished',
+    'An action by Codex · backstage-landing may not have finished',
   );
   assert.equal(
     view.hint({ status: status('type', [claude, codex]) }),
@@ -1585,7 +1596,7 @@ test("captions from another session carry its icon and this chat's own and the p
       text: 'Opened Notes',
       when: '8 s ago',
       newest: false,
-      icon: { name: 'Codex · atlas-landing', mark: 'host-terminal' },
+      icon: { name: 'Codex · backstage-landing', mark: 'host-terminal' },
     },
     { text: 'Clicking Show Center in Opie', when: 'just now', newest: true },
   ]);
@@ -1653,7 +1664,7 @@ test('with sessions not shown, every word, caption and line is as before', () =>
 
 test("each run says whose it is, but never the person's own or this chat's", () => {
   const status = twoSessions();
-  assert.equal(view.ownerOf(codex.key, status, {}, claude.key), 'Codex · atlas-landing');
+  assert.equal(view.ownerOf(codex.key, status, {}, claude.key), 'Codex · backstage-landing');
   assert.equal(view.ownerOf(claude.key, status, {}, claude.key), null, 'this chat');
   assert.equal(view.ownerOf(claude.key, status, {}, null), 'Claude Code · understudy');
   assert.equal(view.ownerOf('you', status, {}, null), null, "the person's own");
@@ -1666,7 +1677,7 @@ test("each run says whose it is, but never the person's own or this chat's", () 
   assert.equal(view.ownerOf('dddd77778888', null, {}), 'Another session');
 });
 
-test('the sidebar lists sessions at work, idle and ended, as Atlas.app does', () => {
+test('the sidebar lists sessions at work, idle and ended, as Backstage.app does', () => {
   const idle = {
     ...codex,
     key: 'eeee',
@@ -1686,7 +1697,7 @@ test('the sidebar lists sessions at work, idle and ended, as Atlas.app does', ()
         'Working',
         [
           ['Claude Code · understudy', 'Claude Code'],
-          ['Codex · atlas-landing', 'Codex'],
+          ['Codex · backstage-landing', 'Codex'],
         ],
       ],
       ['Idle', [['Codex · idle one', 'Codex']]],
@@ -1718,7 +1729,7 @@ test('the header says the state over the screen, and whose activity shows under 
 
 test('two sessions saying the same words stay two lines while sessions show', () => {
   const rows = [
-    { says: 'opened Notes', actor: 'agent', session: 'Codex · atlas-landing' },
+    { says: 'opened Notes', actor: 'agent', session: 'Codex · backstage-landing' },
     { says: 'opened Notes', actor: 'agent', session: 'Claude Code · understudy' },
     { says: 'opened Notes', actor: 'agent', session: 'Claude Code · understudy' },
   ];
@@ -1739,7 +1750,7 @@ test('two sessions saying the same words stay two lines while sessions show', ()
   );
 });
 
-test('repeats read as one line as Atlas.app reads them, named by their oldest', () => {
+test('repeats read as one line as Backstage.app reads them, named by their oldest', () => {
   const click = (minutes, extra = {}) => step('clicked Next', minutes, { app: 'Opie', ...extra });
   const three = view.linesOf([click(3, { id: 'c' }), click(2, { id: 'b' }), click(1, { id: 'a' })]);
   same(
@@ -1780,7 +1791,7 @@ test('repeats read as one line as Atlas.app reads them, named by their oldest', 
   );
 });
 
-test('a result keeps which session this chat is, and none when Atlas does not know', () => {
+test('a result keeps which session this chat is, and none when Backstage does not know', () => {
   const known = view.merge({}, { structuredContent: { status: twoSessions({ self: codex.key }) } });
   assert.equal(known.self, codex.key);
   assert.equal(
@@ -1828,7 +1839,7 @@ test('the card shows who has the helper, a waiting dot and icon captions while a
   await status(twoSessions({ self: codex.key, sessionsShown: false }));
   assert.equal(node('[data-dot]').className, 'dot working');
   assert.equal(node('[data-label]').textContent, 'Working');
-  assert.equal(node('[data-hint]').textContent, 'Atlas · Live');
+  assert.equal(node('[data-hint]').textContent, 'Backstage · Live');
   assert.equal(top.hidden, true);
   assert.equal(node('[data-captions]').children[1].children[0].className, 'dot working');
 });
@@ -1861,7 +1872,7 @@ test('the activity names another session beside its run and draws a refusal quie
   const words = (run) => run.firstChild.children[1].children;
   same(
     [...words(runs[0])].map((child) => child.textContent),
-    ['Notes', 'Opened Notes · 1 action', ' · Codex · atlas-landing'],
+    ['Notes', 'Opened Notes · 1 action', ' · Codex · backstage-landing'],
   );
   same(
     [...words(runs[1])].map((child) => child.textContent),
@@ -1965,7 +1976,7 @@ test('the view takes the whole status from _meta, and from beside the facts from
   const brief = { state: 'working', label: 'Working' };
   const now = view.merge(
     {},
-    { structuredContent: { status: brief }, _meta: { 'atlas/status': whole } },
+    { structuredContent: { status: brief }, _meta: { 'backstage/status': whole } },
   );
   same(now.status, whole, 'the history the model is not given still reaches the view');
   const older = view.merge({}, { structuredContent: { status: whole } });
@@ -2096,7 +2107,7 @@ test('picture reads are bounded, shared across refreshes and stop starting work 
   assert.equal(page.calls('picture').length, 2, 'pending names share one read');
   await page.receive({
     id: page.calls('picture')[0].id,
-    result: { _meta: { 'atlas/frame': { mimeType: 'image/jpeg', data: 'thumb' } } },
+    result: { _meta: { 'backstage/frame': { mimeType: 'image/jpeg', data: 'thumb' } } },
   });
   await turns();
   assert.equal(page.calls('picture').length, 3, 'one completion admits one next name');
@@ -2136,7 +2147,7 @@ for (const transportFailure of [false, true]) {
     assert.equal(page.node('[data-keys]').disabled, true);
     assert.equal(
       page.node('[data-note]').textContent,
-      transportFailure ? "Atlas isn't answering" : "Atlas couldn't give control back",
+      transportFailure ? "Backstage isn't answering" : "Backstage couldn't give control back",
     );
   });
 }
@@ -2186,7 +2197,7 @@ test('a picture that cannot be drawn asks for the whole screen again', async () 
   const tiles = (id, extra) => ({
     structuredContent: { status: { state: 'idle' }, screen: true, streaming: true },
     _meta: {
-      'atlas/tiles': { id, mimeType: 'image/jpeg', width: 4, height: 3, tiles: [], ...extra },
+      'backstage/tiles': { id, mimeType: 'image/jpeg', width: 4, height: 3, tiles: [], ...extra },
     },
   });
   // Tiles with nothing under them: no base, and no picture drawn yet.
@@ -2213,7 +2224,7 @@ test('a frame with more tiles to come is asked after at once', async () => {
     result: {
       structuredContent: { status: { state: 'idle' }, screen: true, streaming: true },
       _meta: {
-        'atlas/tiles': {
+        'backstage/tiles': {
           id: 'part',
           mimeType: 'image/jpeg',
           width: 4,
@@ -2244,7 +2255,7 @@ test('a read that fails while tiles were still coming is not asked again at once
     result: {
       structuredContent: { status: { state: 'idle' }, screen: true, streaming: true },
       _meta: {
-        'atlas/tiles': {
+        'backstage/tiles': {
           id: 'part',
           mimeType: 'image/jpeg',
           width: 4,
@@ -2270,7 +2281,9 @@ test('a screen that could not be read is not asked for again at once', () => {
     {},
     {
       structuredContent: { screen: true },
-      _meta: { 'atlas/tiles': { id: 'a', width: 4, height: 3, base: 'b', tiles: [], more: true } },
+      _meta: {
+        'backstage/tiles': { id: 'a', width: 4, height: 3, base: 'b', tiles: [], more: true },
+      },
     },
   );
   assert.equal(sharpening.more, true);
@@ -2279,7 +2292,7 @@ test('a screen that could not be read is not asked for again at once', () => {
   assert.equal(lost.stale, true);
 });
 
-test('an app is one by its bundle when both rows say it, else by its name, as Atlas.app tells', () => {
+test('an app is one by its bundle when both rows say it, else by its name, as Backstage.app tells', () => {
   const runs = view.runsOf(
     view.linesOf([
       step('typed Hello', 3, { app: 'TextEdit', bundleId: 'com.apple.TextEdit' }),

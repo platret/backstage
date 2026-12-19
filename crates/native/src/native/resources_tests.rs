@@ -53,7 +53,7 @@ fn a_macos_service_of_this_account_is_found_by_its_executable_when_it_runs() {
 #[test]
 fn an_executable_this_account_does_not_run_is_not_found() {
     assert_eq!(
-        running(Path::new("/usr/libexec/atlas-no-such-process")),
+        running(Path::new("/usr/libexec/backstage-no-such-process")),
         None
     );
 }

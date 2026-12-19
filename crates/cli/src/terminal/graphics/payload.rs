@@ -1,6 +1,6 @@
 //! Lossless RGB compression. Large, nearly incompressible pictures use stored
 //! deflate blocks while retaining the already-probed zlib transport profile.
-use atlas_core::buffer::Buffer;
+use backstage_core::buffer::Buffer;
 use flate2::{Compression, write::ZlibEncoder};
 use std::io::{self, Write};
 

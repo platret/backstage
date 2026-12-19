@@ -108,7 +108,7 @@ test('the source checker accepts API names, symbols, versions, colours and integ
     'The colour is #D11, #A1B2C3 or #FFB340.',
     'let letter = "\\u{D11}"; let byte = "\\xA1";',
     'Use an Apple M3 or an M3 chip.',
-    'Atlas connects Claude Code and Codex.',
+    'Backstage connects Claude Code and Codex.',
     'Review the proposed configuration before applying it.',
     'InputAction.Phase and phase: .down describe an input event.',
     'The environment planId identifies a previewed copy.',
@@ -162,7 +162,7 @@ test('the source checker still rejects identifiers resembling allowed standard n
 });
 
 function fixture(t) {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-source-references-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-source-references-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   return base;
 }
@@ -220,7 +220,7 @@ test('the source checker checks public guides without reading the private archiv
   assert.deepEqual(check(undefined, base), []);
 
   const privateReference = ['..', 'internal', 'notes.md'].join('/');
-  fs.writeFileSync(guide, `# Atlas\n\n[Notes](${privateReference})\n`);
+  fs.writeFileSync(guide, `# Backstage\n\n[Notes](${privateReference})\n`);
   assert.deepEqual(check(undefined, base), ['docs/README.md:3: private document reference']);
 });
 
@@ -230,7 +230,7 @@ test('the source checker skips generated output and symbolic links and rejects m
     '.build',
     'node_modules',
     'target',
-    'agents/atlas/.claude-plugin/types',
+    'agents/backstage/.claude-plugin/types',
   ]) {
     fs.mkdirSync(path.join(base, directory), { recursive: true });
     fs.writeFileSync(path.join(base, directory, 'Generated.swift'), `// ${examples[0]}\n`);
@@ -239,8 +239,8 @@ test('the source checker skips generated output and symbolic links and rejects m
   fs.writeFileSync(path.join(outside, 'External.swift'), `// ${examples[0]}\n`);
   fs.symlinkSync(outside, path.join(base, 'external'));
   assert.deepEqual(check(['.'], base), []);
-  assert.deepEqual(check(['agents/atlas/.claude-plugin/types'], base), []);
-  const maintained = 'agents/atlas/types/Example.ts';
+  assert.deepEqual(check(['agents/backstage/.claude-plugin/types'], base), []);
+  const maintained = 'agents/backstage/types/Example.ts';
   fs.mkdirSync(path.dirname(path.join(base, maintained)), { recursive: true });
   fs.writeFileSync(path.join(base, maintained), `// ${examples[0]}\n`);
   assert.ok(check(['.'], base).some((diagnostic) => diagnostic.startsWith(`${maintained}:1:`)));

@@ -8,7 +8,7 @@
 //! One-shot pictures come from the same native source. With nobody watching,
 //! the source keeps it open for them itself, and gives it to a viewer that
 //! asks, or stops it once no picture was taken for a while.
-use atlas_core::{
+use backstage_core::{
     error::{Code, Error, Result},
     frame_pipe::diagnostics::Lifecycle,
     process::Instance,

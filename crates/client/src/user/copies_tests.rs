@@ -28,9 +28,9 @@ fn a_symlinked_parent_keeps_personal_files_out_of_cleanup() {
     fs::DirBuilder::new().mode(0o700).create(&open).unwrap();
     let copy = copy_folder(&open, "a", "note.txt");
     age(&copy, 8);
-    let atlas = shared.path().join("Atlas");
-    std::os::unix::fs::symlink(projects.path(), &atlas).unwrap();
-    let root = atlas.join("Open");
+    let backstage = shared.path().join("Backstage");
+    std::os::unix::fs::symlink(projects.path(), &backstage).unwrap();
+    let root = backstage.join("Open");
     assert!(private_folder(&root), "Open alone passes the checks");
 
     assert_eq!(
@@ -49,9 +49,12 @@ fn a_symlinked_parent_keeps_personal_files_out_of_cleanup() {
 #[test]
 fn a_real_private_parent_allows_cleanup() {
     let shared = tempfile::tempdir().unwrap();
-    let atlas = shared.path().join("Atlas");
-    fs::DirBuilder::new().mode(0o700).create(&atlas).unwrap();
-    let root = atlas.join("Open");
+    let backstage = shared.path().join("Backstage");
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&backstage)
+        .unwrap();
+    let root = backstage.join("Open");
     fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
     let closed = copy_folder(&root, "a", "note.txt");
     let old = copy_folder(&root, "b", "old.txt");
@@ -104,7 +107,7 @@ fn the_grant_is_recognised_once_set() {
         "/bin/chmod",
         &["+a", &grant],
         dir.path(),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )
     .unwrap();
     assert!(granted(dir.path(), &me));
@@ -116,7 +119,7 @@ fn the_grant_is_recognised_once_set() {
         "/bin/chmod",
         &["+a", &grant_with_write],
         other.path(),
-        atlas_core::bounded::FILE,
+        backstage_core::bounded::FILE,
     )
     .unwrap();
     assert!(!granted(other.path(), &me));
@@ -928,7 +931,7 @@ fn handing(targets: Vec<Target>, claims: Claims) -> Handing {
 fn a_blocked_handoff_copy_leaves_the_runtime_responsive_and_retains_controller_exclusion() {
     let dir = tempfile::tempdir().unwrap();
     let (root, output, claims, task) = claiming(dir.path());
-    let controller = atlas_control::Controller::at(7001, &dir.path().join("state"));
+    let controller = backstage_control::Controller::at(7001, &dir.path().join("state"));
     let ownership = Arc::new(controller.acquire(false).unwrap());
     let handing = handing(unreadable_pair(dir.path()), claims);
     let (entered, entry) = std::sync::mpsc::channel();
@@ -956,7 +959,7 @@ fn a_blocked_handoff_copy_leaves_the_runtime_responsive_and_retains_controller_e
     }
     assert!(responsive, "the runtime waited for the copy");
     assert_eq!(intents, [State::Intent, State::Intent]);
-    let busy = |controller: &atlas_control::Controller| {
+    let busy = |controller: &backstage_control::Controller| {
         controller.acquire(false).err().map(|error| error.code) == Some(Code::Busy)
     };
     assert!(busy(&controller), "another controller got in");
@@ -975,7 +978,7 @@ fn a_blocked_handoff_copy_leaves_the_runtime_responsive_and_retains_controller_e
 fn a_failed_handoff_cleans_earlier_copies_before_releasing_ownership() {
     let dir = tempfile::tempdir().unwrap();
     let (root, output, claims, task) = claiming(dir.path());
-    let controller = atlas_control::Controller::at(7001, &dir.path().join("state"));
+    let controller = backstage_control::Controller::at(7001, &dir.path().join("state"));
     let ownership = Arc::new(controller.acquire(false).unwrap());
     let handing = handing(unreadable_pair(dir.path()), claims);
     let (entered, entry) = std::sync::mpsc::channel();

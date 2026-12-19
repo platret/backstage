@@ -8,7 +8,7 @@
 //! does, so what the person clicks is what is there. Only sharpness may
 //! wait for the next answers.
 use crate::helper_info::{BASE, FRAME_BUDGET, base64_length, jpeg_rgb};
-use atlas_core::error::{Code, Error, Result};
+use backstage_core::error::{Code, Error, Result};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -344,7 +344,7 @@ fn id(size: (usize, usize), tiles: &[Option<Shown>]) -> String {
         hasher.update(hash.to_le_bytes());
         hasher.update([kind]);
     }
-    atlas_core::name::hex(&hasher.finalize()[..8])
+    backstage_core::name::hex(&hasher.finalize()[..8])
 }
 
 /// The small picture of the whole screen, as base64: at the base's size,
