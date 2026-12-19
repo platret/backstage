@@ -773,7 +773,8 @@ async fn a_failed_start_forgets_its_sign_in_even_when_its_lease_already_ended() 
 async fn a_picture_is_taken_of_the_helper_whose_privacy_was_checked_after_the_settings_moved() {
     let directory = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
-    let (viewer, helper) = viewer_of(directory.path());
+    let (mut viewer, helper) = viewer_of(directory.path());
+    Arc::get_mut(&mut viewer).unwrap().frame_reuse = std::time::Duration::from_secs(60);
     let pinned = viewer.client();
     let steps = Mutex::new(Vec::new());
     let epoch = served(&helper, &steps, pinned.identity())
