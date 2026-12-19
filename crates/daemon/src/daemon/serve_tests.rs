@@ -421,6 +421,32 @@ async fn a_failed_run_event_writer_still_reaps_the_command() {
 }
 
 #[tokio::test]
+async fn the_persons_stop_ends_a_running_command() {
+    let daemon = daemon(false);
+    let (mut client, server) = UnixStream::pair().unwrap();
+    let phase = watch::channel(ConnectionPhase::Refusal).0;
+    tokio::spawn(handle(server, daemon.clone(), true, phase));
+    client
+        .write_all(b"{\"op\":\"run\",\"argv\":[\"/bin/sleep\",\"30\"],\"timeoutMs\":60000}\n")
+        .await
+        .unwrap();
+    let mut lines = BufReader::new(client).lines();
+    let started: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+    let mut processes = Processes::default();
+    processes.started(&started);
+
+    let stop = |reason: &str| json!({"op": "job", "action": "stop-all", "reason": reason});
+    exchange(daemon.clone(), &stop("on-console").to_string()).await;
+    let reply = tokio::time::timeout(Duration::from_millis(100), lines.next_line()).await;
+    assert!(reply.is_err(), "only the person's Stop ends it");
+    exchange(daemon, &stop("person").to_string()).await;
+    let reply = lines.next_line().await.unwrap().unwrap();
+    let reply: Value = serde_json::from_str(&reply).unwrap();
+    assert_eq!(reply["code"], "stopped");
+    assert_eq!(reply["uncertain"], true);
+}
+
+#[tokio::test]
 async fn aborting_a_run_handler_keeps_its_command_registered_until_reaped() {
     let mut processes = Processes::default();
     tokio::time::timeout(Duration::from_secs(8), async {

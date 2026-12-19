@@ -262,6 +262,7 @@ async fn each_stop_cause_preserves_its_reply_and_escalation() {
                 reply,
                 interrupted(Code::Restart, "The helper stopped while the command ran")
             ),
+            Some(Cancel::Stopped) => assert_eq!(reply["code"], "stopped"),
             Some(Cancel::OnConsole) => assert_eq!(
                 reply,
                 interrupted(
@@ -509,6 +510,10 @@ async fn cancellation_after_exit_leaves_the_descendant_running() {
             Cancel::Stopping => {
                 interrupted(Code::Restart, "The helper stopped while the command ran")
             }
+            Cancel::Stopped => interrupted(
+                Code::Stopped,
+                "The person stopped agents while the command ran",
+            ),
             Cancel::OnConsole => interrupted(
                 Code::OnConsole,
                 "The helper came on screen, so the command was stopped",

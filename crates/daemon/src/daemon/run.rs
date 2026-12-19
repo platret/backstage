@@ -355,6 +355,7 @@ pub(super) enum Cancel {
     Left,
     /// The daemon is stopping.
     Stopping,
+    Stopped,
     /// The helper came on screen, where a person may be using it.
     OnConsole,
 }
@@ -364,6 +365,10 @@ impl Cancel {
         let (code, message) = match self {
             Self::Left => (Code::Transport, "The client went away"),
             Self::Stopping => (Code::Restart, "The helper stopped while the command ran"),
+            Self::Stopped => (
+                Code::Stopped,
+                "The person stopped agents while the command ran",
+            ),
             Self::OnConsole => (
                 Code::OnConsole,
                 "The helper came on screen, so the command was stopped",

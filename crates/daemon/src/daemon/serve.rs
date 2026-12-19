@@ -15,8 +15,8 @@ use backstage_core::{
     error::{Code, Error, Result},
     outcomes::{Outcomes, Remembering},
     protocol::{
-        self, Asked, ConnectionPhase, MAX_REQUEST, Policy, ReadRequest, Request, failure,
-        interrupted, refused,
+        self, Asked, ConnectionPhase, JobRequest, MAX_REQUEST, Policy, ReadRequest, Request,
+        StopReason, failure, interrupted, refused,
     },
     session::validate_target_uid,
 };
@@ -183,6 +183,7 @@ pub struct Daemon {
     restarting: Notify,
     /// Set when the daemon stops, so running commands are ended first.
     stopping: watch::Sender<bool>,
+    person_stops: watch::Sender<()>,
     /// The background jobs it supervises; none when their folder could not
     /// be opened, and then it offers none.
     jobs: Option<Arc<Jobs>>,
@@ -239,6 +240,7 @@ impl Daemon {
             },
             restarting: Notify::new(),
             stopping: watch::Sender::new(false),
+            person_stops: watch::Sender::new(()),
             jobs: None,
             commands: Some(Arc::new(Commands::detached())),
             runs: Mutex::new(JoinSet::new()),
@@ -917,13 +919,23 @@ pub(crate) async fn handle(
             return acknowledge(&mut writer, "logout", remembering, force_log_out).await;
         }
         Request::Logout { force: false } => ask_to_log_out().await,
-        Request::Job(request) => match &daemon.jobs {
-            Some(jobs) => jobs.serve(request).await,
-            None => failure(
-                Code::Daemon,
-                "This helper daemon cannot keep background jobs; run backstage restart",
-            ),
-        },
+        Request::Job(request) => {
+            if matches!(
+                &request,
+                JobRequest::StopAll {
+                    reason: StopReason::Person
+                }
+            ) {
+                daemon.person_stops.send_replace(());
+            }
+            match &daemon.jobs {
+                Some(jobs) => jobs.serve(request).await,
+                None => failure(
+                    Code::Daemon,
+                    "This helper daemon cannot keep background jobs; run backstage restart",
+                ),
+            }
+        }
         Request::Read(request) => return serve_read(&daemon, request, policy, writer).await,
         // Setting it waits briefly for the mute to follow; reading it only
         // says what the mute last reported.
@@ -1178,12 +1190,14 @@ async fn run_registered(
     let mut delivery = tokio::spawn(deliver(queue, writer, || Ok(())));
     // The client never sends after its request. Losing either
     // the client or its handler cancels the owned command.
+    let mut stops = daemon.person_stops.subscribe();
     let cancel = async {
         let mut byte = [0; 1];
         tokio::select! {
             _ = reader.read(&mut byte) => run::Cancel::Left,
             () = handler.closed() => run::Cancel::Left,
             () = daemon.stopped() => run::Cancel::Stopping,
+            _ = stops.changed() => run::Cancel::Stopped,
             () = daemon.on_screen() => run::Cancel::OnConsole,
         }
     };
