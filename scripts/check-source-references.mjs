@@ -18,11 +18,7 @@ const roots = [
 ];
 const extensions = new Set(['.swift', '.rs', '.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.md']);
 const generated = new Set(['.build', '.git', 'node_modules', 'target']);
-const excludedPaths = new Set([
-  'agents/backstage/.claude-plugin/types',
-  'docs/AUDIT.md',
-  'docs/PLAN.md',
-]);
+const excludedPaths = new Set(['agents/backstage/.claude-plugin/types']);
 const identifier = String.raw`(?:[A-Z]\d+|[A-Z]{1,3}-[A-Z]?\d+|WP-[A-Z])`;
 const standardTerms =
   /(?<![\w-])(?:SHA-(?:1|224|256|384|512)|UTF-(?:8|16|32)|ISO-8601|IPv4|H\.264|macOS 26|arm64|x86_64)(?![\w-])/g;
