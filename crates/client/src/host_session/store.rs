@@ -171,6 +171,12 @@ pub(crate) enum Read {
     Record(Box<Record>),
 }
 
+struct Scan {
+    records: Vec<Record>,
+    unread: Vec<Key>,
+    complete: bool,
+}
+
 impl Read {
     pub(crate) fn as_ref(&self) -> Option<&Record> {
         match self {
@@ -247,29 +253,42 @@ impl Store {
     /// The newest `limit` records by when each was written, of the first
     /// [`LISTED`] entries in the folder, newest `lastSeen` first.
     fn listed(&self, limit: usize) -> Vec<Record> {
-        self.scanned(limit).0
+        self.scanned(limit).records
     }
 
     /// The bounded read, retaining failed record reads and listing uncertainty.
-    fn scanned(&self, limit: usize) -> (Vec<Record>, bool) {
+    fn scanned(&self, limit: usize) -> Scan {
         let listing = self.folder.listing(limit);
-        let mut complete = listing.complete;
-        let mut records = Vec::new();
+        let mut scan = Scan {
+            records: Vec::new(),
+            unread: Vec::new(),
+            complete: listing.complete,
+        };
         for key in listing.keys {
             match self.read(&key) {
-                Some(record) => records.push(record),
-                None => complete = false,
+                Some(record) => scan.records.push(record),
+                None => scan.unread.push(key),
             }
         }
-        records.sort_by_key(|record| std::cmp::Reverse(record.last_seen));
-        (records, complete)
+        scan.records
+            .sort_by_key(|record| std::cmp::Reverse(record.last_seen));
+        scan
     }
 
     /// An uncached session read for service replacement. A missing folder is
-    /// empty; a failed or truncated read cannot establish that sessions are idle.
-    pub(crate) fn checked_recent(&self) -> Option<Vec<Seen>> {
-        let (records, complete) = self.scanned(MAX_RECORDS);
-        complete.then(|| self.seen(records))
+    /// empty; a failed or truncated read cannot establish that sessions are
+    /// idle, unless what could not be read was last written before `since`,
+    /// in milliseconds since 1970.
+    pub(crate) fn checked_recent(&self, since: u64) -> Option<Vec<Seen>> {
+        let scan = self.scanned(MAX_RECORDS);
+        let idle = |key: &Key| {
+            fs::symlink_metadata(self.folder.path(key))
+                .and_then(|file| file.modified())
+                .ok()
+                .and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok())
+                .is_some_and(|at| backstage_core::time::ms(at) < since)
+        };
+        (scan.complete && scan.unread.iter().all(idle)).then(|| self.seen(scan.records))
     }
 
     fn seen(&self, records: Vec<Record>) -> Vec<Seen> {

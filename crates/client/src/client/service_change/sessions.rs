@@ -33,7 +33,8 @@ pub(crate) fn service_blocker_with(
     let Ok(output) = client.output_dir() else {
         return Some("Backstage could not check which sessions are active.".into());
     };
-    let Some(seen) = Store::at(output).checked_recent() else {
+    let since = milliseconds(now).saturating_sub(backstage_core::time::ms(SERVICE_IDLE));
+    let Some(seen) = Store::at(output).checked_recent(since) else {
         return Some(
             "Backstage could not read every session record; another session may still be active."
                 .into(),
@@ -81,7 +82,6 @@ pub(crate) fn service_blocker_with(
         agent_holds: false,
         now,
     };
-    let since = milliseconds(now).saturating_sub(backstage_core::time::ms(SERVICE_IDLE));
     let Some(activity) = activity_log::checked_since(output, since) else {
         return Some(
             "Backstage could not read every activity row; another session may still be active."

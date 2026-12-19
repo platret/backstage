@@ -1328,3 +1328,34 @@ async fn losing_the_socket_during_a_job_read_never_establishes_idle() {
     assert_eq!(error.code, Code::Busy);
     assert!(error.error.contains("The daemon shut down during the read"));
 }
+
+#[test]
+fn an_old_unreadable_session_record_does_not_defer_service_changes() {
+    use std::time::{Duration, SystemTime};
+
+    let directory = tempfile::tempdir().unwrap();
+    let client = crate::test_support::client(directory.path());
+    let now = backstage_core::time::now_ms();
+    let blocked = || service_blocker(&client, false, u128::from(now) * 1_000_000);
+    seen(&client, &session("worker"), now - 3_600_000, false);
+    assert_eq!(blocked(), None, "the session itself is long idle");
+
+    let record = std::fs::read_dir(client.output_dir().unwrap().join("sessions"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .unwrap();
+    std::fs::write(&record, "a later version's record").unwrap();
+    assert!(blocked().is_some(), "just written: it may be active");
+
+    std::fs::File::options()
+        .write(true)
+        .open(&record)
+        .unwrap()
+        .set_modified(SystemTime::now() - Duration::from_secs(3600))
+        .unwrap();
+    assert_eq!(blocked(), None);
+}

@@ -1177,7 +1177,7 @@ fn preserved_records_survive_recording_forgetting_predecessors_and_pruning_after
             let cache = Mutex::new(None);
             let recent = reopened.recent_in(&cache, Store::all);
             assert!(recent.iter().all(|seen| seen.record.key != *owner.key()));
-            assert!(reopened.checked_recent().is_none());
+            assert!(reopened.checked_recent(0).is_none());
 
             let result = Ok(json!({"ok": true, "performed": 1}));
             let error = note(
