@@ -3,12 +3,11 @@
 //! none is left.
 use super::{
     elements::{Scanned, app_elements_within, compact},
-    target::{Absent, Target, target_expect},
+    target::{Absent, Target, owned_by, target_expect},
 };
 use crate::client::{Client, WINDOW_LOOKUP, require_looks};
 use backstage_core::{
     error::{Code, Error, Result},
-    name::same_text,
     screen::{
         geometry::Bounds,
         select::ElementFilter,
@@ -31,16 +30,14 @@ pub struct WindowFilter {
 }
 
 impl WindowFilter {
-    pub(crate) fn matches(&self, window: &Window) -> bool {
+    fn matches(&self, window: &Window, named: &[i64]) -> bool {
         // An app's floating panels and alerts count as its windows, so a
         // system alert in front of everything is listed too.
         (self.all || window.is_apps())
-            && self.app.as_ref().is_none_or(|app| {
-                window
-                    .owner
-                    .as_deref()
-                    .is_some_and(|owner| same_text(owner, app))
-            })
+            && self
+                .app
+                .as_ref()
+                .is_none_or(|app| owned_by(window, app) || named.contains(&window.pid))
             && self.title.as_ref().is_none_or(|title| {
                 window
                     .title
@@ -49,12 +46,23 @@ impl WindowFilter {
             })
     }
 
-    /// The windows among `windows` this filter selects.
-    fn selected(&self, windows: Vec<Window>) -> Vec<Window> {
-        windows
+    /// The windows among `windows` this filter selects. An app none of them
+    /// shows as its owner is looked up among the running apps, by the other
+    /// names `open` takes.
+    async fn selected(&self, client: &Client, windows: Vec<Window>) -> Result<Vec<Window>> {
+        let named = match &self.app {
+            Some(app) if !windows.iter().any(|window| owned_by(window, app)) => client
+                .running_apps()
+                .await?
+                .named(app)
+                .map(|row| row.pid() as i64)
+                .collect(),
+            _ => Vec::new(),
+        };
+        Ok(windows
             .into_iter()
-            .filter(|window| self.matches(window))
-            .collect()
+            .filter(|window| self.matches(window, &named))
+            .collect())
     }
 }
 
@@ -76,7 +84,7 @@ pub async fn list(client: &Client, filter: &WindowFilter) -> Result<Vec<Window>>
         client.windows_in(None, false, WINDOW_LOOKUP).await?.windows
     };
 
-    Ok(filter.selected(windows))
+    filter.selected(client, windows).await
 }
 
 /// Poll the window list until a matching window appears (or, with `gone`,
@@ -115,7 +123,7 @@ pub async fn wait(
         };
 
         let listed = client.windows_in(None, false, budget).await?;
-        let matching = filter.selected(listed.windows);
+        let matching = filter.selected(client, listed.windows).await?;
 
         if matching.is_empty() == gone {
             return Ok(json!({
@@ -334,11 +342,7 @@ async fn no_window(client: &Client, filter: &WindowFilter) -> String {
         return fallback;
     };
 
-    let running = apps
-        .rows()
-        .iter()
-        .find(|running| running.name().is_some_and(|name| same_text(name, app)));
-    match running {
+    match apps.named(app).next() {
         None => format!("{app} is not running"),
         Some(running) if running.policy() == Some("accessory") => format!(
             "{app} is running but shows no window: a menu bar app opens its windows from its \

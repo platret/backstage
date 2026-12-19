@@ -52,13 +52,13 @@ fn an_app_row_is_named_by_its_shown_or_file_name() {
         "name": "Éditeur de texte",
         "executable": "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit",
     }));
-    assert!(app_named(&row, "éditeur de texte"));
-    assert!(app_named(&row, "TextEdit"));
+    assert!(row.is_named("éditeur de texte"));
+    assert!(row.is_named("TextEdit"));
     assert!(
-        !app_named(&row, "Contents"),
+        !row.is_named("Contents"),
         "a folder on the way is not a name"
     );
-    assert!(!app_named(&app_row(json!({"name": "Finder"})), "TextEdit"));
+    assert!(!app_row(json!({"name": "Finder"})).is_named("TextEdit"));
 
     let nested = app_row(json!({
         "name": "Simulator",
@@ -66,7 +66,7 @@ fn an_app_row_is_named_by_its_shown_or_file_name() {
     }));
 
     assert!(
-        !app_named(&nested, "Xcode"),
+        !nested.is_named("Xcode"),
         "the bundle it lives in is not its name"
     );
 }
@@ -205,4 +205,21 @@ async fn app_targets_keep_valid_process_identities_and_refuse_absent_or_malforme
             }
         }
     }
+}
+
+#[test]
+fn an_app_is_found_by_every_name_open_takes_and_never_by_its_program_alone() {
+    let row = app_row(json!({
+        "name": "WinDock",
+        "executable": "/Applications/WinDockShots.app/Contents/MacOS/Electron",
+    }));
+    for name in ["WinDock", "windock.app", "WinDockShots", "WinDockShots.app"] {
+        assert!(row.is_named(name), "{name}");
+    }
+    assert!(
+        !row.is_named("Electron"),
+        "other apps run a program so named"
+    );
+    let bare = app_row(json!({"executable": "/usr/local/bin/probe"}));
+    assert!(bare.is_named("probe"));
 }

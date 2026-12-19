@@ -1,9 +1,6 @@
 //! Shared application-selection policy for close-all and held logout.
 use crate::client::{AppList, AppRow};
-use backstage_core::{
-    desktop::{Desktop, Kind},
-    name::same_text,
-};
+use backstage_core::desktop::{Desktop, Kind};
 use serde_json::{Value, json};
 
 /// Whether a running app (as `apps` lists it) belongs to macOS or to Backstage
@@ -67,7 +64,7 @@ pub fn installed(desktop: &Desktop, name: &str) -> bool {
 /// Which running apps `close` quits.
 #[derive(Debug, Clone, Copy)]
 pub enum Closing<'a> {
-    /// Every process of the app with this name.
+    /// Every process of the app with this name, as [`AppRow::is_named`] tells.
     App(&'a str),
     /// Every app that is not part of macOS or of Backstage: what earlier
     /// sessions left open.
@@ -101,7 +98,7 @@ pub(crate) fn selected(apps: &AppList, closing: Closing, backstage: Option<&str>
     apps.rows()
         .iter()
         .filter(|running| match closing {
-            Closing::App(app) => running.name().is_some_and(|name| same_text(name, app)),
+            Closing::App(app) => running.is_named(app),
             // An app someone opened: the main program of an app bundle (not
             // a helper or service inside one), with a Dock icon, or a menu
             // bar app that is not part of macOS (its own, such as Siri,

@@ -8,7 +8,7 @@ use crate::handoff::{
     runs_from,
 };
 use crate::{
-    client::{AppRow, Client, RUN_TIMEOUT, Run},
+    client::{AppRow, Client, RUN_TIMEOUT, Run, same_app},
     host_session::{HostSession, Key},
     task::{Claims, Owned, State},
 };
@@ -16,7 +16,6 @@ use backstage_control::Ownership;
 use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
-    name::same_text,
     transport::run_output,
 };
 use nix::{
@@ -642,9 +641,8 @@ fn folder_names(folder: &Path) -> Vec<String> {
 fn in_use(folder: &Path, running: &[AppRow]) -> bool {
     let names = folder_names(folder);
     running.iter().any(|app| {
-        let name = app.name().unwrap_or("");
         runs_from(app.executable().unwrap_or(""), folder)
-            || names.iter().any(|own| same_text(name, own))
+            || names.iter().any(|own| app.is_named(own))
     })
 }
 
@@ -653,7 +651,7 @@ fn in_use(folder: &Path, running: &[AppRow]) -> bool {
 fn copies_of(root: &Path, app: &str) -> Vec<PathBuf> {
     folders(root)
         .into_iter()
-        .filter(|folder| folder_names(folder).iter().any(|name| same_text(name, app)))
+        .filter(|folder| folder_names(folder).iter().any(|name| same_app(name, app)))
         .collect()
 }
 

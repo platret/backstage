@@ -245,15 +245,7 @@ impl Loaded {
     /// helper's app list `running`: listed, never quit. With no list, each
     /// is listed, as it may still run.
     pub(super) fn left(&self, running: Option<&AppList>) -> Vec<Value> {
-        let runs = |app: &str| {
-            running.is_none_or(|listed| {
-                listed
-                    .rows()
-                    .iter()
-                    .filter_map(|listed| listed.name())
-                    .any(|name| backstage_core::name::same_text(name, app))
-            })
-        };
+        let runs = |app: &str| running.is_none_or(|listed| listed.named(app).next().is_some());
         self.opened_by_name()
             .into_iter()
             .filter(|app| runs(app))

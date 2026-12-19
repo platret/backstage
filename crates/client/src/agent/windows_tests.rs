@@ -69,7 +69,7 @@ fn app_names_match_in_any_case() {
         app: Some("ÉDITEUR".into()),
         ..WindowFilter::default()
     };
-    assert!(filter.matches(&windows[0]));
+    assert!(filter.matches(&windows[0], &[]));
 }
 
 #[test]
@@ -83,31 +83,31 @@ fn window_filters_match_app_title_and_layer() {
         app: Some("textedit".into()),
         ..Default::default()
     };
-    assert!(by_app.matches(&edit));
+    assert!(by_app.matches(&edit, &[]));
 
     let by_title = WindowFilter {
         title: Some("untitled".into()),
         ..Default::default()
     };
-    assert!(by_title.matches(&edit));
-    assert!(!by_title.matches(&window(5, 6, "Preview", 0)));
+    assert!(by_title.matches(&edit, &[]));
+    assert!(!by_title.matches(&window(5, 6, "Preview", 0), &[]));
 
-    assert!(!WindowFilter::default().matches(&menu));
+    assert!(!WindowFilter::default().matches(&menu, &[]));
     assert!(
         WindowFilter {
             all: true,
             ..Default::default()
         }
-        .matches(&menu)
+        .matches(&menu, &[])
     );
 
     let alert = window(7, 8, "CoreServicesUIAgent", 8);
     assert!(
-        WindowFilter::default().matches(&alert),
+        WindowFilter::default().matches(&alert, &[]),
         "an alert is listed"
     );
     assert!(
-        !WindowFilter::default().matches(&window(9, 10, "Dock", 20)),
+        !WindowFilter::default().matches(&window(9, 10, "Dock", 20), &[]),
         "the Dock is not"
     );
 }
@@ -163,7 +163,7 @@ fn open_menus_are_an_apps_own_windows() {
     };
 
     assert!(
-        !filter.matches(&open),
+        !filter.matches(&open, &[]),
         "wait and windows never take an open menu for a window"
     );
 }
@@ -204,11 +204,11 @@ fn an_apps_visible_floating_windows_are_listed_and_hidden_ones_are_not() {
     };
 
     assert!(
-        filter.matches(&panel),
+        filter.matches(&panel, &[]),
         "windows --app shows its floating panel"
     );
     assert!(
-        WindowFilter::default().matches(&panel),
+        WindowFilter::default().matches(&panel, &[]),
         "windows shows it too"
     );
 }
@@ -676,4 +676,33 @@ async fn a_scan_its_budget_stopped_keeps_the_wait_going_as_an_incomplete_look() 
         Code::Elements,
         "a scan that failed still ends the wait"
     );
+}
+
+#[tokio::test]
+async fn windows_are_found_by_the_bundle_name_of_the_app_that_shows_them() {
+    use crate::test_support::Helper;
+    use backstage_core::test_support::UID;
+
+    let directory = tempfile::tempdir().unwrap();
+    let (client, helper) = Helper::client(directory.path(), UID);
+    let filter = WindowFilter {
+        app: Some("WinDockShots".into()),
+        ..WindowFilter::default()
+    };
+    for gone in [false, true] {
+        let reply = helper
+            .serve(wait(&client, &filter, gone, Duration::ZERO), |request| {
+                Some(if request["op"] == "windows" {
+                    json!({"ok": true, "windows": [window(4, 913, "WinDock", 0)],
+                        "starts": {"913": [123, 456]}, "dock": "unread"})
+                } else {
+                    json!({"ok": true, "apps": [{"pid": 913, "name": "WinDock",
+                        "executable":
+                            "/Applications/WinDockShots.app/Contents/MacOS/WinDockShots"}]})
+                })
+            })
+            .await
+            .unwrap();
+        assert_eq!(reply["ok"], !gone, "gone: {gone}, {reply}");
+    }
 }

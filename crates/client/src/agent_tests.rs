@@ -103,7 +103,7 @@ async fn a_helper_that_changes_after_it_is_verified_is_refused() {
 pub(super) fn app_pid(windows: &[Window], target: &Target) -> Result<i64> {
     match target {
         Target::Pid(pid) => Ok(*pid),
-        Target::Name(name) => one_pid(name, &app_pids(windows, name)),
+        Target::Name(name) => one_pid(name, &app_pids(windows, |window| owned_by(window, name))),
     }
 }
 

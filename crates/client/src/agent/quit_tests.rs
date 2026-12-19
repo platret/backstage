@@ -257,3 +257,48 @@ async fn a_close_keeps_the_apps_identity_after_it_has_quit() {
         std::fs::read_to_string(client.output_dir().unwrap().join(activity_log::FILE)).unwrap();
     assert!(!log.contains("PRIVATE DOCUMENT TITLE"));
 }
+
+fn windock_running() -> Value {
+    json!({"ok": true, "apps": [{"pid": 913, "name": "WinDock", "policy": "accessory",
+        "bundleId": "test.backstage.windock",
+        "executable": "/Users/helper/Applications/WinDockShots.app/Contents/MacOS/WinDockShots"}]})
+}
+#[tokio::test]
+async fn a_close_finds_an_app_by_every_name_open_takes() {
+    use crate::test_support::{Helper, completed};
+    use backstage_core::test_support::UID;
+
+    let mut missed = Vec::new();
+    for name in ["WinDock", "WinDockShots", "WinDockShots.app"] {
+        let directory = tempfile::tempdir().unwrap();
+        let (client, helper) = Helper::client(directory.path(), UID);
+        let (root, copies) = two_copies(directory.path());
+        for copy in &copies {
+            std::fs::write(copy.join(".opened-with"), name).unwrap();
+        }
+        let mut signalled = false;
+        let reply = helper
+            .serve(
+                close_in(&client, Closing::App(name), &Copies::in_folder(&root)),
+                |request| {
+                    if quitting(request) {
+                        signalled = true;
+                        return Some(completed("913\n"));
+                    }
+                    Some(if signalled {
+                        json!({"ok": true, "apps": []})
+                    } else {
+                        windock_running()
+                    })
+                },
+            )
+            .await;
+        if !signalled {
+            let kept = copies.iter().filter(|copy| copy.exists()).count();
+            missed.push(format!(
+                "{name}: still runs, {kept} of 2 copies kept, {reply:?}"
+            ));
+        }
+    }
+    assert!(missed.is_empty(), "{}", missed.join("\n"));
+}

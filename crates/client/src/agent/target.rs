@@ -30,10 +30,7 @@ pub(super) fn snapshot_expect(pid: i64, starts: &BTreeMap<i64, Start>) -> Result
 /// An app's identity from the helper's app list, when every process of
 /// that name agrees on its bundle. Ambiguous names never borrow an ID.
 pub(super) fn named_app<'a>(apps: &'a AppList, name: &str) -> Option<&'a AppRow> {
-    let mut named = apps
-        .rows()
-        .iter()
-        .filter(|app| app.name().is_some_and(|app| same_text(app, name)));
+    let mut named = apps.named(name);
     let first = named.next()?;
     named
         .all(|app| app.bundle_id() == first.bundle_id())
@@ -50,17 +47,20 @@ pub enum Target {
     Pid(i64),
 }
 
-/// The processes named `name` that have windows on screen, by the kind of
-/// window: ordinary ones first, then floating panels and alerts, then open
-/// menus. An app showing only one of those is found by it.
-pub(super) fn app_pids(windows: &[Window], name: &str) -> Vec<i64> {
-    let candidates = windows.iter().filter(|window| {
-        window.is_apps_or_menu()
-            && window
-                .owner
-                .as_deref()
-                .is_some_and(|owner| same_text(owner, name))
-    });
+pub(super) fn owned_by(window: &Window, name: &str) -> bool {
+    window
+        .owner
+        .as_deref()
+        .is_some_and(|owner| same_text(owner, name))
+}
+
+/// The processes whose windows `is_its` takes that have windows on screen,
+/// by the kind of window: ordinary ones first, then floating panels and
+/// alerts, then open menus. An app showing only one of those is found by it.
+pub(super) fn app_pids(windows: &[Window], is_its: impl Fn(&Window) -> bool) -> Vec<i64> {
+    let candidates = windows
+        .iter()
+        .filter(|window| window.is_apps_or_menu() && is_its(window));
     let tier = |window: &Window| match window.layer {
         0 => 0,
         MENU_LAYER => 2,
@@ -119,7 +119,7 @@ pub(super) async fn target_among(
     if let Target::Name(name) = target
         && let Some(listed) = listed
     {
-        let pids = app_pids(&listed.windows, name);
+        let pids = app_pids(&listed.windows, |window| owned_by(window, name));
         if !pids.is_empty() {
             return snapshot_expect(one_pid(name, &pids)?, &listed.starts);
         }
@@ -143,9 +143,17 @@ pub(super) async fn target_among(
         }
         Target::Name(name) => name,
     };
-    let mut named = rows.iter().filter(|app| app_named(app, name)).peekable();
-    let absent = named.peek().is_none();
-    if let Some(app) = named.find(|app| app.active()) {
+    let named: Vec<&AppRow> = apps.named(name).collect();
+    if let Some(listed) = listed {
+        let shown = app_pids(&listed.windows, |window| {
+            named.iter().any(|app| app.pid() as i64 == window.pid)
+        });
+        if !shown.is_empty() {
+            return snapshot_expect(one_pid(name, &shown)?, &listed.starts);
+        }
+    }
+    let absent = named.is_empty();
+    if let Some(app) = named.iter().find(|app| app.active()) {
         return snapshot_expect(app.pid() as i64, starts);
     }
     Err(Error::new(
@@ -182,25 +190,6 @@ impl Absent {
             .as_deref()
             .is_some_and(|source| source.is::<Self>())
     }
-}
-
-/// Whether an `apps` row is the app called `name`: by the name it shows,
-/// which may be localized, or by the file name of its executable or of its
-/// own (innermost) bundle.
-pub(super) fn app_named(app: &AppRow, name: &str) -> bool {
-    let shown = app.name().is_some_and(|own| same_text(own, name));
-    let executable = app.executable().map(std::path::Path::new);
-    let bundle = executable.and_then(|path| {
-        path.ancestors()
-            .find(|ancestor| ancestor.extension().is_some_and(|ext| ext == "app"))
-    });
-
-    shown
-        || [executable, bundle]
-            .into_iter()
-            .flatten()
-            .filter_map(|path| path.file_stem()?.to_str())
-            .any(|own| same_text(own, name))
 }
 
 #[cfg(test)]

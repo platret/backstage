@@ -63,6 +63,7 @@ fn a_process_that_cannot_be_placed_is_left_out_unless_all() {
     );
 }
 
+use backstage_core::name::same_text;
 use serde_json::json;
 
 #[test]

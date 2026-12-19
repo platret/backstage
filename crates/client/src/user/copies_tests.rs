@@ -1084,3 +1084,26 @@ fn nothing_is_copied_when_its_claim_cannot_be_written() {
     let refused = handed.err().unwrap();
     assert!(refused.error.contains("nothing was copied"), "{refused}");
 }
+
+#[test]
+fn files_opened_with_an_app_stay_while_it_runs_under_another_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("root");
+    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let opened = copy_folder(&root, "a", "note.txt");
+    fs::write(opened.join(OPENED_WITH), "WinDockShots.app").unwrap();
+    age(&opened, 8);
+    let running = AppList::decode(
+        serde_json::json!({"ok": true, "apps": [{"pid": 913, "name": "WinDock",
+        "executable": "/Applications/WinDockShots.app/Contents/MacOS/WinDockShots"}]}),
+    )
+    .unwrap();
+
+    prune_in(&root, running.rows());
+    let kept = remove_copies_in(&root, "WinDockShots", running.rows(), None);
+    assert_eq!(kept, Removed::default());
+    assert!(opened.exists());
+
+    let gone = remove_copies_in(&root, "WinDockShots", &[], None);
+    assert_eq!(gone.folders.len(), 1);
+}

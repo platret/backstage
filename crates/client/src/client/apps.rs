@@ -3,12 +3,13 @@
 use super::{Client, Verified};
 use backstage_core::{
     error::{Code, Error, Result},
+    name::same_text,
     process::Start,
     protocol::SessionPin,
     transport::refusal,
 };
 use serde_json::{Map, Value, json};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 /// A complete helper observation, independent of public app filtering.
 #[derive(Clone, Debug)]
@@ -86,6 +87,10 @@ impl AppList {
         &self.rows
     }
 
+    pub(crate) fn named<'a>(&'a self, name: &str) -> impl Iterator<Item = &'a AppRow> {
+        self.rows.iter().filter(move |row| row.is_named(name))
+    }
+
     pub(crate) fn starts(&self) -> Result<&BTreeMap<i64, Start>> {
         self.starts.as_ref().map_err(|cause| {
             Error::new(
@@ -110,6 +115,11 @@ impl AppList {
         );
         Value::Object(projection)
     }
+}
+
+pub(crate) fn same_app(a: &str, b: &str) -> bool {
+    let plain = |name: &str| name.strip_suffix(".app").unwrap_or(name).to_owned();
+    same_text(&plain(a), &plain(b))
 }
 
 impl AppRow {
@@ -161,6 +171,24 @@ impl AppRow {
     }
     pub(crate) fn policy(&self) -> Option<&str> {
         self.policy.as_deref()
+    }
+    /// Whether this is the app called `name`, as `open` finds it too: by
+    /// the name it shows, which may be localized, or by the file name of its
+    /// own (innermost) bundle, with or without `.app`. A program in no
+    /// bundle goes by its own file name.
+    pub(crate) fn is_named(&self, name: &str) -> bool {
+        let program = self.executable().map(Path::new);
+        let bundle = program.and_then(|path| {
+            path.ancestors()
+                .find(|folder| folder.extension().is_some_and(|ending| ending == "app"))
+        });
+        let file = bundle
+            .or(program)
+            .and_then(|path| path.file_stem()?.to_str());
+        [self.name(), file]
+            .into_iter()
+            .flatten()
+            .any(|own| same_app(own, name))
     }
     /// Its launch, in milliseconds since 1970, when the helper says.
     pub fn launched_at(&self) -> Option<u64> {

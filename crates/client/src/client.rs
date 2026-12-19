@@ -22,6 +22,7 @@ mod stop;
 mod tests;
 mod windows;
 
+pub(crate) use apps::same_app;
 pub use apps::{AppList, AppRow};
 #[cfg(test)]
 pub(crate) use capture::prune_captures;
