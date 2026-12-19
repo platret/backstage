@@ -1935,3 +1935,33 @@ async fn a_sound_request_answers_what_the_mute_last_reported() {
         assert!(reply["reason"].is_string(), "{reply}");
     }
 }
+
+#[tokio::test]
+async fn a_second_daemon_changes_no_job_record() {
+    let folder = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let helper = folder.path().join("helper");
+    let socket = helper.join("daemon.sock");
+    let uid = nix::unistd::getuid().as_raw();
+    let open = || Jobs::open(&helper, PathBuf::from("/nonexistent"), uid);
+    let (_listener, _endpoint, _jobs) = claimed(&socket, uid, uid, open).await.unwrap();
+    let record = helper.join("jobs/7c2e91a04b3f.json");
+    let running = json!({
+        "version": 1, "id": "7c2e91a04b3f", "name": "server", "task": null, "session": null,
+        "uid": uid, "boot": "an earlier boot", "pid": 4312, "start": [1_761_650_000, 1],
+        "pgid": 4312, "state": "running", "startedAt": 1, "endsAt": 2,
+    });
+    std::fs::write(&record, running.to_string()).unwrap();
+
+    let second = claimed(&socket, uid, uid, open).await;
+    assert_eq!(second.err().unwrap().code, Code::Busy);
+    assert_eq!(
+        std::fs::read_to_string(&record).unwrap(),
+        running.to_string()
+    );
+    open().unwrap();
+    assert_ne!(
+        std::fs::read_to_string(&record).unwrap(),
+        running.to_string(),
+        "opening the jobs rewrites the record, so only the order protects it"
+    );
+}

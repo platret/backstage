@@ -251,18 +251,10 @@ impl Daemon {
         }
     }
 
-    /// Establish this process's helper identity before applying login preferences
-    /// or adopting jobs. Missing job storage leaves that capability unavailable.
-    fn installed(uid: u32, socket: &Path) -> Result<Arc<Self>> {
-        if nix::unistd::getuid().as_raw() != uid {
-            return Err(Error::new(
-                Code::Identity,
-                "The helper daemon must run as the configured helper account",
-            ));
-        }
-
-        let manager = facts::manager_name();
-        require_graphical_session(uid, &manager)?;
+    /// Apply login preferences and adopt jobs, in the session `manager` that
+    /// [`require_helper`] established. Missing job storage leaves that
+    /// capability unavailable.
+    fn installed(uid: u32, socket: &Path, manager: String) -> Result<Arc<Self>> {
         backstage_core::user::login_log::mark(&format!("daemon.start uid={uid}"));
         preferences::type_exactly();
         preferences::keep_desktop()?;
@@ -383,6 +375,35 @@ impl Daemon {
     }
 }
 
+fn require_helper(uid: u32) -> Result<String> {
+    if nix::unistd::getuid().as_raw() != uid {
+        return Err(Error::new(
+            Code::Identity,
+            "The helper daemon must run as the configured helper account",
+        ));
+    }
+    let manager = facts::manager_name();
+    require_graphical_session(uid, &manager)?;
+    Ok(manager)
+}
+
+async fn claimed<T>(
+    socket: &Path,
+    uid: u32,
+    controller: u32,
+    start: impl FnOnce() -> Result<T>,
+) -> Result<(UnixListener, endpoint::Endpoint, T)> {
+    let (listener, endpoint) = endpoint::bind(
+        socket,
+        uid,
+        "helper daemon",
+        endpoint::Directory::Private { controller },
+    )
+    .await?;
+    let started = start()?;
+    Ok((listener, endpoint, started))
+}
+
 /// Refuse to start outside the helper's own logged-in graphical session.
 fn require_graphical_session(uid: u32, manager: &str) -> Result<()> {
     let proof = backstage_native::native::session_info()?;
@@ -420,16 +441,10 @@ pub(crate) async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Res
     let started_on_screen = facts::on_console();
     validate_target_uid(uid, controller_uid)?;
 
-    let daemon = Daemon::installed(uid, &socket)?;
-
-    let (listener, _endpoint) = endpoint::bind(
-        &socket,
-        uid,
-        "helper daemon",
-        endpoint::Directory::Private {
-            controller: controller_uid,
-        },
-    )
+    let manager = require_helper(uid)?;
+    let (listener, _endpoint, daemon) = claimed(&socket, uid, controller_uid, || {
+        Daemon::installed(uid, &socket, manager)
+    })
     .await?;
 
     // Both listeners exist before work starts, so setup failure leaves no worker behind.
