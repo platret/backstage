@@ -281,7 +281,7 @@ fn add(steps: &mut Vec<Entry>, work: &[Undoable]) {
                 app: app.clone(),
             },
             Owned::Copy { id } => Step::RemoveCopy { copy: id.clone() },
-            Owned::Launch { .. } => continue,
+            Owned::Launch { .. } | Owned::Window(_) => continue,
         };
         if !new
             .iter()
@@ -302,7 +302,7 @@ fn add(steps: &mut Vec<Entry>, work: &[Undoable]) {
         .filter_map(|(undoable, _)| match &undoable.owned {
             Owned::Install { id, .. } => Some(Bundle::Install(id.clone())),
             Owned::Copy { id } => Some(Bundle::Copy(id.clone())),
-            Owned::Plan { .. } | Owned::Launch { .. } => None,
+            Owned::Plan { .. } | Owned::Launch { .. } | Owned::Window(_) => None,
         })
         .collect();
     if !bundles.is_empty() {

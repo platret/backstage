@@ -6,6 +6,7 @@ mod elements;
 mod expect;
 mod input;
 mod launch;
+mod new_window;
 mod quit;
 mod target;
 mod windows;

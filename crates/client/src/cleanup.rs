@@ -494,7 +494,9 @@ fn settle(
     };
     let forgotten = match &owned {
         Owned::Plan { id } => sessions.forget_plan_checked(id).is_ok(),
-        Owned::Copy { .. } | Owned::Install { .. } | Owned::Launch { .. } => true,
+        Owned::Copy { .. } | Owned::Install { .. } | Owned::Launch { .. } | Owned::Window(_) => {
+            true
+        }
     };
     acknowledged && forgotten
 }

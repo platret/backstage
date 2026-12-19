@@ -10,6 +10,7 @@ use backstage_core::{
     files::Token,
     host::Key,
     lenient::Lenient,
+    process::Start,
     protocol::{Expected, How, JobId, JobState},
 };
 use serde::{Deserialize, Serialize};
@@ -127,8 +128,8 @@ impl Record {
     /// name keeps its own claim, so activating an app does not erase the
     /// claim of its launch. When the list is full, room is made by
     /// forgetting the oldest thing that is gone,
-    /// then the oldest app opened by name; with neither, the claim is
-    /// refused.
+    /// then the oldest app opened by name or browser window; with none, the
+    /// claim is refused.
     ///
     /// # Errors
     ///
@@ -141,8 +142,11 @@ impl Record {
         }
         if self.owned.len() >= OWNED {
             let finished = self.oldest(|claim| claim.state == State::Gone);
-            let listed =
-                || self.oldest(|claim| matches!(claim.owned(), Some(Owned::Launch { .. })));
+            let listed = || {
+                self.oldest(|claim| {
+                    matches!(claim.owned(), Some(Owned::Launch { .. } | Owned::Window(_)))
+                })
+            };
             let Some(place) = finished.or_else(listed) else {
                 return Err(Error::new(
                     Code::State,
@@ -265,19 +269,41 @@ impl Record {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Owned {
     /// A folder under the copy root, by its token.
-    Copy { id: Token },
+    Copy {
+        id: Token,
+    },
     /// An environment plan, by its ID.
-    Plan { id: Token },
+    Plan {
+        id: Token,
+    },
     /// An app installed into the helper's Applications folder, by its
     /// install ID, with the app's name for listings only.
-    Install { id: Token, app: String },
+    Install {
+        id: Token,
+        app: String,
+    },
     /// An app opened by name: listed, never quit.
-    Launch { app: String },
+    Launch {
+        app: String,
+    },
+    Window(BrowserWindow),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserWindow {
+    pub(crate) app: String,
+    pub(crate) bundle_id: String,
+    pub(crate) pid: i64,
+    pub(crate) start: Start,
+    pub(crate) security_session_id: u64,
+    pub(crate) number: i64,
 }
 
 impl Owned {
     /// Whether `self` and `other` are the same thing: one copy, plan or
-    /// install by its ID, one app by its name in any case.
+    /// install by its ID, one app by its name in any case, one window of one
+    /// process.
     pub(crate) fn same(&self, other: &Self) -> bool {
         match self {
             Self::Copy { id } => matches!(other, Self::Copy { id: other } if id == other),
@@ -288,6 +314,7 @@ impl Owned {
             Self::Launch { app } => {
                 matches!(other, Self::Launch { app: other } if backstage_core::name::same_text(app, other))
             }
+            Self::Window(window) => matches!(other, Self::Window(other) if window == other),
         }
     }
 }
@@ -329,7 +356,8 @@ pub(crate) fn installs_of(tasks: &[Record], key: &Key) -> Vec<String> {
             Owned::Copy { .. }
             | Owned::Plan { .. }
             | Owned::Install { .. }
-            | Owned::Launch { .. } => None,
+            | Owned::Launch { .. }
+            | Owned::Window(_) => None,
         })
         .collect()
 }
@@ -357,6 +385,8 @@ pub(crate) struct Claim {
     id: Option<Token>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     app: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    window: Option<BrowserWindow>,
     /// When it was claimed or last settled, in milliseconds since 1970.
     at: u64,
     state: State,
@@ -367,16 +397,20 @@ pub(crate) struct Claim {
 
 impl Claim {
     fn new(owned: &Owned, state: State, at: u64) -> Self {
-        let (kind, id, app) = match owned {
-            Owned::Copy { id } => (Kind::Copy, Some(id.clone()), None),
-            Owned::Plan { id } => (Kind::Plan, Some(id.clone()), None),
-            Owned::Install { id, app } => (Kind::Install, Some(id.clone()), Some(app.clone())),
-            Owned::Launch { app } => (Kind::Launch, None, Some(app.clone())),
+        let (kind, id, app, window) = match owned {
+            Owned::Copy { id } => (Kind::Copy, Some(id.clone()), None, None),
+            Owned::Plan { id } => (Kind::Plan, Some(id.clone()), None, None),
+            Owned::Install { id, app } => {
+                (Kind::Install, Some(id.clone()), Some(app.clone()), None)
+            }
+            Owned::Launch { app } => (Kind::Launch, None, Some(app.clone()), None),
+            Owned::Window(window) => (Kind::Window, None, None, Some(window.clone())),
         };
         Self {
             kind,
             id,
             app,
+            window,
             at,
             state,
             later: Map::new(),
@@ -385,12 +419,18 @@ impl Claim {
 
     /// The thing claimed, when the claim names it as its kind should.
     fn owned(&self) -> Option<Owned> {
-        match (self.kind, self.id.clone(), self.app.clone()) {
-            (Kind::Copy, Some(id), None) => Some(Owned::Copy { id }),
-            (Kind::Plan, Some(id), None) => Some(Owned::Plan { id }),
-            (Kind::Install, Some(id), Some(app)) => Some(Owned::Install { id, app }),
-            (Kind::Launch, None, Some(app)) => Some(Owned::Launch { app }),
-            (Kind::Copy | Kind::Plan | Kind::Install | Kind::Launch, ..) => None,
+        match (
+            self.kind,
+            self.id.clone(),
+            self.app.clone(),
+            self.window.clone(),
+        ) {
+            (Kind::Copy, Some(id), None, None) => Some(Owned::Copy { id }),
+            (Kind::Plan, Some(id), None, None) => Some(Owned::Plan { id }),
+            (Kind::Install, Some(id), Some(app), None) => Some(Owned::Install { id, app }),
+            (Kind::Launch, None, Some(app), None) => Some(Owned::Launch { app }),
+            (Kind::Window, None, None, Some(window)) => Some(Owned::Window(window)),
+            (Kind::Copy | Kind::Plan | Kind::Install | Kind::Launch | Kind::Window, ..) => None,
         }
     }
 }
@@ -403,6 +443,7 @@ enum Kind {
     Plan,
     Install,
     Launch,
+    Window,
 }
 
 /// How far a cleanup of a task's work got, as its receipt says.

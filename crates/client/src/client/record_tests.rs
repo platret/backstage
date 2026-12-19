@@ -850,6 +850,26 @@ fn clicked(reply: Value) -> Row {
 }
 
 #[test]
+fn an_input_row_names_the_window_it_was_meant_for() {
+    let directory = tempfile::tempdir().unwrap();
+    let client = crate::test_support::client_in(directory.path());
+    let row = |request: Value| {
+        client
+            .row(&request, &json!({"ok": true}), Duration::ZERO, Step::End)
+            .window
+    };
+    let actions = json!([{"type": "click"}]);
+    assert_eq!(
+        row(json!({"op": "input", "actions": actions, "expect": {"pid": 7, "window": 42}})),
+        Some(42)
+    );
+    assert_eq!(
+        row(json!({"op": "input", "actions": actions, "expect": {"pid": 7}})),
+        None
+    );
+}
+
+#[test]
 fn an_agents_input_row_names_the_listed_account_and_what_let_it_act_there() {
     let account = json!({"name": "github.com",
         "key": {"kind": "site", "id": "github.com", "browser": "com.google.Chrome"}});

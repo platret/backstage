@@ -442,7 +442,8 @@ impl Reading<'_> {
                         Owned::Copy { .. }
                         | Owned::Plan { .. }
                         | Owned::Install { .. }
-                        | Owned::Launch { .. } => {}
+                        | Owned::Launch { .. }
+                        | Owned::Window(_) => {}
                     }
                 }
                 let mut left = json!({"copies": copies, "plans": plans});

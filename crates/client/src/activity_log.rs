@@ -216,6 +216,8 @@ pub struct Row {
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     pub bundle_id: Option<String>,
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
+    pub window: Option<i64>,
+    #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// Whether it is a command's first step.
     #[serde(deserialize_with = "lenient", skip_serializing_if = "Option::is_none")]

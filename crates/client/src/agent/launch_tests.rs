@@ -177,6 +177,155 @@ fn a_launch_refused_for_a_finished_job_names_its_app() {
 }
 
 #[tokio::test]
+async fn the_one_window_an_open_adds_to_a_running_browser_is_claimed_for_the_task() {
+    use crate::{
+        activity_log,
+        host_session::{Host, Key},
+        task::{BrowserWindow, Owned, State, Task, store::Store},
+        test_support::{Helper, completed},
+    };
+    use backstage_core::test_support::UID;
+
+    let listed = |numbers: &[i64]| -> Value {
+        let windows: Vec<Value> = numbers
+            .iter()
+            .map(|number| {
+                json!({"number": number, "pid": 812, "owner": "Browser", "title": null,
+                "layer": 0, "alpha": 1.0,
+                "bounds": {"x": 0, "y": 0, "width": 100, "height": 100}})
+            })
+            .collect();
+        json!({"ok": true, "starts": {"812": [5, 6]}, "windows": windows})
+    };
+    let page = "https://example.com/";
+    for (why, app, bundle, target, before, all, after, claimed) in [
+        (
+            "its own window",
+            Some("Google Chrome"),
+            "com.google.Chrome",
+            page,
+            vec![1],
+            vec![1],
+            vec![3, 1],
+            Some(3),
+        ),
+        (
+            "a minimised window comes back",
+            Some("Google Chrome"),
+            "com.google.Chrome",
+            page,
+            vec![1],
+            vec![1, 2],
+            vec![2, 1],
+            None,
+        ),
+        (
+            "a browser with no window",
+            Some("Safari"),
+            "com.apple.Safari",
+            "page.html",
+            vec![],
+            vec![],
+            vec![3],
+            Some(3),
+        ),
+        (
+            "the default browser with no window",
+            None,
+            "com.apple.Safari",
+            page,
+            vec![],
+            vec![],
+            vec![3],
+            Some(3),
+        ),
+        (
+            "a tab in an open window",
+            Some("Safari"),
+            "com.apple.Safari",
+            page,
+            vec![1],
+            vec![1],
+            vec![1],
+            None,
+        ),
+        (
+            "not a browser",
+            Some("TextEdit"),
+            "com.apple.TextEdit",
+            "notes.txt",
+            vec![],
+            vec![],
+            vec![3],
+            None,
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let (mut client, helper) = Helper::client(directory.path(), UID);
+        let task = Task::of(&Key::of(Host::Codex, "opening"), Some("probe")).unwrap();
+        client.task = Some(task.clone());
+        client.doing = Some(crate::doing::Doing::open(app, &[target.to_owned()]));
+        let copies = directory.path().join("copies");
+        std::fs::create_dir(&copies).unwrap();
+        let name = app.unwrap_or("Safari");
+        let mut launched = false;
+
+        helper
+            .serve(
+                open_in(
+                    &client,
+                    app,
+                    &[target.to_owned()],
+                    &[],
+                    &Copies::in_folder(&copies),
+                ),
+                |request| {
+                    Some(match request["op"].as_str().unwrap() {
+                        "apps" => json!({"ok": true, "starts": {"812": [5, 6]},
+                            "apps": [{"pid": 812, "name": name, "bundleId": bundle}]}),
+                        "all-windows" => listed(&all),
+                        "windows" if launched => listed(&after),
+                        "windows" => listed(&before),
+                        _ => {
+                            launched |= request["argv"][0] == "/usr/bin/open";
+                            completed("")
+                        }
+                    })
+                },
+            )
+            .await
+            .unwrap();
+
+        let output = client.output_dir().unwrap();
+        let windows: Vec<_> = Store::at(output)
+            .load(task.key())
+            .into_iter()
+            .flat_map(|record| record.claims().collect::<Vec<_>>())
+            .filter(|(owned, _)| matches!(owned, Owned::Window(_)))
+            .collect();
+        let expected: Vec<_> = claimed
+            .map(|number| {
+                let window = BrowserWindow {
+                    app: name.into(),
+                    bundle_id: bundle.into(),
+                    pid: 812,
+                    start: [5, 6],
+                    security_session_id: 42,
+                    number,
+                };
+                (Owned::Window(window), State::Made)
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(windows, expected, "{why}");
+        if app.is_some() {
+            let row = &activity_log::recent(output, 1)[0];
+            assert_eq!(row.window, claimed, "{why}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn an_app_opened_by_name_is_listed_for_the_task_and_nothing_else_is() {
     use crate::{
         host_session::{Host, Key},

@@ -273,7 +273,7 @@ fn ended(output: &Path, session: &Key) -> Option<Loaded> {
 fn copied(owned: &Owned) -> bool {
     match owned {
         Owned::Plan { .. } | Owned::Copy { .. } => true,
-        Owned::Install { .. } | Owned::Launch { .. } => false,
+        Owned::Install { .. } | Owned::Launch { .. } | Owned::Window(_) => false,
     }
 }
 

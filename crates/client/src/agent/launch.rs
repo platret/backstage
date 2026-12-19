@@ -2,6 +2,7 @@
 //! handed over, `open` launches it, the task's own install before any other
 //! app of that name, and a launch is tried again when launchd still holds a
 //! finished job for the app. Nothing cleanup moved aside is opened.
+use super::new_window::Awaited;
 use crate::{
     client::{AppList, AppRow, Client, Finished, Verified, WINDOW_LOOKUP},
     environment::installs::is_held,
@@ -19,7 +20,7 @@ use std::{
 /// Browsers that open the URLs given after `--new-window` in a window of
 /// their own when they are already running, by bundle ID: two agents' pages
 /// then never share a window.
-const OWN_WINDOW_BROWSERS: [&str; 5] = [
+pub(super) const OWN_WINDOW_BROWSERS: [&str; 5] = [
     "com.google.Chrome",
     "com.google.Chrome.canary",
     "org.chromium.Chromium",
@@ -103,9 +104,8 @@ pub async fn open_for_person(
     launch_for_person(client, ownership, lease, &open_url).await
 }
 
-/// How long a browser's own page waits for the window opened for it, before
-/// it opens wherever the browser puts it.
-const NEW_WINDOW_WAIT: Duration = Duration::from_secs(5);
+/// How long a window just opened in a browser is waited for.
+pub(super) const NEW_WINDOW_WAIT: Duration = Duration::from_secs(5);
 
 /// How often the helper's windows are read while it waits.
 const NEW_WINDOW_POLL: Duration = Duration::from_millis(100);
@@ -196,14 +196,23 @@ pub(super) async fn open_in(
     }
     // Web pages for a browser already running get a window of their own:
     // the app as the helper opens it, by its name or the path handed over.
-    let own_window = app.is_some()
-        && !targets.is_empty()
+    let named = app
+        .and(given.first())
+        .and_then(|app| running_app(&listed, app))
+        .and_then(AppRow::bundle_id);
+    let own_window = !targets.is_empty()
         && targets.iter().all(|target| web_page(target))
-        && given
-            .first()
-            .and_then(|app| running_app(&listed, app))
-            .and_then(AppRow::bundle_id)
-            .is_some_and(|bundle| OWN_WINDOW_BROWSERS.contains(&bundle));
+        && named.is_some_and(|bundle| OWN_WINDOW_BROWSERS.contains(&bundle));
+    let in_a_browser = !targets.is_empty()
+        && match app {
+            Some(_) => named.is_some(),
+            None => targets.iter().all(|target| browsed(target)),
+        };
+    let awaited = if in_a_browser {
+        Awaited::before(client, &verified, &listed, named, own_window).await
+    } else {
+        None
+    };
     let mut given = given.into_iter();
 
     if own_window {
@@ -236,6 +245,14 @@ pub(super) async fn open_in(
         };
         let _ = task::Claims::of(client).claim(&launch, task::State::Made);
     }
+    let window = match awaited.filter(|_| opened) {
+        Some(awaited) => awaited.opened(client, &verified).await,
+        None => None,
+    };
+    let number = window.as_ref().map(|window| window.number);
+    if let Some(window) = window {
+        let _ = task::Claims::of(client).claim(&task::Owned::Window(window), task::State::Made);
+    }
 
     if !opened {
         return Ok(json!(not_opened(&finished, &copied)));
@@ -267,7 +284,7 @@ pub(super) async fn open_in(
         }
         if let Some(app) = super::target::named_app(&apps, name) {
             client
-                .record_app_completion(app.name(), app.bundle_id(), started.elapsed())
+                .record_app_completion(app.name(), app.bundle_id(), number, started.elapsed())
                 .await;
         }
     }
@@ -348,6 +365,15 @@ fn web_page(target: &str) -> bool {
             .get(..scheme.len())
             .is_some_and(|start| start.eq_ignore_ascii_case(scheme))
     })
+}
+
+fn browsed(target: &str) -> bool {
+    web_page(target)
+        || Path::new(target).extension().is_some_and(|ending| {
+            ["html", "htm"]
+                .iter()
+                .any(|page| ending.eq_ignore_ascii_case(page))
+        })
 }
 
 /// The arguments of `open` to check as given, beside `wanted`, what they resolved to: each file named, whether or

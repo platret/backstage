@@ -220,6 +220,62 @@ fn a_full_record_drops_finished_entries_first_and_refuses_a_claim_when_none_are_
 }
 
 #[test]
+fn a_browser_window_is_told_from_another_by_its_process_session_and_number() {
+    let window = BrowserWindow {
+        app: "Safari".into(),
+        bundle_id: "com.apple.Safari".into(),
+        pid: 812,
+        start: [5, 6],
+        security_session_id: 42,
+        number: 3,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::at(directory.path());
+    let task = task("one", None);
+    let claims = Claims::in_store(Store::at(directory.path()), task.clone());
+    let owned = Owned::Window(window.clone());
+    claims.claim(&owned, State::Made).unwrap();
+    assert_eq!(claimed(&store, &task), [(owned.clone(), State::Made)]);
+
+    for other in [
+        BrowserWindow {
+            number: 4,
+            ..window.clone()
+        },
+        BrowserWindow {
+            start: [7, 8],
+            ..window.clone()
+        },
+        BrowserWindow {
+            security_session_id: 43,
+            ..window
+        },
+    ] {
+        assert!(!owned.same(&Owned::Window(other)));
+    }
+}
+
+#[test]
+fn a_full_record_forgets_browser_windows_before_it_refuses_a_copy() {
+    let mut record = Record::new(&task("one", None), 1);
+    for number in 1..=i64::try_from(OWNED).unwrap() {
+        let window = BrowserWindow {
+            app: "Safari".into(),
+            bundle_id: "com.apple.Safari".into(),
+            pid: 812,
+            start: [5, 6],
+            security_session_id: 42,
+            number,
+        };
+        record
+            .claim(&Owned::Window(window), State::Made, number.unsigned_abs())
+            .unwrap();
+    }
+    record.claim(&copy(), State::Intent, 1000).unwrap();
+    assert_eq!(record.owned.len(), OWNED);
+}
+
+#[test]
 fn settling_an_app_settles_every_open_that_the_task_recorded() {
     let mut record = Record::new(&task("one", None), 1);
     let launch = Owned::Launch {

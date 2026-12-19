@@ -6,7 +6,7 @@ pub(crate) mod prune;
 pub mod record;
 pub mod store;
 
-pub use record::{Owned, State};
+pub use record::{BrowserWindow, Owned, State};
 
 use crate::{
     client::Client,

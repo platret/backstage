@@ -264,7 +264,12 @@ pub(super) async fn close_in(
 
     if let Some((name, bundle_id)) = identity {
         client
-            .record_app_completion(name.as_deref(), bundle_id.as_deref(), started.elapsed())
+            .record_app_completion(
+                name.as_deref(),
+                bundle_id.as_deref(),
+                None,
+                started.elapsed(),
+            )
             .await;
     }
     Ok(reply)

@@ -301,13 +301,15 @@ impl Client {
         &self,
         name: Option<&str>,
         bundle_id: Option<&str>,
+        window: Option<i64>,
         elapsed: Duration,
     ) {
         if self.doing.is_some() {
             let _ = self
                 .record(
                     &json!({"op": "run"}),
-                    &json!({"ok": true, "app": {"name": name, "bundleId": bundle_id}}),
+                    &json!({"ok": true, "app": {"name": name, "bundleId": bundle_id},
+                        "window": window}),
                     elapsed,
                 )
                 .await;
@@ -458,6 +460,9 @@ impl Client {
                 .as_array()
                 .map(|actions| actions.len() as u64),
             actor: Some(self.actor.as_str().to_owned()),
+            window: request["expect"]["window"]
+                .as_i64()
+                .or_else(|| reply["window"].as_i64()),
             ..Row::default()
         };
 

@@ -52,11 +52,22 @@ impl Client {
                 None => self.verify().await?.pin()?,
             };
             let request = json!({"op": "windows", "dock": dock, "session": pin});
-            let mut transport = self.transport.clone();
-            transport.timeout = limit;
-            window_list(transport.call(&request).await?)
+            self.window_read(&request, limit).await
         };
         read.await.map_err(Error::certain)
+    }
+
+    pub(crate) async fn all_windows(&self, verified: &Verified) -> Result<Shown> {
+        let request = json!({"op": "all-windows", "session": verified.pin()?});
+        self.window_read(&request, WINDOW_LOOKUP)
+            .await
+            .map_err(Error::certain)
+    }
+
+    async fn window_read(&self, request: &Value, limit: Duration) -> Result<Shown> {
+        let mut transport = self.transport.clone();
+        transport.timeout = limit;
+        window_list(transport.call(request).await?)
     }
 
     /// Carry out `look`, remembering for this host session which windows it
