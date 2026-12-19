@@ -787,3 +787,34 @@ fn an_unfingerprintable_file_part_way_never_blocks_other_plans() {
         undone["error"]
     );
 }
+
+#[test]
+fn a_rollback_that_cannot_be_recorded_leaves_no_active_transaction() {
+    let sandbox = Sandbox::new();
+    let plan = sandbox.plan(vec![sandbox.payload("file", b"one")]);
+    assert_eq!(sandbox.apply(&plan)["applied"], true);
+    let state = sandbox.home.join(STATE);
+    let folder = state.join(format!("transaction-{}", plan.id));
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+    let result = sandbox.rollback(&plan, true);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(result["ok"], false, "{result}");
+    assert_eq!(result["completedTargets"], json!([]), "nothing was undone");
+
+    let listed = sandbox.transactions_of(false, &[]);
+    let listed = &listed["transactions"][0];
+    let other = worker::preview(
+        &sandbox.home,
+        nix::unistd::getuid().as_raw(),
+        &backstage_core::files::token(),
+        vec![sandbox.payload("other", b"x")],
+        &|| Ok(()),
+    );
+    assert!(
+        !state.join("active.json").exists() && other.is_ok(),
+        "phase {}, active {}; another agent's plan: {other:?}",
+        listed["phase"],
+        listed["active"]
+    );
+}

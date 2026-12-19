@@ -129,14 +129,21 @@ impl Store {
     /// secrets, and keep its small record. A copy that cannot be removed
     /// now is tried again by the next rollback of the same ID.
     pub(super) fn discard_copies(&self, transaction: &Transaction) {
+        self.discard_blobs(transaction, true);
+        self.discard_payloads(transaction);
+    }
+
+    pub(super) fn discard_payloads(&self, transaction: &Transaction) {
+        self.discard_blobs(transaction, false);
+    }
+
+    fn discard_blobs(&self, transaction: &Transaction, before: bool) {
         if self.lock.is_none() {
             return;
         }
 
         for index in 0..transaction.plan.files.len() {
-            for before in [true, false] {
-                let _ = unlink(&self.blob(&transaction.plan.id, index, before), false);
-            }
+            let _ = unlink(&self.blob(&transaction.plan.id, index, before), false);
         }
     }
 

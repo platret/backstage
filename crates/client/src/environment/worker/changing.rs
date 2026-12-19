@@ -387,9 +387,7 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
 
     pub(super) fn roll_back(&mut self) -> Result<()> {
         (self.guard)()?;
-        self.store.activate(&self.transaction.plan.id)?;
-        self.transaction.phase = Phase::RollingBack;
-        self.store.save(&self.transaction)?;
+        self.begin_rollback()?;
 
         for index in (0..self.transaction.plan.files.len()).rev() {
             self.rollback_file(index)?;
@@ -405,6 +403,28 @@ impl<G: Fn() -> Result<()>> Changing<'_, G> {
         self.store.discard_copies(&self.transaction);
 
         Ok(())
+    }
+
+    fn begin_rollback(&mut self) -> Result<()> {
+        let id = self.transaction.plan.id.clone();
+        if self.transaction.phase == Phase::Applied {
+            self.store.discard_payloads(&self.transaction);
+        }
+
+        self.store.activate(&id)?;
+        let before = std::mem::replace(&mut self.transaction.phase, Phase::RollingBack);
+        let recorded = self.store.save(&self.transaction);
+
+        if recorded.is_err()
+            && before == Phase::Applied
+            && let Ok(Some(kept)) = self.store.transaction(&id)
+            && kept.phase == before
+        {
+            self.transaction.phase = before;
+            self.store.finish(&id)?;
+        }
+
+        recorded
     }
 
     fn rollback_file(&mut self, index: usize) -> Result<()> {
