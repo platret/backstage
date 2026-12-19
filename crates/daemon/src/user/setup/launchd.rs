@@ -147,15 +147,16 @@ pub(super) fn launchctl(operation: &str, arguments: &[&str]) -> Result<()> {
     }
 }
 
-/// Poll `label` for up to five seconds until `wanted` accepts its state,
+/// Poll `label` for up to `patience` until `wanted` accepts its state,
 /// returning what `wanted` takes from it; `what` names the awaited state.
 pub(super) fn wait_for<T>(
     layout: &Layout,
     label: &str,
     what: &str,
+    patience: Duration,
     wanted: impl Fn(Job) -> Option<T>,
 ) -> Result<T> {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + patience;
 
     loop {
         if let Some(value) = wanted(job(layout, label)?) {

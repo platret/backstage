@@ -29,6 +29,7 @@ use std::{
     os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     process::Command,
+    time::Duration,
 };
 
 pub fn problem(message: impl Into<String>) -> Error {
@@ -39,6 +40,10 @@ pub fn problem(message: impl Into<String>) -> Error {
 const BACKUP: &str = "backup";
 /// Label of the managed LaunchAgent running Backstage's own helper daemon.
 pub const LABEL: &str = "com.platret.backstage.helper";
+
+const EXIT: Duration = Duration::from_secs(10);
+const LOADING: Duration = Duration::from_secs(5);
+const UNLOADING: Duration = Duration::from_secs(12);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -269,8 +274,10 @@ pub fn plist(agent: &Agent, logs: &Path) -> String {
          \t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n\
          \t<key>LimitLoadToSessionType</key>\n\t<string>Aqua</string>\n\
          \t<key>ProcessType</key>\n\t<string>Interactive</string>\n\
+         \t<key>ExitTimeOut</key>\n\t<integer>{exit}</integer>\n\
          \t<key>StandardOutPath</key>\n\t{log}\n\
          \t<key>StandardErrorPath</key>\n\t{log}\n",
+        exit = EXIT.as_secs(),
         label = string(&agent.label),
         log = string(&log.to_string_lossy()),
     ))
@@ -670,7 +677,7 @@ fn loaded(layout: &Layout, label: &str, path: &Path) -> Result<Option<u32>> {
         None => {
             layout.check()?;
             launchctl("bootstrap", &[&layout.domain(), &path.to_string_lossy()])?;
-            wait_for(layout, label, "loaded", as_loaded)?
+            wait_for(layout, label, "loaded", LOADING, as_loaded)?
         }
     };
 
@@ -694,10 +701,11 @@ fn unload(layout: &Layout, label: &str) -> Result<()> {
 
 fn bootout(layout: &Layout, label: &str) -> Result<()> {
     layout.check()?;
-    launchctl("bootout", &[&format!("{}/{label}", layout.domain())])?;
-    wait_for(layout, label, "unloaded", |job| {
+    let asked = launchctl("bootout", &[&format!("{}/{label}", layout.domain())]);
+    wait_for(layout, label, "unloaded", UNLOADING, |job| {
         (job == Job::Absent).then_some(())
     })
+    .map_err(|late| asked.err().unwrap_or(late))
 }
 
 /// Whether `label`'s definition, its backup and the job read by `read_job`

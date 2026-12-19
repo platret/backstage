@@ -651,3 +651,32 @@ fn the_window_marker_names_a_living_window() {
     .unwrap();
     assert!(!pairing::window_open(dir.path()));
 }
+
+#[test]
+fn the_launch_agent_gives_the_daemon_its_whole_stop_budget() {
+    use crate::daemon::serve::{SHUTDOWN, STOP};
+
+    let agent = Agent {
+        label: LABEL.into(),
+        program: "/Users/Shared/Backstage/backstage".into(),
+        uid: 502,
+        controller_uid: 501,
+        socket: "/Users/h/.backstage/helper/502.sock".into(),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("agent.plist");
+    fs::write(&path, plist(&agent, Path::new("/Users/h/.backstage/logs"))).unwrap();
+    let json = backstage_core::spawn::output(
+        Command::new("/usr/bin/plutil")
+            .args(["-convert", "json", "-o", "-"])
+            .arg(&path),
+    )
+    .unwrap();
+    let parsed: Value = serde_json::from_slice(&json.stdout).unwrap();
+    let given = parsed["ExitTimeOut"].as_u64();
+    assert!(
+        given.is_some_and(|seconds| seconds > (STOP + SHUTDOWN).as_secs()),
+        "launchd waits its own default, not the daemon's: {given:?}"
+    );
+    assert!(given.is_some_and(|seconds| UNLOADING.as_secs() > seconds));
+}

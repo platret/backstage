@@ -54,10 +54,10 @@ const CONNECTIONS: usize = 32;
 const WRITE: Duration = Duration::from_secs(10);
 
 /// Longest the daemon waits for running commands to end when it stops.
-const STOP: Duration = Duration::from_secs(6);
+pub(crate) const STOP: Duration = Duration::from_secs(6);
 
 /// Longest the runtime waits for blocking work once serving has ended.
-const SHUTDOWN: Duration = Duration::from_secs(2);
+pub(crate) const SHUTDOWN: Duration = Duration::from_secs(2);
 
 /// How often a running command checks that the helper is still off screen.
 const CONSOLE_CHECK: Duration = Duration::from_secs(1);
