@@ -105,7 +105,7 @@ struct Signals {
 
 impl Interrupt {
     /// A stop of its own, giving the step under way `grace` once asked.
-    pub(crate) fn new(grace: Duration) -> Self {
+    pub fn new(grace: Duration) -> Self {
         Self(Arc::new(Shared {
             state: Mutex::default(),
             changed: Notify::new(),
@@ -167,7 +167,7 @@ impl Interrupt {
 
     /// Ask for a stop, as a signal does: the first names it, and a later
     /// one cuts what is under way at once.
-    pub(crate) fn ask(&self, signal: Signal) {
+    pub fn ask(&self, signal: Signal) {
         self.change(|state| {
             let now = Instant::now();
             match &mut state.asked {

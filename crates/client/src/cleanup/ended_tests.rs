@@ -46,4 +46,32 @@ fn every_outcome_moves_a_standing_to_its_next_state() {
     assert!(waiting("busy").due(now));
     assert!(failed(1, 0, "broken").due(now));
     assert!(!failed(1, 5, "broken").due(now));
+    assert!(failed(1, 61, "broken").due(now), "the clock went back");
+}
+
+#[tokio::test]
+async fn undoing_by_itself_never_quits_an_app_or_removes_an_install() {
+    use super::super::{
+        live::Live,
+        run::{Hands, Quitted},
+    };
+    let folder = tempfile::tempdir().unwrap();
+    let client = crate::test_support::client(folder.path());
+    let ownership = client.controller.acquire(false).unwrap();
+    let hands = Live::acting(&client, &ownership, false, true);
+    let app = crate::app_selection::Process {
+        pid: 7,
+        executable: "/Applications/Probe.app/Contents/MacOS/Probe".into(),
+        name: "Probe".into(),
+        protected: false,
+        within: None,
+    };
+    let quit = hands.quit(&[app], &[], &[]).await.unwrap();
+    assert!(matches!(quit, Quitted::TimedOut(why) if why.starts_with("Probe still runs")));
+    let install = backstage_core::files::Token::default();
+    let removed = hands.remove_install(&install).await.unwrap();
+    assert!(matches!(
+        removed,
+        crate::environment::RemovalReply::Unfinished(_)
+    ));
 }

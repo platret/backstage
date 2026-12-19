@@ -27,6 +27,7 @@ use std::{path::Path, time::Duration};
 const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
 const LAST_RETRY: Duration = Duration::from_secs(60 * 60);
 const LATELY: Duration = Duration::from_secs(10 * 60);
+const OVERDUE: &str = "An ended session's copies are still in the helper. Backstage undoes them once the menu bar runs and the disk has room";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 static TRIES: Records = Records {
@@ -78,7 +79,7 @@ impl Standing {
     fn due(&self, now: u64) -> bool {
         match self {
             Self::Waiting { .. } => true,
-            Self::Failed { next, .. } => *next <= now,
+            Self::Failed { next, .. } => *next <= now || *next > now + ms(LAST_RETRY),
         }
     }
 
@@ -225,6 +226,7 @@ pub fn standing_sentences(output: &Path) -> Vec<String> {
     let tries = Tries::at(output);
     let records = Sessions::at(output).all();
     let named = names(&records);
+    let late = overdue(output).then(|| OVERDUE.to_owned());
     records
         .iter()
         .filter_map(|record| {
@@ -232,6 +234,7 @@ pub fn standing_sentences(output: &Path) -> Vec<String> {
             let name = name_of(&named, &record.key, Some(record.host));
             Some(format!("{name} has ended. {}", standing.sentence()))
         })
+        .chain(late)
         .collect()
 }
 
@@ -257,12 +260,14 @@ fn ended_with_copies(output: &Path) -> Vec<Key> {
             sessions.push(work.session);
         }
     }
-    sessions.retain(|session| {
-        Loaded::of(output, &Scope::ended(session)).is_ok_and(|loaded| {
-            require_ended(&loaded.record, &loaded.tasks).is_ok() && holds_copies(&loaded)
-        })
-    });
+    sessions.retain(|session| ended(output, session).is_some_and(|loaded| holds_copies(&loaded)));
     sessions
+}
+
+fn ended(output: &Path, session: &Key) -> Option<Loaded> {
+    let loaded = Loaded::of(output, &Scope::ended(session)).ok()?;
+    require_ended(&loaded.record, &loaded.tasks).ok()?;
+    Some(loaded)
 }
 
 fn copied(owned: &Owned) -> bool {
@@ -288,14 +293,18 @@ async fn ready(client: &Client, output: &Path, tries: &Tries) -> Result<()> {
         Error::new(
             Code::Uncertain,
             "An earlier action's outcome is unknown, and Backstage recovers it by itself only \
-             while no agent, job or person uses the helper",
+             when the session it belongs to has ended and nobody uses the helper",
         )
     };
     let active = Sessions::at(output)
         .all()
         .iter()
         .any(|record| record.active(now));
-    if active || others_wait(client) || !tries.due(&Tries::recovery(), now) {
+    let theirs = client.controller.pending_causes()?.iter().all(|cause| {
+        let session = cause.session.as_ref();
+        session.is_some_and(|session| ended(output, session).is_some())
+    });
+    if active || !theirs || others_wait(client) || !tries.due(&Tries::recovery(), now) {
         return Err(unsettled());
     }
     client.require_service_idle().await?;

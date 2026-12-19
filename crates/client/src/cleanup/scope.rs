@@ -323,7 +323,7 @@ pub(super) fn require_ended(record: &SessionRead, tasks: &[TaskRecord]) -> Resul
         let reported = record.ended.is_some_and(|at| at >= record.last_seen);
         let last = record.last_seen.max(record.ended.unwrap_or_default());
         (gone || reported)
-            && now.saturating_sub(last) > backstage_core::time::ms(ACTIVE_FOR)
+            && now.abs_diff(last) > backstage_core::time::ms(ACTIVE_FOR)
             && !tasks.iter().any(|task| task_alive(task, now))
     });
     if ended {

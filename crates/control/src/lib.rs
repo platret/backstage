@@ -412,7 +412,6 @@ impl Controller {
 
     /// This controller, stopped by `interrupt` instead of this process's
     /// signals.
-    #[cfg(any(test, feature = "test-support"))]
     #[must_use]
     pub fn interrupted_by(mut self, interrupt: Interrupt) -> Self {
         self.interrupt = interrupt;

@@ -1582,6 +1582,77 @@ async fn an_ended_sessions_copies_wait_for_whoever_has_the_helper() {
 }
 
 #[tokio::test]
+async fn an_unknown_outcome_of_a_session_that_may_still_live_is_never_recovered_unasked() {
+    use crate::host_session::{Host, HostSession, Instance, store::Store as Sessions};
+    let idle = HostSession::new(Host::Codex, "idle").unwrap();
+    for claimed in [None, Some(&idle)] {
+        let ended = EndedSession::new();
+        let long_ago = backstage_core::time::now_ms() - EndedSession::LONG_AGO;
+        Sessions::at(ended.client.output_dir().unwrap())
+            .update(&idle, long_ago, &ended.client.controller, |record| {
+                record.host_process = Instance::current();
+            })
+            .unwrap();
+        drop(
+            ended
+                .client
+                .controller
+                .clone()
+                .labelled(claimed)
+                .quarantine()
+                .unwrap(),
+        );
+        let undone = ended
+            .undo(|request| panic!("nothing is asked for: {request}"))
+            .await;
+        assert!(!undone);
+        assert!(ended.said()[0].contains("outcome is unknown"));
+        assert_eq!(ended.client.controller.pending().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn undoing_gives_way_between_sessions_steps_and_at_shutdown() {
+    for asks in ["agent", "person", "shutdown"] {
+        let ended = EndedSession::new();
+        let ending = backstage_control::interrupt::Interrupt::new(Duration::from_secs(3));
+        let mut client = ended.client.clone();
+        client.controller = client.controller.interrupted_by(ending.clone());
+        let mut asked_for = false;
+        let mut waiting = None;
+        let mut work = working(&ended.sandbox.home);
+        ended
+            .helper
+            .serve(crate::cleanup::undo_ended(&client), |request| {
+                assert!(!matches!(asked(request), Some(Request::Rollback { .. })));
+                if request["op"] == "job" && !std::mem::replace(&mut asked_for, true) {
+                    let other = ended.client.controller.clone();
+                    match asks {
+                        "agent" => {
+                            waiting = Some(std::thread::spawn(move || {
+                                let _ = other.waiting(Duration::from_secs(10)).acquire(false);
+                            }));
+                            while ended.client.controller.waiting_notes().is_empty() {
+                                std::thread::sleep(Duration::from_millis(5));
+                            }
+                        }
+                        "person" => assert!(other.acquire_for_person_for_test().is_err()),
+                        _ => ending.ask(nix::sys::signal::Signal::SIGTERM),
+                    }
+                }
+                work(request)
+            })
+            .await
+            .unwrap();
+        assert!(asked_for, "{asks}");
+        assert!(ended.sandbox.home.join("secret.txt").exists(), "{asks}");
+        if let Some(waiting) = waiting {
+            waiting.join().unwrap();
+        }
+    }
+}
+
+#[tokio::test]
 async fn an_unknown_outcome_is_not_recovered_unasked_while_a_session_is_active() {
     let ended = EndedSession::new();
     drop(ended.client.controller.quarantine().unwrap());
