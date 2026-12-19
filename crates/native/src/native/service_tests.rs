@@ -4069,6 +4069,10 @@ async fn outcome(service: &super::Service) -> Value {
     service.dispatch(request, &phase).await.unwrap()
 }
 
+fn unphased() -> super::watch::Sender<super::ConnectionPhase> {
+    super::watch::channel(super::ConnectionPhase::Refusal).0
+}
+
 /// One pointer move by `owner`, named [`CHANGE`].
 async fn named_move(service: &super::Service, owner: &str) -> Result<Value> {
     let (phase, _) = super::watch::channel(super::ConnectionPhase::Refusal);
@@ -4082,7 +4086,11 @@ async fn named_move(service: &super::Service, owner: &str) -> Result<Value> {
         &phase,
     );
     service
-        .remembered(Ok(backstage_core::files::Token::parse(CHANGE)), input)
+        .remembered(
+            Ok(backstage_core::files::Token::parse(CHANGE)),
+            &phase,
+            input,
+        )
         .await
 }
 
@@ -4124,6 +4132,120 @@ async fn input_that_named_itself_is_remembered_and_never_sent_twice() {
     assert_eq!(outcome(&service).await["reply"], reply);
 }
 
+async fn losing_the_reply(
+    service: &Arc<super::Service>,
+    owner: &str,
+    change: Option<&str>,
+    action: Value,
+    client: Arc<std::sync::Mutex<Option<UnixStream>>>,
+    mut server: UnixStream,
+) {
+    let (phase, observed) = super::watch::channel(super::ConnectionPhase::Refusal);
+    let mut tasks = super::JoinSet::new();
+    let (connected, owner) = (service.clone(), owner.to_owned());
+    let change = change.and_then(backstage_core::files::Token::parse);
+    let task = tasks.spawn(async move {
+        let input = async {
+            let result = connected
+                .input(
+                    owner.clone(),
+                    Ok(display_epoch()),
+                    Ok(vec![serde_json::from_value(action).unwrap()]),
+                    Ok(None),
+                    false,
+                    &phase,
+                )
+                .await;
+            drop(client.lock().unwrap().take());
+            result
+        };
+        let input = connected.remembered(Ok(change), &phase, input);
+        let result = connected
+            .unless_left(&mut server, &owner, &phase, input)
+            .await;
+        super::reply(&mut server, result).await
+    });
+    service
+        .operations
+        .connections
+        .lock()
+        .unwrap()
+        .insert(task.id(), (observed, false));
+    let ended = tasks.join_next_with_id().await.unwrap();
+    assert!(ended.as_ref().unwrap().1.is_err(), "nobody had the reply");
+    let _ = super::connection_outcome(ended, &service.operations, false);
+}
+
+#[tokio::test]
+async fn a_named_input_whose_reply_was_lost_is_settled_by_its_outcome_and_release() {
+    for change in [Some(CHANGE), None] {
+        let directory = tempfile::tempdir().unwrap();
+        let (tap, seen) = Tap::new();
+        let service = tapped_service(directory.path(), tap, Arc::default());
+        let owner = "a".repeat(48);
+        service
+            .gate
+            .acquire_lasting(&owner, super::Who::Agent, LASTING)
+            .unwrap();
+        let (client, server) = UnixStream::pair().unwrap();
+        let client = Arc::new(std::sync::Mutex::new(Some(client)));
+        let action = json!({"type": "move", "x": 10, "y": 20});
+        losing_the_reply(&service, &owner, change, action, client, server).await;
+        assert_eq!(posts(&seen).len(), 1);
+
+        let released = service.release(owner, &unphased()).await;
+        if change.is_some() {
+            let remembered = outcome(&service).await;
+            assert_eq!(remembered["outcome"], "done");
+            assert_eq!(remembered["reply"]["performed"], 1);
+            released.unwrap();
+            service.operations.check().unwrap();
+        } else {
+            assert!(released.unwrap_err().uncertain, "nobody can ask for it");
+        }
+    }
+}
+
+#[tokio::test]
+async fn typing_cut_short_by_a_lost_connection_is_remembered_as_uncertain() {
+    let directory = tempfile::tempdir().unwrap();
+    let (client, server) = UnixStream::pair().unwrap();
+    let client = Arc::new(std::sync::Mutex::new(Some(client)));
+    let (tap, seen) = Tap::new();
+    let gate = Arc::new(Gate::default());
+    let (leaving, held) = (client.clone(), gate.clone());
+    let mut writes = 0;
+    let tap = tap.writing(Box::new(move |_| {
+        writes += 1;
+        if writes == 4 {
+            drop(leaving.lock().unwrap().take());
+            let given_up = std::time::Instant::now() + WATCHDOG;
+            while held.active().unwrap() && std::time::Instant::now() < given_up {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        Ok(())
+    }));
+    let service = tapped_service(directory.path(), tap, gate);
+    let owner = "a".repeat(48);
+    service
+        .gate
+        .acquire_lasting(&owner, super::Who::Agent, LASTING)
+        .unwrap();
+    let text = "a".repeat(200);
+    let action = json!({"type": "type", "text": text});
+    losing_the_reply(&service, &owner, Some(CHANGE), action, client, server).await;
+
+    let typed = posts(&seen).len();
+    assert!(typed > 0 && typed < 2 * text.len(), "cut short: {typed}");
+    let remembered = outcome(&service).await;
+    assert_eq!(remembered["reply"]["ok"], false);
+    assert_eq!(remembered["reply"]["partial"], true);
+    assert_eq!(remembered["reply"]["uncertain"], true);
+    service.release(owner, &unphased()).await.unwrap();
+    service.operations.check().unwrap();
+}
+
 #[tokio::test]
 async fn the_services_own_refusal_precedes_one_for_the_name_input_gave_itself() {
     let directory = tempfile::tempdir().unwrap();
@@ -4137,7 +4259,7 @@ async fn the_services_own_refusal_precedes_one_for_the_name_input_gave_itself() 
     let badly = Err(Error::new(Code::Input, "named badly"));
     for change in [badly, named()] {
         let refusal = service
-            .remembered(change, async { panic!("it was sent") })
+            .remembered(change, &unphased(), async { panic!("it was sent") })
             .await
             .unwrap_err();
         assert_eq!(json!(refusal), json!(super::worker_failed()));
@@ -4178,7 +4300,7 @@ async fn input_named_badly_is_refused_unsent_and_an_outcome_needs_its_change() {
         );
         let (_, change) = Request::decode_named(body.as_bytes()).unwrap();
         let unsent = service
-            .remembered(change, async { panic!("{name} was sent") })
+            .remembered(change, &unphased(), async { panic!("{name} was sent") })
             .await;
         assert!(unsent.is_err(), "{name}");
     }

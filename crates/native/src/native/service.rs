@@ -224,6 +224,7 @@ impl Service {
     async fn remembered(
         &self,
         change: Result<Option<Token>>,
+        phase: &watch::Sender<ConnectionPhase>,
         input: impl Future<Output = Result<Value>>,
     ) -> Result<Value> {
         let remembering = match self.remembering(change) {
@@ -231,13 +232,35 @@ impl Service {
             Err(refusal) => return Err(self.check().err().unwrap_or(refusal)),
         };
         let result = input.await;
-        if let Some(remembering) = remembering {
-            remembering.done(&match &result {
+        if let Some(remembering) = remembering
+            && remembering.done(&match &result {
                 Ok(reply) => reply.clone(),
                 Err(refusal) => json!(refusal),
-            });
+            })
+        {
+            phase.send_replace(ConnectionPhase::Remembered);
         }
         result
+    }
+
+    async fn unless_left(
+        &self,
+        stream: &mut UnixStream,
+        owner: &str,
+        phase: &watch::Sender<ConnectionPhase>,
+        input: impl Future<Output = Result<Value>>,
+    ) -> Result<Value> {
+        let mut input = std::pin::pin!(input);
+        let mut extra = [0; 1];
+        tokio::select! {
+            reply = &mut input => reply,
+            _ = stream.read(&mut extra) => {
+                if self.gate.disconnect(owner).is_ok() {
+                    phase.send_replace(ConnectionPhase::Mutation("input"));
+                }
+                input.await
+            }
+        }
     }
 
     /// One look at the elements of the app `expect` names, in the session
@@ -1191,19 +1214,11 @@ async fn handle(
     };
     phase.send_replace(initial);
     let result = if let Some(owner) = owner {
-        // Only input is remembered, whatever it is answered.
-        let dispatch = service.dispatch(request, &phase);
-        let mut dispatch = std::pin::pin!(service.remembered(change, dispatch));
-        let mut extra = [0; 1];
-        tokio::select! {
-            reply = &mut dispatch => reply,
-            _ = stream.read(&mut extra) => {
-                if service.gate.cancel(Some(&owner)).is_ok() {
-                    phase.send_replace(ConnectionPhase::Mutation("input"));
-                }
-                dispatch.await
-            }
-        }
+        let input = service.dispatch(request, &phase);
+        let input = service.remembered(change, &phase, input);
+        service
+            .unless_left(&mut stream, &owner, &phase, input)
+            .await
     } else {
         service.dispatch(request, &phase).await
     };

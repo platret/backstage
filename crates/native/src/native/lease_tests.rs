@@ -7,7 +7,7 @@ fn cancelled(state: &State) -> Option<(String, bool)> {
         Status::Cancelled | Status::Stopped => {
             Some((owner.token.clone(), owner.status == Status::Stopped))
         }
-        Status::Active | Status::Lost => None,
+        Status::Active | Status::Lost | Status::Disconnected => None,
     }
 }
 
@@ -28,13 +28,19 @@ fn code<T>(result: Result<T>) -> &'static str {
 #[test]
 fn reacquiring_the_same_token_replaces_its_prior_end_reason() -> Result<()> {
     let now = Instant::now();
-    for status in [Status::Lost, Status::Cancelled, Status::Stopped] {
+    for status in [
+        Status::Lost,
+        Status::Cancelled,
+        Status::Disconnected,
+        Status::Stopped,
+    ] {
         let gate = gate();
         let token = owner('a');
         let old = gate.acquire_at(gate.lock()?, &token, Who::Agent, now, || now)?;
         match status {
             Status::Lost => gate.revoke()?,
             Status::Cancelled => gate.cancel(Some(&token))?,
+            Status::Disconnected => gate.disconnect(&token)?,
             Status::Stopped => {
                 gate.hold(true)?;
                 gate.hold(false)?;

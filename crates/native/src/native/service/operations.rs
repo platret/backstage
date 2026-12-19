@@ -368,6 +368,7 @@ pub(super) enum ConnectionPhase {
     Refusal,
     Read,
     Mutation(&'static str),
+    Remembered,
 }
 
 pub(super) fn connection_outcome(
@@ -387,6 +388,7 @@ pub(super) fn connection_outcome(
     let (operation, effects) = match phase {
         ConnectionPhase::Refusal => ("refusal", false),
         ConnectionPhase::Read => ("hello", false),
+        ConnectionPhase::Remembered => ("input", false),
         ConnectionPhase::Mutation(operation) => (operation, true),
     };
     let unknown = || {
@@ -398,8 +400,9 @@ pub(super) fn connection_outcome(
     };
     match outcome {
         Ok((_, Ok(()))) => Ok(()),
-        // Refusals have no effects, and a read client need not receive its
-        // reply. Neither transport failure degrades the input engine.
+        // Refusals have no effects, a read client need not receive its reply,
+        // and a remembered one can still be asked for. None of these transport
+        // failures degrades the input engine.
         Ok((_, Err(_))) if !effects => Ok(()),
         Err(error) if stopping && error.is_cancelled() => Ok(()),
         // Reset already joined the work and rebound the engine after this

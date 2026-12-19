@@ -43,6 +43,7 @@ enum Status {
     Active,
     Lost,
     Cancelled,
+    Disconnected,
     Stopped,
 }
 
@@ -82,16 +83,22 @@ impl State {
         {
             match owner.status {
                 Status::Active => return Ok(owner),
-                Status::Cancelled | Status::Stopped if acting => {
-                    let status = owner.status;
+                Status::Cancelled if acting => {
                     owner.status = Status::Lost;
-                    return Err(if status == Status::Stopped {
-                        Error::stopped()
-                    } else {
-                        Error::new(Code::Cancelled, "Native control was stopped")
-                    });
+                    return Err(Error::new(Code::Cancelled, "Native control was stopped"));
                 }
-                Status::Cancelled | Status::Stopped | Status::Lost => {}
+                Status::Disconnected if acting => {
+                    owner.status = Status::Lost;
+                    return Err(Error::new(
+                        Code::LeaseLost,
+                        "The command that asked for this input went away before it was done",
+                    ));
+                }
+                Status::Stopped if acting => {
+                    owner.status = Status::Lost;
+                    return Err(Error::stopped());
+                }
+                Status::Cancelled | Status::Disconnected | Status::Stopped | Status::Lost => {}
             }
         }
         Err(Error::new(
@@ -212,6 +219,14 @@ impl Gate {
     /// Cancellation deliberately does not sample expiry: an unobserved expiry
     /// still permits the action to hear who ended it, rather than mere loss.
     pub(super) fn cancel(&self, token: Option<&str>) -> Result<()> {
+        self.end(token, Status::Cancelled)
+    }
+
+    pub(super) fn disconnect(&self, token: &str) -> Result<()> {
+        self.end(Some(token), Status::Disconnected)
+    }
+
+    fn end(&self, token: Option<&str>, status: Status) -> Result<()> {
         let mut state = self.lock()?;
         if let Some(token) = token
             && state
@@ -224,7 +239,7 @@ impl Gate {
                 "This token cannot release another controller",
             ));
         }
-        state.end(Status::Cancelled);
+        state.end(status);
         Ok(())
     }
 

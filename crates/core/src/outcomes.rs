@@ -121,16 +121,17 @@ pub struct Remembering {
 
 impl Remembering {
     /// Remember `reply` as what the change came to: should the reply be
-    /// lost on its way, it can still be asked for.
-    pub fn done(mut self, reply: &Value) {
+    /// lost on its way, it can still be asked for. False says it is too long
+    /// to be remembered.
+    pub fn done(mut self, reply: &Value) -> bool {
         let Some(change) = self.change.take() else {
-            return;
+            return false;
         };
         let fits = serde_json::to_string(reply).is_ok_and(|text| text.len() <= REPLY_MAX);
         let mut changes = self.outcomes.changes();
         if !fits {
             changes.known.remove(&change);
-            return;
+            return false;
         }
         changes.known.insert(change.clone(), Some(reply.clone()));
         changes.ended.push_back(change);
@@ -139,6 +140,7 @@ impl Remembering {
         {
             changes.known.remove(&oldest);
         }
+        true
     }
 }
 
