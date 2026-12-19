@@ -534,7 +534,7 @@ fn may_run(shown: &Shown, desktop: &Desktop) -> bool {
         return true;
     };
     match (job.state, job.ended()) {
-        (JobState::Ended, Some(ended)) => desktop.left_may_run(&ended.left, job.pgid),
+        (JobState::Ended, Some(ended)) => desktop.left_may_run(&job.boot, &ended.left, job.group()),
         _ => true,
     }
 }

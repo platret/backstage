@@ -7,7 +7,7 @@ use crate::{
     error::Code,
     host::Key,
     name::{lower_hex, name_type, random_hex},
-    process::Start,
+    process::{Group, Start},
     record_folder::RecordName,
 };
 use serde::{Deserialize, Deserializer, Serialize};
@@ -190,6 +190,19 @@ pub struct Left {
     /// in that group unless it moves.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pgid: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Start>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leader: Option<Start>,
+}
+
+impl Left {
+    fn group(&self) -> Option<i32> {
+        let id = self.pgid?;
+        let leader = self.leader;
+        let reused = self.start.is_some() && Group { id, leader }.reused();
+        (!reused).then_some(id)
+    }
 }
 
 /// Whether anything an ended job left may still run as account `uid`: a
@@ -197,13 +210,21 @@ pub struct Left {
 /// `group` or in a group a listed process was in, so work a survivor handed
 /// to a child before it exited is still counted. Descendants are followed
 /// through their groups only: one that moved to a new group, and lost its
-/// parent before Backstage looked, isn't seen. Processes that can't be read or
-/// listed may run.
-pub fn left_may_run(left: &[Left], group: Option<i32>, uid: u32) -> bool {
+/// parent before Backstage looked, isn't seen. Nothing of another boot runs,
+/// and a PID or group number another process has now isn't the job's.
+/// Processes that can't be read or listed may run.
+pub fn left_may_run(boot: &str, left: &[Left], group: Option<Group>, uid: u32) -> bool {
+    if crate::process::boot().is_ok_and(|now| now != boot) {
+        return false;
+    }
     let listed_runs = left
         .iter()
         .any(|left| match crate::process::info(left.pid) {
-            Ok(Some(info)) => !info.zombie && (info.uid == uid || info.ruid == uid),
+            Ok(Some(info)) => {
+                !info.zombie
+                    && (info.uid == uid || info.ruid == uid)
+                    && left.start.is_none_or(|start| start == info.instance.start)
+            }
             Ok(None) => false,
             Err(_) => true,
         });
@@ -211,8 +232,10 @@ pub fn left_may_run(left: &[Left], group: Option<i32>, uid: u32) -> bool {
         return true;
     }
     let groups: Vec<i32> = group
+        .filter(|group| !group.reused())
+        .map(|group| group.id)
         .into_iter()
-        .chain(left.iter().filter_map(|left| left.pgid))
+        .chain(left.iter().filter_map(Left::group))
         .filter(|group| *group > 0)
         .collect();
     if groups.is_empty() {
@@ -287,6 +310,11 @@ impl JobView {
             start: self.start?,
             pgid: self.pgid?,
         })
+    }
+
+    pub fn group(&self) -> Option<Group> {
+        let leader = self.start;
+        self.pgid.map(|id| Group { id, leader })
     }
 
     /// How it ended, once it did.

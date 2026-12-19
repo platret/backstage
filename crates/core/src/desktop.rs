@@ -3,7 +3,7 @@
 use crate::{
     digest::bytes_sha256,
     error::Result,
-    process::Instance,
+    process::{Group, Instance},
     protocol::Left,
     session::{Observation, Session},
 };
@@ -83,13 +83,13 @@ impl Desktop {
         }
     }
 
-    /// Whether anything an ended job or a finished command left may still
-    /// run in this desktop: a process it listed in `left`, or any process in
+    /// Whether anything an ended job or a finished command of boot `boot` left
+    /// may still run in this desktop: a process it listed in `left`, or any process in
     /// its own group `group` or in a group a listed one was in. What cannot
     /// be read or listed may run.
-    pub fn left_may_run(&self, left: &[Left], group: Option<i32>) -> bool {
+    pub fn left_may_run(&self, boot: &str, left: &[Left], group: Option<Group>) -> bool {
         match &self.kind {
-            Kind::User(user) => user.left_may_run(left, group),
+            Kind::User(user) => user.left_may_run(boot, left, group),
         }
     }
 

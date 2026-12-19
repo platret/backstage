@@ -169,6 +169,27 @@ pub(crate) fn own(pid: i32) -> Own {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    pub id: i32,
+    pub leader: Option<Start>,
+}
+
+impl Group {
+    /// # Errors
+    ///
+    /// Returns the failure to read the group's leader.
+    pub fn now(id: i32) -> Result<Self> {
+        let leader = info(id)?.map(|leader| leader.instance.start);
+        Ok(Self { id, leader })
+    }
+
+    pub fn reused(self) -> bool {
+        Self::now(self.id).is_ok_and(|now| now.leader.is_some() && now.leader != self.leader)
+    }
+}
+
 /// What the kernel says of one process now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Info {

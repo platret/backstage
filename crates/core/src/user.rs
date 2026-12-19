@@ -9,7 +9,7 @@ pub mod logins;
 
 use crate::{
     error::Result,
-    process::{self, Info, Instance},
+    process::{self, Group, Info, Instance},
     protocol::{self, Left},
 };
 use std::collections::HashSet;
@@ -29,8 +29,8 @@ impl User {
     /// [`crate::desktop::Desktop::left_may_run`] for this user: its
     /// processes run in this Mac's kernel, so the check every daemon makes
     /// of its own processes can be made from here.
-    pub(crate) fn left_may_run(&self, left: &[Left], group: Option<i32>) -> bool {
-        protocol::left_may_run(left, group, self.uid)
+    pub(crate) fn left_may_run(&self, boot: &str, left: &[Left], group: Option<Group>) -> bool {
+        protocol::left_may_run(boot, left, group, self.uid)
     }
 
     /// [`crate::desktop::Desktop::orphans_run`] for this user: its

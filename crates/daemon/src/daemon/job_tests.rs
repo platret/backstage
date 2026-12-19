@@ -45,6 +45,16 @@ fn record() -> Record {
     }
 }
 
+fn stray(pid: i32, name: &str, pgid: Option<i32>) -> Left {
+    Left {
+        pid,
+        name: name.into(),
+        pgid,
+        start: None,
+        leader: None,
+    }
+}
+
 fn quick() -> JobStart {
     JobStart {
         argv: vec!["/usr/bin/true".into()],
@@ -338,11 +348,16 @@ fn descendants_that_left_the_group_are_reported_not_signalled() {
     let reused = process(4401, later(30), 4401, 1);
     let now = [leader(), escaped, reused];
     assert_eq!(
-        left(&noted, &now, 4312, UID),
+        left(&noted, &now, 4312, UID, |pid| {
+            Ok(now
+                .iter()
+                .find(|process| process.instance.pid == pid)
+                .cloned())
+        }),
         vec![Left {
-            pid: 4400,
-            name: "sleep".into(),
-            pgid: Some(4400),
+            start: Some(later(2)),
+            leader: Some(later(2)),
+            ..stray(4400, "sleep", Some(4400))
         }]
     );
 }
@@ -374,11 +389,7 @@ fn a_job_record_reads_back_as_it_was_written() {
         signal: Some("SIGTERM".into()),
         exit_code: None,
         exit_signal: None,
-        left: vec![Left {
-            pid: 9,
-            name: "sleep".into(),
-            pgid: None,
-        }],
+        left: vec![stray(9, "sleep", None)],
     });
     let text = serde_json::to_string(&record).unwrap();
     assert!(text.contains("\"how\":\"leader-gone\""), "{text}");
@@ -1406,11 +1417,7 @@ fn the_log_of_an_ended_job_whose_processes_still_write_is_kept_in_bounds() {
         signal: None,
         exit_code: None,
         exit_signal: None,
-        left: vec![Left {
-            pid: 4313,
-            name: "sleep".into(),
-            pgid: None,
-        }],
+        left: vec![stray(4313, "sleep", None)],
     });
     let (folder, jobs) = jobs_with(&ended, &table);
     let log = folder.path().join(format!("jobs/{ID}.log"));
@@ -1555,11 +1562,7 @@ fn the_replies_keep_their_wire_shape() {
         signal: Some("SIGTERM".into()),
         exit_code: Some(3),
         exit_signal: Some("SIGKILL".into()),
-        left: vec![Left {
-            pid: 4313,
-            name: "sleep".into(),
-            pgid: None,
-        }],
+        left: vec![stray(4313, "sleep", None)],
     });
     let table = Table::with(vec![]);
     let (f, jobs) = jobs_with(&ended, &table);
@@ -2455,6 +2458,7 @@ fn an_ended_jobs_record_is_kept_while_a_process_it_left_still_runs() {
         backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let mut job = record();
     job.uid = nix::unistd::getuid().as_raw();
+    job.boot = backstage_core::process::boot().unwrap();
     job.state = JobState::Ended;
     job.ended = Some(Ended {
         how: How::LeaderGone,
@@ -2462,11 +2466,7 @@ fn an_ended_jobs_record_is_kept_while_a_process_it_left_still_runs() {
         signal: None,
         exit_code: None,
         exit_signal: None,
-        left: vec![Left {
-            pid: i32::try_from(child.id()).unwrap(),
-            name: "sleep".into(),
-            pgid: None,
-        }],
+        left: vec![stray(i32::try_from(child.id()).unwrap(), "sleep", None)],
     });
     assert!(store.put(&job));
 
@@ -2501,6 +2501,7 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
 
     let mut job = record();
     job.uid = nix::unistd::getuid().as_raw();
+    job.boot = backstage_core::process::boot().unwrap();
     job.state = JobState::Ended;
     job.ended = Some(Ended {
         how: How::LeaderGone,
@@ -2508,11 +2509,7 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
         signal: None,
         exit_code: None,
         exit_signal: None,
-        left: vec![Left {
-            pid: survivor_pid,
-            name: "sh".into(),
-            pgid: Some(survivor_pid),
-        }],
+        left: vec![stray(survivor_pid, "sh", Some(survivor_pid))],
     });
     assert!(store.put(&job));
 
@@ -2681,4 +2678,48 @@ fn only_readable_ended_records_show_that_no_job_is_left() {
 
     std::fs::write(store.directory().join("fedcba654321.json"), b"{").unwrap();
     assert_eq!(unended(dir.path()), Some(true), "it may still run");
+}
+
+#[test]
+fn an_ended_job_is_not_kept_for_process_numbers_used_again() {
+    use std::os::unix::process::CommandExt;
+    let directory = tempfile::tempdir().unwrap();
+    let mut store = Store::open(directory.path()).unwrap();
+    let mut unrelated = backstage_core::spawn::spawn(
+        std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .process_group(0),
+    )
+    .unwrap();
+    let group = i32::try_from(unrelated.id()).unwrap();
+    let boot = backstage_core::process::boot().unwrap();
+    let before = Left {
+        start: Some(START),
+        ..stray(group, "sleep", Some(group))
+    };
+    let mut kept = Vec::new();
+    for (boot, left) in [
+        (BOOT, stray(group, "sleep", Some(group))),
+        (boot.as_str(), before),
+    ] {
+        let mut job = record();
+        job.boot = boot.into();
+        job.uid = nix::unistd::getuid().as_raw();
+        (job.pid, job.pgid) = (Some(group), Some(group));
+        job.state = JobState::Ended;
+        job.ended = Some(Ended {
+            how: How::LeaderGone,
+            at: 5,
+            signal: None,
+            exit_code: None,
+            exit_signal: None,
+            left: vec![left],
+        });
+        assert!(store.put(&job));
+        store.prune(u64::MAX);
+        kept.push(store.holds(&job.id));
+    }
+    unrelated.kill().unwrap();
+    unrelated.wait().unwrap();
+    assert_eq!(kept, [false, false]);
 }

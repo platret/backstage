@@ -356,7 +356,10 @@ impl Jobs {
         match verdict {
             Verdict::Ended => self.finish(state, record, how, processes, Vec::new()),
             Verdict::LeaderGone { remaining } => {
-                let remaining = remaining.iter().map(as_left).collect();
+                let remaining = remaining
+                    .iter()
+                    .map(|process| as_left(process, |pid| self.kernel.process(pid)))
+                    .collect();
                 self.finish(state, record, How::LeaderGone, processes, remaining)
             }
             Verdict::Reused => self.finish(state, record, How::Gone, processes, Vec::new()),
@@ -392,7 +395,9 @@ impl Jobs {
         }
         let mut left_over = remaining;
         if let (Some(processes), Some(job)) = (processes, record.identity()) {
-            for escaped in left(&record.seen, processes, job.pid, self.uid) {
+            for escaped in left(&record.seen, processes, job.pid, self.uid, |pid| {
+                self.kernel.process(pid)
+            }) {
                 if !left_over.iter().any(|known| known.pid == escaped.pid) {
                     left_over.push(escaped);
                 }

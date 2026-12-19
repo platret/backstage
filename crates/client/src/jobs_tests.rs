@@ -1080,6 +1080,7 @@ async fn sign_in_admits(jobs: Vec<Value>) -> Result<()> {
 
 fn ended(left: Value) -> Value {
     let mut view = job_view(ID, "ended");
+    view["boot"] = json!(backstage_core::process::boot().unwrap());
     view["how"] = json!("leader-gone");
     view["endedAt"] = json!(30);
     view["left"] = left;
@@ -1187,4 +1188,25 @@ async fn a_sign_in_is_refused_when_the_helpers_job_list_cant_be_read() {
         )
     });
     assert_eq!(require_none(&client).await.unwrap_err().code, Code::Job);
+}
+
+#[tokio::test]
+async fn an_ended_job_of_an_earlier_boot_never_blocks_sign_in() {
+    use std::os::unix::process::CommandExt;
+    let mut unrelated = backstage_core::spawn::spawn(
+        std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .process_group(0),
+    )
+    .unwrap();
+    let mut view = ended(json!([]));
+    view["boot"] = job_view(ID, "ended")["boot"].take();
+    view["how"] = json!("restarted");
+    view["uid"] = json!(nix::unistd::getuid().as_raw());
+    view["pid"] = json!(unrelated.id());
+    view["pgid"] = json!(unrelated.id());
+    let admitted = sign_in_admits(vec![view]).await;
+    unrelated.kill().unwrap();
+    unrelated.wait().unwrap();
+    admitted.unwrap();
 }

@@ -121,7 +121,13 @@ pub(super) fn observe(
 
 /// The processes in `seen` that still run as the same process, as `uid`,
 /// outside group `pgid`: they left the job's group.
-pub(super) fn left(seen: &[Instance], processes: &[Info], pgid: i32, uid: u32) -> Vec<Left> {
+pub(super) fn left(
+    seen: &[Instance],
+    processes: &[Info],
+    pgid: i32,
+    uid: u32,
+    read: impl Fn(i32) -> Result<Option<Info>>,
+) -> Vec<Left> {
     seen.iter()
         .filter_map(|instance| {
             processes
@@ -129,15 +135,18 @@ pub(super) fn left(seen: &[Instance], processes: &[Info], pgid: i32, uid: u32) -
                 .find(|process| process.instance == *instance)
         })
         .filter(|process| !process.zombie && process.owned_by(uid) && process.pgid != pgid)
-        .map(as_left)
+        .map(|process| as_left(process, &read))
         .collect()
 }
 
 /// A process as a report names it.
-pub(super) fn as_left(process: &Info) -> Left {
+pub(super) fn as_left(process: &Info, read: impl Fn(i32) -> Result<Option<Info>>) -> Left {
+    let leader = read(process.pgid).map(|leader| leader.map(|leader| leader.instance.start));
     Left {
         pid: process.instance.pid,
         name: process.name.clone(),
         pgid: Some(process.pgid),
+        start: leader.is_ok().then_some(process.instance.start),
+        leader: leader.ok().flatten(),
     }
 }

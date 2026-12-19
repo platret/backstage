@@ -5,6 +5,7 @@ use super::record::{Record, VERSION};
 use backstage_core::{
     error::Result,
     files::Durability,
+    process::Group,
     protocol::{JobId, JobState},
     record_folder::{LISTED, RecordFolder, Records},
 };
@@ -275,7 +276,9 @@ impl Store {
 /// may still run as the account the job ran as.
 fn left_may_run(record: &Record) -> bool {
     record.ended.as_ref().is_some_and(|ended| {
-        backstage_core::protocol::left_may_run(&ended.left, record.pgid, record.uid)
+        let leader = record.start;
+        let group = record.pgid.map(|id| Group { id, leader });
+        backstage_core::protocol::left_may_run(&record.boot, &ended.left, group, record.uid)
     })
 }
 

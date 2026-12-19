@@ -97,7 +97,8 @@ fn past_the_cap_no_running_group_is_let_go_and_the_record_refuses_until_none_is_
         controller.note_run_group(*group).unwrap();
     }
     let record: Record = read(&controller.run_groups).unwrap().unwrap();
-    assert_eq!(record.groups, groups[..KEPT]);
+    let kept: Vec<i32> = record.groups.iter().map(|group| group.id).collect();
+    assert_eq!(kept, groups[..KEPT]);
     assert!(record.overflow);
 
     // The groups it kept end; the one past the cap still runs.
@@ -143,4 +144,44 @@ fn a_command_whose_work_could_not_be_recorded_stays_unknown_until_it_is() {
     assert_eq!(refused.details["running"], "command");
     end(group);
     controller.require_no_run_left().unwrap();
+}
+
+#[test]
+fn a_group_number_another_process_has_now_is_let_go() {
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(nix::unistd::getuid().as_raw(), directory.path());
+    let mut stranger = backstage_core::spawn::spawn(
+        std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .process_group(0),
+    )
+    .unwrap();
+    let number = i32::try_from(stranger.id()).unwrap();
+    let now = Group::now(number).unwrap();
+    let boot = process::boot().unwrap();
+    let before = Group {
+        leader: None,
+        ..now
+    };
+    let write = |boot: &str, group: Group, overflow: bool| {
+        let record = Record {
+            boot: boot.to_owned(),
+            groups: vec![group],
+            overflow,
+        };
+        fs::create_dir_all(controller.run_groups.parent().unwrap()).unwrap();
+        controller.write_run_groups(&record).unwrap();
+    };
+    let mut admitted = Vec::new();
+    for (boot, group, overflow) in [
+        (boot.as_str(), now, false),
+        (boot.as_str(), before, false),
+        ("an earlier boot", now, true),
+    ] {
+        write(boot, group, overflow);
+        admitted.push(controller.require_no_run_left().is_ok());
+    }
+    stranger.kill().unwrap();
+    stranger.wait().unwrap();
+    assert_eq!(admitted, [false, true, true]);
 }

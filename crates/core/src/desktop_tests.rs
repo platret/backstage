@@ -60,19 +60,26 @@ fn a_user_desktop_is_asked_about_its_own_account_alone() {
     let mut child = crate::test_support::TestChild::spawn(
         std::process::Command::new("/bin/cat").process_group(0),
     );
-    let group = i32::try_from(child.process.id()).unwrap();
+    let group = crate::process::Group::now(i32::try_from(child.process.id()).unwrap()).unwrap();
+    let boot = crate::process::boot().unwrap();
 
     assert!(
-        login(uid).left_may_run(&[], Some(group)),
+        login(uid).left_may_run(&boot, &[], Some(group)),
         "its own account's process runs there"
     );
     assert!(
-        !login(uid ^ 1).left_may_run(&[], Some(group)),
+        !login(uid ^ 1).left_may_run(&boot, &[], Some(group)),
         "another account has no process in that group"
     );
-    assert!(!login(uid).left_may_run(&[], None), "nothing was left");
+    assert!(
+        !login(uid).left_may_run(&boot, &[], None),
+        "nothing was left"
+    );
 
     drop(child.process.stdin.take());
     assert!(child.wait().success());
-    assert!(!login(uid).left_may_run(&[], Some(group)), "it ended");
+    assert!(
+        !login(uid).left_may_run(&boot, &[], Some(group)),
+        "it ended"
+    );
 }

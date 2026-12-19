@@ -12,6 +12,7 @@ use super::{Controller, Pending, Purpose, busy::busy_command};
 use backstage_core::{
     error::{Code, Error, Result},
     files::{read_own, write_atomic},
+    process::{self, Group},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
@@ -26,13 +27,22 @@ pub(crate) const KEPT: usize = 2;
 /// The most a record may hold before it is treated as unreadable.
 const LIMIT: u64 = 64 * 1024;
 
-/// The record: the groups kept, and whether one past [`KEPT`] could not be.
-#[derive(Default, Serialize, Deserialize)]
+/// The record: the groups kept, all of one boot, and whether one past
+/// [`KEPT`] could not be. Nothing of an earlier boot runs.
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Record {
-    groups: Vec<i32>,
+    boot: String,
+    groups: Vec<Group>,
     #[serde(default)]
     overflow: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Unrecorded {
+    boot: String,
+    group: Group,
 }
 
 impl Controller {
@@ -45,7 +55,12 @@ impl Controller {
     ///
     /// Returns the failure to read or write the record.
     pub fn note_run_group(&self, group: i32) -> Result<()> {
-        if group <= 0 || !self.desktop.left_may_run(&[], Some(group)) {
+        if group <= 0 {
+            return Ok(());
+        }
+        let boot = process::boot()?;
+        let group = Group::now(group)?;
+        if !self.run_left(&boot, group) {
             return Ok(());
         }
         let _lock = self.lock_marker()?;
@@ -53,11 +68,12 @@ impl Controller {
     }
 
     /// [`Controller::note_run_group`] while the caller holds the marker lock.
-    fn keep_run_group(&self, group: i32) -> Result<()> {
-        let mut record = read::<Record>(&self.run_groups)?.unwrap_or_default();
+    fn keep_run_group(&self, group: Group) -> Result<()> {
+        let mut record = self.run_record()?;
+        let boot = &record.boot;
         record
             .groups
-            .retain(|kept| *kept != group && self.desktop.left_may_run(&[], Some(*kept)));
+            .retain(|kept| *kept != group && self.run_left(boot, *kept));
         if record.groups.len() < KEPT {
             record.groups.push(group);
         } else {
@@ -71,14 +87,37 @@ impl Controller {
     /// be, so a later look records it or finds it ended and settles it.
     pub fn keep_unrecorded_run(&self, claim: Pending, group: i32) {
         if let Ok(_lock) = self.lock_marker() {
-            let mut unrecorded = read::<BTreeMap<String, i32>>(&self.unrecorded_runs)
-                .ok()
-                .flatten()
-                .unwrap_or_default();
-            unrecorded.insert(claim.generation().to_owned(), group);
-            let _ = write_record(&self.unrecorded_runs, &unrecorded);
+            let _ = self.note_unrecorded_run(&claim, group);
         }
         self.abandon_command(claim);
+    }
+
+    fn note_unrecorded_run(&self, claim: &Pending, group: i32) -> Result<()> {
+        let noted = Unrecorded {
+            boot: process::boot()?,
+            group: Group::now(group)?,
+        };
+        let mut unrecorded = read::<BTreeMap<String, Unrecorded>>(&self.unrecorded_runs)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        unrecorded.insert(claim.generation().to_owned(), noted);
+        write_record(&self.unrecorded_runs, &unrecorded)
+    }
+
+    fn run_left(&self, boot: &str, group: Group) -> bool {
+        self.desktop.left_may_run(boot, &[], Some(group))
+    }
+
+    fn run_record(&self) -> Result<Record> {
+        let boot = process::boot()?;
+        Ok(read::<Record>(&self.run_groups)?
+            .filter(|record| record.boot == boot)
+            .unwrap_or(Record {
+                boot,
+                groups: Vec::new(),
+                overflow: false,
+            }))
     }
 
     /// Record the groups of commands earlier settles could not record, and
@@ -90,18 +129,19 @@ impl Controller {
             let Ok(_lock) = self.lock_marker() else {
                 return;
             };
-            let Ok(Some(unrecorded)) = read::<BTreeMap<String, i32>>(&self.unrecorded_runs) else {
+            let Ok(Some(unrecorded)) = read::<BTreeMap<String, Unrecorded>>(&self.unrecorded_runs)
+            else {
                 return;
             };
             let mut settled = Vec::new();
             let mut left = BTreeMap::new();
-            for (generation, group) in unrecorded {
-                let kept = !self.desktop.left_may_run(&[], Some(group))
-                    || self.keep_run_group(group).is_ok();
+            for (generation, run) in unrecorded {
+                let kept =
+                    !self.run_left(&run.boot, run.group) || self.keep_run_group(run.group).is_ok();
                 if kept {
                     settled.push(generation);
                 } else {
-                    left.insert(generation, group);
+                    left.insert(generation, run);
                 }
             }
             if write_record(&self.unrecorded_runs, &left).is_err() {
@@ -129,17 +169,18 @@ impl Controller {
     pub fn require_no_run_left(&self) -> Result<()> {
         self.settle_unrecorded_runs();
         let _lock = self.lock_marker()?;
-        let record = read::<Record>(&self.run_groups)?.unwrap_or_default();
-        let running: Vec<i32> = record
+        let record = self.run_record()?;
+        let running: Vec<Group> = record
             .groups
             .iter()
             .copied()
-            .filter(|group| self.desktop.left_may_run(&[], Some(*group)))
+            .filter(|group| self.run_left(&record.boot, *group))
             .collect();
         let overflow = record.overflow && (running.len() >= KEPT || self.desktop.orphans_run()?);
         if running.len() != record.groups.len() || overflow != record.overflow {
             // Forgetting what ended is tidying: a failure keeps it for later.
             let _ = self.write_run_groups(&Record {
+                boot: record.boot,
                 groups: running.clone(),
                 overflow,
             });
