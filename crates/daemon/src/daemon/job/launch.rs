@@ -69,6 +69,14 @@ impl From<Error> for Unrecorded {
     }
 }
 
+pub(super) fn name_of(program: &Path) -> String {
+    program
+        .file_name()
+        .map(|name| name.to_string_lossy().chars().take(JOB_NAME_MAX).collect())
+        .filter(|name: &String| !name.is_empty())
+        .unwrap_or_else(|| "job".to_owned())
+}
+
 /// Why a launch failed, and whether the launcher had made its own session
 /// by then, so its group may hold more than the launcher.
 struct Launch {
@@ -85,13 +93,10 @@ impl Jobs {
         };
         let home = run::home();
         let (executable, path) = run::program(program, home.as_deref())?;
-        let name = start.name.clone().unwrap_or_else(|| {
-            Path::new(program)
-                .file_name()
-                .map(|name| name.to_string_lossy().chars().take(JOB_NAME_MAX).collect())
-                .filter(|name: &String| !name.is_empty())
-                .unwrap_or_else(|| "job".to_owned())
-        });
+        let name = start
+            .name
+            .clone()
+            .unwrap_or_else(|| name_of(Path::new(program)));
         let now = now_ms();
         let lifetime = backstage_core::time::ms(start.lifetime);
         let mut record = Record {

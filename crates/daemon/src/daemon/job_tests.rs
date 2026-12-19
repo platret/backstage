@@ -945,8 +945,12 @@ impl Kernel for Shared {
 /// Jobs in a folder of their own, with `record` already kept there, over
 /// the stand-in `table`.
 fn jobs_with(record: &Record, table: &Arc<Table>) -> (tempfile::TempDir, Jobs) {
+    jobs_after("jobs", record, table)
+}
+
+fn jobs_after(kept: &str, record: &Record, table: &Arc<Table>) -> (tempfile::TempDir, Jobs) {
     let folder = tempfile::tempdir().unwrap();
-    let jobs = folder.path().join("jobs");
+    let jobs = folder.path().join(kept);
     std::fs::create_dir(&jobs).unwrap();
     std::fs::write(
         jobs.join(format!("{}.json", record.id)),
@@ -2512,4 +2516,58 @@ fn an_ended_jobs_record_is_kept_while_work_a_survivor_handed_on_still_runs() {
     }
     store.prune(u64::MAX);
     assert!(!store.holds(&job.id), "it goes once nothing of it runs");
+}
+
+#[test]
+fn a_command_left_behind_is_signalled_only_while_it_is_the_same_process() {
+    let earlier = Record {
+        boot: "an earlier boot".into(),
+        ..record()
+    };
+    let reused = process(4312, later(60), 4312, 1);
+    for (kept, running, signals, how) in [
+        (
+            record(),
+            vec![leader()],
+            vec![(4312, Signal::SIGTERM)],
+            None,
+        ),
+        (record(), vec![reused], vec![], Some("gone")),
+        (earlier, vec![leader()], vec![], Some("restarted")),
+        (record(), vec![], vec![], Some("gone")),
+    ] {
+        let table = Table::with(running);
+        let (folder, jobs) = jobs_after("commands", &kept, &table);
+        jobs.watch_once(None).unwrap();
+        assert_eq!(table.signals(), signals);
+        let shown = shown(&jobs);
+        assert_eq!(shown["how"].as_str(), how, "{shown}");
+        assert!(how.is_some() || shown["state"] == "stopping", "{shown}");
+        let left = std::fs::read_dir(folder.path().join("commands")).unwrap();
+        assert_eq!(left.count(), 0, "handed over once");
+    }
+}
+
+#[tokio::test]
+async fn a_command_that_cannot_be_recorded_never_starts() {
+    use std::os::unix::fs::PermissionsExt;
+    let table = Table::with(vec![]);
+    let (folder, jobs) = jobs_with(&record(), &table);
+    let kept = folder.path().join("commands");
+    std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let touched = folder.path().join("touched");
+    let argv = ["/usr/bin/touch".to_owned(), touched.display().to_string()];
+    let (events, _received) = tokio::sync::mpsc::channel(8);
+    let reply = crate::daemon::run::run(
+        &jobs.commands(),
+        &argv,
+        Duration::from_secs(60),
+        events,
+        std::future::pending(),
+    )
+    .await;
+    assert_eq!(reply["code"], "spawn-failed", "{reply}");
+    assert_eq!(reply["uncertain"], false);
+    assert!(!touched.exists());
+    std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o700)).unwrap();
 }

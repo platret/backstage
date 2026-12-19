@@ -23,12 +23,18 @@ const KEEP: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// Job records are replaced whole with kernel-level ordering for process-crash
 /// recovery. This does not request an fsync or a power-loss durability guarantee.
-static JOB_RECORDS: Records = Records {
+const JOB_RECORDS: Records = Records {
     folder: "jobs",
     noun: "job",
     lock_wait: Duration::from_secs(2),
     durability: Durability::Kernel,
     bytes: 128 * 1024,
+};
+
+static COMMAND_RECORDS: Records = Records {
+    folder: "commands",
+    noun: "command",
+    ..JOB_RECORDS
 };
 
 /// A record as read: one this build may act on, or one it never acts on.
@@ -66,7 +72,15 @@ impl Store {
     /// The `jobs` folder beside the daemon's socket in `daemon`, made
     /// private when it is missing.
     pub(super) fn open(daemon: &Path) -> Result<Self> {
-        let folder = RecordFolder::at(daemon, &JOB_RECORDS);
+        Self::of(daemon, &JOB_RECORDS)
+    }
+
+    pub(super) fn commands(daemon: &Path) -> Result<Self> {
+        Self::of(daemon, &COMMAND_RECORDS)
+    }
+
+    fn of(daemon: &Path, records: &'static Records) -> Result<Self> {
+        let folder = RecordFolder::at(daemon, records);
         folder.make()?;
         Ok(Self {
             folder,

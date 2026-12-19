@@ -85,7 +85,9 @@ async fn a_stop_cuts_the_question_about_a_lost_reply() {
     drop(helper.accept().await.unwrap());
 
     let change = Token::new();
-    let mut asking = Box::pin(acting.answer_or_ask(sent, &logout, &change, Instant::now()));
+    let mut lost = None;
+    let mut asking =
+        Box::pin(acting.answer_or_ask(sent, &logout, &change, Instant::now(), &mut lost));
     let asked = dispatched(&mut asking, &helper, "outcome").await;
     tokio::time::pause();
     let stopped = tokio::time::Instant::now();
@@ -970,4 +972,44 @@ fn a_refused_inputs_row_still_names_the_account_of_what_ran_and_its_reply_never_
     client.keep_from_reply(&mut reply);
     assert!(reply.get("account").is_none() && reply.get("allowed").is_none());
     assert_eq!(reply["code"], "denied");
+}
+
+#[tokio::test]
+async fn a_command_that_outlived_its_daemon_keeps_the_person_from_signing_in() {
+    use std::os::unix::process::CommandExt;
+
+    if !backstage_core::test_support::isolated(
+        "client::mutate::tests::a_command_that_outlived_its_daemon_keeps_the_person_from_signing_in",
+    ) {
+        return;
+    }
+    let (dir, mut client, input, _session) = native_client();
+    drop(input);
+    client.controller = backstage_control::Controller::at(
+        nix::unistd::getuid().as_raw(),
+        &dir.path().join("state"),
+    );
+    let (acting, helper, _interrupt) = running(dir.path(), client);
+    let mut left = backstage_core::spawn::spawn(
+        std::process::Command::new("/bin/sleep")
+            .arg("30")
+            .process_group(0),
+    )
+    .unwrap();
+    let ownership = acting.controller.acquire_beside_commands().unwrap();
+    let mut caller = Box::pin(acting.mutate(command(), None, None, Some(ownership)));
+    let mut peer = dispatched(&mut caller, &helper, "run").await;
+    answer(&mut peer, json!({"event": "started", "pid": left.id()})).await;
+    waits(&mut caller).await;
+
+    drop(peer);
+    assert!(caller.await.unwrap_err().uncertain);
+    acting.controller.clear().unwrap();
+    let refused = acting.controller.require_no_run_left();
+    left.kill().unwrap();
+    left.wait().unwrap();
+    assert!(
+        refused.is_err(),
+        "the person may sign in beside the command"
+    );
 }

@@ -5,7 +5,7 @@ use crate::daemon::{
     consent,
     console_agent::ConsoleAgent,
     facts, input_service,
-    job::{self, Jobs},
+    job::{self, Commands, Jobs},
     preferences, proof, read,
     recorder::{self, Recorder},
     run,
@@ -186,6 +186,7 @@ pub struct Daemon {
     /// The background jobs it supervises; none when their folder could not
     /// be opened, and then it offers none.
     jobs: Option<Arc<Jobs>>,
+    commands: Option<Arc<Commands>>,
     /// Foreground commands outlive a cancelled socket handler until their
     /// process group and observed event writer have finished.
     runs: Mutex<JoinSet<Result<()>>>,
@@ -239,6 +240,7 @@ impl Daemon {
             restarting: Notify::new(),
             stopping: watch::Sender::new(false),
             jobs: None,
+            commands: Some(Arc::new(Commands::detached())),
             runs: Mutex::new(JoinSet::new()),
             commands_closed: AtomicBool::new(false),
             collect_runs: Notify::new(),
@@ -286,9 +288,13 @@ impl Daemon {
         daemon.recorder = Arc::new(recorder);
         // Jobs are kept beside the socket; the jobs a daemon before this one
         // started are found again by their records.
+        daemon.commands = None;
         if let (Some(folder), Ok(launcher)) = (socket.parent(), std::env::current_exe()) {
             match Jobs::open(folder, launcher, uid) {
-                Ok(jobs) => daemon.jobs = Some(Arc::new(jobs)),
+                Ok(jobs) => {
+                    daemon.commands = Some(jobs.commands());
+                    daemon.jobs = Some(Arc::new(jobs));
+                }
                 Err(error) => eprintln!("Background jobs are unavailable: {}", error.error),
             }
         }
@@ -1111,11 +1117,21 @@ async fn run_registered(
     phase: &watch::Sender<ConnectionPhase>,
     handler: &mut oneshot::Sender<Result<()>>,
 ) -> Result<()> {
-    if let Some(refusal) = policy.check(daemon.screen.on_console, daemon.screen.session) {
-        phase.send_replace(ConnectionPhase::Refusal);
-        remember(remembering, &refusal);
-        return write(&mut writer, &refusal).await;
-    }
+    let refusal = policy.check(daemon.screen.on_console, daemon.screen.session);
+    let commands = match (refusal, &daemon.commands) {
+        (None, Some(commands)) => commands,
+        (refusal, _) => {
+            let refusal = refusal.unwrap_or_else(|| {
+                failure(
+                    Code::Daemon,
+                    "The helper cannot keep track of commands, so it ran none; run backstage restart",
+                )
+            });
+            phase.send_replace(ConnectionPhase::Refusal);
+            remember(remembering, &refusal);
+            return write(&mut writer, &refusal).await;
+        }
+    };
     // Events reach the client through their own writer, so a slow
     // client never stalls supervision of the command.
     let (events, queue) = mpsc::channel(run::EVENTS);
@@ -1131,7 +1147,7 @@ async fn run_registered(
             () = daemon.on_screen() => run::Cancel::OnConsole,
         }
     };
-    let reply = run::run(argv, timeout, events, cancel).await;
+    let reply = run::run(commands, argv, timeout, events, cancel).await;
     remember(remembering, &reply);
     let delivered = tokio::select! {
         delivered = &mut delivery => delivered,

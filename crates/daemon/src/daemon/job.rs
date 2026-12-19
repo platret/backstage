@@ -15,6 +15,7 @@
 //! beside it. A daemon that restarts finds its jobs again by those
 //! records: a job outlives its supervisor, because launchd ends only the
 //! daemon's own process group when the daemon exits.
+mod command;
 mod launch;
 mod observe;
 mod record;
@@ -24,6 +25,7 @@ mod store;
 mod supervise;
 mod verdict;
 
+pub(super) use command::{Commands, Noted};
 pub(super) use supervise::supervise;
 
 use backstage_core::protocol::{
@@ -132,6 +134,7 @@ pub struct Jobs {
     launcher: PathBuf,
     uid: u32,
     boot: String,
+    commands: Arc<Commands>,
     log_limit: u64,
     kernel: Box<dyn Kernel>,
     /// Independent of poison; only a fresh supervisor can trust ownership again.
@@ -186,15 +189,19 @@ impl Jobs {
         kernel: Box<dyn Kernel>,
         boot: String,
     ) -> Result<Self> {
+        let mut store = Store::open(daemon)?;
+        let commands = Commands::open(daemon, uid, boot.clone())?;
+        commands.hand_over(&mut store);
         let jobs = Self {
             launcher,
             uid,
             boot,
+            commands: Arc::new(commands),
             log_limit,
             kernel,
             unavailable: AtomicBool::new(false),
             state: Mutex::new(State {
-                store: Store::open(daemon)?,
+                store,
                 children: HashMap::new(),
                 presession: HashMap::new(),
                 running: 0,
@@ -221,6 +228,10 @@ impl Jobs {
     #[cfg(any(test, feature = "test-support"))]
     pub fn folder(&self) -> Result<PathBuf> {
         Ok(self.state()?.store.directory().to_owned())
+    }
+
+    pub(super) fn commands(&self) -> Arc<Commands> {
+        self.commands.clone()
     }
 
     /// How many jobs may still run, as the records said last.

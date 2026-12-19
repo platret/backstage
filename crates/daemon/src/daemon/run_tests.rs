@@ -2,6 +2,26 @@ use super::*;
 use crate::test_support::child::{Child, Processes, RUN};
 use tokio::sync::mpsc;
 
+async fn run(
+    argv: &[String],
+    timeout: Duration,
+    events: Sender<Value>,
+    cancel: impl Future<Output = Cancel>,
+) -> Value {
+    run_at(argv, home(), timeout, events, cancel).await
+}
+
+async fn run_at(
+    argv: &[String],
+    home: Option<PathBuf>,
+    timeout: Duration,
+    events: Sender<Value>,
+    cancel: impl Future<Output = Cancel>,
+) -> Value {
+    let commands = Arc::new(Commands::detached());
+    super::run_at(&commands, argv, home, timeout, events, cancel).await
+}
+
 #[tokio::test]
 async fn an_exited_leader_remains_unreaped_through_the_last_group_cleanup_signal() {
     let mut command = tokio::process::Command::new("/bin/sh");

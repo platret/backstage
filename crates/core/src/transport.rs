@@ -289,9 +289,17 @@ impl<S: AsyncRead + Unpin> Pending<S> {
     ///
     /// Returns the failure to read a complete reply in time.
     pub async fn finish(self) -> Result<Value> {
+        self.finish_seeing(&mut |_| {}).await
+    }
+
+    /// # Errors
+    ///
+    /// Returns the failure to read a complete reply in time.
+    pub async fn finish_seeing(self, see: &mut (dyn FnMut(&Value) + Send)) -> Result<Value> {
         let mut events = Vec::new();
         let mut reply = self
             .finish_each(&mut |event| {
+                see(&event);
                 events.push(event);
                 Ok(())
             })

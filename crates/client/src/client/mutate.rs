@@ -338,11 +338,18 @@ impl Client {
         // recovery out until it ends, and other agents may act beside it.
         drop(release);
 
+        let mut group = None;
         let reply = if agent_command {
-            self.run_to_its_end(sent, &request, command, &mut claim, started)
+            self.run_to_its_end(sent, &request, command, &mut claim, started, &mut group)
                 .await
         } else {
-            self.answer_or_ask(sent, &mutation, &change, started).await
+            let reply = self
+                .answer_or_ask(sent, &mutation, &change, started, &mut group)
+                .await;
+            if reply.is_err() {
+                self.keep_lost_run(group);
+            }
+            reply
         };
         // A request the person must be asked about, or that a Look Only
         // account refused, sent nothing: no picture is kept for it, and the
@@ -518,10 +525,11 @@ impl Client {
         mutation: &Mutation<'_>,
         change: &Token,
         started: Instant,
+        group: &mut Option<i32>,
     ) -> Result<Value> {
         let interrupt = self.controller.interrupt();
         let answered = async {
-            match sent.finish().await {
+            match finish_noting(sent, group).await {
                 Err(lost) if transport::reply_lost(&lost) => {
                     let Some(mut reply) = self.remembered(mutation, change).await else {
                         return Err(lost);
@@ -575,12 +583,13 @@ impl Client {
         command: bool,
         claim: &mut Option<Pending>,
         started: Instant,
+        group: &mut Option<i32>,
     ) -> Result<Value> {
         let interrupt = self.controller.interrupt();
         let _ = self.record_start(request).await;
         let ended = tokio::select! {
             biased;
-            reply = sent.finish() => reply,
+            reply = finish_noting(sent, group) => reply,
             () = self.stopped_while_running() => {
                 Err(Error::stopped().uncertain())
             }
@@ -595,12 +604,19 @@ impl Client {
         // command before its row is written, which may wait for another
         // command's.
         let _recording = interrupt.step();
+        self.keep_lost_run(*group);
         if command && let Some(claim) = claim.take() {
             self.controller.abandon_command(claim);
         }
         let failed = json!({"ok": false, "code": recorded_code(&error)});
         let _ = self.record(request, &failed, started.elapsed()).await;
         Err(error)
+    }
+
+    fn keep_lost_run(&self, group: Option<i32>) {
+        if let Some(group) = group {
+            let _ = self.controller.note_run_group(group);
+        }
     }
 
     /// Settle `request` once its `reply` is confirmed: a command whose
@@ -617,6 +633,9 @@ impl Client {
     ) -> Result<Value> {
         let unknown = command && reply["uncertain"] == true;
         let _recording = unknown.then(|| self.controller.interrupt().step());
+        if request["op"] == "run" && reply["uncertain"] == true {
+            self.keep_lost_run(started_group(&reply));
+        }
         if unknown && let Some(claim) = claim.take() {
             self.controller.abandon_command(claim);
         }
@@ -663,6 +682,15 @@ impl Client {
 
         Ok(reply)
     }
+}
+
+async fn finish_noting(sent: transport::Pending, group: &mut Option<i32>) -> Result<Value> {
+    sent.finish_seeing(&mut |event| {
+        if event["event"] == "started" {
+            *group = started_group(event);
+        }
+    })
+    .await
 }
 
 /// The process group of the command a `run` reply is of: the PID its

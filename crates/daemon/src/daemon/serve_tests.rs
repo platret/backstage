@@ -1965,3 +1965,95 @@ async fn a_second_daemon_changes_no_job_record() {
         "opening the jobs rewrites the record, so only the order protects it"
     );
 }
+
+const DAEMON_FOLDER: &str = "BACKSTAGE_TEST_DAEMON_FOLDER";
+const DAEMON_PROCESS: &str = "daemon::serve::tests::a_daemon_in_its_own_process";
+
+#[tokio::test]
+async fn a_daemon_in_its_own_process() {
+    let Some(folder) = std::env::var_os(DAEMON_FOLDER).map(PathBuf::from) else {
+        return;
+    };
+    let uid = nix::unistd::getuid().as_raw();
+    let socket = folder.join("daemon.sock");
+    let _ = std::fs::remove_file(&socket);
+    let mut daemon = daemon(false);
+    let jobs = Arc::new(Jobs::open(&folder, PathBuf::from("/nonexistent"), uid).unwrap());
+    let holding = Arc::get_mut(&mut daemon).unwrap();
+    holding.commands = Some(jobs.commands());
+    holding.jobs = Some(jobs.clone());
+    tokio::spawn(job::supervise(
+        jobs,
+        folder.join("stopped"),
+        || false,
+        daemon.stopping.subscribe(),
+    ));
+    let listener = UnixListener::bind(socket).unwrap();
+    let serving = async {
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            let phase = watch::channel(ConnectionPhase::Refusal).0;
+            tokio::spawn(handle(stream, daemon.clone(), true, phase));
+        }
+    };
+    let _: std::result::Result<(), _> =
+        tokio::time::timeout(Duration::from_secs(40), serving).await;
+}
+
+#[tokio::test]
+async fn a_command_left_by_a_killed_daemon_is_ended_by_the_next() {
+    use backstage_core::process;
+
+    let folder = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let socket = folder.path().join("daemon.sock");
+    let start = || {
+        backstage_core::spawn::spawn_async(
+            tokio::process::Command::from(backstage_core::test_support::rerun(DAEMON_PROCESS))
+                .env(DAEMON_FOLDER, folder.path())
+                .stdout(std::process::Stdio::null())
+                .kill_on_drop(true),
+        )
+        .unwrap()
+    };
+    let reached = async || {
+        for _ in 0..500 {
+            if let Ok(stream) = UnixStream::connect(&socket).await {
+                return stream;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("no daemon answers");
+    };
+
+    let mut daemon = start();
+    let mut client = reached().await;
+    client
+        .write_all(b"{\"op\":\"run\",\"argv\":[\"/bin/sleep\",\"300\"],\"timeoutMs\":60000}\n")
+        .await
+        .unwrap();
+    let mut lines = BufReader::new(client).lines();
+    let started: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+    let mut processes = Processes::default();
+    processes.started(&started);
+    let pid = i32::try_from(started["pid"].as_i64().unwrap()).unwrap();
+    let command = process::info(pid).unwrap().unwrap().instance;
+
+    daemon.kill().await.unwrap();
+    assert!(command.running(), "it outlives its daemon");
+    daemon = start();
+    drop(reached().await);
+    for _ in 0..250 {
+        if command.ended() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(command.ended(), "the next daemon left it running");
+    daemon.kill().await.unwrap();
+    assert_eq!(
+        std::fs::read_dir(folder.path().join("commands"))
+            .unwrap()
+            .count(),
+        0
+    );
+}

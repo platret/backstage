@@ -76,6 +76,8 @@ Host detection reads the agent's process ancestry, and when it cannot verify the
 
 Session reads sample host liveness through one shared, bounded sampler. A running or stopped host stays live, an explicit end always stays ended, and an unknown state proves neither. Session presentation never decides control, recovery or what may be deleted, and doctor stays not ready while an outcome is unresolved or pending state cannot be read.
 
+The helper daemon records each command started with `run` (its process, start time, group and boot, never its arguments) until it ends, and refuses one it cannot record. If the daemon is killed, the next one ends a command that is still the same process, and shows it among the background jobs until then.
+
 A background job an agent starts is a change only until it runs: once the helper daemon has verified its identity it runs outside controller exclusion, beside other controllers' actions, until it ends, is stopped, reaches its time limit, the person stops agents or the helper comes on screen. Only the job's own process group is ever signalled, and only after a fresh look shows its leader is still the process Backstage started. A job whose leader is gone, or whose record cannot be read, is never signalled.
 
 Collecting a file reads in the helper and changes nothing there; the copy is kept only once its SHA-256 matches. Cleanup checks those copies first, and never removes the file a missing or changed copy came from.

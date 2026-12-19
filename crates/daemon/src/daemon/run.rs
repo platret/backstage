@@ -1,7 +1,7 @@
 //! `run`: one command inside the helper login. Its standard output and error
 //! share one pipe and stream back as base64 `output` events; the final reply
 //! reports how it ended. The command gets its own process group, so a timeout
-//! ends everything it started, and a daemon restart does not.
+//! ends everything it started.
 //!
 //! Supervision never waits on the client: events go to a bounded channel that
 //! a separate writer drains. Output is coalesced into a bounded number of
@@ -9,9 +9,10 @@
 //! A client that goes away, or a daemon that stops, ends the command. Any
 //! failure once the command has started is uncertain: it may have done some
 //! of its work.
+use super::job::{Commands, Noted};
 use backstage_core::{
     error::Code,
-    protocol::{MAX_REPLY_EVENTS, failure, interrupted},
+    protocol::{MAX_REPLY_EVENTS, failure, interrupted, refused},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use nix::{
@@ -26,6 +27,7 @@ use std::{
     },
     path::{Path, PathBuf},
     process::{ExitStatus, Stdio},
+    sync::Arc,
     time::{Duration, Instant},
 };
 use tokio::{
@@ -392,17 +394,19 @@ impl StopCause {
 /// helper came on screen) or the client stops taking events, the group is
 /// ended before returning.
 pub(super) async fn run(
+    commands: &Arc<Commands>,
     argv: &[String],
     timeout: Duration,
     events: Sender<Value>,
     cancel: impl Future<Output = Cancel>,
 ) -> Value {
     // The command runs in the helper's home, as a shell there would.
-    run_at(argv, home(), timeout, events, cancel).await
+    run_at(commands, argv, home(), timeout, events, cancel).await
 }
 
 /// A command running in a process group of its own.
 struct Spawned {
+    noted: Noted,
     child: tokio::process::Child,
     /// Its standard output and error, merged.
     pipe: pipe::Receiver,
@@ -412,7 +416,12 @@ struct Spawned {
 
 /// Spawn with merged output in a group of its own, retaining the child until
 /// pipe setup either succeeds or has killed and reaped it.
-async fn spawn(argv: &[String], home: Option<&Path>) -> Result<Spawned, Value> {
+async fn spawn(
+    commands: &Arc<Commands>,
+    argv: &[String],
+    home: Option<&Path>,
+    timeout: Duration,
+) -> Result<Spawned, Value> {
     // The protocol never passes an empty argv; refuse one rather than panic.
     let Some((name, arguments)) = argv.split_first() else {
         return Err(failure(Code::SpawnFailed, "No command to run"));
@@ -434,14 +443,25 @@ async fn spawn(argv: &[String], home: Option<&Path>) -> Result<Spawned, Value> {
         .process_group(0)
         .kill_on_drop(false);
     in_helper(&mut command, &path, home);
+    let mut noted = commands
+        .announce(&executable, timeout)
+        .await
+        .map_err(refused)?;
     let spawned = backstage_core::spawn::spawn_async(&mut command);
     // The command keeps this process's copies of the pipe's write end.
     drop(command);
-    let mut child = spawned.map_err(unstarted)?;
+    let mut child = match spawned {
+        Ok(child) => child,
+        Err(error) => {
+            commands.settled(noted).await;
+            return Err(unstarted(error));
+        }
+    };
 
     let started = Instant::now();
 
     let Some(group) = child.id().and_then(|pid| i32::try_from(pid).ok()) else {
+        commands.settled(noted).await;
         return Err(interrupted(
             Code::SpawnFailed,
             "The command exited before it could be observed",
@@ -452,15 +472,25 @@ async fn spawn(argv: &[String], home: Option<&Path>) -> Result<Spawned, Value> {
 
     // Checks that this is a pipe and makes it non-blocking.
     let pipe = match pipe::Receiver::from_owned_fd(OwnedFd::from(reader)) {
-        Ok(receiver) => receiver,
-        Err(error) => {
+        Ok(receiver) => commands
+            .launched(&mut noted, group.as_raw())
+            .await
+            .map(|()| receiver)
+            .map_err(|error| error.error),
+        Err(error) => Err(error.to_string()),
+    };
+    let pipe = match pipe {
+        Ok(pipe) => pipe,
+        Err(said) => {
             signal_group(group, Signal::SIGKILL);
             let _ = child.wait().await;
-            return Err(interrupted(Code::SpawnFailed, error.to_string()));
+            commands.settled(noted).await;
+            return Err(interrupted(Code::SpawnFailed, said));
         }
     };
 
     Ok(Spawned {
+        noted,
         child,
         pipe,
         group,
@@ -558,13 +588,14 @@ async fn child_exited(child: &tokio::process::Child) -> std::io::Result<()> {
 
 /// [`run`] with `home` as the helper's home.
 async fn run_at(
+    commands: &Arc<Commands>,
     argv: &[String],
     home: Option<PathBuf>,
     timeout: Duration,
     events: Sender<Value>,
     cancel: impl Future<Output = Cancel>,
 ) -> Value {
-    let mut spawned = match spawn(argv, home.as_deref()).await {
+    let mut spawned = match spawn(commands, argv, home.as_deref(), timeout).await {
         Ok(spawned) => spawned,
         Err(refusal) => return refusal,
     };
@@ -625,6 +656,7 @@ async fn run_at(
     if watch.status.is_none() {
         watch.status = Some(spawned.child.wait().await);
     }
+    commands.settled(spawned.noted).await;
 
     let timed_out = match watch.cause {
         StopCause::Cancelled(reason) => return reason.reply(),
