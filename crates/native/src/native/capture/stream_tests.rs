@@ -628,6 +628,55 @@ fn a_stream_macos_already_stopped_is_settled_by_its_own_stop_report() {
 }
 
 #[test]
+fn a_recording_macos_could_not_start_fails_its_request_and_leaves_nothing_to_stop() {
+    for opened_first in [false, true] {
+        for closed_first in [false, true] {
+            let slot = Arc::new(Slot::default());
+            let generation = preparing(&slot, FOREVER);
+            let stream = Callback::new(key(), slot.clone(), generation);
+            if opened_first {
+                slot.advance(Event::Opened { generation });
+            }
+            let (pending, reply) = request(1);
+            slot.begin(pending);
+            if closed_first {
+                slot.stop();
+            }
+
+            stream.start_answered(false, || Ok(()));
+
+            let expected = if closed_first {
+                Code::Cancelled
+            } else {
+                Code::Capture
+            };
+            assert_eq!(reply.recv().unwrap().err().unwrap().code, expected);
+            assert_eq!(
+                slot.diagnostics.snapshot()["setupErrors"],
+                u64::from(!closed_first)
+            );
+            assert!(!stream.started.load(Ordering::Acquire));
+            slot.advance(Event::Opened { generation });
+            stop_native(&slot, Event::Stop, Duration::ZERO)
+                .expect("a recording that never started needs no stop");
+            assert!(slot.quiescent());
+        }
+    }
+}
+
+#[test]
+fn a_recording_macos_started_still_has_to_be_stopped() {
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    let stream = Callback::new(key(), slot.clone(), generation);
+    slot.advance(Event::Opened { generation });
+    stream.start_answered(true, || panic!("a start needs no further proof"));
+    assert!(stream.started.load(Ordering::Acquire));
+    assert_eq!(slot.diagnostics.snapshot()["setupSuccesses"], 1);
+    assert!(stop_native(&slot, Event::Stop, Duration::ZERO).is_err());
+}
+
+#[test]
 fn a_preparation_that_never_answers_is_given_up_and_its_late_answer_changes_nothing() {
     let slot = Arc::new(Slot::default());
     let late = preparing(&slot, Duration::ZERO);

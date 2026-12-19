@@ -1401,6 +1401,27 @@ impl Callback {
         Some(self.copy(buffer, false, shape))
     }
 
+    fn start_answered(&self, started: bool, check: impl FnOnce() -> Result<()>) {
+        let diagnostics = &self.slot.diagnostics;
+        if started {
+            self.started.store(true, Ordering::Release);
+            diagnostics.setup_successes.fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        if self.slot.generation.load(Ordering::Acquire) == self.generation {
+            self.active.store(false, Ordering::Release);
+            let error = check()
+                .err()
+                .unwrap_or_else(|| capture_error("ScreenCaptureKit could not start"));
+            diagnostics.setup_errors.fetch_add(1, Ordering::Relaxed);
+            diagnostics.error("start-error", &error);
+            self.slot.fail_from(self.generation, error);
+        }
+        self.slot.advance(Event::EndedByMacos {
+            generation: self.generation,
+        });
+    }
+
     fn stopped(&self, check: impl FnOnce() -> Result<()>) {
         self.report_stop(check);
         self.slot.advance(Event::EndedByMacos {
@@ -1778,38 +1799,9 @@ impl Running {
                     Some(&queue),
                 )
                 .map_err(|_| capture_error("ScreenCaptureKit rejected its output"))?;
-            let started_state = state.clone();
+            let answered = state.clone();
             let started = RcBlock::new(move |error: *mut NSError| {
-                if !error.is_null()
-                    && started_state.slot.generation.load(Ordering::Acquire)
-                        == started_state.generation
-                {
-                    started_state.active.store(false, Ordering::Release);
-                    let error = guard(&started_state.key.epoch)
-                        .err()
-                        .unwrap_or_else(|| capture_error("ScreenCaptureKit could not start"));
-                    started_state
-                        .slot
-                        .diagnostics
-                        .setup_errors
-                        .fetch_add(1, Ordering::Relaxed);
-                    started_state.slot.diagnostics.error("start-error", &error);
-                    started_state
-                        .slot
-                        .fail_from(started_state.generation, error);
-                } else if error.is_null() {
-                    started_state.started.store(true, Ordering::Release);
-                    started_state
-                        .slot
-                        .diagnostics
-                        .setup_successes
-                        .fetch_add(1, Ordering::Relaxed);
-                }
-                if !error.is_null() {
-                    started_state
-                        .slot
-                        .advance(Event::EndedByMacos { generation });
-                }
+                answered.start_answered(error.is_null(), || guard(&answered.key.epoch));
             });
             stream.startCaptureWithCompletionHandler(Some(&started));
             (stream, filter, configuration)
