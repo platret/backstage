@@ -20,6 +20,7 @@ mod lease;
 mod marker;
 mod notes;
 mod privacy;
+mod remembered;
 mod run_groups;
 mod stop;
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub use lease::Lease;
 pub use lease::{ActionPermit, SharedLease};
 pub use notes::Note;
 pub use privacy::{HoldKind, PrivateHold, Visible};
+pub use remembered::Remembered;
 pub use stop::{Stop, StopEvent};
 #[cfg(any(test, feature = "test-support"))]
 pub use wait::WaitEvent;
@@ -255,6 +257,7 @@ pub struct Controller {
     /// Told when [`Controller::acquire`] starts waiting and when it stops.
     #[cfg(any(test, feature = "test-support"))]
     on_wait: Option<WaitHook>,
+    ask_helper: Option<remembered::AskHelper>,
     /// The stop a signal asks: it refuses control from then on, and waits
     /// for the changes this controller has under way.
     interrupt: Interrupt,
@@ -330,6 +333,7 @@ impl Controller {
             heeds_stop: false,
             #[cfg(any(test, feature = "test-support"))]
             on_wait: None,
+            ask_helper: None,
             interrupt: Interrupt::process().clone(),
             label: None,
             causes: directory.join(format!("{name}.causes.json")),
@@ -507,7 +511,10 @@ impl Controller {
         self.settle_unrecorded_runs();
         match purpose {
             Purpose::Recovery => self.require_nothing_running()?,
-            Purpose::Change(beside) => self.require_known_beside(beside)?,
+            Purpose::Change(beside) => {
+                self.settle_remembered();
+                self.require_known_beside(beside)?;
+            }
         }
         Ok(self.owning(lock))
     }
@@ -527,6 +534,7 @@ impl Controller {
     pub fn acquire_for_cleanup(&self) -> Result<(Ownership, bool)> {
         let lock = self.take_lock()?;
         self.settle_unrecorded_runs();
+        self.settle_remembered();
         let unknown = match self.require_known_beside(Beside::Nothing) {
             Ok(()) => false,
             Err(error) if error.code == Code::Uncertain => true,

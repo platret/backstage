@@ -11,6 +11,7 @@ pub mod live;
 mod mutate;
 mod picture;
 mod record;
+mod remembered;
 mod run;
 pub mod service;
 mod service_change;
@@ -181,7 +182,7 @@ impl Client {
                 }
             }
         };
-        Ok(Self {
+        let mut client = Self {
             controller: Controller::new(&desktop)?,
             transport,
             #[cfg(any(test, feature = "test-support"))]
@@ -202,7 +203,17 @@ impl Client {
             #[cfg(test)]
             ask_shown: None,
             config,
-        })
+        };
+        client.controller = client.asking(client.controller.clone());
+        Ok(client)
+    }
+
+    fn asking(&self, controller: Controller) -> Controller {
+        let services = [self.input_transport(), self.transport.clone()].map(|mut service| {
+            service.timeout = service.timeout.min(Duration::from_secs(2));
+            service
+        });
+        controller.asking_helper(move |changes| remembered::ask(&services, changes))
     }
 
     /// The desktop this client acts on, as its configuration names it.

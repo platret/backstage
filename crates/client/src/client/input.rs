@@ -440,7 +440,10 @@ impl Client {
             return Err(error);
         }
 
-        let generation = match lease.is_none().then(|| self.controller.quarantine()) {
+        let claim = lease
+            .is_none()
+            .then(|| self.controller.quarantine_as(&standalone));
+        let generation = match claim {
             Some(Err(error)) => {
                 let _ = self.native_control("release", owner).await;
                 return Err(error);

@@ -322,10 +322,12 @@ impl Client {
         let mut claim = self.claim(&mutation, lease.is_some(), command)?;
         // The change goes by one name on both sides: its own claim's, when
         // it has one, so what is pending here is what the helper remembers.
-        let change = claim
-            .as_ref()
-            .and_then(|claim| Token::parse(claim.generation()))
-            .unwrap_or_default();
+        let change = match (&claim, &mutation) {
+            (Some(claim), _) => Token::parse(claim.generation()),
+            (None, Mutation::Input { owner, .. }) => Token::parse(owner),
+            (None, _) => None,
+        }
+        .unwrap_or_default();
         let mut request = mutation.request();
         request["change"] = json!(change);
         let sent = self.send(connection, &request, claim.as_ref()).await?;
@@ -666,7 +668,7 @@ impl Client {
 /// The process group of the command a `run` reply is of: the PID its
 /// `started` event names, as the helper starts each command in a group of
 /// its own.
-fn started_group(reply: &Value) -> Option<i32> {
+pub(super) fn started_group(reply: &Value) -> Option<i32> {
     reply["pid"]
         .as_i64()
         .or_else(|| {
