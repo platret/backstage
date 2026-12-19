@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Backstage: a hidden second desktop for your AI agent</title>
+    <title>Backstage: a hidden second user on your Mac, for AI</title>
     <meta
       name="description"
-      content="Backstage gives AI agents their own hidden desktop on your Mac, so they can open apps, click and type while you keep working. Free and open source."
+      content="Backstage signs your AI agent in as a hidden second user on your Mac, so it can open apps, click and type while you keep working. Free and open source."
     />
     <link rel="canonical" href="https://backstage.alexplatret.com/" />
     <link rel="icon" type="image/svg+xml" href="img/icon.svg" />
     <meta name="theme-color" content="#24060d" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://backstage.alexplatret.com/" />
-    <meta property="og:title" content="Backstage: a hidden second desktop for your AI agent" />
+    <meta property="og:title" content="Backstage: a hidden second user on your Mac, for AI" />
     <meta
       property="og:description"
       content="Your agent opens apps, clicks and types on its own desktop. You keep yours. Free for Mac."
@@ -22,290 +22,308 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
-    <script src="main.js" defer></script>
+    <script src="main.js" type="module"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <div class="stage">
-      <svg class="curtains" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient
-            id="cloth"
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="1"
-            gradientUnits="userSpaceOnUse"
-            gradientTransform="scale(1 100)"
-          >
-            <stop stop-color="#e8454e" />
-            <stop offset="1" stop-color="#a5172b" />
-          </linearGradient>
-          <linearGradient
-            id="fold"
-            x1="0"
-            y1="0"
-            x2="0"
-            y2="1"
-            gradientUnits="userSpaceOnUse"
-            gradientTransform="scale(1 100)"
-          >
-            <stop stop-color="#cb2c3b" />
-            <stop offset="1" stop-color="#830d20" />
-          </linearGradient>
-          <g id="side">
-            <path data-cloth fill="url(#cloth)" d="M22 0C22 30 16 52 6 60C7 72 8 88 8 100H0V0Z" />
-            <path data-folds fill="url(#fold)" />
-          </g>
-        </defs>
-        <use href="#side" />
-        <use href="#side" transform="matrix(-1 0 0 1 100 0)" />
-      </svg>
+    <main id="main">
+      <section class="story" data-story>
+        <div class="pin">
+          <canvas class="velvet" data-velvet aria-hidden="true"></canvas>
 
-      <header class="nav">
-        <a class="brand" href="/"
-          ><img src="img/icon.svg" alt="" width="32" height="32" />Backstage</a
-        >
-        <nav aria-label="Main">
-          <a class="wide" href="#how">How it works</a>
-          <a class="wide" href="#questions">Questions</a>
-          <a href="https://github.com/platret/backstage">GitHub</a>
-        </nav>
-      </header>
+          <header class="nav">
+            <a class="brand" href="/"
+              ><img src="img/icon.svg" alt="" width="32" height="32" />Backstage</a
+            >
+            <nav aria-label="Main">
+              <a class="wide" href="#setup">Setup</a>
+              <a class="wide" href="#questions">Questions</a>
+              <a href="https://github.com/platret/backstage">GitHub</a>
+            </nav>
+          </header>
 
-      <main id="main">
-        <section class="hero">
-          <h1>Your agent gets<br />its own desktop.</h1>
-          <p class="lead">
-            Backstage gives AI agents a hidden second desktop on your Mac. They open apps, click and
-            type there. Your screen, mouse and keyboard stay yours.
-          </p>
-          <div class="actions">
+          <div class="hero" data-hero>
+            <h1>A hidden second user on your Mac, for AI.</h1>
+            <p class="lead">
+              Backstage signs your agent in behind your own desktop. It opens apps, clicks and types
+              there. Your screen, mouse and keyboard stay yours.
+            </p>
             <a class="button" href="https://github.com/platret/backstage/releases/latest"
               >Download for Mac</a
             >
             <p class="small">Free and open source. Needs macOS 14 or later.</p>
           </div>
+
+          <ol class="lines" data-lines>
+            <li>
+              <h2>Ask your agent to test something.</h2>
+              <p>Then go back to what you were writing.</p>
+            </li>
+            <li>
+              <h2>Behind your desktop sits a second user.</h2>
+              <p>Signed in, with its own screen, pointer and keyboard.</p>
+            </li>
+            <li>
+              <h2>That’s where your agent works.</h2>
+              <p>It opens the app and clicks through it, the way a person would.</p>
+            </li>
+            <li>
+              <h2>You only see the answer.</h2>
+              <p>Your windows are right where you left them.</p>
+            </li>
+          </ol>
+
+          <div class="mac" data-mac aria-hidden="true">
+            <div class="screen">
+              <div class="behind" data-behind>
+                <div class="menu">
+                  <b>Harbour Sauna</b><span>File</span><span>Edit</span><span>View</span>
+                  <span class="who"><img src="img/icon.svg" alt="" />Backstage</span>
+                </div>
+                <div class="app">
+                  <div class="bar"><i></i><i></i><i></i><span>Harbour Sauna, test build</span></div>
+                  <div class="booking">
+                    <p class="title">Book the sauna</p>
+                    <div class="row">
+                      <span>Guests</span>
+                      <span class="count"><b>−</b><em data-guests>2</em><b data-plus>+</b></span>
+                    </div>
+                    <div class="row">
+                      <span>Saturday</span>
+                      <span class="times"><b>17:00</b><b data-slot>18:30</b><b>20:00</b></span>
+                    </div>
+                    <div class="row total"><span>Total</span><strong>€36</strong></div>
+                    <p class="book" data-book>
+                      <span>Book</span><span>Booked for Saturday, 18:30</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="pointer" data-pointer>
+                  <svg viewBox="0 0 74 100">
+                    <path
+                      d="M0 7A6.700 6.700 0 0 1 11.400 2.200L72 62A6.700 6.700 0 0 1 67 74H33L11 98A6.700 6.700 0 0 1 0 93Z"
+                    />
+                  </svg>
+                  <span>Your agent</span>
+                </div>
+                <div class="flash" data-flash></div>
+              </div>
+              <canvas class="front" data-front></canvas>
+            </div>
+            <div class="deck"></div>
+          </div>
+
+          <div class="users" data-users role="group" aria-label="Whose desktop to show">
+            <button type="button" data-chapter="0" aria-pressed="true">
+              <span class="face" aria-hidden="true"
+                ><svg viewBox="0 0 24 24">
+                  <circle cx="12" cy="9" r="4.4" />
+                  <path d="M3 24a9 8.500 0 0 1 18 0Z" /></svg></span
+              >You
+            </button>
+            <button type="button" data-chapter="2" aria-pressed="false">
+              <span class="face" aria-hidden="true"><img src="img/icon.svg" alt="" /></span>Your
+              agent
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="sheet">
+        <section class="block setup" id="setup">
+          <div>
+            <h2>Set it up once. <span>Then just ask.</span></h2>
+            <ol>
+              <li>
+                <h3>Create the second user</h3>
+                <p>
+                  Backstage walks you through it. macOS asks for your password once, to allow the
+                  new account.
+                </p>
+              </li>
+              <li>
+                <h3>Ask your agent</h3>
+                <p>“Open the app you just built and check that booking works.”</p>
+              </li>
+              <li>
+                <h3>Read the answer</h3>
+                <p>It comes back with what it found, and screenshots to prove it.</p>
+              </li>
+            </ol>
+          </div>
+          <img
+            class="window"
+            src="img/create.webp"
+            alt="Backstage’s setup screen for creating the helper account"
+            width="1440"
+            height="1090"
+            loading="lazy"
+          />
+          <div class="hosts">
+            <p>Works with</p>
+            <ul>
+              <li>
+                <img src="img/claude.webp" alt="" width="28" height="28" />Claude Code and Claude
+                Desktop
+              </li>
+              <li><img src="img/codex.webp" alt="" width="28" height="28" />Codex</li>
+              <li>
+                <svg viewBox="-64 -64 640 640" width="28" height="28" aria-hidden="true">
+                  <rect x="-64" y="-64" width="640" height="640" rx="147" fill="#1d1919" />
+                  <path d="M320 224V352H192V224H320Z" fill="#5a5858" />
+                  <path
+                    d="M384 416H128V96H384V416ZM320 160H192V352H320V160Z"
+                    fill="#fff"
+                    fill-rule="evenodd"
+                  />
+                </svg>
+                opencode
+              </li>
+              <li>
+                <svg viewBox="-69 -69 938 938" width="28" height="28" aria-hidden="true">
+                  <rect x="-69" y="-69" width="938" height="938" rx="216" fill="#1b1b1e" />
+                  <path d="M165 165H517V400H400V283H165Z" fill="#f09082" />
+                  <path d="M165 283H283V400H400V517H283V635H165Z" fill="#4d9abf" />
+                  <path d="M517 400H635V635H517Z" fill="#f1be58" />
+                </svg>
+                Pi
+              </li>
+            </ul>
+          </div>
         </section>
 
-        <section class="demo" aria-label="Demo: you write a message while your agent tests an app">
-          <figure class="screen yours">
-            <div class="desk" aria-hidden="true">
-              <div class="window">
-                <div class="bar"><i></i><i></i><i></i><span>Messages</span></div>
-                <div class="chat">
-                  <p class="them">Are you still coming tonight?</p>
-                  <p class="me" data-sent>Yes! Just finishing something, see you at 7.</p>
-                  <p class="field"><span data-you></span><b class="caret"></b></p>
-                </div>
+        <section class="block tinted" id="control">
+          <div class="control" data-switch>
+            <div class="words">
+              <h2>Hidden, <span>never out of your hands.</span></h2>
+              <p class="lead">Backstage sits in your menu bar.</p>
+              <div class="choices">
+                <button type="button" aria-pressed="true">
+                  <b>Watch</b>
+                  <span
+                    >A live picture of the hidden desktop, and which agent is using it. The others
+                    wait their turn.</span
+                  >
+                </button>
+                <button type="button" aria-pressed="false">
+                  <b>Stop</b>
+                  <span
+                    >One click stops every agent. They stay stopped until you press Resume.</span
+                  >
+                </button>
+                <button type="button" aria-pressed="false">
+                  <b>Take control</b>
+                  <span
+                    >Use your own mouse and keyboard on the hidden desktop, then give it back.</span
+                  >
+                </button>
               </div>
             </div>
-            <figcaption>Your desktop</figcaption>
-          </figure>
-          <figure class="screen agents">
-            <div class="desk" aria-hidden="true">
-              <div class="window">
-                <div class="bar"><i></i><i></i><i></i><span>Invoice app, test build</span></div>
-                <div class="form">
-                  <label>Customer</label>
-                  <p class="box" data-box="name"><span data-name></span></p>
-                  <label>Amount</label>
-                  <p class="box" data-box="amount"><span data-amount></span></p>
-                  <p class="save" data-save>Save invoice</p>
-                  <p class="saved" data-saved>Invoice saved</p>
-                </div>
-              </div>
-              <svg class="pointer" data-pointer viewBox="0 0 74 100">
-                <path
-                  d="M0 7A6.700 6.700 0 0 1 11.400 2.200L72 62A6.700 6.700 0 0 1 67 74H33L11 98A6.700 6.700 0 0 1 0 93Z"
-                />
-              </svg>
-            </div>
-            <figcaption>Backstage</figcaption>
-          </figure>
-          <button class="pause" type="button" data-pause>Pause</button>
-        </section>
-      </main>
-    </div>
-
-    <section class="block" id="how">
-      <h2>Set it up once, then just ask.</h2>
-      <ol class="steps">
-        <li>
-          <h3>Open Backstage</h3>
-          <p>
-            It walks you through creating a separate Mac account for your agent. macOS asks for your
-            password once to allow it.
-          </p>
-        </li>
-        <li>
-          <h3>Ask your agent</h3>
-          <p>“Open the app you just built and check that saving an invoice works.”</p>
-        </li>
-        <li>
-          <h3>Keep working</h3>
-          <p>
-            Your agent clicks through the app on its own desktop and comes back with screenshots.
-          </p>
-        </li>
-      </ol>
-      <div class="hosts">
-        <p>Works with</p>
-        <ul>
-          <li>
-            <img src="img/claude.webp" alt="" width="28" height="28" />Claude Code and Claude
-            Desktop
-          </li>
-          <li><img src="img/codex.webp" alt="" width="28" height="28" />Codex</li>
-          <li>
-            <svg viewBox="-64 -64 640 640" width="28" height="28" aria-hidden="true">
-              <rect x="-64" y="-64" width="640" height="640" rx="147" fill="#1d1919" />
-              <path d="M320 224V352H192V224H320Z" fill="#5a5858" />
-              <path
-                d="M384 416H128V96H384V416ZM320 160H192V352H320V160Z"
-                fill="#fff"
-                fill-rule="evenodd"
+            <div class="panels">
+              <img
+                class="on"
+                src="img/watch.webp"
+                alt="The menu bar panel with a live picture and three agents"
+                width="346"
+                height="501"
+                loading="lazy"
               />
-            </svg>
-            opencode
-          </li>
-          <li>
-            <svg viewBox="-69 -69 938 938" width="28" height="28" aria-hidden="true">
-              <rect x="-69" y="-69" width="938" height="938" rx="216" fill="#1b1b1e" />
-              <path d="M165 165H517V400H400V283H165Z" fill="#f09082" />
-              <path d="M165 283H283V400H400V517H283V635H165Z" fill="#4d9abf" />
-              <path d="M517 400H635V635H517Z" fill="#f1be58" />
-            </svg>
-            Pi
-          </li>
-        </ul>
-      </div>
-    </section>
+              <img
+                src="img/stop.webp"
+                alt="The panel after pressing Stop, with a Resume button"
+                width="346"
+                height="423"
+                loading="lazy"
+              />
+              <img
+                src="img/control.webp"
+                alt="The panel while you have control, with a Give Back button"
+                width="346"
+                height="423"
+                loading="lazy"
+              />
+            </div>
+          </div>
+        </section>
 
-    <section class="block tinted">
-      <h2>You’re the director.</h2>
-      <p class="lead">Backstage lives in your menu bar. Look in whenever you like, or don’t.</p>
-      <div class="panels">
-        <figure>
-          <img
-            src="img/watch.webp"
-            alt="The Backstage menu bar panel with a live picture and three agents"
-            width="346"
-            height="501"
-            loading="lazy"
-          />
-          <figcaption>
-            <h3>Watch</h3>
-            <p>
-              A live picture of the hidden desktop, and which agent is using it. The others wait
-              their turn.
-            </p>
-          </figcaption>
-        </figure>
-        <figure>
-          <img
-            src="img/stop.webp"
-            alt="The panel after pressing Stop, with a Resume button"
-            width="346"
-            height="423"
-            loading="lazy"
-          />
-          <figcaption>
-            <h3>Stop</h3>
-            <p>One click stops every agent. They stay stopped until you press Resume.</p>
-          </figcaption>
-        </figure>
-        <figure>
-          <img
-            src="img/control.webp"
-            alt="The panel while you have control, with a Give Back button"
-            width="346"
-            height="423"
-            loading="lazy"
-          />
-          <figcaption>
-            <h3>Take control</h3>
-            <p>Use your own mouse and keyboard on the hidden desktop, then give it back.</p>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
+        <section class="block private">
+          <h2>
+            The second user starts empty. <span>None of your files, settings or sign-ins.</span>
+          </h2>
+          <div>
+            <p class="lead">Backstage refuses to copy in</p>
+            <ul>
+              <li>Keychains</li>
+              <li>Browser profiles</li>
+              <li>SSH keys</li>
+              <li>.env files</li>
+            </ul>
+          </div>
+          <dl>
+            <div>
+              <dt>Only what the task needs</dt>
+              <dd>Your agent copies in single files. Cleanup removes them again.</dd>
+            </div>
+            <div>
+              <dt>Never on your screen</dt>
+              <dd>
+                If the hidden desktop isn’t available, the agent waits. It doesn’t switch to yours.
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-    <section class="block private">
-      <div>
-        <h2>Your private things stay in your account.</h2>
-        <p class="lead">
-          The hidden desktop is a separate Mac account. It starts without your files, sign-ins or
-          settings.
-        </p>
+        <section class="block" id="questions">
+          <h2>Questions</h2>
+          <div class="faq">
+            <details>
+              <summary>Is it really free?</summary>
+              <p>
+                Yes. Backstage is open source under the MIT license. There’s no sign-up and no paid
+                version.
+              </p>
+            </details>
+            <details>
+              <summary>Why does it need a second Mac account?</summary>
+              <p>
+                macOS gives each signed-in account its own desktop, mouse and keyboard. That’s what
+                lets your agent click around without moving your pointer or taking over your
+                windows.
+              </p>
+            </details>
+            <details>
+              <summary>Will it slow my Mac down?</summary>
+              <p>
+                Your agent’s apps share your processor and memory, like any app you open yourself.
+                When the agent is done, it closes the apps it opened.
+              </p>
+            </details>
+            <details>
+              <summary>Are my files completely out of reach?</summary>
+              <p>
+                Setup can make your home folder private, so the second account can’t open it. Some
+                places are shared by every account on a Mac, such as the Shared folder and most
+                external drives.
+              </p>
+            </details>
+            <details>
+              <summary>How is it different from Atlas?</summary>
+              <p>
+                Backstage is a fork of <a href="https://github.com/InsaneArts/atlas">Atlas</a> by
+                InsaneArts. It keeps the same idea and works on what happens when things go wrong:
+                crashes, stopped agents, leftover files and secrets.
+              </p>
+            </details>
+          </div>
+        </section>
       </div>
-      <dl>
-        <div>
-          <dt>Secrets aren’t copied</dt>
-          <dd>
-            Backstage refuses to copy in keychains, browser profiles, SSH keys and .env files.
-          </dd>
-        </div>
-        <div>
-          <dt>Only what the task needs</dt>
-          <dd>Your agent copies in single files, and cleanup removes them again.</dd>
-        </div>
-        <div>
-          <dt>Never on your screen</dt>
-          <dd>
-            If the hidden desktop isn’t available, the agent waits. It doesn’t switch to yours.
-          </dd>
-        </div>
-      </dl>
-    </section>
+    </main>
 
-    <section class="block" id="questions">
-      <h2>Questions</h2>
-      <div class="faq">
-        <details>
-          <summary>Is it really free?</summary>
-          <p>
-            Yes. Backstage is open source under the MIT license. There’s no sign-up and no paid
-            version.
-          </p>
-        </details>
-        <details>
-          <summary>Why does it need a second Mac account?</summary>
-          <p>
-            macOS gives each signed-in account its own desktop, mouse and keyboard. That’s what lets
-            your agent click around without moving your pointer or taking over your windows.
-          </p>
-        </details>
-        <details>
-          <summary>Will it slow my Mac down?</summary>
-          <p>
-            Your agent’s apps share your processor and memory, like any app you open yourself. When
-            the agent is done, it closes the apps it opened.
-          </p>
-        </details>
-        <details>
-          <summary>Are my files completely out of reach?</summary>
-          <p>
-            Setup can make your home folder private, so the second account can’t open it. Some
-            places are shared by every account on a Mac, such as the Shared folder and most external
-            drives.
-          </p>
-        </details>
-        <details>
-          <summary>How is it different from Atlas?</summary>
-          <p>
-            Backstage is a fork of <a href="https://github.com/InsaneArts/atlas">Atlas</a> by
-            InsaneArts. It keeps the same idea and works on what happens when things go wrong:
-            crashes, stopped agents, leftover files and secrets.
-          </p>
-        </details>
-      </div>
-    </section>
-
-    <section class="finale">
+    <section class="finale" data-finale>
+      <canvas class="velvet" data-closing aria-hidden="true"></canvas>
       <img src="img/icon.svg" alt="" width="88" height="88" />
-      <h2>Give your agent a stage.</h2>
+      <h2>Let your agent work backstage.</h2>
       <a class="button" href="https://github.com/platret/backstage/releases/latest"
         >Download for Mac</a
       >
