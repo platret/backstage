@@ -14,7 +14,7 @@
   <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-edition%202024-orange"></a>
 </p>
 
-[![You ask Claude Code to cut the countdown off demo.mov and title it Backstage 1.0; it edits the movie in iMovie on Backstage's hidden desktop while your Mac stays yours, Backstage's menu bar panel shows it live, then Backstage opens on the screenshot](assets/demo.webp)](https://github.com/platret/backstage)
+Backstage is a fork of [Atlas](https://github.com/InsaneArts/atlas) by InsaneArts, the original project, used under the [MIT License](LICENSE).
 
 ## Install
 
