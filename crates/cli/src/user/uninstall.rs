@@ -84,7 +84,7 @@ fn retire_helper_job(
 
     let opener = ask(
         &backstage_daemon::user::setup::Request::ForgetOpener { uid: helper.uid },
-        "Backstage's one-time start in the helper was not removed",
+        "Backstage's start at login in the helper was not removed",
     )
     .map(|reply| reply["removed"] == true)
     .map_err(|error| error.error);
@@ -175,7 +175,7 @@ pub(crate) fn retire(
             removed.push(json!("helper job"));
             progress(Progress::Done("Helper job", "stopped"));
             match opener {
-                Ok(true) => removed.push(json!("Backstage's one-time start in the helper")),
+                Ok(true) => removed.push(json!("Backstage's start at login in the helper")),
                 Ok(false) => {}
                 Err(why) => warnings.push(why),
             }
@@ -290,7 +290,7 @@ pub(crate) fn kept_account(
     }
 }
 
-/// Take away the one-time start left in an account this account asked for
+/// Take away Backstage's start at login in an account this account asked for
 /// but never finished setting up, other than the helper `found` names. What
 /// went is said in `removed`, what did not in `warnings`.
 pub(crate) fn forget_requested_opener(
@@ -312,7 +312,7 @@ pub(crate) fn forget_requested_opener(
 
     let request = backstage_daemon::user::setup::Request::ForgetOpener { uid: account.uid };
     let Some(expected) = backstage_daemon::user::setup::identity::verified(account.uid) else {
-        warnings.push("Backstage's one-time start was left in place: choose the helper account explicitly before removing it".into());
+        warnings.push("Backstage's start at login was left in place: choose the helper account explicitly before removing it".into());
         return;
     };
     let desktop = Desktop::from(backstage_core::user::User { uid: account.uid });
@@ -335,13 +335,13 @@ pub(crate) fn forget_requested_opener(
         Ok(reply) => {
             if reply["removed"] == true {
                 removed.push(json!(format!(
-                    "Backstage's one-time start in {}",
+                    "Backstage's start at login in {}",
                     account.name
                 )));
             }
         }
         Err(error) => warnings.push(format!(
-            "Backstage's one-time start in {} was not removed: {}",
+            "Backstage's start at login in {} was not removed: {}",
             account.name, error.error
         )),
     }

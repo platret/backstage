@@ -1,5 +1,5 @@
 //! What uninstall changes beyond a test's own folders, stood in for on the
-//! thread of a test that asks: Backstage's one-time start in another account,
+//! thread of a test that asks: Backstage's start at login in another account,
 //! Open at Login, the agents' plugins, the Trash and the installed settings.
 use std::cell::RefCell;
 

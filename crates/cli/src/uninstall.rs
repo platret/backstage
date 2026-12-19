@@ -560,10 +560,10 @@ impl Live<'_> {
         Ok(())
     }
 
-    /// Take away the one-time start the window left in an account this
-    /// account asked for but whose setup it never finished (not the helper
-    /// its settings name, whose start goes with its job): with Backstage.app gone
-    /// it could never run, and would stay among that account's login items.
+    /// Take away Backstage's start at login in an account this account asked
+    /// for but whose setup it never finished (not the helper its settings
+    /// name, whose start goes with its job): with Backstage.app gone it could
+    /// never run, and would stay among that account's login items.
     /// sudo may ask the person for their password.
     fn forget_requested_opener(&mut self) {
         #[cfg(test)]
