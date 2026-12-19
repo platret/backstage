@@ -240,7 +240,9 @@ impl Desk {
             std::fs::read_dir(&changes)
                 .unwrap()
                 .flatten()
-                .filter_map(|entry| std::fs::read_to_string(entry.path()).ok())
+                .map(|entry| entry.path())
+                .filter(|path| path.extension().is_some_and(|ending| ending == "json"))
+                .filter_map(|path| std::fs::read_to_string(path).ok())
                 .any(|kept| kept.contains("\"done\""))
         });
     }
