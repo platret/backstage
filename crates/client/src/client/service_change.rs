@@ -56,12 +56,11 @@ impl Client {
     }
 
     pub(super) async fn require_service_idle_for(&self, recovery: bool) -> Result<()> {
-        self.require_sessions_idle(recovery).await?;
+        self.require_sessions_idle(recovery, false).await?;
         self.require_no_jobs().await
     }
 
-    pub(crate) async fn setup_change(&self) -> Result<Ownership> {
-        self.require_sessions_idle(true).await?;
+    pub(crate) fn setup_change(&self) -> Result<Ownership> {
         self.controller
             .acquire_for_service_change(true, MARKER_CHECK)
     }
@@ -71,14 +70,15 @@ impl Client {
         recovery: bool,
         nothing_runs: impl FnOnce() -> bool,
     ) -> Result<()> {
-        self.require_sessions_idle(recovery).await?;
-        match self.require_no_jobs().await {
-            Err(busy) if !nothing_runs() => Err(busy),
-            _ => Ok(()),
+        let nothing_runs = self.first_setup() || nothing_runs();
+        self.require_sessions_idle(recovery, nothing_runs).await?;
+        if nothing_runs {
+            return Ok(());
         }
+        self.require_no_jobs().await
     }
 
-    async fn require_sessions_idle(&self, recovery: bool) -> Result<()> {
+    async fn require_sessions_idle(&self, recovery: bool, nothing_runs: bool) -> Result<()> {
         if self.allow_disrupt {
             return Ok(());
         }
@@ -86,7 +86,12 @@ impl Client {
         let client = self.clone();
         let blocker = tokio::task::spawn_blocking(move || {
             client.output_dir()?;
-            Ok::<_, Error>(service_blocker(&client, recovery, super::timestamp()))
+            Ok::<_, Error>(service_blocker(
+                &client,
+                recovery,
+                nothing_runs,
+                super::timestamp(),
+            ))
         })
         .await
         .map_err(|cause| {
@@ -102,14 +107,17 @@ impl Client {
         if self.allow_disrupt {
             return Ok(());
         }
-        let first_setup = match self.desktop().kind() {
-            Kind::User(login) => crate::user::service::first_setup_in(self, login),
-        };
-        if first_setup {
+        if self.first_setup() {
             return Ok(());
         }
 
         self.require_jobs_idle(crate::jobs::shown_all(self)).await
+    }
+
+    fn first_setup(&self) -> bool {
+        match self.desktop().kind() {
+            Kind::User(login) => crate::user::service::first_setup_in(self, login),
+        }
     }
 
     async fn require_jobs_idle(

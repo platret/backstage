@@ -1314,7 +1314,7 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     ),
     (
         "crates/client/src/client/service_change.rs",
-        &["Client::require_no_jobs"],
+        &["Client::first_setup"],
         "owner: whether replacing its services is a first setup",
     ),
     (

@@ -22,6 +22,7 @@ async fn helper_installation_and_restarts_defer_before_dispatching_active_work()
 
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
+    std::fs::create_dir(client.config.socket_path.parent().unwrap()).unwrap();
     let host = HostSession::new(Host::Named, "worker").unwrap();
     Store::at(client.output_dir().unwrap())
         .update(
@@ -50,7 +51,12 @@ async fn helper_installation_and_restarts_defer_before_dispatching_active_work()
             "controller",
             agent.clone(),
             &layout.paths().logs(),
-            |_| panic!("dispatched setup while active"),
+            |request| match request {
+                backstage_daemon::user::setup::Request::Inspect { .. } => {
+                    Err(problem("The helper's job is unknown"))
+                }
+                _ => panic!("dispatched setup while active"),
+            },
         )
         .await
         .unwrap_err();

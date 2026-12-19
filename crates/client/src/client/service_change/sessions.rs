@@ -20,13 +20,19 @@ const SERVICE_IDLE: std::time::Duration = std::time::Duration::from_secs(2 * 60)
 /// replacement; the service change's own holder note does not. Recovering the
 /// caller's unknown outcome ignores recent activity and waiters, which cannot
 /// act until recovery finishes.
-pub(crate) fn service_blocker(client: &Client, recovery: bool, now: u128) -> Option<String> {
-    service_blocker_with(client, recovery, now, Snapshot::polled)
+pub(crate) fn service_blocker(
+    client: &Client,
+    recovery: bool,
+    nothing_runs: bool,
+    now: u128,
+) -> Option<String> {
+    service_blocker_with(client, recovery, nothing_runs, now, Snapshot::polled)
 }
 
 pub(crate) fn service_blocker_with(
     client: &Client,
     recovery: bool,
+    nothing_runs: bool,
     now: u128,
     sample: impl FnOnce(&std::path::Path, Vec<backstage_core::process::Instance>) -> Snapshot,
 ) -> Option<String> {
@@ -104,7 +110,13 @@ pub(crate) fn service_blocker_with(
     reading.holder = reading.holder.filter(remains);
     reading.waiting.retain(remains);
     reading.running.retain(remains);
-    blocker(&reading, facts, own, recovering_own, &activity)
+    blocker(
+        &reading,
+        facts,
+        own,
+        recovering_own || nothing_runs,
+        &activity,
+    )
 }
 
 /// Select from the single frozen read; unknown process samples stay busy even
@@ -113,7 +125,7 @@ fn blocker(
     reading: &SessionReading,
     facts: SessionFacts,
     own: Option<&str>,
-    recovering_own: bool,
+    ignore_recent: bool,
     activity: &[activity_log::Row],
 ) -> Option<String> {
     let now_ms = milliseconds(facts.now);
@@ -149,7 +161,7 @@ fn blocker(
         let key = (!listed.key.is_empty()).then_some(listed.key.as_str());
         listed.shown.holds_helper
             || listed.running_command
-            || (!recovering_own && key != own && listed.ended.is_none() && recent(listed.last_seen))
+            || (!ignore_recent && key != own && listed.ended.is_none() && recent(listed.last_seen))
     });
     if let Some(listed) = busy {
         let name = &listed.name;
@@ -159,7 +171,7 @@ fn blocker(
             active(name)
         });
     }
-    if recovering_own {
+    if ignore_recent {
         return None;
     }
 

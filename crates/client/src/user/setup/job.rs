@@ -170,7 +170,7 @@ async fn prepare_and_install(
     logs: &Path,
     run: impl Fn(&backstage_daemon::user::setup::Request) -> Result<Value> + Send + 'static,
 ) -> Result<Value> {
-    let ownership = client.setup_change().await?;
+    let ownership = client.setup_change()?;
     let (checked, runtime) = (client.clone(), tokio::runtime::Handle::current());
     let controller = client.controller.clone();
     let (controller_name, logs) = (controller_name.to_owned(), logs.to_path_buf());

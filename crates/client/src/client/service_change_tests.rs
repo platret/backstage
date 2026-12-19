@@ -26,6 +26,7 @@ fn service_blocker_with_state(
     crate::client::service_change::service_blocker_with(
         client,
         recovery,
+        false,
         super::super::timestamp(),
         |_, instances| crate::host_session::liveness::Snapshot::sample(instances, |_| state),
     )
@@ -40,16 +41,48 @@ fn service_changes_defer_for_two_minutes_but_not_for_the_callers_own_session() {
     let now = backstage_core::time::now_ms();
     seen(&client, &own, now, false);
     client.host_session = Some(own);
-    assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
+    assert!(service_blocker(&client, false, false, u128::from(now) * 1_000_000).is_none());
 
     seen(&client, &other, now, false);
     assert_eq!(
-        service_blocker(&client, false, u128::from(now + 120_000) * 1_000_000).as_deref(),
+        service_blocker(&client, false, false, u128::from(now + 120_000) * 1_000_000).as_deref(),
         Some("worker is active in the helper.")
     );
-    assert!(service_blocker(&client, false, u128::from(now + 120_001) * 1_000_000).is_none());
+    assert!(
+        service_blocker(&client, false, false, u128::from(now + 120_001) * 1_000_000).is_none()
+    );
     seen(&client, &other, now, true);
-    assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
+    assert!(service_blocker(&client, false, false, u128::from(now) * 1_000_000).is_none());
+}
+
+#[tokio::test]
+async fn a_recent_session_defers_setup_only_while_something_can_run_in_the_helper() {
+    let directory = tempfile::tempdir().unwrap();
+    let client = crate::test_support::client(directory.path());
+    let now = backstage_core::time::now_ms();
+    seen(&client, &session("worker"), now, false);
+
+    client
+        .require_setup_idle(false, || panic!("a first setup needs no look"))
+        .await
+        .unwrap();
+
+    std::fs::create_dir(client.config.socket_path.parent().unwrap()).unwrap();
+    client.require_setup_idle(false, || true).await.unwrap();
+    let error = client
+        .require_setup_idle(false, || false)
+        .await
+        .unwrap_err();
+    assert_eq!(error.error, "worker is active in the helper.");
+
+    let _acting = client
+        .controller
+        .clone()
+        .labelled(Some(&session("worker")))
+        .acquire(false)
+        .unwrap();
+    let error = client.require_setup_idle(false, || true).await.unwrap_err();
+    assert_eq!(error.error, "worker is active in the helper.");
 }
 
 #[test]
@@ -75,6 +108,7 @@ fn service_changes_respect_host_exits_without_treating_unknown_hosts_as_idle() {
         assert_eq!(
             crate::client::service_change::service_blocker_with(
                 &client,
+                false,
                 false,
                 u128::from(now) * 1_000_000,
                 |_, instances| {
@@ -115,7 +149,8 @@ fn only_recovery_of_the_callers_outcome_can_pass_a_recent_host_with_unknown_live
 
             for recovery in [false, true] {
                 assert_eq!(
-                    service_blocker(&client, recovery, u128::from(now) * 1_000_000).as_deref(),
+                    service_blocker(&client, recovery, false, u128::from(now) * 1_000_000)
+                        .as_deref(),
                     (!(recovery && owns_outcome)).then_some("worker is active in the helper.")
                 );
                 assert_eq!(client.controller.pending().unwrap(), pending);
@@ -142,7 +177,7 @@ fn service_changes_find_active_sessions_beyond_the_eight_shown_in_status() {
     }
     seen(&client, &session("worker"), now, false);
     assert_eq!(
-        service_blocker(&client, false, u128::from(now) * 1_000_000).as_deref(),
+        service_blocker(&client, false, false, u128::from(now) * 1_000_000).as_deref(),
         Some("worker is active in the helper.")
     );
 }
@@ -161,12 +196,14 @@ fn service_changes_keep_recent_sessions_whose_process_state_is_unknown() {
         })
         .unwrap();
     assert_eq!(
-        service_blocker(&client, false, u128::from(now) * 1_000_000).as_deref(),
+        service_blocker(&client, false, false, u128::from(now) * 1_000_000).as_deref(),
         Some("worker is active in the helper.")
     );
-    assert!(service_blocker(&client, false, u128::from(now + 120_001) * 1_000_000).is_none());
+    assert!(
+        service_blocker(&client, false, false, u128::from(now + 120_001) * 1_000_000).is_none()
+    );
     seen(&client, &host, now, true);
-    assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
+    assert!(service_blocker(&client, false, false, u128::from(now) * 1_000_000).is_none());
 }
 
 #[test]
@@ -192,10 +229,12 @@ fn service_changes_find_terminal_activity_before_many_newer_actions() {
         .unwrap();
     }
     assert_eq!(
-        service_blocker(&client, false, u128::from(now + 120_000) * 1_000_000).as_deref(),
+        service_blocker(&client, false, false, u128::from(now + 120_000) * 1_000_000).as_deref(),
         Some("Terminal is active in the helper.")
     );
-    assert!(service_blocker(&client, false, u128::from(now + 120_001) * 1_000_000).is_none());
+    assert!(
+        service_blocker(&client, false, false, u128::from(now + 120_001) * 1_000_000).is_none()
+    );
 }
 
 #[test]
@@ -207,7 +246,7 @@ fn service_changes_refuse_incomplete_activity_reads() {
     let client = crate::test_support::client(directory.path());
     let output = client.output_dir().unwrap();
     let now = super::super::timestamp();
-    assert!(service_blocker(&client, false, now).is_none());
+    assert!(service_blocker(&client, false, false, now).is_none());
     for name in [FILE, PREVIOUS] {
         let path = output.join(name);
         for contents in [
@@ -217,7 +256,7 @@ fn service_changes_refuse_incomplete_activity_reads() {
         ] {
             fs::write(&path, contents).unwrap();
             assert!(
-                service_blocker(&client, false, now)
+                service_blocker(&client, false, false, now)
                     .unwrap()
                     .contains("could not read every activity row")
             );
@@ -225,19 +264,19 @@ fn service_changes_refuse_incomplete_activity_reads() {
         fs::remove_file(&path).unwrap();
         symlink(&path, &path).unwrap();
         assert!(
-            service_blocker(&client, false, now)
+            service_blocker(&client, false, false, now)
                 .unwrap()
                 .contains("could not read every activity row")
         );
         fs::remove_file(&path).unwrap();
         fs::create_dir(&path).unwrap();
-        assert!(service_blocker(&client, false, now).is_some());
+        assert!(service_blocker(&client, false, false, now).is_some());
         fs::remove_dir(&path).unwrap();
         nix::unistd::mkfifo(&path, nix::sys::stat::Mode::S_IRUSR).unwrap();
-        assert!(service_blocker(&client, false, now).is_some());
+        assert!(service_blocker(&client, false, false, now).is_some());
         fs::remove_file(&path).unwrap();
     }
-    assert!(service_blocker(&client, false, now).is_none());
+    assert!(service_blocker(&client, false, false, now).is_none());
 }
 
 #[test]
@@ -261,12 +300,12 @@ fn rotated_activity_must_cover_the_service_idle_window() {
     fs::write(output.join(FILE), row(now)).unwrap();
     fs::write(output.join(PREVIOUS), row(now - 60_000)).unwrap();
     assert!(
-        service_blocker(&client, false, u128::from(now) * 1_000_000)
+        service_blocker(&client, false, false, u128::from(now) * 1_000_000)
             .unwrap()
             .contains("could not read every activity row")
     );
     fs::write(output.join(PREVIOUS), row(now - 120_000)).unwrap();
-    assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
+    assert!(service_blocker(&client, false, false, u128::from(now) * 1_000_000).is_none());
 }
 
 #[tokio::test]
@@ -295,12 +334,12 @@ async fn a_terminal_can_update_after_its_completed_screenshot() {
     let mut named = client.clone();
     named.host_session = Some(session("updater"));
     assert_eq!(
-        service_blocker(&named, false, u128::from(now) * 1_000_000).as_deref(),
+        service_blocker(&named, false, false, u128::from(now) * 1_000_000).as_deref(),
         Some("Terminal is active in the helper.")
     );
     seen(&client, &session("worker"), now, false);
     assert_eq!(
-        service_blocker(&client, false, u128::from(now) * 1_000_000).as_deref(),
+        service_blocker(&client, false, false, u128::from(now) * 1_000_000).as_deref(),
         Some("worker is active in the helper.")
     );
 }
@@ -350,7 +389,7 @@ async fn recovery_can_take_control_after_the_callers_screenshot_with_an_unknown_
         } else {
             assert_eq!(listed[0]["waitingFor"], "recovery");
         }
-        assert!(service_blocker(&client, false, u128::from(now) * 1_000_000).is_none());
+        assert!(service_blocker(&client, false, false, u128::from(now) * 1_000_000).is_none());
         assert_eq!(
             client.service_change(false).await.unwrap_err().code,
             Code::Uncertain
@@ -601,6 +640,7 @@ async fn a_named_updater_defers_for_terminal_work_before_its_own_screenshot() {
         service_blocker(
             &client,
             false,
+            false,
             u128::from(terminal_at + 120_000) * 1_000_000
         )
         .as_deref(),
@@ -609,6 +649,7 @@ async fn a_named_updater_defers_for_terminal_work_before_its_own_screenshot() {
     assert!(
         service_blocker(
             &client,
+            false,
             false,
             u128::from(terminal_at + 120_001) * 1_000_000
         )
@@ -693,6 +734,7 @@ fn an_unavailable_snapshot_refuses_service_changes_and_preserves_pending_claims(
             crate::client::service_change::service_blocker_with(
                 &client,
                 recovery,
+                false,
                 super::super::timestamp(),
                 |_, _| crate::host_session::liveness::Snapshot::default(),
             )
@@ -1336,7 +1378,7 @@ fn an_old_unreadable_session_record_does_not_defer_service_changes() {
     let directory = tempfile::tempdir().unwrap();
     let client = crate::test_support::client(directory.path());
     let now = backstage_core::time::now_ms();
-    let blocked = || service_blocker(&client, false, u128::from(now) * 1_000_000);
+    let blocked = || service_blocker(&client, false, false, u128::from(now) * 1_000_000);
     seen(&client, &session("worker"), now - 3_600_000, false);
     assert_eq!(blocked(), None, "the session itself is long idle");
 
