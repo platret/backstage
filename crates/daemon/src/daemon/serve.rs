@@ -1147,8 +1147,9 @@ async fn run_registered(
             () = daemon.on_screen() => run::Cancel::OnConsole,
         }
     };
-    let reply = run::run(commands, argv, timeout, events, cancel).await;
-    remember(remembering, &reply);
+    let finished = run::run(commands, argv, timeout, events, cancel).await;
+    remember(remembering, &finished.remembered());
+    let reply = finished.reply;
     let delivered = tokio::select! {
         delivered = &mut delivery => delivered,
         () = handler.closed() => {

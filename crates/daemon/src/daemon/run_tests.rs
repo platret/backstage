@@ -19,7 +19,9 @@ async fn run_at(
     cancel: impl Future<Output = Cancel>,
 ) -> Value {
     let commands = Arc::new(Commands::detached());
-    super::run_at(&commands, argv, home, timeout, events, cancel).await
+    super::run_at(&commands, argv, home, timeout, events, cancel)
+        .await
+        .reply
 }
 
 #[tokio::test]
@@ -696,6 +698,39 @@ async fn cancelling_ends_a_quiet_command_and_its_group() {
     );
     child.message("term").await;
     child.message("term").await;
+}
+
+#[tokio::test]
+async fn what_is_remembered_of_a_cut_command_says_it_ended_and_names_its_group() {
+    let commands = Arc::new(Commands::detached());
+    let (events, mut queue) = mpsc::channel::<Value>(EVENTS);
+    let argv = ["/bin/sleep", "60"].map(str::to_owned);
+    let (seen, started) = tokio::sync::oneshot::channel();
+    let cancel = async {
+        seen.send(queue.recv().await.unwrap()["pid"].as_i64().unwrap())
+            .unwrap();
+        Cancel::Left
+    };
+    let finished = super::run(&commands, &argv, Duration::from_secs(60), events, cancel).await;
+    let group = started.await.unwrap();
+    assert_eq!(finished.reply["uncertain"], true);
+    assert_eq!(finished.reply.get("ended"), None);
+    let remembered = finished.remembered();
+    assert_eq!(
+        (&remembered["ended"], &remembered["pid"]),
+        (&json!(true), &json!(group))
+    );
+    assert!(!group_alive(group));
+
+    let refused = super::run(
+        &commands,
+        &["/no/such/program".to_owned()],
+        Duration::from_secs(1),
+        mpsc::channel(EVENTS).0,
+        std::future::pending(),
+    )
+    .await;
+    assert_eq!(refused.remembered(), refused.reply);
 }
 
 /// A daemon that stops mid-command says so, and that the outcome is

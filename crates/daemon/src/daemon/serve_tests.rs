@@ -187,10 +187,11 @@ async fn a_change_asked_for_twice_is_carried_out_once() {
             "uncertain": false,
         })]
     );
-    assert_eq!(
-        outcome(&daemon).await,
-        json!({"ok": true, "outcome": "done", "reply": first.last().unwrap()})
-    );
+    let remembered = outcome(&daemon).await;
+    assert_eq!(remembered["outcome"], "done");
+    for (fact, value) in first.last().unwrap().as_object().unwrap() {
+        assert_eq!(&remembered["reply"][fact], value, "{fact}");
+    }
 }
 
 #[tokio::test]

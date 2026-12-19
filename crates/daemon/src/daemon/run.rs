@@ -399,9 +399,31 @@ pub(super) async fn run(
     timeout: Duration,
     events: Sender<Value>,
     cancel: impl Future<Output = Cancel>,
-) -> Value {
+) -> Finished {
     // The command runs in the helper's home, as a shell there would.
     run_at(commands, argv, home(), timeout, events, cancel).await
+}
+
+pub(super) struct Finished {
+    pub(super) reply: Value,
+    group: Option<Pid>,
+}
+
+impl Finished {
+    pub(super) fn remembered(&self) -> Value {
+        let mut reply = self.reply.clone();
+        if let Some(group) = self.group {
+            reply["pid"] = json!(group.as_raw());
+            reply["ended"] = json!(true);
+        }
+        reply
+    }
+}
+
+impl From<Value> for Finished {
+    fn from(reply: Value) -> Self {
+        Self { reply, group: None }
+    }
 }
 
 /// A command running in a process group of its own.
@@ -594,10 +616,10 @@ async fn run_at(
     timeout: Duration,
     events: Sender<Value>,
     cancel: impl Future<Output = Cancel>,
-) -> Value {
+) -> Finished {
     let mut spawned = match spawn(commands, argv, home.as_deref(), timeout).await {
         Ok(spawned) => spawned,
-        Err(refusal) => return refusal,
+        Err(refusal) => return refusal.into(),
     };
     let group = spawned.group;
     let mut watch = Watch::default();
@@ -658,28 +680,33 @@ async fn run_at(
     }
     commands.settled(spawned.noted).await;
 
+    let finished = |reply| Finished {
+        reply,
+        group: Some(group),
+    };
     let timed_out = match watch.cause {
-        StopCause::Cancelled(reason) => return reason.reply(),
+        StopCause::Cancelled(reason) => return finished(reason.reply()),
         StopCause::Running => false,
         StopCause::Timeout => true,
     };
 
     if watch.output.finish(&events).await.is_err() {
-        return Cancel::Left.reply();
+        return finished(Cancel::Left.reply());
     }
 
     match watch.status {
-        Some(Ok(status)) => ended(
+        Some(Ok(status)) => finished(ended(
             status,
             timed_out,
             spawned.started,
             watch.output.truncated,
             watch.unfinished,
-        ),
+        )),
         Some(Err(_)) | None => interrupted(
             Code::WaitFailed,
             "The command's exit status could not be read",
-        ),
+        )
+        .into(),
     }
 }
 

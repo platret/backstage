@@ -2587,7 +2587,8 @@ async fn a_command_that_cannot_be_recorded_never_starts() {
         events,
         std::future::pending(),
     )
-    .await;
+    .await
+    .reply;
     assert_eq!(reply["code"], "spawn-failed", "{reply}");
     assert_eq!(reply["uncertain"], false);
     assert!(!touched.exists());
