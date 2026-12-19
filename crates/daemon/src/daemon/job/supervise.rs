@@ -417,15 +417,22 @@ impl Jobs {
 
     /// Find again, when the daemon starts, every job its records say may
     /// still run: one whose leader or a recorded member of its group is still
-    /// the job's is supervised again, one that ended is ended, and one whose
+    /// the job's is supervised again, one that ended is ended, one that never
+    /// got a process is forgotten, as its launcher never got its go, and one whose
     /// record cannot be read, or whose processes do not match it or cannot
     /// be read, is shown as it is and never signalled.
     pub(super) fn adopt(&self) -> Result<()> {
         let mut state = self.state()?;
         let processes = self.processes();
         for read in state.inventory().found {
-            let Found::Record(mut record) = read else {
-                continue;
+            let mut record = match read {
+                Found::Record(record) => record,
+                Found::Unreadable(id) => {
+                    if state.store.unstarted(&id) {
+                        state.store.forget(&id);
+                    }
+                    continue;
+                }
             };
             if record.state.live() {
                 self.found_again(&mut state, &mut record, processes.as_deref());

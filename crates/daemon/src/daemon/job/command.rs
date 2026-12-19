@@ -129,9 +129,15 @@ impl Commands {
         };
         let mut store = kept.store();
         for found in store.scan().found {
-            let Found::Record(mut record) = found else {
-                eprintln!("A command's record could not be read: {}", found.id());
-                continue;
+            let mut record = match found {
+                Found::Record(record) => record,
+                Found::Unreadable(id) => {
+                    eprintln!("A command's record names no process or could not be read: {id}");
+                    if store.unstarted(&id) {
+                        store.forget(&id);
+                    }
+                    continue;
+                }
             };
             record.state = JobState::Stopping;
             record.stopping = Some(Stopping::new(How::Stopped, now_ms(), ms(JOB_GRACE)));

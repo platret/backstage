@@ -663,15 +663,7 @@ fn job_history_beyond_the_cheap_scan_is_adopted_and_still_supervised() {
     .unwrap();
     assert!(!cheap_names().contains(&std::ffi::OsString::from(format!("{}.json", live.id))));
     let table = Table::with(vec![leader()]);
-    let jobs = Jobs::open_in(
-        directory.path(),
-        PathBuf::from("/nonexistent"),
-        UID,
-        LOG_LIMIT,
-        Box::new(Shared(table.clone())),
-        BOOT.into(),
-    )
-    .unwrap();
+    let jobs = opened(directory.path(), &table);
     assert_eq!(jobs.show(Some(&live.id))["job"]["adopted"], true);
     assert_eq!(jobs.census().unwrap().running, 1);
     jobs.watch_once(None).unwrap();
@@ -956,6 +948,18 @@ impl Kernel for Shared {
     }
 }
 
+fn opened(folder: &Path, table: &Arc<Table>) -> Jobs {
+    Jobs::open_in(
+        folder,
+        PathBuf::from("/nonexistent"),
+        UID,
+        1 << 20,
+        Box::new(Shared(table.clone())),
+        BOOT.into(),
+    )
+    .unwrap()
+}
+
 /// Jobs in a folder of their own, with `record` already kept there, over
 /// the stand-in `table`.
 fn jobs_with(record: &Record, table: &Arc<Table>) -> (tempfile::TempDir, Jobs) {
@@ -971,16 +975,8 @@ fn jobs_after(kept: &str, record: &Record, table: &Arc<Table>) -> (tempfile::Tem
         serde_json::to_vec(record).unwrap(),
     )
     .unwrap();
-    let opened = Jobs::open_in(
-        folder.path(),
-        PathBuf::from("/nonexistent"),
-        UID,
-        1 << 20,
-        Box::new(Shared(table.clone())),
-        BOOT.into(),
-    )
-    .unwrap();
-    (folder, opened)
+    let jobs = opened(folder.path(), table);
+    (folder, jobs)
 }
 
 fn shown(jobs: &Jobs) -> Value {
@@ -1853,15 +1849,7 @@ fn poisoned_job_state_is_unavailable_until_reopened() {
     );
     assert_eq!(jobs.state.lock().unwrap().running, 1);
     assert_eq!(jobs.show(None)["code"], "job");
-    let reopened = Jobs::open_in(
-        folder.path(),
-        PathBuf::from("/nonexistent"),
-        UID,
-        LOG_LIMIT,
-        Box::new(Shared(table.clone())),
-        BOOT.into(),
-    )
-    .unwrap();
+    let reopened = opened(folder.path(), &table);
     assert_eq!(reopened.running().unwrap(), 1);
     assert_eq!(shown(&reopened)["state"], "running");
     assert!(table.signals().is_empty());
@@ -2205,17 +2193,7 @@ fn reopened_jobs_are_adopted_by_fresh_identity() {
     std::fs::write(&unreadable, b"{").unwrap();
     jobs.fail_supervision();
     drop(jobs);
-    let reopen = || {
-        Jobs::open_in(
-            folder.path(),
-            PathBuf::from("/nonexistent"),
-            UID,
-            LOG_LIMIT,
-            Box::new(Shared(table.clone())),
-            BOOT.into(),
-        )
-        .unwrap()
-    };
+    let reopen = || opened(folder.path(), &table);
     let adopted = reopen();
     assert_eq!(shown(&adopted)["state"], "running");
     assert_eq!(shown(&adopted)["adopted"], true);
@@ -2654,4 +2632,25 @@ fn a_stop_that_cannot_be_saved_still_holds_and_says_so() {
     std::fs::create_dir(&marker).unwrap();
     assert_eq!(jobs.resume()["code"], "stopped");
     assert!(jobs.census().unwrap().stopped);
+}
+
+#[test]
+fn a_start_cut_short_by_the_daemon_is_forgotten_by_the_next() {
+    let cut = Record {
+        pid: None,
+        start: None,
+        pgid: None,
+        state: JobState::Starting,
+        ..record()
+    };
+    for kept in ["jobs", "commands"] {
+        let (folder, jobs) = jobs_after(kept, &cut, &Table::with(Vec::new()));
+        assert_eq!(
+            json!(jobs.census().unwrap()),
+            json!({"running": 0, "launching": 0, "unresolved": 0}),
+            "counted as a job that may run"
+        );
+        let left = std::fs::read_dir(folder.path().join(kept)).unwrap();
+        assert_eq!(left.count(), 0, "{kept}");
+    }
 }

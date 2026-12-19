@@ -1,7 +1,7 @@
 //! Where the daemon keeps its job records and logs: one record file and one
 //! log a job, beside its socket. A record that cannot be written is kept in
 //! memory instead, so what the daemon decided is never lost with it.
-use super::record::Record;
+use super::record::{Record, VERSION};
 use backstage_core::{
     error::Result,
     files::Durability,
@@ -152,6 +152,15 @@ impl Store {
                 .read(id)
                 .map_or_else(|| Found::Unreadable(id.clone()), |bytes| decode(id, &bytes)),
         )
+    }
+
+    pub(super) fn unstarted(&self, id: &JobId) -> bool {
+        self.folder.read_json::<Record>(id).is_some_and(|record| {
+            record.id == *id
+                && record.version == VERSION
+                && record.state == JobState::Starting
+                && (record.pid, record.start, record.pgid) == (None, None, None)
+        })
     }
 
     /// Keep `record`: written whole, or held in memory when the write
