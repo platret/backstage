@@ -98,6 +98,20 @@ impl Store {
         self.unwritten.contains_key(id) || self.folder.holds(id)
     }
 
+    pub(super) fn unended(daemon: &Path) -> Option<bool> {
+        let scan = Self {
+            folder: RecordFolder::at(daemon, &JOB_RECORDS),
+            unwritten: HashMap::new(),
+        }
+        .scan();
+        scan.complete.then(|| {
+            scan.found.iter().any(|found| match found {
+                Found::Record(record) => record.state != JobState::Ended,
+                Found::Unreadable(_) => true,
+            })
+        })
+    }
+
     /// Every record found, as read, and whether the scan can account for
     /// all jobs.
     pub(super) fn scan(&self) -> Scan {

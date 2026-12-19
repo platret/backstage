@@ -629,3 +629,33 @@ fn a_replacement_abandoned_while_installing_or_awaiting_its_daemon_keeps_control
         assert_eq!(controller.unresolved().unwrap().len(), 1, "{during}");
     }
 }
+
+#[tokio::test]
+async fn a_left_over_daemon_folder_holds_up_installation_only_while_something_may_run() {
+    for (loaded, unended, installs) in [
+        (false, false, true),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let client = crate::test_support::client(directory.path());
+        std::fs::create_dir(client.config.socket_path.parent().unwrap()).unwrap();
+        let (_, agent, layout) = test_agent(directory.path());
+        let outcome = prepare_and_install(
+            &client,
+            "controller",
+            agent,
+            &layout.paths().logs(),
+            move |_| {
+                Ok(json!({
+                    "ok": true,
+                    "jobs": {backstage_daemon::user::setup::LABEL: {"loaded": loaded}},
+                    "unendedJobs": unended,
+                }))
+            },
+        )
+        .await;
+        assert_eq!(outcome.is_ok(), installs, "{loaded} {unended}");
+        assert!(client.controller.pending().unwrap().is_empty());
+    }
+}

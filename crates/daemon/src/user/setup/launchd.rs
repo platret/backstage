@@ -1,5 +1,5 @@
 //! What launchd says of the helper's jobs, and the commands that change them.
-use super::{Layout, problem};
+use super::{LABEL, Layout, Request, problem};
 use backstage_core::error::Result;
 use serde_json::Value;
 use std::{
@@ -73,6 +73,17 @@ impl JobReport {
             && self.path == self.plist
             && self.definition == Definition::Regular
     }
+}
+
+pub fn nothing_runs(uid: u32, run: impl FnOnce(&Request) -> Result<Value>) -> bool {
+    run(&Request::Inspect {
+        uid,
+        labels: vec![LABEL.to_owned()],
+    })
+    .is_ok_and(|inspected| {
+        JobReport::from(&inspected["jobs"][LABEL]).loaded == Some(false)
+            && inspected["unendedJobs"] == false
+    })
 }
 
 /// Parse `launchctl print` for a job: its pid, if running, and the definition

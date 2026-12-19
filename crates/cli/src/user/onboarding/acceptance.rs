@@ -280,8 +280,8 @@ async fn resume(
             nix::unistd::Pid::from_raw(pid),
             stream,
             &pairing,
-            || {
-                runtime.block_on(client.require_service_idle())?;
+            |nothing_runs| {
+                runtime.block_on(client.require_setup_idle(false, nothing_runs))?;
                 verify(&pairing)
             },
             agent,
@@ -301,31 +301,29 @@ fn drive(
     worker: nix::unistd::Pid,
     mut channel: impl Read + Write,
     pairing: &backstage_daemon::user::setup::pairing::Pairing,
-    verify: impl FnOnce() -> Result<()>,
+    verify: impl FnOnce(&mut dyn FnMut() -> bool) -> Result<()>,
     agent: backstage_daemon::user::setup::Agent,
     logs: &Path,
 ) -> Result<()> {
     let ticket = pairing.ticket.as_str();
     let _ownership = controller.acquire(true)?;
-    verify()?;
     let hello = receive(&mut channel)?;
     if hello["ok"] != true || hello["ticket"] != ticket {
         return Err(problem("The acceptance is for an earlier request"));
     }
+    let channel = RefCell::new(channel);
+    let run = |action: &backstage_daemon::user::setup::Request| -> Result<Value> {
+        let mut stream = channel.borrow_mut();
+        send(&mut *stream, &json!({"ticket":ticket,"request":action}))?;
+        backstage_daemon::user::setup::acknowledged(receive(&mut *stream)?).map_err(|unfinished| {
+            problem(unfinished.reason().unwrap_or("Helper setup failed")).uncertain()
+        })
+    };
+    verify(&mut || backstage_daemon::user::setup::launchd::nothing_runs(agent.uid, run))?;
     let pending = controller.quarantine()?;
     let _executors = ExecutorClaims::new(std::slice::from_ref(&pending))?;
     backstage_control::record_executor(worker)?;
-    let channel = RefCell::new(channel);
     let outcome = (|| {
-        let run = |action: &backstage_daemon::user::setup::Request| -> Result<Value> {
-            let mut stream = channel.borrow_mut();
-            send(&mut *stream, &json!({"ticket":ticket,"request":action}))?;
-            backstage_daemon::user::setup::acknowledged(receive(&mut *stream)?).map_err(
-                |unfinished| {
-                    problem(unfinished.reason().unwrap_or("Helper setup failed")).uncertain()
-                },
-            )
-        };
         complete_setup(&pairing.controller_name, agent, logs, run)?;
         let mut stream = channel.borrow_mut();
         send(&mut *stream, &json!({"ticket":ticket,"complete":true}))?;

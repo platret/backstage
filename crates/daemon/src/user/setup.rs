@@ -543,7 +543,12 @@ fn inspect(layout: &Layout, labels: &[String]) -> Result<Value> {
         jobs.insert(label.clone(), job_report(layout, label)?);
     }
 
-    Ok(json!({ "ok": true, "home": layout.home, "jobs": jobs }))
+    Ok(json!({
+        "ok": true,
+        "home": layout.home,
+        "jobs": jobs,
+        "unendedJobs": crate::daemon::job::unended(&layout.paths().daemon()),
+    }))
 }
 
 fn prepare(layout: &Layout, controller: &str) -> Result<Value> {

@@ -56,6 +56,29 @@ impl Client {
     }
 
     pub(super) async fn require_service_idle_for(&self, recovery: bool) -> Result<()> {
+        self.require_sessions_idle(recovery).await?;
+        self.require_no_jobs().await
+    }
+
+    pub(crate) async fn setup_change(&self) -> Result<Ownership> {
+        self.require_sessions_idle(true).await?;
+        self.controller
+            .acquire_for_service_change(true, MARKER_CHECK)
+    }
+
+    pub async fn require_setup_idle(
+        &self,
+        recovery: bool,
+        nothing_runs: impl FnOnce() -> bool,
+    ) -> Result<()> {
+        self.require_sessions_idle(recovery).await?;
+        match self.require_no_jobs().await {
+            Err(busy) if !nothing_runs() => Err(busy),
+            _ => Ok(()),
+        }
+    }
+
+    async fn require_sessions_idle(&self, recovery: bool) -> Result<()> {
         if self.allow_disrupt {
             return Ok(());
         }
@@ -72,7 +95,13 @@ impl Client {
         if let Some(message) = blocker {
             return Err(busy(message));
         }
+        Ok(())
+    }
 
+    async fn require_no_jobs(&self) -> Result<()> {
+        if self.allow_disrupt {
+            return Ok(());
+        }
         let first_setup = match self.desktop().kind() {
             Kind::User(login) => crate::user::service::first_setup_in(self, login),
         };

@@ -1,4 +1,5 @@
 use super::*;
+use backstage_core::error::Code;
 use std::{
     fs,
     io::{BufRead, BufReader, Cursor},
@@ -222,7 +223,7 @@ fn acceptance_refuses_dispatch_during_teardown_or_after_the_pairing_changes() {
         nix::unistd::getpid(),
         channel(Cursor::new(b""), &mut output),
         &pairing(),
-        || Ok(()),
+        |_| Ok(()),
         agent(dir.path()),
         dir.path(),
     );
@@ -232,16 +233,18 @@ fn acceptance_refuses_dispatch_during_teardown_or_after_the_pairing_changes() {
         "teardown acquired first, so no worker command runs"
     );
     drop(teardown);
+    let mut hello = serde_json::to_vec(&json!({"ok":true,"ticket":pairing().ticket})).unwrap();
+    hello.push(b'\n');
     let result = drive(
         &controller,
         nix::unistd::getpid(),
-        channel(Cursor::new(b""), &mut output),
+        channel(Cursor::new(hello), &mut output),
         &pairing(),
-        || Err(problem("Teardown removed the request")),
+        |_| Err(problem("Teardown removed the request")),
         agent(dir.path()),
         dir.path(),
     );
-    assert!(result.is_err());
+    assert_eq!(result.unwrap_err().error, "Teardown removed the request");
     assert!(output.is_empty(), "pairing is rechecked under ownership");
     assert!(controller.pending().unwrap().is_empty());
 }
@@ -305,7 +308,7 @@ impl ObservedHelper {
                     pid,
                     stream,
                     &pairing,
-                    || {
+                    |_| {
                         assert!(controller.acquire(true).is_err());
                         Ok(())
                     },
@@ -516,7 +519,7 @@ fn acceptance_refuses_a_stale_ticket_before_dispatching_setup() {
             nix::unistd::getpid(),
             channel(Cursor::new(bytes), &mut output),
             &pairing(),
-            || Ok(()),
+            |_| Ok(()),
             agent(dir.path()),
             dir.path()
         )
@@ -524,6 +527,61 @@ fn acceptance_refuses_a_stale_ticket_before_dispatching_setup() {
     );
     assert!(output.is_empty());
     assert!(controller.pending().unwrap().is_empty());
+}
+
+#[test]
+fn setup_installs_the_job_again_only_when_nothing_can_run_in_the_helper() {
+    if !backstage_core::test_support::isolated(
+        "user::onboarding::acceptance::tests::setup_installs_the_job_again_only_when_nothing_can_run_in_the_helper",
+    ) {
+        return;
+    }
+    let mut driven = Vec::new();
+    for left_over in [None, Some("nothing"), Some("loaded"), Some("unended")] {
+        let dir = tempfile::tempdir().unwrap();
+        let client = backstage_client::test_support::client(dir.path());
+        if let Some(left_over) = left_over {
+            fs::create_dir(client.config.socket_path.parent().unwrap()).unwrap();
+            fs::write(dir.path().join(left_over), "").unwrap();
+        }
+        let controller = Controller::at(7001, &dir.path().join("requester/state"));
+        let mut worker = worker(dir.path(), "never-pauses");
+        let pid = nix::unistd::Pid::from_raw(worker.caller.id().try_into().unwrap());
+        let stream = channel(
+            BufReader::new(worker.caller.stdout.take().unwrap()),
+            worker.caller.stdin.take().unwrap(),
+        );
+        let outcome = std::thread::scope(|scope| {
+            let requester = scope.spawn(|| {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                drive(
+                    &controller,
+                    pid,
+                    stream,
+                    &pairing(),
+                    |nothing_runs| runtime.block_on(client.require_setup_idle(false, nothing_runs)),
+                    agent(dir.path()),
+                    dir.path(),
+                )
+            });
+            worker.caller.wait().unwrap();
+            requester.join().unwrap()
+        });
+        driven.push((
+            outcome.map_err(|error| error.code),
+            fs::read_to_string(dir.path().join("changed")).ok(),
+            controller.pending().unwrap().len(),
+        ));
+    }
+    let installed = (Ok(()), Some("kickstart".into()), 0);
+    let refused = (Err(Code::Busy), None, 0);
+    assert_eq!(
+        driven,
+        [installed.clone(), installed, refused.clone(), refused]
+    );
 }
 
 #[test]
@@ -545,7 +603,7 @@ fn an_acceptance_test_requester() {
         nix::unistd::Pid::from_raw(pid),
         channel(BufReader::new(std::io::stdin()), output),
         &pairing(),
-        || {
+        |_| {
             fs::write(
                 dir.join("ownership-checked"),
                 controller.acquire(true).is_err().to_string(),
@@ -583,9 +641,14 @@ fn an_acceptance_test_worker() {
             _ => "inspect",
         };
         if action == "inspect" {
-            return Ok(
-                json!({"ok":true,"jobs":{backstage_daemon::user::setup::LABEL:{"plistSha256":"b".repeat(64)}}}),
-            );
+            return Ok(json!({
+                "ok":true,
+                "jobs":{backstage_daemon::user::setup::LABEL:{
+                    "plistSha256":"b".repeat(64),
+                    "loaded":dir.join("loaded").exists(),
+                }},
+                "unendedJobs":dir.join("unended").exists(),
+            }));
         }
         fs::write(dir.join("changed"), action).unwrap();
         if action == stage {

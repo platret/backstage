@@ -636,6 +636,10 @@ fn log_tail(path: &Path, bytes: u64) -> std::io::Result<(Vec<u8>, u64)> {
     Ok((backstage_core::files::read_up_to(file, bytes)?, size))
 }
 
+pub(crate) fn unended(daemon: &Path) -> Option<bool> {
+    Store::unended(daemon)
+}
+
 #[cfg(test)]
 #[path = "job_tests.rs"]
 mod tests;

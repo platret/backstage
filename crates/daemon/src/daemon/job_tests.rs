@@ -2655,3 +2655,30 @@ fn a_start_cut_short_by_the_daemon_is_forgotten_by_the_next() {
         assert_eq!(left.count(), 0, "{kept}");
     }
 }
+
+#[test]
+fn only_readable_ended_records_show_that_no_job_is_left() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(unended(dir.path()), Some(false), "no jobs were ever kept");
+    assert!(!dir.path().join("jobs").exists(), "a look makes no folder");
+
+    let store = Store::open(dir.path()).unwrap();
+    let mut job = record();
+    store.write(&job).unwrap();
+    assert_eq!(unended(dir.path()), Some(true));
+
+    job.state = JobState::Ended;
+    job.ended = Some(Ended {
+        how: How::Exited,
+        at: 5,
+        signal: None,
+        exit_code: None,
+        exit_signal: None,
+        left: Vec::new(),
+    });
+    store.write(&job).unwrap();
+    assert_eq!(unended(dir.path()), Some(false));
+
+    std::fs::write(store.directory().join("fedcba654321.json"), b"{").unwrap();
+    assert_eq!(unended(dir.path()), Some(true), "it may still run");
+}
