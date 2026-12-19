@@ -408,3 +408,57 @@ fn a_service_with_nothing_held_starts_on_a_full_disk_but_posts_nothing_new() {
         assert_eq!(engine.posted, 0, "{case}");
     }
 }
+
+#[test]
+fn a_journal_that_cannot_be_read_is_set_aside_and_input_starts() {
+    let journal = |changes: serde_json::Value| {
+        let mut held = serde_json::json!({
+            "epoch": own_epoch(), "button": null, "keys": [], "x": 1.0, "y": 1.0,
+            "count": 1, "mouse_number": 0, "flags": 0,
+        });
+        held.as_object_mut()
+            .unwrap()
+            .extend(changes.as_object().unwrap().clone());
+        serde_json::to_vec(&held).unwrap()
+    };
+    let other = InputEpoch {
+        uid: own_epoch().uid + 1,
+        ..own_epoch()
+    };
+    for (case, bytes) in [
+        ("cut short", b"{".to_vec()),
+        (
+            "from a newer version",
+            journal(serde_json::json!({"addedLater": true})),
+        ),
+        ("too large", vec![b' '; 5000]),
+        ("out of range", journal(serde_json::json!({"count": 9}))),
+        (
+            "of another account",
+            journal(serde_json::json!({"epoch": other})),
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("held.json");
+        std::fs::write(&path, &bytes).unwrap();
+
+        let (outcome, engine, seen) = recovered(&path, own_epoch());
+        assert!(outcome.is_ok(), "{case}: {outcome:?}");
+        assert!(!engine.unsettled(), "{case}: a clean journal is written");
+        assert!(posts(&seen).is_empty(), "{case}: nothing is replayed");
+        let kept: Vec<_> = std::fs::read_dir(directory.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|kept| *kept != path)
+            .collect();
+        assert_eq!(kept.len(), 1, "{case}");
+        assert!(
+            std::fs::read(&kept[0]).unwrap() == bytes,
+            "{case}: kept as it was"
+        );
+        assert!(
+            recovered(&path, own_epoch()).0.is_ok(),
+            "{case}: next start"
+        );
+    }
+}

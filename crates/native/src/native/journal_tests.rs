@@ -4,9 +4,9 @@ use super::*;
 fn an_invalid_journal_names_the_decode_step_without_copying_its_contents() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("held.json");
-    fs::write(&path, b"private-journal-canary").unwrap();
-
-    let error = load(&path, &test_epoch()).err().unwrap();
+    let error = decode(b"private-journal-canary", &path, test_epoch().uid)
+        .err()
+        .unwrap();
     assert_eq!(error.code, Code::InvalidJson);
     assert!(!error.uncertain);
     assert!(error.error.contains("Decode held-input journal"));
@@ -89,12 +89,8 @@ fn negative_press_number_is_not_replayed() {
 
     held.mouse_number = -1;
     store(&path, &held).unwrap();
-
-    let Err(error) = load(&path, &epoch) else {
-        panic!("A negative mouse event number was accepted for recovery");
-    };
-
-    assert_eq!(error.code, "identity");
+    assert!(load(&path, &epoch).unwrap().is_none());
+    assert!(!path.exists(), "it is set aside");
 }
 
 #[test]

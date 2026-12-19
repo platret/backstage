@@ -71,15 +71,51 @@ impl Journal {
 }
 
 /// The input a crashed service left held in this login, if any. A journal
-/// from an earlier login is set aside, never returned.
+/// from an earlier login, or one that cannot be decoded, is set aside, never
+/// returned.
 pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
     let Some(bytes) = read(path, epoch.uid)? else {
         return Ok(None);
     };
 
+    let held = match decode(&bytes, path, epoch.uid) {
+        Ok(held) => held,
+        Err(error) => {
+            let kept = set_aside(path, "unreadable")?;
+            eprintln!(
+                "{}; nothing was released from it, and it is kept at {}",
+                error.error,
+                kept.display()
+            );
+            return Ok(None);
+        }
+    };
+
+    if held.epoch.security_session_id == epoch.security_session_id {
+        return Ok(Some(held));
+    }
+
+    if held.button.is_some() || !held.keys.is_empty() || held.flags != 0 {
+        // That login ended (a restart or a forced log-out) and its held
+        // input with it; nothing is replayed into this one. The journal is
+        // kept beside this one as evidence, and this service starts clean.
+        let kept = set_aside(path, &held.epoch.security_session_id.to_string())?;
+        eprintln!(
+            "Held input from an earlier login (session {}) was not replayed; its journal is \
+             kept at {}",
+            held.epoch.security_session_id,
+            kept.display()
+        );
+    }
+
+    Ok(None)
+}
+
+fn decode(bytes: &[u8], path: &Path, uid: u32) -> Result<Held> {
     let held: Held =
-        serde_json::from_slice(&bytes).map_err(context("Decode held-input journal", path))?;
-    if held.epoch.uid != epoch.uid
+        serde_json::from_slice(bytes).map_err(context("Decode held-input journal", path))?;
+    if bytes.len() > 4096
+        || held.epoch.uid != uid
         || !held.x.is_finite()
         || !held.y.is_finite()
         || held.keys.len() > 16
@@ -93,24 +129,7 @@ pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
         ));
     }
 
-    if held.epoch.security_session_id == epoch.security_session_id {
-        return Ok(Some(held));
-    }
-
-    if held.button.is_some() || !held.keys.is_empty() || held.flags != 0 {
-        // That login ended (a restart or a forced log-out) and its held
-        // input with it; nothing is replayed into this one. The journal is
-        // kept beside this one as evidence, and this service starts clean.
-        let kept = set_aside(path, &held)?;
-        eprintln!(
-            "Held input from an earlier login (session {}) was not replayed; its journal is \
-             kept at {}",
-            held.epoch.security_session_id,
-            kept.display()
-        );
-    }
-
-    Ok(None)
+    Ok(held)
 }
 
 /// The journal's bytes, when there is one owned by account `uid`.
@@ -143,36 +162,30 @@ fn read(path: &Path, uid: u32) -> Result<Option<Vec<u8>>> {
         return Err(foreign());
     }
 
-    let bytes = backstage_core::files::read_up_to(file, 4097)
-        .map_err(context("Read held-input journal", path))?;
-
-    if bytes.len() > 4096 {
-        return Err(Error::new(Code::Native, "Held-input journal is invalid"));
-    }
-
-    Ok(Some(bytes))
+    backstage_core::files::read_up_to(file, 4097)
+        .map(Some)
+        .map_err(context("Read held-input journal", path))
 }
 
-/// Move an earlier login's journal aside, never over an earlier one, and
+/// Move a journal that is not replayed aside, never over an earlier one, and
 /// say where it went.
-fn set_aside(path: &Path, held: &Held) -> Result<PathBuf> {
+fn set_aside(path: &Path, label: &str) -> Result<PathBuf> {
     let refused = |why: String| {
         Error::new(
             Code::Identity,
             format!(
-                "Held input from an earlier login could not be set aside{why}; it will not be \
-                 replayed into this login"
+                "The held-input journal could not be set aside{why}; it will not be replayed into \
+                 this login"
             ),
         )
     };
-    let session = held.epoch.security_session_id;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
 
     let kept = (0..100u32)
-        .map(|attempt| path.with_extension(format!("{session}.{stamp}-{attempt}.json")))
+        .map(|attempt| path.with_extension(format!("{label}.{stamp}-{attempt}.json")))
         .find(|kept| fs::symlink_metadata(kept).is_err())
         .ok_or_else(|| refused(String::new()))?;
 
