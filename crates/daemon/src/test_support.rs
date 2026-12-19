@@ -16,7 +16,11 @@ use backstage_core::{
 use backstage_native::native::capture;
 use objc2_core_foundation::CGRect;
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::Arc, time::SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 use tokio::{net::UnixListener, sync::watch};
 
 pub mod child;
@@ -64,15 +68,25 @@ pub fn session() -> Result<Value> {
 
 /// Answer every connection to `listener` as a real daemon does.
 pub fn serve(listener: UnixListener) {
-    let daemon = Arc::new(Daemon::new("Aqua".into(), synthetic, || false, session));
-    tokio::spawn(async move {
-        while let Ok((stream, _)) = listener.accept().await {
-            tokio::spawn(handle(
-                stream,
-                daemon.clone(),
-                true,
-                watch::channel(ConnectionPhase::Refusal).0,
-            ));
-        }
-    });
+    let daemon = Daemon::new("Aqua".into(), synthetic, || false, session);
+    tokio::spawn(answer(Arc::new(daemon), listener));
+}
+
+pub async fn serve_kept_in(folder: &Path, limit: Duration) {
+    let socket = folder.join("daemon.sock");
+    let _ = std::fs::remove_file(&socket);
+    let daemon = Daemon::new("Aqua".into(), synthetic, || false, session).kept_in(folder);
+    let listener = UnixListener::bind(socket).unwrap();
+    let _ = tokio::time::timeout(limit, answer(daemon, listener)).await;
+}
+
+async fn answer(daemon: Arc<Daemon>, listener: UnixListener) {
+    while let Ok((stream, _)) = listener.accept().await {
+        tokio::spawn(handle(
+            stream,
+            daemon.clone(),
+            true,
+            watch::channel(ConnectionPhase::Refusal).0,
+        ));
+    }
 }

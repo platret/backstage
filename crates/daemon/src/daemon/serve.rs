@@ -290,22 +290,39 @@ impl Daemon {
         // started are found again by their records.
         daemon.commands = None;
         if let (Some(folder), Ok(launcher)) = (socket.parent(), std::env::current_exe()) {
-            match Jobs::open(folder, launcher, uid) {
-                Ok(jobs) => {
-                    daemon.commands = Some(jobs.commands());
-                    daemon.jobs = Some(Arc::new(jobs));
-                }
-                Err(error) => eprintln!("Background jobs are unavailable: {}", error.error),
-            }
-            match Outcomes::kept_in(folder) {
-                Ok(outcomes) => daemon.outcomes = Arc::new(outcomes),
-                Err(error) => eprintln!(
-                    "What changes came to is kept only until this service ends: {}",
-                    error.error
-                ),
-            }
+            daemon.keep_in(folder, launcher, uid);
         }
         Ok(Arc::new(daemon))
+    }
+
+    fn keep_in(&mut self, folder: &Path, launcher: PathBuf, uid: u32) {
+        match Jobs::open(folder, launcher, uid) {
+            Ok(jobs) => {
+                self.commands = Some(jobs.commands());
+                self.jobs = Some(Arc::new(jobs));
+            }
+            Err(error) => eprintln!("Background jobs are unavailable: {}", error.error),
+        }
+        match Outcomes::kept_in(folder) {
+            Ok(outcomes) => self.outcomes = Arc::new(outcomes),
+            Err(error) => eprintln!(
+                "What changes came to is kept only until this service ends: {}",
+                error.error
+            ),
+        }
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn kept_in(mut self, folder: &Path) -> Arc<Self> {
+        let uid = nix::unistd::getuid().as_raw();
+        self.keep_in(folder, PathBuf::from("/nonexistent"), uid);
+        tokio::spawn(job::supervise(
+            self.jobs.clone().unwrap(),
+            folder.join("stopped"),
+            self.screen.on_console,
+            self.stopping.subscribe(),
+        ));
+        Arc::new(self)
     }
 
     /// The daemon's hello: its facts, and the background jobs it keeps.

@@ -2006,30 +2006,7 @@ async fn a_daemon_in_its_own_process() {
     let Some(folder) = std::env::var_os(DAEMON_FOLDER).map(PathBuf::from) else {
         return;
     };
-    let uid = nix::unistd::getuid().as_raw();
-    let socket = folder.join("daemon.sock");
-    let _ = std::fs::remove_file(&socket);
-    let mut daemon = daemon(false);
-    let jobs = Arc::new(Jobs::open(&folder, PathBuf::from("/nonexistent"), uid).unwrap());
-    let holding = Arc::get_mut(&mut daemon).unwrap();
-    holding.commands = Some(jobs.commands());
-    holding.jobs = Some(jobs.clone());
-    tokio::spawn(job::supervise(
-        jobs,
-        folder.join("stopped"),
-        || false,
-        daemon.stopping.subscribe(),
-    ));
-    let listener = UnixListener::bind(socket).unwrap();
-    let serving = async {
-        loop {
-            let (stream, _) = listener.accept().await.unwrap();
-            let phase = watch::channel(ConnectionPhase::Refusal).0;
-            tokio::spawn(handle(stream, daemon.clone(), true, phase));
-        }
-    };
-    let _: std::result::Result<(), _> =
-        tokio::time::timeout(Duration::from_secs(40), serving).await;
+    crate::test_support::serve_kept_in(&folder, Duration::from_secs(40)).await;
 }
 
 #[tokio::test]
