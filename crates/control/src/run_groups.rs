@@ -58,9 +58,11 @@ impl Controller {
         if group <= 0 {
             return Ok(());
         }
-        let boot = process::boot()?;
-        let group = Group::now(group)?;
-        if !self.run_left(&boot, group) {
+        self.note_left(&process::boot()?, Group::now(group)?)
+    }
+
+    pub(crate) fn note_left(&self, boot: &str, group: Group) -> Result<()> {
+        if !self.run_left(boot, group) {
             return Ok(());
         }
         let _lock = self.lock_marker()?;

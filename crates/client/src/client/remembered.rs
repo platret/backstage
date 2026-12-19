@@ -1,6 +1,5 @@
-use super::mutate::started_group;
 use backstage_control::Remembered;
-use backstage_core::{files::Token, outcomes::Outcome, transport::Transport};
+use backstage_core::{files::Token, outcomes::Outcome, process::Group, transport::Transport};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -56,14 +55,17 @@ async fn outcome(service: &Transport, generation: &str) -> Option<Value> {
 }
 
 fn settled(generation: &str, reply: &Value) -> Option<Remembered> {
-    let group = started_group(reply);
+    let left = reply["boot"]
+        .as_str()
+        .map(str::to_owned)
+        .zip(Group::deserialize(&reply["group"]).ok());
     let command = reply.get("timedOut").is_some();
-    if reply["uncertain"] == true && reply["ended"] != true || command && group.is_none() {
+    if reply["uncertain"] == true && reply["ended"] != true || command && left.is_none() {
         return None;
     }
     Some(Remembered {
         generation: generation.to_owned(),
-        group,
+        left,
     })
 }
 

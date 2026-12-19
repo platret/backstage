@@ -717,7 +717,7 @@ async fn what_is_remembered_of_a_cut_command_says_it_ended_and_names_its_group()
     assert_eq!(finished.reply.get("ended"), None);
     let remembered = finished.remembered();
     assert_eq!(
-        (&remembered["ended"], &remembered["pid"]),
+        (&remembered["ended"], &remembered["group"]["id"]),
         (&json!(true), &json!(group))
     );
     assert!(!group_alive(group));

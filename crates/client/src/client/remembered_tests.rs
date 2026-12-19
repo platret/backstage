@@ -7,6 +7,7 @@ use crate::{
     test_support::{end_group, leftover_group},
 };
 use backstage_control::Controller;
+use backstage_core::process::{self, Group};
 use serde_json::json;
 use std::sync::{Arc, Mutex};
 use tokio::net::UnixListener;
@@ -59,12 +60,16 @@ fn done(reply: Value) -> Value {
 
 #[tokio::test]
 async fn the_next_agent_goes_on_when_the_helper_knows_what_a_killed_one_did() {
+    let gone = Group {
+        id: i32::MAX,
+        leader: None,
+    };
     let known = [
         json!({"ok": true, "performed": 1}),
         json!({"ok": false, "code": "focus", "error": "Another app is in front"}),
         json!({"ok": false, "code": "transport", "error": "The client went away",
-            "uncertain": true, "ended": true, "pid": i32::MAX}),
-        json!({"ok": true, "timedOut": false, "exitCode": 0, "pid": i32::MAX}),
+            "uncertain": true, "ended": true, "boot": "this boot", "group": gone}),
+        json!({"ok": true, "timedOut": false, "exitCode": 0, "boot": "this boot", "group": gone}),
     ];
     for reply in known {
         let (_dir, client, _listener, _session) = native_client();
@@ -93,6 +98,7 @@ async fn an_action_the_helper_cannot_account_for_still_waits_for_recovery() {
         json!({"ok": false, "code": "bad-request", "error": "Unknown operation"}),
         done(json!({"ok": false, "code": "cancelled", "error": "cut", "uncertain": true})),
         done(json!({"ok": true, "timedOut": false, "exitCode": 0})),
+        done(json!({"ok": true, "timedOut": false, "exitCode": 0, "pid": i32::MAX})),
     ];
     for answer in unknown {
         let (_dir, client, _listener, _session) = native_client();
@@ -138,19 +144,22 @@ async fn an_action_still_under_way_is_never_asked_about() {
 
 #[tokio::test]
 async fn work_a_killed_agents_command_left_running_is_still_noted() {
-    let (dir, mut client, _listener, _session) = native_client();
-    client.controller = Controller::at(client.config.helper_uid, &dir.path().join("state"));
-    left_by_a_killed_agent(&client);
-    let next = client.asking(client.controller.clone());
-    let group = leftover_group();
-    let _service = Service::on(&client, move |_, _| {
-        done(json!({"ok": true, "timedOut": false, "exitCode": 0, "pid": group}))
-    });
-    let went_on = next.acquire(false).is_ok();
-    let noted = std::fs::read_to_string(next.run_groups_path()).unwrap_or_default();
-    end_group(group);
-    assert!(went_on);
-    assert!(noted.contains(&group.to_string()), "{noted}");
+    let this_boot = process::boot().unwrap();
+    for (boot, kept) in [(this_boot.as_str(), true), ("an earlier boot", false)] {
+        let (dir, mut client, _listener, _session) = native_client();
+        client.controller = Controller::at(client.config.helper_uid, &dir.path().join("state"));
+        left_by_a_killed_agent(&client);
+        let next = client.asking(client.controller.clone());
+        let group = leftover_group();
+        let reply = json!({"ok": true, "timedOut": false, "exitCode": 0, "boot": boot,
+            "group": Group::now(group).unwrap()});
+        let _service = Service::on(&client, move |_, _| done(reply.clone()));
+        let went_on = next.acquire(false).is_ok();
+        let noted = std::fs::read_to_string(next.run_groups_path()).unwrap_or_default();
+        end_group(group);
+        assert!(went_on);
+        assert_eq!(noted.contains(&group.to_string()), kept, "{noted}");
+    }
 }
 
 #[tokio::test]

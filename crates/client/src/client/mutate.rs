@@ -696,7 +696,7 @@ async fn finish_noting(sent: transport::Pending, group: &mut Option<i32>) -> Res
 /// The process group of the command a `run` reply is of: the PID its
 /// `started` event names, as the helper starts each command in a group of
 /// its own.
-pub(super) fn started_group(reply: &Value) -> Option<i32> {
+fn started_group(reply: &Value) -> Option<i32> {
     reply["pid"]
         .as_i64()
         .or_else(|| {

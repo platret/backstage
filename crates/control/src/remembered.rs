@@ -1,10 +1,11 @@
 use super::Controller;
+use backstage_core::process::Group;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Remembered {
     pub generation: String,
-    pub group: Option<i32>,
+    pub left: Option<(String, Group)>,
 }
 
 pub(crate) type AskHelper = Arc<dyn Fn(&[String]) -> Vec<Remembered> + Send + Sync>;
@@ -27,8 +28,8 @@ impl Controller {
         if unknown.is_empty() {
             return;
         }
-        for Remembered { generation, group } in ask(&unknown) {
-            let noted = group.is_none_or(|group| self.note_run_group(group).is_ok());
+        for Remembered { generation, left } in ask(&unknown) {
+            let noted = left.is_none_or(|(boot, group)| self.note_left(&boot, group).is_ok());
             if noted && unknown.contains(&generation) {
                 let _ = self.clear_if(&generation);
             }

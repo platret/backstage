@@ -12,6 +12,7 @@
 use super::job::{Commands, Noted};
 use backstage_core::{
     error::Code,
+    process::{self, Group},
     protocol::{MAX_REPLY_EVENTS, failure, interrupted, refused},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -406,14 +407,15 @@ pub(super) async fn run(
 
 pub(super) struct Finished {
     pub(super) reply: Value,
-    group: Option<Pid>,
+    group: Option<(String, Group)>,
 }
 
 impl Finished {
     pub(super) fn remembered(&self) -> Value {
         let mut reply = self.reply.clone();
-        if let Some(group) = self.group {
-            reply["pid"] = json!(group.as_raw());
+        if let Some((boot, group)) = &self.group {
+            reply["boot"] = json!(boot);
+            reply["group"] = json!(group);
             reply["ended"] = json!(true);
         }
         reply
@@ -622,6 +624,10 @@ async fn run_at(
         Err(refusal) => return refusal.into(),
     };
     let group = spawned.group;
+    let started = Group::now(group.as_raw())
+        .ok()
+        .filter(|group| group.leader.is_some());
+    let started = process::boot().ok().zip(started);
     let mut watch = Watch::default();
     if events
         .try_send(json!({"event": "started", "pid": group.as_raw()}))
@@ -682,7 +688,7 @@ async fn run_at(
 
     let finished = |reply| Finished {
         reply,
-        group: Some(group),
+        group: started.clone(),
     };
     let timed_out = match watch.cause {
         StopCause::Cancelled(reason) => return finished(reason.reply()),
