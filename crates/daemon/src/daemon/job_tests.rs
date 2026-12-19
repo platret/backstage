@@ -1256,6 +1256,26 @@ fn an_adopted_group_without_its_leader_is_reported_never_signalled() {
 }
 
 #[test]
+fn a_running_job_found_again_under_a_saved_stop_is_stopped() {
+    let table = Table::with(vec![leader()]);
+    let (folder, jobs) = jobs_with(&record(), &table);
+    jobs.watch_once(None).unwrap();
+    assert!(table.signals().is_empty());
+    drop(jobs);
+
+    std::fs::write(
+        folder.path().join(backstage_core::protocol::JOBS_STOPPED),
+        "",
+    )
+    .unwrap();
+    let jobs = opened(folder.path(), &table);
+    jobs.watch_once(None).unwrap();
+    assert_eq!(table.signals(), [(4312, Signal::SIGTERM)]);
+    table.processes.lock().unwrap().clear();
+    assert_eq!(shown(&jobs)["how"], "person");
+}
+
+#[test]
 fn a_job_whose_first_process_ended_is_supervised_through_a_recorded_member() {
     let member = process(4313, later(1), 4312, 1);
     let newcomer = process(4314, later(2), 4312, 4313);

@@ -1,6 +1,7 @@
 use std::{
     fs::OpenOptions,
     io::ErrorKind,
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::Stdio,
     time::Duration,
@@ -109,6 +110,7 @@ pub(super) fn start(
     let log = OpenOptions::new()
         .create(true)
         .append(true)
+        .mode(0o600)
         .open(home.join("Library/Logs/Backstage-input.log"))?;
     let mut command = Command::new(std::env::current_exe()?);
     command

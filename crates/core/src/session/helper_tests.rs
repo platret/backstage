@@ -62,11 +62,13 @@ fn a_silent_helper_is_where_its_setup_and_its_login_leave_it() {
         );
     }
     for signed_in in SIGNED_IN {
-        assert_eq!(
-            state(Setup::Finished, Answer::Unreachable, signed_in, false),
-            State::UnknownOutcome,
-            "a helper this shell may not reach is never called logged out or starting"
-        );
+        for uncertain in [false, true] {
+            assert_eq!(
+                state(Setup::Finished, Answer::Unreachable, signed_in, uncertain),
+                State::UnknownOutcome,
+                "a helper this shell may not reach is never called logged out or starting"
+            );
+        }
     }
 }
 
