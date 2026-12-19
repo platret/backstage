@@ -2,4 +2,4 @@ blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
     url: https://github.com/platret/backstage/blob/main/SECURITY.md
-    about: Please report security problems privately by email, not in an issue.
+    about: Please report security problems privately through a security advisory, not in an issue.
