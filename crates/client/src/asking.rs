@@ -298,7 +298,7 @@ async fn asking(client: &Client, mut attempt: impl AsyncFnMut() -> Result<Value>
             },
             Waited::Answered(Answer::Task | Answer::Deny)
             | Waited::Unanswered
-            | Waited::Stopped => match asks.open(now_ms()).into_iter().find(|ask| ask.id == id) {
+            | Waited::Stopped => match asks.stored(&id, now_ms()) {
                 Some(stored) => stored,
                 None => return private(outcome),
             },
@@ -309,7 +309,7 @@ async fn asking(client: &Client, mut attempt: impl AsyncFnMut() -> Result<Value>
             Waited::Unanswered => return private(outcome),
             Waited::Stopped => return Err(with_progress(&outcome, Error::stopped())),
             Waited::Answered(Answer::Deny) => {
-                asks.close(&id);
+                asks.heard(&id);
                 if later {
                     return private(went(outcome, &Went::Denied(stored.account)));
                 }
@@ -324,7 +324,7 @@ async fn asking(client: &Client, mut attempt: impl AsyncFnMut() -> Result<Value>
             // What ran isn't sent again: the agent sends only the rest,
             // which meets what the person allowed.
             Waited::Answered(Answer::Task) => {
-                asks.close(&id);
+                asks.heard(&id);
                 if later {
                     return private(went(outcome, &Went::Allowed));
                 }

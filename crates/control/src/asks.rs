@@ -159,26 +159,34 @@ impl Asks {
     pub fn ask(&self, mut ask: Ask, now: u64) -> Result<String> {
         // The same question: this session, account, request, target and
         // message. A changed message or target is a question of its own.
+        self.expire(now);
+        self.make_folder()?;
+        // Held from the look to the write, so two asking at once put up one.
+        let _locked = self.lock()?;
         let bind = &ask.question["bind"];
-        if let Some(open) = self.open(now).into_iter().find(|open| {
+        if let Some(mut open) = self.up(now).into_iter().find(|open| {
             open.session == ask.session && !bind.is_null() && &open.question["bind"] == bind
         }) {
             // The command joining it waits on it now: its message shows again.
             let message = &ask.question["message"];
             if !message.is_null() {
-                self.rewrite(&open.id, |joined| {
-                    joined.question["message"] = message.clone();
-                })?;
+                open.question["message"] = message.clone();
+                self.write(&open)?;
             }
             return Ok(open.id);
         }
         ask.id = backstage_core::files::token();
         ask.asked = now;
         ask.ends = now + millis(LIFE);
-        self.make_folder()?;
-        let path = self.folder.join(format!("{}.json", ask.id));
-        backstage_core::files::save_private(&path, &serde_json::to_vec(&ask)?)?;
+        self.write(&ask)?;
         Ok(ask.id)
+    }
+
+    fn write(&self, ask: &Ask) -> Result<()> {
+        backstage_core::files::save_private(
+            &self.folder.join(format!("{}.json", ask.id)),
+            &serde_json::to_vec(ask)?,
+        )
     }
 
     /// The asks still up at `now`, oldest first. Each that ran out by then
@@ -186,6 +194,19 @@ impl Asks {
     #[must_use]
     pub fn open(&self, now: u64) -> Vec<Ask> {
         self.expire(now);
+        self.up(now)
+    }
+
+    /// The asks at `now` whose answer no command has heard yet.
+    fn up(&self, now: u64) -> Vec<Ask> {
+        let mut asks = self.kept(now);
+        asks.retain(|ask| !self.heard_file(&ask.id).exists());
+        asks
+    }
+
+    /// Every ask of the last two minutes, one a command heard the answer to
+    /// included: others joined to it may still have to hear it.
+    fn kept(&self, now: u64) -> Vec<Ask> {
         let Ok(entries) = fs::read_dir(&self.folder) else {
             return Vec::new();
         };
@@ -228,9 +249,8 @@ impl Asks {
                 "That choice isn't offered for this question",
             ));
         }
-        if answer == Answer::Task {
-            self.allow_task(&ask, now)?;
-        }
+        // An earlier Task answer may have left its grant without being saved.
+        self.allow_task(&ask, answer == Answer::Task, now)?;
         // Answered, the card goes, and with it its picture, whether or not a
         // command still waits.
         let _locked = self.lock()?;
@@ -253,6 +273,31 @@ impl Asks {
     pub fn answered(&self, id: &str) -> Option<Answer> {
         let bytes = fs::read(self.folder.join(format!("{id}.answer"))).ok()?;
         serde_json::from_slice(&bytes).ok()
+    }
+
+    /// Ask `id`, also once its answer was heard.
+    #[must_use]
+    pub fn stored(&self, id: &str, now: u64) -> Option<Ask> {
+        self.read(id).filter(|ask| ask.ends > now)
+    }
+
+    /// A command heard the answer to ask `id`: a new request asks anew,
+    /// while the commands already joined to it still hear the same answer.
+    pub fn heard(&self, id: &str) {
+        let locked = self.lock();
+        let kept = locked.and_then(|_locked| {
+            if self.read(id).is_none() {
+                return Ok(());
+            }
+            backstage_core::files::save_private(&self.heard_file(id), b"")
+        });
+        if kept.is_err() {
+            self.close(id);
+        }
+    }
+
+    fn heard_file(&self, id: &str) -> PathBuf {
+        self.folder.join(format!("{id}.heard"))
     }
 
     /// Take Just This Once, the answer to ask `id`, for one waiter alone:
@@ -296,8 +341,7 @@ impl Asks {
             return Ok(());
         };
         change(&mut ask);
-        let path = self.folder.join(format!("{id}.json"));
-        backstage_core::files::save_private(&path, &serde_json::to_vec(&ask)?)
+        self.write(&ask)
     }
 
     /// Ask `id` as it is on disk.
@@ -501,7 +545,8 @@ impl Asks {
     /// Take down every ask that `lives` says no longer has an agent session
     /// waiting on it: its session or host process ended.
     pub fn close_unless(&self, now: u64, lives: impl Fn(&Ask) -> bool) {
-        for ask in self.open(now) {
+        self.expire(now);
+        for ask in self.kept(now) {
             if !lives(&ask) {
                 self.close(&ask.id);
             }
@@ -520,7 +565,7 @@ impl Asks {
         // Its pictures first: the record that names them goes last, so a
         // removal cut short still leaves them found.
         self.remove_pictures(id, None);
-        for ending in ["answer", "json"] {
+        for ending in ["answer", "heard", "json"] {
             let _ = fs::remove_file(self.folder.join(format!("{id}.{ending}")));
         }
     }
@@ -561,12 +606,21 @@ impl Asks {
     }
 
     /// Allow the session that asked `ask` the rest of its task in its
-    /// account, in the host process it runs in, for an hour at most.
-    fn allow_task(&self, ask: &Ask, now: u64) -> Result<()> {
+    /// account, in the host process it runs in, for an hour at most, or
+    /// take back that it may (`allow` false).
+    fn allow_task(&self, ask: &Ask, allow: bool, now: u64) -> Result<()> {
         let account = &ask.question["accountKey"];
         let _locked = self.lock_allowed()?;
         let mut allowed = self.allowed(now);
+        let before = allowed.len();
         allowed.retain(|grant| !(grant.session == ask.session && &grant.account == account));
+        if !allow {
+            return if allowed.len() == before {
+                Ok(())
+            } else {
+                self.save_allowed(&allowed)
+            };
+        }
         allowed.push(Allowed {
             session: ask.session.clone(),
             process: ask.process,

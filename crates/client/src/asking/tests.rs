@@ -733,3 +733,97 @@ fn a_permit_comes_back_after_a_focus_refusal_that_sent_nothing() {
         "spent once something of the request was sent"
     );
 }
+
+#[test]
+fn every_command_joined_to_a_question_hears_the_persons_answer() {
+    for answer in [Answer::Deny, Answer::Task] {
+        let dir = tempfile::tempdir().unwrap();
+        let client = || {
+            let mut client = crate::test_support::client(dir.path());
+            client.controller = client
+                .controller
+                .clone()
+                .waiting(std::time::Duration::from_secs(1));
+            client
+        };
+        let command = |client: Client| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(after_asking(&client, async || {
+                    if client.controller.asks().allowed(now_ms()).is_empty() {
+                        Err(waiting("b9"))
+                    } else {
+                        Ok(json!({"ok": true}))
+                    }
+                }))
+        };
+        let (first, second) = (client(), client());
+        let asks = first.controller.asks();
+        let (heard_first, second_heard) = std::thread::scope(|scope| {
+            let first = scope.spawn(|| command(first));
+            while asks.open(now_ms()).is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            // The second joins the question; the person answers, and the
+            // first hears it before the second looks, as scheduling allows.
+            let (joined, join) = std::sync::mpsc::channel();
+            let (go, gone) = std::sync::mpsc::channel::<()>();
+            let gone = std::sync::Mutex::new(gone);
+            let mut second = second;
+            second.ask_shown = Some(std::sync::Arc::new(move |id: &str| {
+                joined.send(id.to_owned()).unwrap();
+                let _ = gone.lock().unwrap().recv();
+            }));
+            let second = scope.spawn(|| command(second));
+            let id = join.recv().unwrap();
+            let open = asks.open(now_ms());
+            assert_eq!((open.len(), &open[0].id), (1, &id), "one question");
+            asks.answer(&id, answer, now_ms()).unwrap();
+            let heard = first.join().unwrap();
+            go.send(()).unwrap();
+            (heard, second.join().unwrap())
+        });
+        let right = |heard: &Result<Value>| match answer {
+            Answer::Deny => heard.as_ref().is_err_and(|no| no.code == Code::Denied),
+            _ => heard.is_ok(),
+        };
+        assert!(right(&heard_first), "{heard_first:?}");
+        assert!(
+            right(&second_heard),
+            "the person answered {answer:?}; the second command heard {:?}",
+            second_heard.map_err(|error| error.code)
+        );
+    }
+}
+
+#[test]
+fn two_commands_asking_the_same_at_once_put_up_one_question() {
+    for _ in 0..50 {
+        let dir = tempfile::tempdir().unwrap();
+        let asks = crate::test_support::client(dir.path()).controller.asks();
+        let ask = || Ask {
+            id: String::new(),
+            session: "one".to_owned(),
+            process: None,
+            who: "Codex".to_owned(),
+            task: None,
+            account: "github.com".to_owned(),
+            question: json!({"bind": {"b": 1}}),
+            asked: 0,
+            ends: 0,
+            picture: None,
+        };
+        let together = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    together.wait();
+                    asks.ask(ask(), now_ms()).unwrap()
+                });
+            }
+        });
+        assert_eq!(asks.open(now_ms()).len(), 1, "the person sees one card");
+    }
+}
