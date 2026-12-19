@@ -158,7 +158,8 @@ async fn posted_with(
 
 pub(crate) async fn recover_from_app(client: Client) -> Value {
     let viewer = http::configured(client, "127.0.0.1:0".to_owned(), None);
-    let (status, outcome) = posted(&viewer, "recover", &json!({})).await;
+    let secret = viewer.app_secret.clone();
+    let (status, outcome) = posted_as(&viewer, "recover", &json!({}), &secret).await;
     assert_eq!(status, 200, "{outcome}");
     outcome
 }
@@ -192,7 +193,9 @@ async fn the_cleanup_routes_preview_and_apply_as_the_person() {
     assert_eq!(preview["steps"], json!([]));
     assert_eq!(preview["left"][0]["app"], "TextEdit");
 
-    let (status, applied) = posted(&viewer, "cleanup", &json!({"session": session})).await;
+    let secret = viewer.app_secret.clone();
+    let left = json!({"session": session});
+    let (status, applied) = posted_as(&viewer, "cleanup", &left, &secret).await;
     assert_eq!((status, &applied["ok"]), (200, &json!(true)), "{applied}");
     assert_eq!(applied["preview"], false);
 
@@ -200,8 +203,25 @@ async fn the_cleanup_routes_preview_and_apply_as_the_person() {
         assert_eq!(read_json(&viewer, refused).await.0, 400, "{refused}");
     }
     let nobody = Key::of(Host::Codex, "nobody");
-    let (status, unknown) = posted(&viewer, "cleanup", &json!({"session": nobody})).await;
+    let nobody = json!({"session": nobody});
+    let (status, unknown) = posted_as(&viewer, "cleanup", &nobody, &secret).await;
     assert_eq!((status, &unknown["code"]), (400, &json!("input")));
+}
+
+#[tokio::test]
+async fn cleanup_and_recover_are_the_apps_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let viewer = unreachable(dir.path()).await;
+    let session = backstage_core::host::Key::of(backstage_core::host::Host::Codex, "left");
+    let body = json!({"session": session});
+
+    let secret = viewer.app_secret.clone();
+    let (status, _) = posted_as(&viewer, "cleanup", &body, &secret).await;
+    assert_eq!(status, 400, "the app reaches the cleanup itself");
+    for route in ["cleanup", "recover"] {
+        let (status, reply) = posted(&viewer, route, &body).await;
+        assert_eq!(status, 403, "{route}: {reply}");
+    }
 }
 
 /// [`answering`] off the runtime.

@@ -366,8 +366,9 @@ routes! {
 
 impl Route {
     /// Whether only the Backstage app may ask for it: the person's questions
-    /// with what would be sent, their answers, accounts and sign-ins, and
-    /// the menu bar's emergency stop, which ends a sign-in. Taking,
+    /// with what would be sent, their answers, accounts and sign-ins, the
+    /// menu bar's emergency stop, which ends a sign-in, and Recover and
+    /// cleanup, which another session at work does not hold back. Taking,
     /// renewing, giving back and using control, and Stop, stay open to the
     /// terminal viewer too; Resume is the app's alone, by its body.
     fn app_only(self) -> bool {
@@ -375,6 +376,8 @@ impl Route {
             Self::Read(Read::Asks) => true,
             Self::Change(
                 Change::Revoke
+                | Change::Recover
+                | Change::Cleanup
                 | Change::AddAccount
                 | Change::RemoveAccount
                 | Change::SetLevel
@@ -391,13 +394,7 @@ impl Route {
             | Self::Read(_)
             | Self::OpenViewer
             | Self::Change(
-                Change::Recover
-                | Change::Cleanup
-                | Change::Hold
-                | Change::Input
-                | Change::Acquire
-                | Change::Renew
-                | Change::Release,
+                Change::Hold | Change::Input | Change::Acquire | Change::Renew | Change::Release,
             ) => false,
         }
     }
