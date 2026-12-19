@@ -297,6 +297,13 @@ impl Daemon {
                 }
                 Err(error) => eprintln!("Background jobs are unavailable: {}", error.error),
             }
+            match Outcomes::kept_in(folder) {
+                Ok(outcomes) => daemon.outcomes = Arc::new(outcomes),
+                Err(error) => eprintln!(
+                    "What changes came to is kept only until this service ends: {}",
+                    error.error
+                ),
+            }
         }
         Ok(Arc::new(daemon))
     }
@@ -936,16 +943,31 @@ pub(crate) async fn handle(
         Request::Outcome { change } => daemon.outcomes.of(&change).answer(),
     };
 
-    remember(remembering, &reply);
+    remember(remembering, &reply).await;
     write(&mut writer, &reply).await
 }
 
 /// Remember `reply` as what a change that named itself came to: one lost
 /// on its way can then be asked for.
-fn remember(remembering: Option<Remembering>, reply: &Value) {
+async fn remember(remembering: Option<Remembering>, reply: &Value) {
     if let Some(remembering) = remembering {
-        remembering.done(reply);
+        let reply = without_secrets(reply);
+        let _ = tokio::task::spawn_blocking(move || remembering.done(&reply)).await;
     }
+}
+
+/// `reply` without what may hold a secret: a command's output is never in
+/// it, which it says, and the reason a program did not start names the
+/// program as it was typed.
+fn without_secrets(reply: &Value) -> Value {
+    let mut kept = reply.clone();
+    if reply.get("exitCode").is_some() {
+        kept["outputGone"] = json!(true);
+    }
+    if reply["code"] == json!(Code::SpawnFailed) || reply["code"] == json!(Code::Job) {
+        kept["error"] = json!("It failed in the helper, which keeps no more of the reason");
+    }
+    kept
 }
 
 /// The connection's one request, its policy and, for a change that named
@@ -977,18 +999,22 @@ async fn admit(
 
     // Only a change is remembered: a read may be asked again.
     let remembering = match change {
-        Some(change) if matches!(policy.phase, ConnectionPhase::Mutation(_)) => Some(
-            daemon
-                .outcomes
-                .begin(change)
-                .ok_or_else(|| (already_asked(), framed))?,
-        ),
+        Some(change) if matches!(policy.phase, ConnectionPhase::Mutation(_)) => {
+            let outcomes = daemon.outcomes.clone();
+            let begun = tokio::task::spawn_blocking(move || outcomes.begin(change)).await;
+            Some(
+                begun
+                    .ok()
+                    .flatten()
+                    .ok_or_else(|| (already_asked(), framed))?,
+            )
+        }
         Some(_) | None => None,
     };
 
     match policy.check(daemon.screen.on_console, daemon.screen.session) {
         Some(refusal) => {
-            remember(remembering, &refusal);
+            remember(remembering, &refusal).await;
             Err((refusal, framed))
         }
         None => Ok((request, policy, remembering)),
@@ -1016,7 +1042,7 @@ async fn acknowledge(
     let reply = json!({"ok": true, "op": op});
     let written = write(writer, &reply).await;
     effect();
-    remember(remembering, &reply);
+    remember(remembering, &reply).await;
     written
 }
 
@@ -1069,7 +1095,7 @@ async fn serve_run(
             Code::Busy,
             "The helper daemon is restarting; try again in a moment",
         );
-        remember(remembering, &reply);
+        remember(remembering, &reply).await;
         return write(&mut writer, &reply).await;
     }
     runs.spawn(async move {
@@ -1128,7 +1154,7 @@ async fn run_registered(
                 )
             });
             phase.send_replace(ConnectionPhase::Refusal);
-            remember(remembering, &refusal);
+            remember(remembering, &refusal).await;
             return write(&mut writer, &refusal).await;
         }
     };
@@ -1148,7 +1174,7 @@ async fn run_registered(
         }
     };
     let finished = run::run(commands, argv, timeout, events, cancel).await;
-    remember(remembering, &finished.remembered());
+    remember(remembering, &finished.remembered()).await;
     let reply = finished.reply;
     let delivered = tokio::select! {
         delivered = &mut delivery => delivered,

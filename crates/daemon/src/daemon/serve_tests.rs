@@ -192,6 +192,37 @@ async fn a_change_asked_for_twice_is_carried_out_once() {
     for (fact, value) in first.last().unwrap().as_object().unwrap() {
         assert_eq!(&remembered["reply"][fact], value, "{fact}");
     }
+    assert_eq!(remembered["reply"]["outputGone"], true);
+}
+
+#[tokio::test]
+async fn the_next_daemon_knows_a_finished_change_and_keeps_no_secret_of_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let next = || {
+        let mut daemon = daemon(false);
+        Arc::get_mut(&mut daemon).unwrap().outcomes =
+            Arc::new(Outcomes::kept_in(folder.path()).unwrap());
+        daemon
+    };
+    for (change, argv) in [
+        (CHANGE.to_owned(), json!(["/bin/echo", "sesame"])),
+        (CHANGE.replace('0', "f"), json!(["KEY=sesame", "-x"])),
+    ] {
+        let request =
+            json!({"op": "run", "argv": argv, "timeoutMs": 60000, "change": change}).to_string();
+        let said = exchange(next(), &request).await;
+
+        let daemon = next();
+        let again = exchange(daemon.clone(), &request).await.remove(0);
+        assert_eq!(again["code"], "bad-request");
+        let asked = json!({"op": "outcome", "change": change}).to_string();
+        let known = exchange(daemon, &asked).await.remove(0);
+        assert_eq!(known["outcome"], "done");
+        assert_eq!(known["reply"]["ok"], said.last().unwrap()["ok"]);
+        assert_eq!(known["reply"]["code"], said.last().unwrap()["code"]);
+        let kept = folder.path().join(format!("changes/{change}.json"));
+        assert!(!std::fs::read_to_string(kept).unwrap().contains("sesame"));
+    }
 }
 
 #[tokio::test]

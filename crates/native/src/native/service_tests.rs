@@ -4252,7 +4252,6 @@ async fn the_services_own_refusal_precedes_one_for_the_name_input_gave_itself() 
     let (tap, seen) = Tap::new();
     let service = tapped_service(directory.path(), tap, Arc::default());
     let named = || Ok(backstage_core::files::Token::parse(CHANGE));
-    drop(service.remembering(named()).unwrap());
     let remembered = service.remembering(named()).unwrap();
     service.operations.set_failed(true);
 

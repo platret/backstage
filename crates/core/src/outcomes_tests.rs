@@ -31,13 +31,66 @@ fn a_change_asked_for_twice_is_begun_once() {
 }
 
 #[test]
-fn a_change_dropped_without_its_reply_is_forgotten() {
+fn a_change_dropped_without_its_reply_is_unknown_and_never_begun_again() {
     let outcomes = outcomes();
     let change = Token::new();
 
     drop(outcomes.begin(change.clone()).unwrap());
     assert_eq!(outcomes.of(&change), Outcome::Unknown);
-    assert!(outcomes.begin(change).is_some());
+    assert!(outcomes.begin(change).is_none());
+}
+
+fn files(service: &Path) -> usize {
+    std::fs::read_dir(service.join(CHANGES.folder))
+        .unwrap()
+        .filter(|entry| entry.as_ref().unwrap().file_name() != ".lock")
+        .count()
+}
+
+#[test]
+fn the_next_service_knows_what_changes_came_to_and_begins_none_again() {
+    let service = tempfile::tempdir().unwrap();
+    let next = || Arc::new(Outcomes::kept_in(service.path()).unwrap());
+    let (ended, cut) = (Token::new(), Token::new());
+    let reply = json!({"ok": true, "op": "sound"});
+    let first = next();
+    first.begin(ended.clone()).unwrap().done(&reply);
+    std::mem::forget(first.begin(cut.clone()).unwrap());
+
+    let second = next();
+    assert_eq!(second.of(&ended), Outcome::Done { reply });
+    assert_eq!(second.of(&cut), Outcome::Unknown);
+    assert!(second.begin(ended).is_none());
+    assert!(second.begin(cut).is_none());
+}
+
+#[test]
+fn only_the_newest_changes_stay_on_disk() {
+    let service = tempfile::tempdir().unwrap();
+    let outcomes = Arc::new(Outcomes::kept_in(service.path()).unwrap());
+    let changes: Vec<Token> = (0..KEPT + 3).map(|_| Token::new()).collect();
+    for change in &changes {
+        let reply = json!({"ok": true});
+        outcomes.begin(change.clone()).unwrap().done(&reply);
+    }
+    assert_eq!(files(service.path()), KEPT);
+
+    let next = Outcomes::kept_in(service.path()).unwrap();
+    assert_eq!(next.of(&changes[2]), Outcome::Unknown);
+    assert_ne!(next.of(&changes[3]), Outcome::Unknown);
+}
+
+#[test]
+fn changes_that_cannot_be_saved_are_remembered_in_memory() {
+    let service = tempfile::tempdir().unwrap();
+    let outcomes = Arc::new(Outcomes::kept_in(service.path()).unwrap());
+    std::fs::remove_dir_all(service.path().join(CHANGES.folder)).unwrap();
+    let change = Token::new();
+    let reply = json!({"ok": true});
+    outcomes.begin(change.clone()).unwrap().done(&reply);
+
+    assert_eq!(outcomes.of(&change), Outcome::Done { reply });
+    assert!(outcomes.begin(change).is_none());
 }
 
 #[test]
