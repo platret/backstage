@@ -145,6 +145,7 @@ pub struct Client {
     /// logged; none for every other client, whose rows are written at once.
     pub person_input: Option<record::PersonInput>,
     installed: BuildCache,
+    retelling: std::sync::Arc<tokio::sync::Mutex<()>>,
     /// What the person allowed this command once, for its next attempt only.
     granted: std::sync::Arc<std::sync::Mutex<Vec<Value>>>,
     /// Whether this command's next input is only its check before typing:
@@ -200,6 +201,7 @@ impl Client {
             allow_disrupt: false,
             task: None,
             person_input: None,
+            retelling: std::sync::Arc::default(),
             granted: std::sync::Arc::default(),
             checking: std::sync::Arc::default(),
             typing: std::sync::Arc::default(),

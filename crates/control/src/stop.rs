@@ -2,7 +2,7 @@
 //! lock. Every state but [`Stop::Running`] refuses agents.
 use super::Controller;
 use backstage_core::{
-    error::{Error, Result},
+    error::{Code, Error, Result},
     files::{Durability, Lock, LockFile, lock_within, open_lock, read_own, write_private_with},
 };
 use std::{fs, io::ErrorKind, time::Duration};
@@ -94,17 +94,26 @@ impl Controller {
 
     fn lock_stop(&self) -> Result<LockFile> {
         let lock = open_lock(&self.stopped.with_extension("stop.lock"))?;
-        lock_within(&lock, Lock::Exclusive, PATIENCE)
-            .map_err(|held| Error::writing(&self.stopped, held.0))?;
+        lock_within(&lock, Lock::Exclusive, PATIENCE).map_err(|_| {
+            Error::new(
+                Code::Busy,
+                "Another Stop or Resume is being saved. Try again.",
+            )
+        })?;
         Ok(lock)
     }
 
     fn save_stop(&self, state: Stop) -> Result<()> {
         if !state.holds() {
-            return self.forget_stop();
+            return self.remove_stop();
         }
         match write_private_with(&self.stopped, state.name().as_bytes(), Durability::Disk) {
-            Err(_) if matches!(self.stop_state(), Stop::Stopping | Stop::Stopped) => Ok(()),
+            Err(_)
+                if state != Stop::Resuming
+                    && matches!(self.stop_state(), Stop::Stopping | Stop::Stopped) =>
+            {
+                Ok(())
+            }
             written => written,
         }
     }
@@ -114,6 +123,11 @@ impl Controller {
     /// Returns the failure to remove the Stop's file.
     pub fn forget_stop(&self) -> Result<()> {
         self.refuse_linked_directory()?;
+        let _lock = self.lock_stop()?;
+        self.remove_stop()
+    }
+
+    fn remove_stop(&self) -> Result<()> {
         match fs::remove_file(&self.stopped) {
             Err(error) if error.kind() != ErrorKind::NotFound => {
                 Err(Error::writing(&self.stopped, error))

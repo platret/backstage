@@ -62,6 +62,7 @@ impl Client {
     /// Tell the helper again of a Stop it has not confirmed yet. Returns
     /// whether there was one.
     pub async fn settle_stop(&self) -> bool {
+        let _retelling = self.retelling.lock().await;
         let unsettled = self.controller.stop_state() == Stop::Stopping;
         if unsettled {
             let _ = self.tell_stop(Ok(())).await;
@@ -141,7 +142,11 @@ impl Client {
             ));
         }
 
-        let noted = self.controller.advance_stop(StopEvent::Resume);
+        let _retelling = self.retelling.lock().await;
+        let noted = match self.controller.advance_stop(StopEvent::Resume) {
+            Err(error) if error.code == Code::Busy => return Err(error),
+            noted => noted,
+        };
         let released = match self.release_stop().await {
             Ok(reply) => self.let_jobs_start().await.map(|()| reply),
             Err(error) => Err(error),
@@ -315,9 +320,8 @@ impl Client {
     }
 
     /// Refuse an agent's command that would change the helper while the
-    /// person has stopped agents. Input is also refused by the input service
-    /// itself; commands run through the helper daemon, which knows nothing
-    /// of a stop. The stop's saved marker counts too, so a stopped helper
+    /// person has stopped agents. The input service and the helper daemon
+    /// refuse it too. The stop's saved marker counts too, so a stopped helper
     /// whose input service is down still refuses.
     ///
     /// # Errors

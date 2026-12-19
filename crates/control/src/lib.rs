@@ -693,6 +693,11 @@ impl Controller {
         &self.marker_lock
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn stop_path(&self) -> &Path {
+        &self.stopped
+    }
+
     /// Whether the person stopped agents, as noted on their side.
     pub fn stop_noted(&self) -> bool {
         self.stopped.exists()
