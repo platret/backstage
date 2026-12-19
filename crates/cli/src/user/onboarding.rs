@@ -31,6 +31,7 @@ use backstage_core::{
     config::{self, Config},
     desktop::Desktop,
     error::{Code, Error, Result},
+    session::helper::Setup,
 };
 use backstage_daemon::identity::Identity;
 use backstage_native::approval::Refusal;
@@ -53,24 +54,6 @@ fn settings(config_path: &Path) -> Result<Option<Config>> {
         Err(error) if error.code == Code::Config => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-/// Whether this account (`controller`) asked `helper` to be its helper: its
-/// request names it, or a setup with it (not an earlier account with its
-/// user ID) is recorded.
-fn asked(controller: u32, helper: &account::Account) -> bool {
-    requested(controller, helper)
-        || backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
-}
-
-/// Whether the shared request is this account's (`controller`), naming
-/// `helper`.
-fn requested(controller: u32, helper: &account::Account) -> bool {
-    backstage_daemon::user::setup::pairing::request().is_some_and(|pairing| {
-        pairing.controller_uid == controller
-            && pairing.helper_uid == helper.uid
-            && pairing.helper_name == helper.name
-    })
 }
 
 /// What is known of a shared request when it is shown.
@@ -113,9 +96,13 @@ fn answers(config: &Config) -> bool {
 /// Settings for an account that is gone, or one never asked that is silent
 /// (a `backstage init` stopped earlier), give way, as the window offers the
 /// choice again then.
-fn keep_other_helper(uid: u32, previous: &Config) -> Result<()> {
+fn keep_other_helper(previous: &Config) -> Result<()> {
     match account::account_with_uid(previous.desktop().user().uid)? {
-        Some(other) if asked(uid, &other) || answers(previous) || prepared(&other) => {
+        Some(other)
+            if backstage_client::user::helper::setup(&other) != Setup::NotChosen
+                || answers(previous)
+                || prepared(&other) =>
+        {
             Err(problem(format!(
                 "Backstage already uses {} as its helper; choose {} again",
                 other.name, other.name
@@ -128,11 +115,11 @@ fn keep_other_helper(uid: u32, previous: &Config) -> Result<()> {
 /// What choosing any helper needs that does not depend on the account:
 /// this Backstage.app signed by its developer, settings that name no other
 /// helper in use, and `backstage` in a terminal.
-fn ready_to_choose(config_path: &Path, uid: u32, selected: Option<u32>) -> Result<()> {
+fn ready_to_choose(config_path: &Path, selected: Option<u32>) -> Result<()> {
     let executable = signed_executable()?;
 
     if let Some(previous) = settings(config_path)? {
-        check_choice(uid, selected, &previous, keep_other_helper)?;
+        check_choice(selected, &previous, keep_other_helper)?;
     }
 
     setup::installed_app::link_command(&executable)?;
@@ -142,15 +129,14 @@ fn ready_to_choose(config_path: &Path, uid: u32, selected: Option<u32>) -> Resul
 /// Choosing the configured account again repairs its setup. Creating an
 /// account, or selecting another one, must first protect the existing helper.
 fn check_choice(
-    controller: u32,
     selected: Option<u32>,
     previous: &Config,
-    keep: impl FnOnce(u32, &Config) -> Result<()>,
+    keep: impl FnOnce(&Config) -> Result<()>,
 ) -> Result<()> {
     if selected == Some(previous.desktop().user().uid) {
         Ok(())
     } else {
-        keep(controller, previous)
+        keep(previous)
     }
 }
 
@@ -217,7 +203,7 @@ fn choosable(name: &str, controller: u32) -> Result<account::Account> {
 pub fn choose(config_path: &Path, name: &str) -> Result<Value> {
     let uid = this_account()?.uid;
     let helper = choosable(name, uid)?;
-    ready_to_choose(config_path, uid, Some(helper.uid))?;
+    ready_to_choose(config_path, Some(helper.uid))?;
 
     let expected = backstage_daemon::user::setup::identity::current(&helper)
         .ok_or_else(|| problem("macOS could not identify the chosen helper account"))?;
@@ -265,7 +251,7 @@ fn use_helper(config_path: &Path, helper: &account::Account, expected: &Identity
             backstage_client::user::setup::configuration::in_home(previous, helper)
         }
         Some(previous) => {
-            keep_other_helper(me.uid, previous)?;
+            keep_other_helper(previous)?;
             fresh
         }
         None => fresh,
@@ -822,7 +808,7 @@ pub fn forget(config_path: &Path) -> Result<Value> {
     let set_up = backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home)
         || answers(&config)
         || prepared(&helper);
-    let asked = requested(uid, &helper);
+    let asked = backstage_client::user::helper::requested(uid, &helper).is_some();
 
     if set_up {
         return Err(problem(format!(
@@ -879,7 +865,7 @@ pub fn create(config_path: &Path, name: &str, full_name: &str) -> Result<Value> 
     // Choosing it checks these too, but only once macOS has made the
     // account: a refusal then would leave an account nothing uses.
     let uid = this_account()?.uid;
-    ready_to_choose(config_path, uid, None)?;
+    ready_to_choose(config_path, None)?;
 
     let password = Secret(read_secret(std::io::stdin())?);
     let next_uid = backstage_client::user::setup::account::free_uid()?;

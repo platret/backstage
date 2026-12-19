@@ -15,14 +15,9 @@ pub(crate) async fn user_report(client: &Client, login: &backstage_core::user::U
 
     // Not answering because the helper is logged out or gone: only the
     // person can log it in again.
-    let absence = if backstage_core::session::silent(&status) {
-        tokio::task::spawn_blocking(move || backstage_core::user::logins::absence(uid))
-            .await
-            .ok()
-            .flatten()
-    } else {
-        None
-    };
+    let absence = backstage_client::user::helper::look(client, &status)
+        .await
+        .absence;
 
     let shell_blocked = status["code"] == "blocked";
     let sound = sound_warning(&status);

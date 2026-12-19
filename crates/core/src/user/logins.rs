@@ -1,4 +1,8 @@
-use crate::{account::FIRST_USER_UID, session::Absence};
+use crate::{
+    account::{Account, FIRST_USER_UID},
+    error::Result,
+    session::Absence,
+};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -7,11 +11,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 /// directory services and the process list, so call it off the async
 /// runtime.
 pub fn absence(uid: u32) -> Option<Absence> {
-    match crate::account::account_with_uid(uid) {
+    absence_of(crate::account::account_with_uid(uid), logged_in(uid))
+}
+
+pub fn absence_of(account: Result<Option<Account>>, signed_in: Option<bool>) -> Option<Absence> {
+    match account {
         Ok(None) => Some(Absence::Missing),
-        Ok(Some(account)) => {
-            (logged_in(uid) == Some(false)).then_some(Absence::LoggedOut(account.name))
-        }
+        Ok(Some(account)) => (signed_in == Some(false)).then_some(Absence::LoggedOut(account.name)),
         Err(_) => None,
     }
 }

@@ -28,7 +28,11 @@ pub(crate) fn chosen_as_helper() -> bool {
 /// Whether the second login `login` is set up: its setup settled, and its
 /// account still there.
 pub(crate) fn set_up_in(login: &backstage_core::user::User) -> bool {
-    backstage_client::user::setup::migrate::settled(login.uid)
-        && backstage_core::account::account_with_uid(login.uid)
-            .is_ok_and(|account| account.is_some())
+    backstage_core::account::account_with_uid(login.uid)
+        .ok()
+        .flatten()
+        .is_some_and(|account| {
+            backstage_client::user::helper::setup(&account)
+                == backstage_core::session::helper::Setup::Finished
+        })
 }

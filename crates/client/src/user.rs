@@ -6,6 +6,7 @@ pub mod console_agents;
 pub mod copies;
 pub(crate) mod elements;
 pub mod environment;
+pub mod helper;
 pub mod home_privacy;
 pub(crate) mod host_session;
 pub(crate) mod install;

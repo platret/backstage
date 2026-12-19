@@ -4,7 +4,12 @@ use crate::helper_paths::ROOT;
 use crate::identity::Identity;
 use backstage_core::{account::account_with_uid, error::Result, files::read_limited};
 use serde_json::{Value, json};
-use std::{fs, os::unix::fs::MetadataExt, path::Path, process::Command};
+use std::{
+    fs,
+    os::unix::fs::MetadataExt,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 /// Where the person's account names the helper it chose, for Backstage in the
 /// helper to find. It holds no secret; the helper's owner confirms it.
@@ -102,6 +107,40 @@ pub fn write_request(path: &Path, request: &Pairing) -> Result<()> {
     )
 }
 
+pub fn acceptance(helper: u32) -> PathBuf {
+    PathBuf::from(format!(
+        "/Users/Shared/Backstage-accept-{helper}/accepted.json"
+    ))
+}
+
+/// A stale consent record is visible but never authorizes a different request.
+pub fn accepted(pairing: &Pairing) -> bool {
+    accepted_at(&acceptance(pairing.helper_uid), pairing)
+}
+
+fn accepted_at(path: &Path, pairing: &Pairing) -> bool {
+    let read = || -> Option<Pairing> {
+        let directory = fs::symlink_metadata(path.parent()?).ok()?;
+        if !directory.is_dir()
+            || directory.uid() != pairing.helper_uid
+            || directory.mode() & 0o022 != 0
+            || backstage_core::acl::allows_write(path.parent()?).ok()?
+        {
+            return None;
+        }
+        let file = backstage_core::files::open_plain(path)?;
+        let metadata = file.metadata().ok()?;
+        if !metadata.is_file()
+            || metadata.uid() != pairing.helper_uid
+            || metadata.mode() & 0o022 != 0
+        {
+            return None;
+        }
+        serde_json::from_slice(&read_limited(file, MAX_RECORD)?).ok()
+    };
+    read().as_ref() == Some(pairing)
+}
+
 /// Whether this account's onboarding window is open: the process it names
 /// still lives and is Backstage's window (a reused process ID is not).
 pub(crate) fn window_open(home: &Path) -> bool {
@@ -138,3 +177,7 @@ pub fn read_text(path: &Path, limit: u64) -> Option<String> {
     )?)
     .ok()
 }
+
+#[cfg(test)]
+#[path = "pairing_tests.rs"]
+mod tests;

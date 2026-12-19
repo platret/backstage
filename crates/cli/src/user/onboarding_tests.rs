@@ -36,10 +36,10 @@ fn choosing_the_configured_helper_again_bypasses_the_replacement_refusal() {
         output_dir: "/unused/runs".into(),
         activity: Default::default(),
     };
-    let keep = |_: u32, _: &Config| Err(problem("The configured helper is in use"));
-    assert!(check_choice(501, Some(502), &config, keep).is_ok());
-    assert!(check_choice(501, Some(503), &config, keep).is_err());
-    assert!(check_choice(501, None, &config, keep).is_err());
+    let keep = |_: &Config| Err(problem("The configured helper is in use"));
+    assert!(check_choice(Some(502), &config, keep).is_ok());
+    assert!(check_choice(Some(503), &config, keep).is_err());
+    assert!(check_choice(None, &config, keep).is_err());
 }
 
 #[test]

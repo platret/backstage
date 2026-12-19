@@ -11,6 +11,7 @@ use backstage_core::{
     account,
     config::{self, Config},
     error::{Code, Error, Result},
+    session::helper::{Answer, Setup, State},
 };
 use backstage_daemon::identity::Identity;
 use serde_json::{Value, json};
@@ -328,8 +329,6 @@ pub(crate) async fn run(config_path: &Path, allow_disrupt: bool) -> Result<Value
     let mut rights = setup::AdministratorRights::default();
     let (config, helper, expected) = helper_step(config_path, &mut rights)?;
     let name = helper.name.clone();
-    // Whether an earlier run already finished setup (decides the first-run steps).
-    let settled_before = backstage_client::user::setup::migrate::settled(helper.uid);
     let mut client = Client::new(config.clone())?;
     client.host_session = backstage_core::host::HostSession::from_env();
     client.allow_disrupt = allow_disrupt;
@@ -350,11 +349,8 @@ pub(crate) async fn run(config_path: &Path, allow_disrupt: bool) -> Result<Value
 
     // Ready now, set up before, and running this very build throughout.
     let status = client.status().await;
-    if backstage_client::user::capability::doctor(status.clone(), config.desktop().user())["ready"]
-        == true
-        && settled_before
-        && backstage_core::session::input_build_current(&status)
-    {
+    let look = backstage_client::user::helper::look(&client, &status).await;
+    if look.state() == State::Ready {
         done("Already set up", "everything checks out");
         done_steps.push(json!({"step": "verified"}));
         finish(&mut done_steps, config_path)?;
@@ -365,14 +361,14 @@ pub(crate) async fn run(config_path: &Path, allow_disrupt: bool) -> Result<Value
 
     done_steps.push(json!({"step": "config", "path": config_path, "helper": name}));
 
-    if !daemon_answers(&client, config.desktop().user().uid).await {
+    if !matches!(look.facts.answer, Answer::Seen { .. }) {
         start_helper(
             &client,
-            &config,
             &helper,
             &mut done_steps,
             &expected,
             &mut rights,
+            look.facts.setup == Setup::Finished,
         )
         .await?;
     }
@@ -459,17 +455,10 @@ async fn recover(client: &Client) -> Result<()> {
     Ok(())
 }
 
-/// Whether the helper's daemon answers (in the background or not).
-async fn daemon_answers(client: &Client, uid: u32) -> bool {
-    let status = client.status().await;
-    backstage_core::session::require_hidden(&status, uid).is_ok()
-        || status["daemon"]["pid"].is_number()
-}
-
 /// Whether the helper's daemon answers within 30 tries, `pause` apart.
-async fn daemon_answers_within(client: &Client, uid: u32, pause: Duration) -> bool {
+async fn daemon_answers_within(client: &Client, pause: Duration) -> bool {
     for _ in 0..30 {
-        if daemon_answers(client, uid).await {
+        if backstage_client::console_agents::answered(&client.status().await) {
             return true;
         }
 
@@ -497,15 +486,14 @@ fn job_rights(rights: &mut setup::AdministratorRights, granted: &mut bool) -> Re
 /// installs the helper's background job with administrator rights.
 async fn start_helper(
     client: &Client,
-    config: &Config,
     helper: &account::Account,
     done_steps: &mut Vec<Value>,
     expected: &Identity,
     rights: &mut setup::AdministratorRights,
+    installed: bool,
 ) -> Result<()> {
     // Set up before: the helper's job is installed and starts by itself
     // once the helper signs in (after a restart, say). No password then.
-    let installed = backstage_client::user::setup::migrate::settled(helper.uid);
     let mut granted = false;
 
     if !installed {
@@ -520,9 +508,7 @@ async fn start_helper(
 
     if installed {
         let _spinner = Spinner::new("Waiting for the helper to start…");
-        started =
-            daemon_answers_within(client, config.desktop().user().uid, Duration::from_secs(2))
-                .await;
+        started = daemon_answers_within(client, Duration::from_secs(2)).await;
         if started {
             mark_since_lock("answering");
         }
@@ -530,7 +516,7 @@ async fn start_helper(
 
     if !started {
         job_rights(rights, &mut granted)?;
-        install_job(client, config, helper, expected).await?;
+        install_job(client, helper, expected).await?;
         done_steps.push(json!({"step": "daemon", "label": backstage_daemon::user::setup::LABEL}));
     }
 
@@ -594,7 +580,6 @@ async fn log_in_once(
 /// Install the helper's background job and wait for its daemon to answer.
 async fn install_job(
     client: &Client,
-    config: &Config,
     helper: &account::Account,
     expected: &Identity,
 ) -> Result<()> {
@@ -612,8 +597,7 @@ async fn install_job(
     let log = backstage_client::user::setup::job::prepare_helper(client, helper, expected).await?;
 
     spinner.set("Starting the helper…");
-    let answered =
-        daemon_answers_within(client, config.desktop().user().uid, Duration::from_secs(1)).await;
+    let answered = daemon_answers_within(client, Duration::from_secs(1)).await;
     drop(spinner);
     if !answered {
         return Err(problem(format!(

@@ -1,4 +1,5 @@
 use super::*;
+use backstage_core::session::helper::{Answer, State};
 
 /// Everything the window needs to choose its step, read fresh each time.
 ///
@@ -69,11 +70,6 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
 
     let admin = backstage_core::user::account::administrator(&helper.name);
 
-    // This account asked this helper: its request names it (the window), or
-    // a setup with it is recorded (`backstage init`, or the window's finish).
-    let paired = asked(uid, &helper);
-    let signed_in = backstage_core::user::logins::logged_in(helper.uid) == Some(true);
-
     let client = Client::new(config.clone())?;
     let acceptance = if let Some(pairing) = backstage_daemon::user::setup::pairing::request()
         .filter(|pairing| pairing.controller_uid == uid && pairing.helper_uid == helper.uid)
@@ -83,15 +79,16 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
         json!(null)
     };
     let reply = client.status().await;
-    let backstage_core::session::Diagnosis {
-        observation, ready, ..
-    } = backstage_client::user::capability::doctor_report(reply.clone(), config.desktop().user())
-        .diagnosis;
-    let hidden = config.desktop().prove(&observation).is_ok();
-    let answering = hidden || reply["daemon"]["pid"].is_number();
-    let finished = ready
-        && backstage_client::user::setup::migrate::settled(helper.uid)
-        && observation.input_build_current();
+    let look = backstage_client::user::helper::look(&client, &reply).await;
+    let state = look.state();
+    // This account asked this helper: its request names it (the window), or
+    // a setup with it is recorded (`backstage init`, or the window's finish).
+    let paired = look.facts.setup != Setup::NotChosen;
+    let hidden = config
+        .desktop()
+        .prove(&backstage_core::session::Observation::decode(&reply))
+        .is_ok();
+    let answering = matches!(look.facts.answer, Answer::Seen { .. });
 
     // Never asked and silent (a choice cut short, or a `backstage init` stopped
     // once it wrote settings): the window offers the choice again, and
@@ -107,7 +104,7 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
     // Asked by this window but never answered: the request may be taken
     // back, so another account can be chosen.
     let forgettable = Asked {
-        requested: requested(uid, &helper),
+        requested: backstage_client::user::helper::requested(uid, &helper).is_some(),
         recorded: backstage_client::user::setup::migrate::in_effect_for(helper.uid, &helper.home),
         answered: answering || answers(&config),
         prepared: prepared(&helper),
@@ -130,7 +127,8 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
             "administrator": admin,
             "paired": paired,
             "forgettable": forgettable,
-            "signedIn": signed_in,
+            "state": state,
+            "signedIn": look.facts.signed_in == Some(true),
             "answering": answering,
             "onConsole": reply["session"]["onConsole"] == true,
             "hidden": hidden,
@@ -138,7 +136,7 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
         },
         "setupProblem": acceptance["error"].as_str().map(|error| format!("{error}. Open Backstage in the helper, then return here to retry. Any unfinished setup stays pending until recovery.")),
         "acceptance": acceptance,
-        "finished": finished,
+        "finished": state == State::Ready,
         "menubarLogin": crate::menubar::login_decided(),
         "homePrivacyOffered": backstage_client::user::home_privacy::offered(helper.uid),
         "leftoverLogins": leftovers,
@@ -182,7 +180,7 @@ async fn helper_side(
                 }),
         }
     });
-    let accepted = pairing.is_some_and(acceptance::accepted);
+    let accepted = pairing.is_some_and(backstage_daemon::user::setup::pairing::accepted);
     // A lost acceptance process changes no jobs on its own. Reopening this
     // window can safely restore its listener using the same consent record.
     if accepted

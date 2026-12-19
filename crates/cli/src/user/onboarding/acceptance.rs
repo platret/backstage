@@ -7,7 +7,6 @@ use backstage_native::native::endpoint;
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
-    fs,
     io::{Read, Write},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
@@ -20,7 +19,7 @@ pub(super) fn listening(uid: u32) -> bool {
 }
 
 fn socket(uid: u32) -> PathBuf {
-    PathBuf::from(format!("/Users/Shared/Backstage-accept-{uid}/setup.sock"))
+    backstage_daemon::user::setup::pairing::acceptance(uid).with_file_name("setup.sock")
 }
 
 fn verify(pairing: &backstage_daemon::user::setup::pairing::Pairing) -> Result<()> {
@@ -74,7 +73,7 @@ pub(super) fn allow(
 /// Only start a helper-owned listener. No authorization, layout preparation,
 /// job changes or rollback runs on the Allow side of the handoff.
 pub(super) fn signal(pairing: &backstage_daemon::user::setup::pairing::Pairing) -> Result<Value> {
-    if accepted(pairing) && listening(pairing.helper_uid) {
+    if backstage_daemon::user::setup::pairing::accepted(pairing) && listening(pairing.helper_uid) {
         return Ok(json!({"ok":true,"accepted":true}));
     }
     let mut command = Command::new(signed_executable()?);
@@ -147,7 +146,7 @@ pub async fn accept_worker(ticket: &str) -> Result<Value> {
     .await?;
     verify(&pairing)?;
     backstage_core::files::write_atomic(
-        &path.with_file_name("accepted.json"),
+        &backstage_daemon::user::setup::pairing::acceptance(uid),
         &serde_json::to_vec(&pairing)?,
         0o644,
     )?;
@@ -194,40 +193,6 @@ pub async fn accept_worker(ticket: &str) -> Result<Value> {
         )
         .map(|()| json!({"ok":true}));
     }
-}
-
-/// A stale consent record is visible but never authorizes a different request.
-pub(super) fn accepted(pairing: &backstage_daemon::user::setup::pairing::Pairing) -> bool {
-    let path = socket(pairing.helper_uid).with_file_name("accepted.json");
-    accepted_at(&path, pairing)
-}
-
-fn accepted_at(path: &Path, pairing: &backstage_daemon::user::setup::pairing::Pairing) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let read = || -> Option<backstage_daemon::user::setup::pairing::Pairing> {
-        let directory = fs::symlink_metadata(path.parent()?).ok()?;
-        if !directory.is_dir()
-            || directory.uid() != pairing.helper_uid
-            || directory.mode() & 0o022 != 0
-            || backstage_core::acl::allows_write(path.parent()?).ok()?
-        {
-            return None;
-        }
-        let file = backstage_core::files::open_plain(path)?;
-        let metadata = file.metadata().ok()?;
-        if !metadata.is_file()
-            || metadata.uid() != pairing.helper_uid
-            || metadata.mode() & 0o022 != 0
-        {
-            return None;
-        }
-        serde_json::from_slice(&backstage_core::files::read_limited(
-            file,
-            backstage_daemon::user::setup::pairing::MAX_RECORD,
-        )?)
-        .ok()
-    };
-    read().as_ref() == Some(pairing)
 }
 
 fn receive(channel: &mut impl Read) -> Result<Value> {
@@ -285,7 +250,7 @@ async fn resume(
     config: &backstage_core::config::Config,
     pairing: backstage_daemon::user::setup::pairing::Pairing,
 ) -> Result<()> {
-    if !accepted(&pairing) {
+    if !backstage_daemon::user::setup::pairing::accepted(&pairing) {
         return Err(problem("The recorded acceptance changed before setup"));
     }
     let stream = tokio::net::UnixStream::connect(socket(pairing.helper_uid)).await?;
@@ -398,20 +363,14 @@ fn complete_setup(
     Ok(())
 }
 
-fn receipt(uid: u32) -> Result<PathBuf> {
-    Ok(backstage_core::config::home()?
-        .join("Library/Application Support/Backstage")
-        .join(format!("helper-{uid}.acceptance.json")))
-}
-
 /// Where setup stands for `pairing` in the person's status loop.
 pub(super) async fn observe(
     config: &backstage_core::config::Config,
     pairing: backstage_daemon::user::setup::pairing::Pairing,
 ) -> Value {
     reconcile(
-        accepted(&pairing),
-        receipt(pairing.helper_uid),
+        backstage_daemon::user::setup::pairing::accepted(&pairing),
+        backstage_client::user::helper::receipt(pairing.helper_uid),
         pairing,
         async || {
             let client = backstage_client::client::Client::new(config.clone())?;
@@ -442,7 +401,7 @@ async fn reconcile(
         // A receipt acknowledges an earlier handoff, not today's job. A
         // silent daemon cannot confirm it either; retry through the same
         // helper-owned listener and requester-owned transaction in that case.
-        if fs::read(&receipt).ok().as_ref() == Some(&expected)
+        if backstage_client::user::helper::handed_over(&receipt, &pairing)
             && job().await.is_ok_and(|job| job.running())
         {
             return Ok(());

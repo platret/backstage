@@ -1,5 +1,8 @@
 use super::*;
-use std::io::{BufRead, BufReader, Cursor};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Cursor},
+};
 
 // The test harness writes its own lines around a subprocess test. Only
 // JSON lines belong to the production worker protocol exercised here.
@@ -62,26 +65,6 @@ fn pairing() -> backstage_daemon::user::setup::pairing::Pairing {
     }
 }
 
-#[test]
-fn acceptance_reads_only_a_bounded_plain_file_without_waiting_for_a_writer() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("accepted.json");
-    let mut pairing = pairing();
-    pairing.helper_uid = nix::unistd::getuid().as_raw();
-    let bytes = serde_json::to_vec(&pairing).unwrap();
-    fs::write(&path, &bytes).unwrap();
-    assert!(accepted_at(&path, &pairing));
-
-    let link = dir.path().join("link.json");
-    std::os::unix::fs::symlink(&path, &link).unwrap();
-    assert!(!accepted_at(&link, &pairing));
-    fs::write(&path, [bytes, vec![b' '; 64 * 1024]].concat()).unwrap();
-    assert!(!accepted_at(&path, &pairing));
-
-    fs::remove_file(&path).unwrap();
-    nix::unistd::mkfifo(&path, nix::sys::stat::Mode::S_IRUSR).unwrap();
-    assert!(!accepted_at(&path, &pairing));
-}
 fn agent(dir: &Path) -> backstage_daemon::user::setup::Agent {
     backstage_daemon::user::setup::Agent {
         uid: 7001,

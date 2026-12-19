@@ -460,14 +460,7 @@ async fn observe(client: &Client, uid: u32, report: &mut Value) {
     let status = client.status().await;
     let reachable = status["ok"] == true;
     let session = require_hidden(&status, uid).ok();
-    let absence = if backstage_core::session::silent(&status) {
-        tokio::task::spawn_blocking(move || backstage_core::user::logins::absence(uid))
-            .await
-            .ok()
-            .flatten()
-    } else {
-        None
-    };
+    let absence = crate::user::helper::look(client, &status).await.absence;
 
     report["session"] = json!({
         "reachable": reachable,
