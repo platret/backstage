@@ -2,7 +2,11 @@
 use super::problem;
 use backstage_client::setup::executor;
 use backstage_control::{Controller, ExecutorClaims};
-use backstage_core::{account, app_bundle::signed_executable, error::Result};
+use backstage_core::{
+    account,
+    app_bundle::signed_executable,
+    error::{Code, Result},
+};
 use backstage_native::native::endpoint;
 use serde_json::{Value, json};
 use std::{
@@ -167,14 +171,11 @@ pub async fn accept_worker(ticket: &str) -> Result<Value> {
         if Instant::now() >= deadline {
             return Err(problem("Open Backstage in the helper to resume acceptance"));
         }
-        let (stream, _) =
-            match tokio::time::timeout(Duration::from_secs(1), listener.accept()).await {
-                Ok(connection) => connection?,
-                Err(_) => continue,
-            };
-        if stream.peer_cred()?.uid() != pairing.controller_uid {
+        let Some(stream) =
+            connection_of(&listener, pairing.controller_uid, Duration::from_secs(1)).await?
+        else {
             continue;
-        }
+        };
         let mut stream = stream.into_std()?;
         stream.set_nonblocking(false)?;
         stream.set_read_timeout(Some(Duration::from_secs(30)))?;
@@ -193,6 +194,21 @@ pub async fn accept_worker(ticket: &str) -> Result<Value> {
         )
         .map(|()| json!({"ok":true}));
     }
+}
+
+async fn connection_of(
+    listener: &tokio::net::UnixListener,
+    uid: u32,
+    patience: Duration,
+) -> Result<Option<tokio::net::UnixStream>> {
+    let Ok(accepted) = tokio::time::timeout(patience, listener.accept()).await else {
+        return Ok(None);
+    };
+    let (stream, _) = accepted?;
+    Ok(stream
+        .peer_cred()
+        .is_ok_and(|peer| peer.uid() == uid)
+        .then_some(stream))
 }
 
 fn receive(channel: &mut impl Read) -> Result<Value> {
@@ -403,6 +419,12 @@ pub(super) async fn observe(
     .await
 }
 
+pub(super) fn setup_problem(acceptance: &Value) -> Option<String> {
+    let error = acceptance["error"].as_str()?.trim_end_matches('.');
+    let recovery = acceptance["recovery"].as_str()?;
+    Some(format!("{error}. {recovery}"))
+}
+
 /// Finish an `accepted` handoff unless `receipt` and today's `job` show it
 /// done already, repairing through `resume`.
 async fn reconcile(
@@ -442,8 +464,12 @@ async fn reconcile(
         Ok(Handoff::Finished) => json!({"accepted":true,"complete":true}),
         Ok(Handoff::NoListener) => json!({"accepted":true,"complete":false}),
         Err(error) => json!({"accepted":true,"complete":false,"error":error.error,
-            "pending": pending().ok(),
-            "recovery":"Open Backstage in the helper to retry; return here to finish or recover pending setup."}),
+        "pending": pending().ok(),
+        "recovery": if error.code == Code::Busy {
+            "Setup goes on by itself once that has finished."
+        } else {
+            "Open Backstage in the helper, then return here to retry. Any unfinished setup stays pending until recovery."
+        }}),
     }
 }
 

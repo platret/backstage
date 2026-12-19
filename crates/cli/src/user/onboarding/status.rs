@@ -134,7 +134,7 @@ async fn configured(config_path: &Path, uid: u32, me: Value, app: Value) -> Resu
             "hidden": hidden,
             "permissions": permissions_from(Some(&reply)),
         },
-        "setupProblem": acceptance["error"].as_str().map(|error| format!("{error}. Open Backstage in the helper, then return here to retry. Any unfinished setup stays pending until recovery.")),
+        "setupProblem": acceptance::setup_problem(&acceptance),
         "acceptance": acceptance,
         "finished": state == State::Ready,
         "menubarLogin": crate::menubar::login_decided(),

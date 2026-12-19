@@ -1,5 +1,4 @@
 use super::*;
-use backstage_core::error::Code;
 use std::{
     fs,
     io::{BufRead, BufReader, Cursor},
@@ -627,6 +626,42 @@ async fn a_missing_listener_is_waiting_not_a_problem() {
 }
 
 #[tokio::test]
+async fn a_look_that_hangs_up_never_ends_the_setup_worker() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("setup.sock");
+    let listening = tokio::net::UnixListener::bind(&path).unwrap();
+    let me = nix::unistd::getuid().as_raw();
+    let patience = Duration::from_secs(5);
+
+    for _ in 0..20 {
+        drop(std::os::unix::net::UnixStream::connect(&path).unwrap());
+        assert!(
+            connection_of(&listening, me + 1, patience)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    let _requester = std::os::unix::net::UnixStream::connect(&path).unwrap();
+    assert!(
+        connection_of(&listening, me + 1, patience)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let _requester = std::os::unix::net::UnixStream::connect(&path).unwrap();
+    assert!(
+        connection_of(&listening, me, patience)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    let nobody = connection_of(&listening, me, Duration::from_millis(20)).await;
+    assert!(nobody.unwrap().is_none());
+}
+
+#[tokio::test]
 async fn a_real_setup_problem_is_still_reported() {
     let dir = tempfile::tempdir().unwrap();
     let too_long = dir.path().join("x".repeat(200));
@@ -634,6 +669,30 @@ async fn a_real_setup_problem_is_still_reported() {
 
     let refused = without_job(dir.path(), async || Err(problem("Refused")), &[]).await;
     assert_eq!(refused["error"], "Refused");
+
+    assert_eq!(
+        setup_problem(&refused).as_deref(),
+        Some(
+            "Refused. Open Backstage in the helper, then return here to retry. Any unfinished setup stays pending until recovery."
+        )
+    );
+
+    let busy = without_job(
+        dir.path(),
+        async || {
+            Err(backstage_core::error::Error::new(
+                Code::Busy,
+                "worker is active in the helper.",
+            ))
+        },
+        &[],
+    )
+    .await;
+    assert_eq!(
+        setup_problem(&busy).as_deref(),
+        Some("worker is active in the helper. Setup goes on by itself once that has finished.")
+    );
+    assert_eq!(setup_problem(&json!({"accepted": true})), None);
 
     let cut_short = ["generation".to_owned()];
     let reply = without_job(dir.path(), async || Ok(Handoff::NoListener), &cut_short).await;
