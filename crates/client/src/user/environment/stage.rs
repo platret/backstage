@@ -435,6 +435,7 @@ pub(super) async fn freeze_as(
             // first check counts too.
             crate::credential_files::refuse([given.as_path(), source.as_path()])?;
             let bytes = read_limited(&source, MAX_FILE)?;
+            crate::credential_files::refuse_bytes(&source, &bytes)?;
             total += bytes.len() as u64;
 
             if total > MAX_FILE {

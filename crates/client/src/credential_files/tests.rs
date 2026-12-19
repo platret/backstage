@@ -72,7 +72,7 @@ fn names_that_only_look_like_a_store_pass() {
         "/Users/person/.aws/config",
         "/Users/person/Library/Application Support/Google/Drive",
         "/Users/person/Library/Application Support/Firefox/Crash Reports",
-        "/Users/other/.ssh/id_ed25519",
+        "/Users/other/.ssh/config",
     ] {
         assert_eq!(found(path), None, "{path} was refused");
     }
@@ -237,18 +237,18 @@ fn a_dot_dot_after_a_link_is_judged_where_the_link_leads() {
     let home = root.path().join("home");
     let deep = root.path().join("project/deep");
     fs::create_dir_all(&deep).unwrap();
-    fs::create_dir_all(root.path().join("project/.ssh")).unwrap();
-    fs::write(root.path().join("project/.ssh/notes.txt"), b"").unwrap();
+    fs::create_dir_all(root.path().join("project/Library/Mail")).unwrap();
+    fs::write(root.path().join("project/Library/Mail/notes.txt"), b"").unwrap();
     fs::create_dir_all(&home).unwrap();
     // A relative link: it leads on from the folder it sits in.
     std::os::unix::fs::symlink("../project/deep", home.join("alias")).unwrap();
-    let through = home.join("alias/../.ssh/notes.txt");
+    let through = home.join("alias/../Library/Mail/notes.txt");
     assert!(
         refuse_in([through.as_path()], Some(&home)).is_ok(),
-        "judged as the home's own .ssh"
+        "judged as the home's own Library/Mail"
     );
-    let named = home.join("alias/../.ssh/.env");
-    fs::write(root.path().join("project/.ssh/.env"), b"").unwrap();
+    let named = home.join("alias/../Library/Mail/.env");
+    fs::write(root.path().join("project/Library/Mail/.env"), b"").unwrap();
     assert!(
         refuse_in([named.as_path()], Some(&home)).is_err(),
         "its own name still counts"
@@ -458,4 +458,245 @@ fn nothing_is_refused_while_the_person_lets_agents_copy_sign_ins_in() {
             .code,
         Code::Credentials
     );
+}
+
+#[test]
+fn common_credential_files_are_refused() {
+    let stores: &[(&str, &[&str])] = &[
+        (
+            "SSH keys outside ~/.ssh",
+            &[
+                "Desktop/id_rsa",
+                "Desktop/id_ed25519",
+                "Desktop/id_ecdsa",
+                "Desktop/aws-server.pem",
+                "dotfiles/.ssh/id_ed25519",
+            ],
+        ),
+        (
+            "environment files by another name",
+            &[
+                "dev/app/.envrc",
+                "dev/app/prod.env",
+                "dev/app/.env-local",
+                "dev/app/.dev.vars",
+            ],
+        ),
+        (
+            "git and code hosts",
+            &[
+                ".git-credentials",
+                ".config/git/credentials",
+                ".config/hub",
+                ".config/glab-cli/config.yml",
+                ".config/github-copilot/apps.json",
+            ],
+        ),
+        (
+            "package registries",
+            &[
+                ".pypirc",
+                ".cargo/credentials.toml",
+                ".gem/credentials",
+                ".m2/settings.xml",
+                ".composer/auth.json",
+                ".yarnrc.yml",
+            ],
+        ),
+        (
+            "clouds, clusters and databases",
+            &[
+                ".kube/config",
+                ".config/gcloud/credentials.db",
+                ".config/gcloud/application_default_credentials.json",
+                ".azure/msal_token_cache.json",
+                ".aws/sso/cache/token.json",
+                ".aws/cli/cache/session.json",
+                ".pgpass",
+                ".my.cnf",
+                ".terraform.d/credentials.tfrc.json",
+                ".vault-token",
+                ".config/rclone/rclone.conf",
+            ],
+        ),
+        (
+            "agents' own sign-ins",
+            &[
+                ".claude/.credentials.json",
+                ".claude.json",
+                ".codex/auth.json",
+                ".local/share/opencode/auth.json",
+                ".gemini/oauth_creds.json",
+                "Library/Application Support/Claude",
+                "Library/Application Support/Cursor/User/globalStorage/state.vscdb",
+                "Library/Application Support/Code/User/globalStorage/state.vscdb",
+            ],
+        ),
+        (
+            "browsers not listed",
+            &[
+                "Library/Application Support/Orion/Defaults",
+                "Library/Application Support/zen/Profiles/x.default",
+                "Library/Application Support/Comet/Default",
+                "Library/Application Support/Dia/User Data/Default",
+                "Library/Application Support/librewolf/Profiles/x.default",
+                "Library/Application Support/Waterfox/Profiles/x.default",
+                "Library/Application Support/TorBrowser-Data/Browser/x.default",
+            ],
+        ),
+        (
+            "browser store files by another name",
+            &[
+                "copy/cookies.sqlite-wal",
+                "copy/Cookies-journal",
+                "copy/Cookies.binarycookies",
+                "copy/Login Data For Account",
+                "copy/Local Storage/leveldb",
+                "copy/Session Storage",
+            ],
+        ),
+        (
+            "password managers",
+            &[
+                "Library/Group Containers/2BUA8C4S2C.com.1password",
+                "Library/Application Support/Bitwarden/data.json",
+                "Documents/Passwords.kdbx",
+                ".password-store",
+            ],
+        ),
+        (
+            "mail and messengers",
+            &[
+                "Library/Messages/chat.db",
+                "Library/Mail",
+                "Library/Application Support/Signal",
+                "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram",
+                "Library/Group Containers/group.net.whatsapp.WhatsApp.shared",
+                "Library/Containers/com.microsoft.teams2",
+            ],
+        ),
+        (
+            "listed stores away from the home root",
+            &[
+                "dotfiles/.netrc",
+                "dotfiles/.aws/credentials",
+                "dotfiles/.docker/config.json",
+                "dotfiles/.config/gh/hosts.yml",
+                "dotfiles/.gnupg/private-keys-v1.d",
+            ],
+        ),
+    ];
+    let missed: Vec<String> = stores
+        .iter()
+        .flat_map(|(kind, paths)| paths.iter().map(move |path| (kind, path)))
+        .filter(|(_, path)| {
+            let path = Path::new(HOME).join(path);
+            refuse_in([path.as_path()], Some(Path::new(HOME))).is_ok()
+        })
+        .map(|(kind, path)| format!("{kind}: {path}"))
+        .collect();
+    let listed: usize = stores.iter().map(|(_, paths)| paths.len()).sum();
+    assert!(
+        missed.is_empty(),
+        "{} of {listed} pass unrefused:\n{}",
+        missed.len(),
+        missed.join("\n")
+    );
+}
+
+const KEY: &str = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmU\n";
+
+fn sqlite(schema: &str) -> Vec<u8> {
+    [
+        b"SQLite format 3\0".as_slice(),
+        &[0; 200],
+        schema.as_bytes(),
+    ]
+    .concat()
+}
+
+#[test]
+fn a_file_is_refused_by_what_it_holds_whatever_its_name() {
+    let cookies = sqlite("CREATE TABLE moz_cookies (id INTEGER)");
+    let logins = sqlite("CREATE TABLE logins (origin_url VARCHAR)");
+    let notes = sqlite("CREATE TABLE notes (id INTEGER)");
+    let account = format!("{{\"private_key\": \"{}\"}}", KEY.replace('\n', "\\n"));
+    let certificate = "-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIEbGVkZ2Vy\n";
+    let large = [KEY.as_bytes(), &vec![b'a'; contents::SMALL as usize]].concat();
+    for (name, bytes, refused) in [
+        ("notes.txt", KEY.as_bytes(), true),
+        ("account.json", account.as_bytes(), true),
+        ("copy.db", &cookies, true),
+        ("copy.db", &logins, true),
+        ("copy.db", &notes, false),
+        ("notes.txt", b"a plain note", false),
+        ("parser.rs", b"find(\"-----BEGIN PRIVATE KEY-----\")", false),
+        ("large.txt", &large, false),
+        ("large.pem", &large, true),
+        ("server.pem", KEY.as_bytes(), true),
+        ("authorities.pem", certificate.as_bytes(), false),
+        ("slides.key", b"PK\x03\x04 a presentation", false),
+        ("server.key", KEY.as_bytes(), true),
+        ("server.key", b"\x30\x82\x04\xa4 binary", true),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(name);
+        fs::write(&path, bytes).unwrap();
+        let said = refuse_in([path.as_path()], None);
+        assert_eq!(said.is_err(), refused, "{name}: {said:?}");
+        if refused && !name.starts_with("large") && !name.ends_with(".key") {
+            assert!(refuse_bytes(&path, bytes).is_err(), "{name} as read");
+        }
+    }
+}
+
+#[test]
+fn an_app_is_searched_before_it_is_copied_whole() {
+    let app = |files: &[(&str, &[u8])]| {
+        let folder = tempfile::tempdir().unwrap();
+        let app = folder.path().join("Probe.app");
+        for (name, bytes) in files {
+            let file = app.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, bytes).unwrap();
+        }
+        (folder, app)
+    };
+    let (_ordinary, path) = app(&[
+        ("Contents/Info.plist", b"<plist/>"),
+        (
+            "Contents/Resources/cacert.pem",
+            b"-----BEGIN CERTIFICATE-----",
+        ),
+        (
+            "Contents/Resources/node_modules/a/.npmrc",
+            b"loglevel=error",
+        ),
+        ("Contents/Resources/.env.example", b"TOKEN="),
+        ("Contents/Resources/Studio.env", b"MODE=release"),
+        ("Contents/Resources/test/server.key", KEY.as_bytes()),
+    ]);
+    refuse_whole(&path).unwrap();
+    let full = refuse_whole_within(&path, 3).unwrap_err();
+    assert_eq!(full.code, Code::Credentials);
+    assert!(full.error.contains("more than 3 files"), "{full}");
+
+    for (file, bytes) in [
+        ("Contents/Resources/.env", b"TOKEN=invented".as_slice()),
+        ("Contents/Resources/.ssh/deploy", b"invented"),
+        ("Contents/Resources/id_ed25519", KEY.as_bytes()),
+        ("Contents/Resources/.npmrc", b"//host/:_authToken=invented"),
+        ("Contents/Resources/Cookies", b""),
+    ] {
+        let (_folder, path) = app(&[("Contents/Info.plist", b"<plist/>"), (file, bytes)]);
+        let refused = refuse_whole(&path).unwrap_err();
+        assert_eq!(refused.code, Code::Credentials);
+        assert!(refused.error.contains("Probe.app"), "{refused}");
+        assert!(refused.error.contains(file.split('/').nth(2).unwrap()));
+        assert!(!refused.error.contains("invented"), "{refused}");
+    }
+
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("notes.txt"), KEY).unwrap();
+    assert!(refuse_whole(folder.path()).is_err(), "a plain folder");
 }

@@ -168,7 +168,7 @@ Backstage limits what the helper's apps can see. Your agent itself runs in your 
 
 ### Signing the helper into accounts
 
-Backstage never copies your sign-ins into the helper. It refuses to copy, or open there, browser profiles and cookies, keychains, the sign-in storage of apps such as Slack and Discord, SSH, GPG and cloud keys, `.env` and `.npmrc`. The refusal says what the file is. When a task needs an account, sign the helper in to it yourself.
+Backstage never copies your sign-ins into the helper. It refuses to copy, or open there, browser profiles and cookies, keychains, the sign-in storage of apps such as Slack and Discord, password managers, mail and messages, SSH, GPG and cloud keys, `.env` and `.npmrc`. The refusal says what the file is. When a task needs an account, sign the helper in to it yourself.
 
 Anything the helper is signed in to, an agent can use: it can read, send, merge or delete there as you could. So sign in only to what the task needs, and prefer a test account or one with few rights. Your agent's own app may also ask you before it runs a command; that is separate from Backstage.
 
@@ -178,7 +178,7 @@ When an agent asks before sending, Backstage's menu bar icon says Waiting for yo
 
 An account's **Forget…** and **Reset…** work the same way. Forget opens the browser's settings for that site's data, and Reset its page for clearing all of its data. Delete it there and choose **Done**. Backstage can't see what you deleted, so it then asks whether to remove the account from the list too.
 
-Backstage checks where a file is, not what is in it: a renamed copy of a store, or a project folder copied whole with a `.env` inside, is not recognized.
+Backstage also looks at the start of a file for a private key or a database of cookies or logins, whatever the file is called, and searches an app it copies whole for files with the names above. It doesn't recognize every secret: a password in a text file passes. The [full list](environment.md) is in Helper files and environment.
 
 If you want agents to copy such files in anyway, turn on **Copy sign-ins into the helper** in **Settings › Privacy › Sign-Ins**. It is off unless you turn it on, it asks first, and only you can turn it on; anyone can turn it off. Like Stop, it holds against agents using Backstage's commands, not against a shell that edits Backstage's files itself.
 

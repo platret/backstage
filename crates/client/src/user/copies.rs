@@ -526,6 +526,7 @@ fn copy(path: &Path, root: &Path, token: &Token) -> Result<PathBuf> {
     // The last check, as close to the copy as it gets: what `ditto` reads is the real path checked now.
     let checked = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     crate::credential_files::refuse([path, checked.as_path()])?;
+    crate::credential_files::refuse_whole(&checked)?;
     let folder = root.join(token.as_str());
     fs::DirBuilder::new()
         .mode(0o700)

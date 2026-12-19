@@ -1,12 +1,14 @@
 //! What Backstage never copies into the helper: the person's sign-ins and
-//! secrets. A selection is refused by where it is, never by what it holds:
-//! its path, with symlinks resolved, names a store by its folder under the
-//! home folder or by its file name anywhere, and a folder that holds such a
-//! folder is refused too. Nothing is read. A hard link or a renamed copy of
-//! a store is not recognized, and a folder is not searched for files named
-//! like one. Nothing is refused while the person lets agents copy sign-ins
-//! in ([`crate::sign_in_copies`]).
+//! secrets. A selection is refused by where it is: its path, with symlinks
+//! resolved, names a store by its folder or by its file name, and a folder
+//! that holds such a folder is refused too. A file is also refused by what
+//! it holds when its first bytes show a private key or a database of cookies
+//! or logins. A folder copied whole is searched for both, an app only for the
+//! names, as apps ship keys of their own. Nothing read is kept or logged.
+//! Nothing is refused while the person lets agents copy sign-ins in
+//! ([`crate::sign_in_copies`]).
 use backstage_core::error::{Code, Error, Result};
+use contents::Contents;
 use std::{
     collections::VecDeque,
     fs,
@@ -20,6 +22,19 @@ pub(crate) enum Holds {
     SignIns,
     /// Passwords and tokens, as a project's settings often do.
     Secrets,
+    PrivateKey,
+    Database,
+}
+
+impl Holds {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::SignIns => "holds your sign-ins",
+            Self::Secrets => "often holds passwords and tokens",
+            Self::PrivateKey => "holds a private key",
+            Self::Database => "holds cookies or saved logins",
+        }
+    }
 }
 
 /// A store found at, or under, a selected path.
@@ -34,8 +49,9 @@ pub(crate) struct Store {
     pub(crate) within: bool,
 }
 
-/// Folders under the home folder that hold sign-ins, by their path there,
-/// with what they are. A last part ending in `*` matches any name it starts.
+/// Folders that hold sign-ins, with what they are: those in the Library by
+/// their path under the home folder, any other wherever it is. A last part
+/// ending in `*` matches any name it starts.
 const FOLDERS: &[(&str, &str)] = &[
     ("Library/Keychains", "your keychains"),
     (
@@ -82,13 +98,89 @@ const FOLDERS: &[(&str, &str)] = &[
         "Library/Application Support/discord",
         "Discord's sign-in storage",
     ),
-    (".ssh", "your SSH keys"),
+    ("Library/Application Support/Orion", "Orion's profiles"),
+    ("Library/Application Support/zen", "Zen's profiles"),
+    ("Library/Application Support/Comet", "Comet's profiles"),
+    ("Library/Application Support/Dia", "Dia's profiles"),
+    (
+        "Library/Application Support/librewolf",
+        "LibreWolf's profiles",
+    ),
+    (
+        "Library/Application Support/Waterfox",
+        "Waterfox's profiles",
+    ),
+    (
+        "Library/Application Support/TorBrowser-Data",
+        "Tor Browser's profiles",
+    ),
+    (
+        "Library/Application Support/Claude",
+        "the Claude app's sign-in storage",
+    ),
+    (
+        "Library/Group Containers/2BUA8C4S2C.com.1password",
+        "1Password's data",
+    ),
+    ("Library/Application Support/Bitwarden", "Bitwarden's data"),
+    (
+        "Library/Containers/com.bitwarden.desktop",
+        "Bitwarden's data",
+    ),
+    ("Library/Messages", "your messages"),
+    ("Library/Mail", "your mail"),
+    (
+        "Library/Application Support/Signal",
+        "Signal's sign-in storage",
+    ),
+    (
+        "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram",
+        "Telegram's sign-in storage",
+    ),
+    (
+        "Library/Application Support/Telegram Desktop",
+        "Telegram's sign-in storage",
+    ),
+    (
+        "Library/Group Containers/group.net.whatsapp.*",
+        "WhatsApp's sign-in storage",
+    ),
+    (
+        "Library/Containers/com.microsoft.teams2",
+        "Teams' sign-in storage",
+    ),
+    (SSH, "your SSH keys"),
     (".gnupg", "your GPG keys"),
+    (".password-store", "your password store"),
     (".aws/credentials", "your AWS credentials"),
+    (".aws/sso/cache", "your AWS sign-in"),
+    (".aws/cli/cache", "your AWS sign-in"),
+    (".azure", "Azure's sign-in"),
+    (".config/gcloud", "Google Cloud's sign-in"),
+    (".kube/config", "your Kubernetes sign-ins"),
+    (".terraform.d/credentials.tfrc.json", "Terraform's sign-in"),
+    (".config/rclone/rclone.conf", "rclone's sign-ins"),
     (".config/gh/hosts.yml", "GitHub CLI's sign-in"),
-    (".netrc", "your .netrc passwords"),
+    (".config/git/credentials", "your Git passwords"),
+    (".config/hub", "GitHub's sign-in"),
+    (".config/glab-cli/config.yml", "GitLab CLI's sign-in"),
+    (".config/github-copilot", "GitHub Copilot's sign-in"),
     (".docker/config.json", "Docker's sign-ins"),
+    (".cargo/credentials*", "Cargo's sign-in"),
+    (".gem/credentials", "RubyGems' sign-in"),
+    (".m2/settings.xml", "Maven's passwords"),
+    (".composer/auth.json", "Composer's sign-ins"),
+    (".claude/.credentials.json", "Claude Code's sign-in"),
+    (".codex/auth.json", "Codex's sign-in"),
+    (".local/share/opencode/auth.json", "opencode's sign-in"),
+    (".gemini/oauth_creds.json", "Gemini's sign-in"),
+    ("Local Storage/leveldb", "a browser's or app's storage"),
+    ("Session Storage", "a browser's or app's storage"),
 ];
+
+const SSH: &str = ".ssh";
+
+const IN_LIBRARY: &str = "Library/";
 
 /// Files in `~/.ssh` that hold no key.
 const SSH_PUBLIC: &[&str] = &["known_hosts", "known_hosts.old", "config"];
@@ -103,10 +195,53 @@ const STORE_FILES: &[(&str, &str)] = &[
     ("logins.json", "Firefox's"),
     ("key4.db", "Firefox's"),
     ("cert9.db", "Firefox's"),
+    ("Login Data For Account", "a browser's"),
+    ("Cookies.binarycookies", "Safari's"),
+    ("state.vscdb", "an editor's"),
+    ("state.vscdb.backup", "an editor's"),
 ];
 
+const STORE_SIDES: &[&str] = &["-wal", "-shm", "-journal"];
+
+const SECRET_FILES: &[&str] = &[
+    ".npmrc",
+    ".yarnrc.yml",
+    ".envrc",
+    ".dev.vars",
+    ".git-credentials",
+    ".netrc",
+    ".pypirc",
+    ".pgpass",
+    ".my.cnf",
+    ".vault-token",
+    ".claude.json",
+];
+
+const PACKAGE_SETTINGS: &[(&str, &[&str])] = &[
+    (".npmrc", &["_auth", "_password"]),
+    (".yarnrc.yml", &["npmauth"]),
+];
+
+const SSH_KEYS: &[&str] = &[
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ecdsa_sk",
+    "id_ed25519",
+    "id_ed25519_sk",
+];
+
+const SEARCHED: usize = 500_000;
+
 /// The `.env` files that are examples, with no secrets in them.
-const ENV_EXAMPLES: &[&str] = &[".env.example", ".env.sample", ".env.template"];
+const ENV_EXAMPLES: &[&str] = &[
+    ".env.example",
+    ".env.sample",
+    ".env.template",
+    "example.env",
+    "sample.env",
+    "template.env",
+];
 
 /// Refuses the first of `paths` that is, or holds, one of the person's
 /// stores of sign-ins or secrets, before anything is copied. Each path is
@@ -187,12 +322,153 @@ pub(crate) fn refuse_in<'a>(
             .into_iter()
             .next()
             .or_else(link)
-            .or_else(|| holding.into_iter().next());
+            .or_else(|| holding.into_iter().next())
+            .or_else(|| by_contents(path));
         if let Some(found) = found {
             return Err(refusal(path, &found));
         }
     }
     Ok(())
+}
+
+pub(crate) fn refuse_whole(path: &Path) -> Result<()> {
+    refuse_whole_within(path, SEARCHED)
+}
+
+fn refuse_whole_within(path: &Path, limit: usize) -> Result<()> {
+    if !path.is_dir() {
+        return Ok(());
+    }
+    let named = shown_name(path);
+    let unsearched = |why: &str| {
+        Error::new(
+            Code::Credentials,
+            format!(
+                "Backstage won't copy {named} into the helper: {why}, so it cannot tell whether \
+                 there are sign-ins or secrets inside"
+            ),
+        )
+    };
+    let mut folders = vec![path.to_path_buf()];
+    let mut searched = 0;
+    while let Some(folder) = folders.pop() {
+        let unreadable = |cause| unsearched("part of it cannot be read").with_source(cause);
+        for entry in fs::read_dir(&folder).map_err(unreadable)? {
+            searched += 1;
+            if searched > limit {
+                return Err(unsearched(&format!("it has more than {limit} files")));
+            }
+            let entry = entry.map_err(unreadable)?;
+            let kind = entry.file_type().map_err(unreadable)?;
+            let at = entry.path();
+            let inside = at.strip_prefix(path).unwrap_or(&at);
+            if let Some(found) = inside_whole(&at, inside, kind).map_err(unreadable)? {
+                return Err(Error::new(
+                    Code::Credentials,
+                    format!(
+                        "Backstage won't copy {named} into the helper: {} in it {}; nothing was copied",
+                        inside.display(),
+                        found.holds.reason()
+                    ),
+                ));
+            }
+            if kind.is_dir() {
+                folders.push(at);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn inside_whole(at: &Path, inside: &Path, kind: fs::FileType) -> std::io::Result<Option<Store>> {
+    if kind.is_symlink() {
+        return Ok(None);
+    }
+    let name = shown_name(at).to_ascii_lowercase();
+    let package = PACKAGE_SETTINGS.iter().find(|(file, _)| *file == name);
+    if !kind.is_file() {
+        return Ok(anywhere(&parts(inside)));
+    }
+    if let Some((_, marks)) = package {
+        let settings = backstage_core::files::read_up_to(fs::File::open(at)?, contents::SMALL)?;
+        let settings = String::from_utf8_lossy(&settings).to_ascii_lowercase();
+        let signs_in = marks.iter().any(|mark| settings.contains(mark));
+        return Ok(signs_in.then(|| secrets(&name)));
+    }
+    let in_app = at.ancestors().any(|folder| {
+        folder
+            .extension()
+            .is_some_and(|ending| ending.eq_ignore_ascii_case("app"))
+    });
+    let shipped = in_app && name.ends_with(".env") && !name.starts_with('.');
+    let named = by_name(&name).filter(|_| !shipped);
+    if let Some(found) = named.or_else(|| anywhere(&parts(inside))) {
+        return Ok(Some(found));
+    }
+    if in_app {
+        return Ok(None);
+    }
+    Ok(of_contents(&name, contents::look(at)?))
+}
+
+pub(crate) fn refuse_bytes(path: &Path, bytes: &[u8]) -> Result<()> {
+    let name = shown_name(path);
+    match of_contents(&name, contents::judge(bytes, bytes.len() as u64)) {
+        Some(found) => Err(refusal(path, &found)),
+        None => Ok(()),
+    }
+}
+
+fn by_contents(path: &Path) -> Option<Store> {
+    let name = shown_name(path);
+    let pem = name.to_ascii_lowercase().ends_with(".pem");
+    let key = name.to_ascii_lowercase().ends_with(".key");
+    let file = fs::metadata(path).is_ok_and(|found| found.is_file());
+    let found = if file {
+        contents::look(path).ok()
+    } else {
+        None
+    };
+    match found {
+        Some(Contents::Nothing | Contents::TooLarge) if key => Some(private_key(&name)),
+        Some(Contents::Keynote | Contents::TooLarge) | None if pem => Some(private_key(&name)),
+        found => of_contents(&name, found?),
+    }
+}
+
+fn of_contents(name: &str, found: Contents) -> Option<Store> {
+    match found {
+        Contents::PrivateKey => Some(private_key(name)),
+        Contents::SignInDatabase => Some(Store {
+            what: name.to_owned(),
+            holds: Holds::Database,
+            within: false,
+        }),
+        Contents::Keynote | Contents::Nothing | Contents::TooLarge => None,
+    }
+}
+
+fn private_key(name: &str) -> Store {
+    Store {
+        what: name.to_owned(),
+        holds: Holds::PrivateKey,
+        within: false,
+    }
+}
+
+fn secrets(name: &str) -> Store {
+    Store {
+        what: name.to_owned(),
+        holds: Holds::Secrets,
+        within: false,
+    }
+}
+
+fn shown_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || "that folder".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
 /// `path` made absolute with `.` dropped and each `..` taking away the name before it; None once a `..` would go
@@ -386,8 +662,7 @@ fn moved_store(path: &Path, moved: &[(PathBuf, &'static str, &'static str)]) -> 
         };
         if let Some(inside) = strip(path, real) {
             let rest = parts(inside);
-            let public = *folder == ".ssh"
-                && matches!(rest.as_slice(), [name] if SSH_PUBLIC.iter().any(|public| name.eq_ignore_ascii_case(public)));
+            let public = *folder == SSH && ssh_public(&rest);
             return (!public).then(|| found(false));
         }
         strip(real, path).map(|_| found(true))
@@ -402,19 +677,17 @@ pub(crate) fn store(path: &Path, home: Option<&Path>) -> Option<Store> {
     {
         return Some(found);
     }
+    let all = parts(path);
+    if let Some(found) = anywhere(&all) {
+        return Some(found);
+    }
     let home = home?;
     if let Some(inside) = strip(path, home) {
         let parts = parts(inside);
-        if let [first, .., last] = parts.as_slice()
-            && first.eq_ignore_ascii_case(".ssh")
-            && parts.len() == 2
-            && SSH_PUBLIC
-                .iter()
-                .any(|public| last.eq_ignore_ascii_case(public))
+        if let Some((_, what)) = FOLDERS
+            .iter()
+            .find(|(folder, _)| folder.starts_with(IN_LIBRARY) && within(&parts, folder))
         {
-            return None;
-        }
-        if let Some((_, what)) = FOLDERS.iter().find(|(folder, _)| within(&parts, folder)) {
             return Some(Store {
                 what: (*what).to_owned(),
                 holds: Holds::SignIns,
@@ -427,6 +700,27 @@ pub(crate) fn store(path: &Path, home: Option<&Path>) -> Option<Store> {
         holds: Holds::SignIns,
         within: true,
     })
+}
+
+fn anywhere(parts: &[String]) -> Option<Store> {
+    FOLDERS
+        .iter()
+        .filter(|(folder, _)| !folder.starts_with(IN_LIBRARY))
+        .find_map(|(folder, what)| {
+            let found = (0..parts.len()).any(|from| {
+                let rest = &parts[from..];
+                within(rest, folder) && !(*folder == SSH && ssh_public(&rest[1..]))
+            });
+            found.then(|| Store {
+                what: (*what).to_owned(),
+                holds: Holds::SignIns,
+                within: false,
+            })
+        })
+}
+
+fn ssh_public(inside: &[String]) -> bool {
+    matches!(inside, [name] if SSH_PUBLIC.iter().any(|public| name.eq_ignore_ascii_case(public)))
 }
 
 /// What a folder at `path` holds of [`FOLDERS`], handing it over whole: all of them when it is the home folder or
@@ -448,12 +742,16 @@ fn holding(path: &Path, home: &Path) -> Option<&'static str> {
 /// The store a file named `name` is, wherever it is.
 fn by_name(name: &str) -> Option<Store> {
     let lower = name.to_ascii_lowercase();
+    let main = STORE_SIDES
+        .iter()
+        .find_map(|side| lower.strip_suffix(side))
+        .unwrap_or(&lower);
     if let Some((file, whose)) = STORE_FILES
         .iter()
-        .find(|(file, _)| file.eq_ignore_ascii_case(name))
+        .find(|(file, _)| file.eq_ignore_ascii_case(main))
     {
         return Some(Store {
-            what: format!("{whose} {file}"),
+            what: format!("{whose} {file}{}", &name[main.len()..]),
             holds: Holds::SignIns,
             within: false,
         });
@@ -465,13 +763,22 @@ fn by_name(name: &str) -> Option<Store> {
             within: false,
         });
     }
-    let env =
-        lower == ".env" || (lower.starts_with(".env.") && !ENV_EXAMPLES.contains(&lower.as_str()));
-    (env || lower == ".npmrc").then(|| Store {
-        what: name.to_owned(),
-        holds: Holds::Secrets,
-        within: false,
-    })
+    if lower.ends_with(".kdbx") {
+        return Some(Store {
+            what: format!("the password database {name}"),
+            holds: Holds::SignIns,
+            within: false,
+        });
+    }
+    if SSH_KEYS.contains(&lower.as_str()) {
+        return Some(private_key(name));
+    }
+    let env = lower
+        .strip_prefix(".env")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '-', '_']))
+        || lower.ends_with(".env");
+    ((env && !ENV_EXAMPLES.contains(&lower.as_str())) || SECRET_FILES.contains(&lower.as_str()))
+        .then(|| secrets(name))
 }
 
 /// What is left of `path` below `base`, comparing names as the Mac's
@@ -526,22 +833,21 @@ fn matches(parts: &[String], wanted: &[&str]) -> bool {
 
 /// The refusal for `path`, which is or holds `found`.
 fn refusal(path: &Path, found: &Store) -> Error {
-    let name = path.file_name().map_or_else(
-        || "that folder".to_owned(),
-        |name| name.to_string_lossy().into_owned(),
-    );
+    let name = shown_name(path);
     let message = match (found.holds, found.within) {
-        (Holds::Secrets, _) => format!(
-            "Backstage won't copy {} into the helper: it often holds passwords and tokens",
-            found.what
+        (Holds::Secrets | Holds::PrivateKey | Holds::Database, _) => format!(
+            "Backstage won't copy {} into the helper: it {}",
+            found.what,
+            found.holds.reason()
         ),
         (Holds::SignIns, true) => format!(
             "Backstage won't copy {name} into the helper: it holds {}, with your sign-ins",
             found.what
         ),
         (Holds::SignIns, false) if found.what.ends_with(&name) => format!(
-            "Backstage won't copy {} into the helper: it holds your sign-ins",
-            found.what
+            "Backstage won't copy {} into the helper: it {}",
+            found.what,
+            found.holds.reason()
         ),
         (Holds::SignIns, false) => format!(
             "Backstage won't copy {name} into the helper: it is part of {}, which holds your sign-ins",
@@ -550,6 +856,8 @@ fn refusal(path: &Path, found: &Store) -> Error {
     };
     Error::new(Code::Credentials, message)
 }
+
+mod contents;
 
 #[cfg(test)]
 mod tests;

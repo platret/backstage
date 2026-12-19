@@ -4,17 +4,19 @@ The helper has its own home, tools and application state. Backstage can copy an 
 
 Use small, task-specific selections. Do not select account databases or files an app is currently writing. Sign in to an app separately in the helper when the task needs it.
 
-Backstage refuses, with the `credentials` code, to copy a file or folder that holds your sign-ins or secrets, and to let a profile's `[[references]]` name one. It goes by where the file is, with links followed:
+Backstage refuses, with the `credentials` code, to copy a file or folder that holds your sign-ins or secrets, and to let a profile's `[[references]]` name one. It goes by where the file is, with links followed, and by what a file holds:
 
 - keychains: `~/Library/Keychains`, and any `*.keychain` or `*.keychain-db`;
-- browser profiles: Chrome, Chromium, Brave, Edge, Arc, Vivaldi, Opera and Firefox under `~/Library/Application Support`, and Safari's `~/Library/Cookies`, `~/Library/Safari` and its container;
-- a browser's store files anywhere: `Cookies`, `Login Data`, `Web Data`, `cookies.sqlite`, `logins.json`, `key4.db`, `cert9.db`;
-- apps' sign-in storage: Slack and Discord;
-- keys and command-line sign-ins: `~/.ssh` (but `known_hosts` and `config`), `~/.gnupg`, `~/.aws/credentials`, `~/.config/gh/hosts.yml`, `~/.netrc`, `~/.docker/config.json`;
-- secrets files anywhere: `.env` and `.env.*` (but `.env.example`, `.env.sample` and `.env.template`), and `.npmrc`;
+- browser profiles: Chrome, Chromium, Brave, Edge, Arc, Vivaldi, Opera, Comet, Dia, Orion, Zen, Firefox, LibreWolf, Waterfox and Tor Browser under `~/Library/Application Support`, and Safari's `~/Library/Cookies`, `~/Library/Safari` and its container;
+- a browser's or app's store files anywhere, with their `-wal`, `-shm` and `-journal`: `Cookies`, `Cookies.binarycookies`, `Login Data`, `Login Data For Account`, `Web Data`, `cookies.sqlite`, `logins.json`, `key4.db`, `cert9.db`, `state.vscdb`, `Local Storage/leveldb`, `Session Storage`;
+- apps' sign-in storage: Slack, Discord, the Claude app, Signal, Telegram, WhatsApp, Teams, 1Password and Bitwarden, and any `*.kdbx`; your messages and mail (`~/Library/Messages`, `~/Library/Mail`);
+- keys and command-line sign-ins, in your home folder or any other, such as a dotfiles folder: `.ssh` (but `known_hosts` and `config`), `.gnupg`, `.password-store`, `.netrc`, `.pgpass`, `.my.cnf`, `.vault-token`, SSH keys by their usual names such as `id_ed25519`, and the sign-in files of Git, GitHub, GitLab, AWS, Azure, Google Cloud, Kubernetes, Terraform, rclone, Docker, Cargo, RubyGems, PyPI, Maven and Composer;
+- coding agents' sign-ins: `.claude.json`, `.claude/.credentials.json`, `.codex/auth.json`, and those of Gemini, opencode and GitHub Copilot;
+- secrets files anywhere: `.env`, names such as `.env.local`, `.env-local` and `prod.env` (but `.env.example`, `.env.sample`, `.env.template` and the same as `example.env`), `.envrc`, `.dev.vars`, `.npmrc` and `.yarnrc.yml`;
+- any other file of up to 256 KB that holds a private key, a SQLite database with a table of cookies or logins, and a `.key` file that is not a Keynote presentation;
 - a folder that holds any of the folders above, such as `~/Library` or your home folder.
 
-Names are compared ignoring case, as macOS does. A renamed copy, a hard link, or a store inside a folder selected whole is not recognized, and a profile's named `environment` variables are copied as you name them. The person can let agents copy these anyway with **Copy sign-ins into the helper** in Settings › Privacy; only the person turns it on.
+Names are compared ignoring case, as macOS does. An app copied whole is searched for these names first; a sign-in or secret inside refuses the copy and the message names the file. So does an app with more than 500,000 files, or one with a part that can't be read, as Backstage can't tell what is inside. Keys an app ships under other names don't count. Backstage looks only at the start of a file and never logs what it holds. A secret under another name, such as a password in a text file, is not recognized, and a profile's named `environment` variables are copied as you name them. The person can let agents copy these anyway with **Copy sign-ins into the helper** in Settings › Privacy; only the person turns it on.
 
 ## Check what the task needs
 
