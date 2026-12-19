@@ -1,6 +1,41 @@
 # Changelog
 
-All notable changes to **Atlas** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
+What changes in Backstage, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/atlas) 0.1.5. It has its own name, icon, signature and helper account. Most of the work went into what happens when something goes wrong.
+
+### Stopping and taking control
+
+- **Stop always reaches the helper**, also when the disk is full, when connections hang or after a restart. Agents and their background jobs stay stopped until you press Resume, and new agent commands are refused until then.
+- **You come first.** Taking control goes ahead of agents waiting in line, and only you can take control, resume agents or answer a question meant for you.
+- **Every browser asks before sending** from an account you set to ask, including browsers Backstage doesn't know.
+
+### After a crash
+
+- **A killed agent no longer blocks the next one.** Backstage asks the helper what became of the last action, ends commands that were left running and undoes what the session left behind.
+- **Services start again by themselves** and remember finished work. Damaged or half-written records are set aside instead of stopping everything.
+- **Held keys and mouse buttons are always let go**, even when their record is torn or the disk is full.
+
+### Files and secrets
+
+- **Secrets are never copied into the helper.** The setting that allowed it is gone. Backstage recognizes many more kinds: backups of sign-in files, database side files, keys under another name and secrets inside folders.
+- **Copies are undone reliably**, also for a session that ended without cleaning up. One file that can't be restored no longer holds up the rest.
+- **Cleanup closes the browser windows a task opened** and leaves yours open.
+
+### Setup
+
+- **Setup goes on where it stopped.** It opens again in the helper until it is finished, offers the switch again after a log-out and says what is missing instead of sending you to log in.
+- **The readiness check says when the helper can read your home folder.**
+
+### Looks
+
+- **A new icon**: a stage with the agent's pointer, made for light, dark, tinted and clear.
+
+## History from Atlas
+
+The releases below were made by InsaneArts as Atlas, before the fork. Their commands, links and issue numbers are Atlas's.
 
 ## [0.1.5] - 2026-12-11
 
@@ -94,8 +129,8 @@ Thanks also to everyone who reported problems and asked questions on X and Reddi
 - **Screenshots through MCP**: a new `take_screenshot` tool returns the picture inside the tool reply, so hosts that show images see it without opening a file. It runs `atlas screenshot` with the same checks and record, and never changes where another chat's untargeted clicks go. ([#50](https://github.com/InsaneArts/atlas/pull/50))
 - **Each web page gets its own browser window**: `atlas open --app "Google Chrome" URL` opens the page in a new window when Chrome is already running, so two agents' pages never share one window. The same applies to Chrome Canary, Chromium, Brave and Microsoft Edge. ([#50](https://github.com/InsaneArts/atlas/pull/50))
 - **Agents finish in fewer turns**: the bundled Atlas skill now tells agents to chain known steps, prove a step by reading its value back, and take a screenshot only when text cannot show the result. The MCP status reply gives the model only the facts it acts on; the full status goes to Atlas's embedded view. ([#50](https://github.com/InsaneArts/atlas/pull/50))
-- **Docs: what the helper shares**: a new section in [Using Atlas](docs/using-atlas.md#what-the-helper-shares) lists what the helper has of its own (pointer, clipboard, files, keychain) and what it shares with your account (speakers, network, CPU and the process list). It gives the helper's memory use, says that sound from the helper plays on your speakers with no helper-only mute yet, and explains what happens with apps you also use, such as Slack, a password manager or Tailscale. ([#55](https://github.com/InsaneArts/atlas/pull/55))
-- **Docs: your files**: the README and [Using Atlas](docs/using-atlas.md#your-files) now say how an agent copies in only the files an app needs and brings results back with `atlas collect`, and that the helper can read what every account on your Mac can, including `/Users/Shared`, most external drives and folders in your home that aren't private, with the one command that makes a folder private. ([#55](https://github.com/InsaneArts/atlas/pull/55))
+- **Docs: what the helper shares**: a new section in [Using Atlas](docs/using-backstage.md#what-the-helper-shares) lists what the helper has of its own (pointer, clipboard, files, keychain) and what it shares with your account (speakers, network, CPU and the process list). It gives the helper's memory use, says that sound from the helper plays on your speakers with no helper-only mute yet, and explains what happens with apps you also use, such as Slack, a password manager or Tailscale. ([#55](https://github.com/InsaneArts/atlas/pull/55))
+- **Docs: your files**: the README and [Using Atlas](docs/using-backstage.md#your-files) now say how an agent copies in only the files an app needs and brings results back with `atlas collect`, and that the helper can read what every account on your Mac can, including `/Users/Shared`, most external drives and folders in your home that aren't private, with the one command that makes a folder private. ([#55](https://github.com/InsaneArts/atlas/pull/55))
 
 Addresses part of [#51](https://github.com/InsaneArts/atlas/issues/51).
 

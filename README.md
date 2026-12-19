@@ -1,20 +1,39 @@
-<p align="center">
-  <img src="agents/backstage/assets/backstage.svg" alt="Backstage logo" height="96">
-</p>
-<h3 align="center">hypervised desktop<br>for autonomous agents</h3>
-<p align="center">Backstage gives your agent a hidden second desktop on your Mac.<br>It clicks, types and tests apps there while you keep working on yours.</p>
-<p align="center">
-  <a href="https://github.com/platret/backstage/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/platret/backstage/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/platret/backstage/releases"><img alt="Release" src="https://img.shields.io/github/v/release/platret/backstage"></a>
-  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-lightgrey">
-  <a href="Cargo.toml"><img alt="Rust" src="https://img.shields.io/badge/rust-edition%202024-orange"></a>
+<div align="center">
+
+<img src="agents/backstage/assets/backstage.svg" alt="" width="112">
+
+# Backstage
+
+**A hidden second user on your Mac, for AI.**
+
+Your agent opens apps, clicks and types on its own desktop, behind yours.<br>Your screen, mouse and keyboard stay yours.
+
+<p>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b51a30?style=flat-square"></a>
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-24060d?style=flat-square&logo=apple&logoColor=white">
+  <a href="https://github.com/platret/backstage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/platret/backstage?style=flat-square&color=b51a30&label=release"></a>
+  <a href="https://github.com/platret/backstage/actions/workflows/ci.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/platret/backstage/ci.yml?branch=main&style=flat-square&label=checks"></a>
 </p>
 
-Backstage is a fork of [Atlas](https://github.com/InsaneArts/atlas) by InsaneArts, the original project, used under the [MIT License](LICENSE).
+**[Website](https://backstage.alexplatret.com)** &nbsp;·&nbsp; **[Download](https://github.com/platret/backstage/releases/latest)** &nbsp;·&nbsp; **[Getting started](docs/getting-started.md)** &nbsp;·&nbsp; **[Guides](docs/README.md)** &nbsp;·&nbsp; **[Report a bug](https://github.com/platret/backstage/issues/new?template=bug_report.yml)**
+
+<br>
+
+<img src="docs/images/backstage.webp" alt="You ask your agent to check an app. Your desktop draws aside like a curtain and shows a second user behind it, where the agent clicks through the app. The desktop closes again and the answer is in your chat." width="100%">
+
+</div>
+
+## How it works
+
+macOS gives every signed-in account its own desktop, pointer and keyboard. Backstage creates a second, standard account on your Mac, keeps it signed in behind yours, and hands it to your agent.
+
+1. **You ask.** “Open the app you just built and check that booking works.”
+2. **Your agent works backstage.** It opens the app in the second account, clicks through it and takes screenshots.
+3. **You keep working.** No window pops up and your pointer doesn’t move. You get the answer, with pictures to prove it.
 
 ## Install
 
-Requires macOS 14 or later and an administrator account for setup:
+You need macOS 14 or later and an administrator account.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh
@@ -23,36 +42,62 @@ curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh |
 Or with Homebrew:
 
 ```sh
-brew trust platret/tap
-brew install --cask platret/tap/backstage
+brew trust platret/tap && brew install --cask platret/tap/backstage
 ```
 
-Backstage guides you through choosing a helper account and granting its macOS permissions. Leave the helper signed in, switch back to your account, and keep working. Watch from the menu bar or open the full viewer to take control.
+Backstage opens and walks you through the rest: creating the second account, allowing its two macOS permissions and connecting your agent. [Getting started](docs/getting-started.md) explains each step.
 
-See [Getting started](docs/getting-started.md) for setup and [Daily use](docs/using-backstage.md) for the workflow and practical limits.
+## Works with your agent
 
-## Connect your agent
-
-Works with Claude Code, Claude Desktop, Codex, opencode and Pi. Connect installed hosts during setup, in **Settings > Integrations**, or with:
+Claude Code, Claude Desktop, Codex, opencode and Pi. Connect them during setup, in **Settings > Integrations**, or with:
 
 ```sh
 backstage agents install
 ```
 
-See [Agent connections](docs/agents.md) for configuration and project instructions.
+Any other agent that can run a command can use `backstage` too. See [Agent connections](docs/agents.md).
 
-## Watch and control
+## You stay in charge
 
-Watch the helper from Backstage's menu bar panel, the full Backstage viewer, or an embedded view inside the Claude and Codex apps. Expand the in-app view to use **Take Control** with your own mouse and keyboard. Choose **Give Back** or press **Control-Shift-Esc** when done; **Stop** cancels agent input and blocks further actions until you resume it.
+<table>
+  <tr>
+    <td width="33%" valign="top" align="center"><img src="website/public/img/watch.webp" alt="The menu bar panel with a live picture of the hidden desktop" width="260"></td>
+    <td width="33%" valign="top" align="center"><img src="website/public/img/stop.webp" alt="The panel after Stop, with a Resume button" width="260"></td>
+    <td width="33%" valign="top" align="center"><img src="website/public/img/control.webp" alt="The panel while you have control, with a Give Back button" width="260"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Watch.</b> A live picture in your menu bar, in a full window, or inside the Claude and Codex apps.</td>
+    <td valign="top"><b>Stop.</b> One click stops every agent. They stay stopped until you press Resume.</td>
+    <td valign="top"><b>Take control.</b> Use your own mouse and keyboard there, then give it back with <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>Esc</kbd>.</td>
+  </tr>
+</table>
 
-See [Daily use](docs/using-backstage.md) and [Agent connections](docs/agents.md) for viewing options and host support.
+## Your files stay yours
 
-## Your files
+- **The second account starts empty.** It has none of your files, sign-ins or settings.
+- **Secrets are never copied in.** Backstage refuses keychains, browser profiles, SSH keys and `.env` files.
+- **Only what the task needs.** Your agent copies in single files, and `backstage cleanup --apply` undoes the copies.
+- **Never on your screen.** If the hidden desktop isn’t available, the agent waits. It doesn’t switch to yours.
 
-The helper is a separate account with none of your files, sign-ins or settings. Your agent works on your project in your account as usual and opens what it builds in the helper. When an app there needs a file, the agent copies in only that file and brings results back with `backstage collect`. `backstage cleanup --apply` undoes the copies.
+Backstage prevents accidents. It is not a sandbox against an agent that breaks the rules on purpose: an agent with a shell in your account can do what you can do. macOS also lets every account read some places, such as `/Users/Shared` and most external drives. [Your files](docs/using-backstage.md#your-files) explains what to check.
 
-macOS lets every account on a Mac read some places, so the helper can too: `/Users/Shared`, most external drives, and folders in your home that aren't private, such as a `~/code` folder you made. [Your files](docs/using-backstage.md#your-files) shows how to make one private.
+## Guides
+
+| Guide                                      | What it covers                                          |
+| ------------------------------------------ | ------------------------------------------------------- |
+| [Getting started](docs/getting-started.md) | Installing, setting up the second account, first check  |
+| [Daily use](docs/using-backstage.md)       | Testing an app, watching, files and practical limits    |
+| [Agent connections](docs/agents.md)        | Each supported agent and how to tell it about a project |
+| [Command line](docs/cli.md)                | Every command worth knowing                             |
+| [Troubleshooting](docs/troubleshooting.md) | What to do when something doesn’t work                  |
+| [Architecture](docs/architecture.md)       | How the code is put together                            |
 
 ## Contributing
 
-[Contributing](CONTRIBUTING.md) covers builds, checks and pull requests. The [architecture guide](docs/architecture.md) maps the code and its responsibilities. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately through the [security policy](SECURITY.md).
+Bug reports, ideas and pull requests are welcome. [Contributing](CONTRIBUTING.md) covers building from source and the checks to run, and everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems [privately](SECURITY.md).
+
+## Credits
+
+Backstage is a fork of [Atlas](https://github.com/InsaneArts/atlas) by InsaneArts, who had the idea and built the original. It keeps the same idea and works on what happens when things go wrong: crashes, stopped agents, leftover files and secrets. [The changelog](CHANGELOG.md) lists what is different.
+
+Both are free under the [MIT License](LICENSE).
