@@ -1217,7 +1217,7 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     (
         "crates/cli/src/bin/backstage/main.rs",
         &["main"],
-        "exception: the way in for the user's own setup: the helper's one-time opener",
+        "exception: the way in for the user's own setup: the helper's opener",
     ),
     (
         "crates/cli/src/bin/backstage/main.rs",

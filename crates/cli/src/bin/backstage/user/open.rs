@@ -1,8 +1,8 @@
-//! Opening Backstage as an app for the user desktop: the helper's one-time
+//! Opening Backstage as an app for the user desktop: the helper's
 //! opener, and whether its setup is done.
 use std::process::ExitCode;
 
-/// When launchd started this as the helper's one-time opener, open the
+/// When launchd started this as the helper's opener, open the
 /// window once the helper's desktop is up: how that went. Its output goes
 /// nowhere; the next login tries again.
 pub(crate) fn first_login_opener() -> Option<ExitCode> {

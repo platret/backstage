@@ -97,7 +97,7 @@ pub enum Request {
         sha256: String,
     },
     /// Ready the account for its next login: macOS's setup questions marked
-    /// answered while it runs nothing, and, with `opener`, the one-time job
+    /// answered while it runs nothing, and, with `opener`, the job
     /// that opens Backstage there (started now when it is logged in).
     FirstLogin { uid: u32, opener: bool },
     /// Take away a waiting opener.

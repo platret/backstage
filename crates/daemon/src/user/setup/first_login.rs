@@ -1,7 +1,7 @@
 //! Getting a helper account ready for its first login, run as that account
 //! (`setup-helper`): macOS's per-user setup questions marked as answered, so
-//! the login lands on the desktop, and a one-time job that opens Backstage
-//! there once the desktop is up. Nothing here replaces a file the account
+//! the login lands on the desktop, and a job that opens Backstage there once
+//! the desktop is up, until setup is finished. Nothing here replaces a file the account
 //! already has, follows a link, or writes preferences while the account runs
 //! anything (cfprefsd would hold the old ones).
 use super::{File, Layout, document, escape, file, pairing, problem, text_sha256};
@@ -16,7 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Label of the one-time job that opens Backstage at the helper's next login.
+/// Label of the job that opens Backstage at the helper's logins until it is set up.
 const OPENER: &str = "com.platret.backstage.first-login";
 const SETUP_ASSISTANT: &str = "Library/Preferences/com.apple.SetupAssistant.plist";
 const PRIVACY: &str = "Library/Preferences/com.apple.setupassistant.privacypane.plist";
@@ -129,9 +129,9 @@ fn privacy_plist() -> String {
     )
 }
 
-/// The one-time job that runs Backstage's `program` at the next login, as if
-/// the person had opened Backstage; Backstage, seeing its label, waits for the
-/// desktop, opens itself and removes the job.
+/// The job that runs Backstage's `program` at each login until the helper is
+/// set up, as if the person had opened Backstage; Backstage, seeing its label,
+/// waits for the desktop and opens itself.
 fn opener_plist(program: &Path) -> String {
     document(
         &[
@@ -404,8 +404,8 @@ const WINDOW_PATIENCE: Duration = Duration::from_secs(120);
 
 /// Whether this account's opener still waits to open Backstage's setup window:
 /// until it has, the window is on its way to guide the person. An opener
-/// that gave up (its job no longer running) leaves its plist for the next
-/// login, and does not count.
+/// that is done or gave up (its job no longer running) leaves its plist for
+/// the next login, and does not count.
 pub(crate) fn opener_waiting(layout: &Layout) -> bool {
     fs::symlink_metadata(layout.agent_plist(OPENER)).is_ok_and(|metadata| metadata.is_file())
         && super::job_pid(layout, OPENER).is_some()
@@ -435,10 +435,10 @@ fn wanted_here(layout: &Layout) -> bool {
 /// The opener, run by launchd at login: once the desktop is up, open a new
 /// Backstage as the person would (through LaunchServices, so the app is not
 /// this job's process, and a new one, so a Backstage notice already up is not
-/// just brought forward), and once its window is open, take the opener
-/// away, which ends this process. An account that is no longer the helper
-/// asked for loses the opener without anything opening; a desktop or window
-/// that never comes leaves it for the next login.
+/// just brought forward). The opener then stays for the next login, as the
+/// person may log out before setup is finished; installing the helper's job
+/// takes it away. An account that is no longer the helper asked for loses the
+/// opener without anything opening.
 ///
 /// # Errors
 ///
@@ -446,13 +446,45 @@ fn wanted_here(layout: &Layout) -> bool {
 pub fn open_at_login() -> Result<()> {
     let uid = nix::unistd::getuid().as_raw();
     let layout = Layout::new(uid, backstage_core::config::home()?);
+    open_at_login_in(
+        &layout,
+        &Login {
+            wanted: &|| wanted_here(&layout),
+            desktop_up: &|| backstage_core::user::logins::desktop_up(uid) == Some(true),
+            window_open: &|| pairing::window_open(&layout.home),
+            open: &open_installed_app,
+            forget: &|| forget_opener(&layout).map(|_| ()),
+        },
+    )
+}
+
+struct Login<'a> {
+    wanted: &'a dyn Fn() -> bool,
+    desktop_up: &'a dyn Fn() -> bool,
+    window_open: &'a dyn Fn() -> bool,
+    open: &'a dyn Fn() -> Result<()>,
+    forget: &'a dyn Fn() -> Result<()>,
+}
+
+fn open_installed_app() -> Result<()> {
+    let app = backstage_core::app_bundle::installed_app()?;
+    backstage_core::user::login_log::mark("opener.open");
+    let status =
+        backstage_core::spawn::status(Command::new("/usr/bin/open").args(["-n", "-a"]).arg(&app))?;
+    if !status.success() {
+        return Err(problem(format!("{} could not be opened", app.display())));
+    }
+    Ok(())
+}
+
+fn open_at_login_in(layout: &Layout, login: &Login<'_>) -> Result<()> {
+    let uid = layout.uid;
     backstage_core::user::login_log::mark(&format!("opener.start uid={uid}"));
 
     let deadline = Instant::now() + REQUEST_PATIENCE;
-    while !wanted_here(&layout) {
+    while !(login.wanted)() {
         if Instant::now() >= deadline {
-            forget_opener(&layout)?;
-            return Ok(());
+            return (login.forget)();
         }
         std::thread::sleep(Duration::from_secs(1));
     }
@@ -460,7 +492,7 @@ pub fn open_at_login() -> Result<()> {
     let waiting = Instant::now();
     let deadline = waiting + DESKTOP_PATIENCE;
     let mut assistant = false;
-    while wanted_here(&layout) && backstage_core::user::logins::desktop_up(uid) != Some(true) {
+    while (login.wanted)() && !(login.desktop_up)() {
         assistant |= backstage_core::user::logins::setup_assistant(uid) == Some(true);
         if Instant::now() >= deadline {
             return Err(problem(
@@ -476,24 +508,20 @@ pub fn open_at_login() -> Result<()> {
 
     // Asked again once the desktop is up: the choice may have changed while
     // Setup Assistant waited for the person.
-    if !wanted_here(&layout) || pairing::window_open(&layout.home) {
-        forget_opener(&layout)?;
+    if !(login.wanted)() {
+        return (login.forget)();
+    }
+    if (login.window_open)() {
         return Ok(());
     }
 
     // The Dock and the Finder are up; give the login a moment to settle.
     std::thread::sleep(Duration::from_secs(2));
-    let app = backstage_core::app_bundle::installed_app()?;
-    backstage_core::user::login_log::mark("opener.open");
-    let status =
-        backstage_core::spawn::status(Command::new("/usr/bin/open").args(["-n", "-a"]).arg(&app))?;
-    if !status.success() {
-        return Err(problem(format!("{} could not be opened", app.display())));
-    }
+    (login.open)()?;
 
     let opening = Instant::now();
     let deadline = opening + WINDOW_PATIENCE;
-    while !pairing::window_open(&layout.home) {
+    while !(login.window_open)() {
         if Instant::now() >= deadline {
             return Err(problem(
                 "Backstage's window did not open; Backstage opens at the next login",
@@ -506,7 +534,6 @@ pub fn open_at_login() -> Result<()> {
         backstage_core::user::login_log::seconds(opening.elapsed())
     ));
 
-    forget_opener(&layout)?;
     Ok(())
 }
 

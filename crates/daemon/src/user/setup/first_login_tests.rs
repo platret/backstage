@@ -383,3 +383,61 @@ fn an_account_with_its_own_backstage_settings_gets_no_opener() {
         "refused before writing anything"
     );
 }
+
+#[test]
+fn the_opener_stays_until_the_helper_job_is_installed() {
+    let (_dir, layout) = layout();
+    let opener = layout.agent_plist(OPENER);
+    fs::create_dir_all(opener.parent().unwrap()).unwrap();
+    fs::write(&opener, "").unwrap();
+    let opened = std::cell::Cell::new(0);
+
+    open_at_login_in(
+        &layout,
+        &Login {
+            wanted: &|| true,
+            desktop_up: &|| true,
+            window_open: &|| opened.get() > 0,
+            open: &|| {
+                opened.set(opened.get() + 1);
+                Ok(())
+            },
+            forget: &|| Ok(fs::remove_file(&opener)?),
+        },
+    )
+    .unwrap();
+
+    assert_eq!(opened.get(), 1);
+    assert_eq!(
+        names(opener.parent().unwrap()),
+        [format!("{OPENER}.plist")],
+        "the next login opens it again"
+    );
+}
+
+#[test]
+fn the_opener_goes_when_another_account_is_chosen_while_the_desktop_comes_up() {
+    let (_dir, layout) = layout();
+    let desktop = std::cell::Cell::new(false);
+    let forgotten = std::cell::Cell::new(false);
+
+    open_at_login_in(
+        &layout,
+        &Login {
+            wanted: &|| !desktop.get(),
+            desktop_up: &|| {
+                desktop.set(true);
+                true
+            },
+            window_open: &|| false,
+            open: &|| panic!("another account's window was opened"),
+            forget: &|| {
+                forgotten.set(true);
+                Ok(())
+            },
+        },
+    )
+    .unwrap();
+
+    assert!(forgotten.get());
+}

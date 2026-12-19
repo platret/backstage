@@ -54,7 +54,7 @@ fn main() -> ExitCode {
 
     // `backstage` alone shows what it can do; opened as an app (Finder,
     // Launchpad, `open`), it shows the window instead. launchd names the
-    // job that started it: the helper's one-time opener opens the window
+    // job that started it: the helper's opener opens the window
     // once the desktop is up.
     let Some(command) = cli.command.take() else {
         if opened_as_app() {

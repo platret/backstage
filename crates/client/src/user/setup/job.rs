@@ -187,7 +187,12 @@ async fn prepare_and_install(
                 uid: agent.uid,
                 controller: controller_name,
             })
-            .and_then(|_| install_job(run, agent, &logs))
+            .and_then(|_| {
+                let uid = agent.uid;
+                let installed = install_job(&run, agent, &logs)?;
+                run(&backstage_daemon::user::setup::Request::ForgetOpener { uid })?;
+                Ok(installed)
+            })
         };
         Ok((ownership, pending, installed))
     })

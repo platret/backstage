@@ -550,7 +550,7 @@ fn a_helper_installation_is_settled_only_for_a_requester_that_hears_it_succeed()
         );
         assert_eq!(
             *actions.lock().unwrap(),
-            ["prepare", "inspect", "retire", "install"]
+            ["prepare", "inspect", "retire", "install", "forget-opener"]
         );
         assert_eq!(controller.unresolved().unwrap().len(), 1);
     }

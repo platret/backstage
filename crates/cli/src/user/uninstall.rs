@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 /// Stop the helper's job as the helper (`helper`, as recorded), outside the
 /// daemon it would stop:
 /// inspected first and retired as it is, as installing it does, whichever
-/// Backstage wrote its definition. A one-time opener still waiting there goes
+/// Backstage wrote its definition. An opener still waiting there goes
 /// too, since it could never run again once Backstage.app is gone. None when
 /// the helper account is gone, and its job with it. sudo may ask the person
 /// for their password.
