@@ -1,5 +1,9 @@
 use super::*;
 
+fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
+    super::load(path, epoch).map(Left::held)
+}
+
 #[test]
 fn an_invalid_journal_names_the_decode_step_without_copying_its_contents() {
     let directory = tempfile::tempdir().unwrap();

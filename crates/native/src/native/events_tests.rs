@@ -387,7 +387,8 @@ fn recovery_on_a_full_disk_releases_what_was_held_and_starts() {
 
         std::fs::remove_dir(&full).unwrap();
         engine.release().unwrap();
-        let clean = journal::load(&path, &own_epoch()).unwrap().unwrap();
+        let left = journal::load(&path, &own_epoch()).unwrap();
+        let clean = left.held().unwrap();
         assert!(clean.button.is_none() && clean.keys.is_empty() && clean.flags == 0);
     }
 }
@@ -410,7 +411,7 @@ fn a_service_with_nothing_held_starts_on_a_full_disk_but_posts_nothing_new() {
 }
 
 #[test]
-fn a_journal_that_cannot_be_read_is_set_aside_and_input_starts() {
+fn a_journal_that_cannot_be_read_is_set_aside_and_everything_is_let_go() {
     let journal = |changes: serde_json::Value| {
         let mut held = serde_json::json!({
             "epoch": own_epoch(), "button": null, "keys": [], "x": 1.0, "y": 1.0,
@@ -425,6 +426,7 @@ fn a_journal_that_cannot_be_read_is_set_aside_and_input_starts() {
         uid: own_epoch().uid + 1,
         ..own_epoch()
     };
+    let modifier = CGEventType::FlagsChanged.0;
     for (case, bytes) in [
         ("cut short", b"{".to_vec()),
         (
@@ -445,7 +447,24 @@ fn a_journal_that_cannot_be_read_is_set_aside_and_input_starts() {
         let (outcome, engine, seen) = recovered(&path, own_epoch());
         assert!(outcome.is_ok(), "{case}: {outcome:?}");
         assert!(!engine.unsettled(), "{case}: a clean journal is written");
-        assert!(posts(&seen).is_empty(), "{case}: nothing is replayed");
+        let released: Vec<_> = posts(&seen)
+            .iter()
+            .map(|posted| (posted.kind, posted.key, posted.flags))
+            .collect();
+        assert_eq!(
+            released,
+            [
+                (modifier, 55, SHIFT | OPTION | CONTROL | FUNCTION),
+                (modifier, 56, OPTION | CONTROL | FUNCTION),
+                (modifier, 58, CONTROL | FUNCTION),
+                (modifier, 59, FUNCTION),
+                (modifier, 63, 0),
+                (CGEventType::OtherMouseUp.0, 0, 0),
+                (CGEventType::RightMouseUp.0, 0, 0),
+                (CGEventType::LeftMouseUp.0, 0, 0),
+            ],
+            "{case}: each is let go, and nothing is pressed"
+        );
         let kept: Vec<_> = std::fs::read_dir(directory.path())
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -456,9 +475,29 @@ fn a_journal_that_cannot_be_read_is_set_aside_and_input_starts() {
             std::fs::read(&kept[0]).unwrap() == bytes,
             "{case}: kept as it was"
         );
-        assert!(
-            recovered(&path, own_epoch()).0.is_ok(),
-            "{case}: next start"
-        );
+        let (outcome, _engine, seen) = recovered(&path, own_epoch());
+        assert!(outcome.is_ok(), "{case}: next start");
+        assert!(posts(&seen).is_empty(), "{case}: only once");
     }
+}
+
+#[test]
+fn a_full_disk_puts_off_letting_go_of_everything_but_not_the_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("held.json");
+    std::fs::write(&path, "{").unwrap();
+    let full = path.with_extension("pending");
+    std::fs::create_dir(&full).unwrap();
+
+    let (outcome, mut engine, seen) = recovered(&path, own_epoch());
+    assert!(outcome.is_ok(), "{outcome:?}");
+    assert!(
+        posts(&seen).is_empty(),
+        "nothing is posted before it is recorded"
+    );
+    assert!(engine.unsettled(), "it is tried again");
+
+    std::fs::remove_dir(&full).unwrap();
+    engine.release().unwrap();
+    assert!(!engine.unsettled());
 }

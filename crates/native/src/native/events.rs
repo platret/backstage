@@ -2,7 +2,7 @@
 use super::{
     activity::{self, Acting},
     ax::Looks,
-    journal::{self, Held, Journal},
+    journal::{self, Held, Journal, Left},
     lease::Grant,
 };
 use crate::native::{accessibility_trusted, session_info};
@@ -300,7 +300,15 @@ impl Engine {
     }
 
     pub(super) fn recover(&mut self, path: PathBuf) -> Result<()> {
-        let mut saved = journal::load(&path, &self.epoch)?;
+        let mut saved = match journal::load(&path, &self.epoch)? {
+            Left::Held(held) => Some(held),
+            Left::Nothing => None,
+            Left::Unreadable => {
+                self.journal = Some(Journal::new(path, None));
+                self.let_go_of_everything();
+                return Ok(());
+            }
+        };
         if let Some(held) = &mut saved {
             self.held = held.button;
             self.held_keys = held.keys.clone();
@@ -316,8 +324,22 @@ impl Engine {
 
         self.journal = Some(Journal::new(path, saved));
         self.journal_dirty = true;
-
         self.settle()
+    }
+
+    fn let_go_of_everything(&mut self) {
+        if let Some(now) = CGEvent::new(None) {
+            self.position = self.on_display(CGEvent::location(Some(&now)));
+        }
+        self.flags = MODIFIER_KEYS.iter().fold(0, |all, (_, mask)| all | mask);
+        let mut released = self.release();
+        for button in [Button::Middle, Button::Right, Button::Left] {
+            self.held = Some(button);
+            released = self.release();
+        }
+        if let Err(error) = released {
+            eprintln!("Held input could not be let go yet: {}", error.error);
+        }
     }
 
     fn settle(&mut self) -> Result<()> {

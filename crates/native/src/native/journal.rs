@@ -70,12 +70,28 @@ impl Journal {
     }
 }
 
+pub(super) enum Left {
+    Nothing,
+    Held(Held),
+    Unreadable,
+}
+
+#[cfg(test)]
+impl Left {
+    pub(super) fn held(self) -> Option<Held> {
+        match self {
+            Self::Held(held) => Some(held),
+            Self::Nothing | Self::Unreadable => None,
+        }
+    }
+}
+
 /// The input a crashed service left held in this login, if any. A journal
 /// from an earlier login, or one that cannot be decoded, is set aside, never
 /// returned.
-pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
+pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Left> {
     let Some(bytes) = read(path, epoch.uid)? else {
-        return Ok(None);
+        return Ok(Left::Nothing);
     };
 
     let held = match decode(&bytes, path, epoch.uid) {
@@ -83,16 +99,16 @@ pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
         Err(error) => {
             let kept = set_aside(path, "unreadable")?;
             eprintln!(
-                "{}; nothing was released from it, and it is kept at {}",
+                "{}; every mouse button and modifier key is let go, and it is kept at {}",
                 error.error,
                 kept.display()
             );
-            return Ok(None);
+            return Ok(Left::Unreadable);
         }
     };
 
     if held.epoch.security_session_id == epoch.security_session_id {
-        return Ok(Some(held));
+        return Ok(Left::Held(held));
     }
 
     if held.button.is_some() || !held.keys.is_empty() || held.flags != 0 {
@@ -108,7 +124,7 @@ pub(super) fn load(path: &Path, epoch: &InputEpoch) -> Result<Option<Held>> {
         );
     }
 
-    Ok(None)
+    Ok(Left::Nothing)
 }
 
 fn decode(bytes: &[u8], path: &Path, uid: u32) -> Result<Held> {

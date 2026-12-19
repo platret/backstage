@@ -4458,6 +4458,7 @@ async fn an_event_is_posted_only_after_its_conservative_held_state_is_durable() 
     );
     let held = crate::native::journal::load(&directory.path().join("held.json"), &display_epoch())
         .unwrap()
+        .held()
         .unwrap();
     assert!(held.button.is_none() && held.keys.is_empty() && held.flags == 0);
 
