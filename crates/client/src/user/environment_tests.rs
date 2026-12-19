@@ -1381,7 +1381,8 @@ fn working(home: &Path) -> impl FnMut(&Value) -> Option<Value> + '_ {
         let value = match asked(request)? {
             Request::Transactions { all, ids } => worker::transactions(home, all, &ids, &|| Ok(())),
             Request::Rollback { id, apply } => worker::rollback(home, &id, apply, &|| Ok(())),
-            _ => panic!("only copies are asked about"),
+            Request::ExpireInstalls {} => Ok(json!({"ok": true})),
+            _ => panic!("only copies and held installs are asked about"),
         };
         Some(completed(&value.unwrap().to_string()))
     }
@@ -1465,6 +1466,24 @@ async fn an_ended_sessions_copies_are_rolled_back_without_being_asked() {
 }
 
 #[tokio::test]
+async fn held_installs_expire_once_a_day() {
+    let ended = EndedSession::new();
+    let mut expired = 0;
+    for _ in 0..2 {
+        let mut work = working(&ended.sandbox.home);
+        ended
+            .undo(|request| {
+                if matches!(asked(request), Some(Request::ExpireInstalls {})) {
+                    expired += 1;
+                }
+                work(request)
+            })
+            .await;
+    }
+    assert_eq!(expired, 1);
+}
+
+#[tokio::test]
 async fn a_session_that_may_still_work_keeps_its_copies() {
     let now = backstage_core::time::now_ms();
     let running = crate::host_session::Instance::current();
@@ -1479,11 +1498,12 @@ async fn a_session_that_may_still_work_keeps_its_copies() {
         }),
     ];
     for (which, session) in sessions.iter().enumerate() {
-        assert!(!crate::cleanup::overdue(
-            session.client.output_dir().unwrap()
-        ));
         let undone = session
-            .undo(|request| panic!("nothing is asked for: {request}"))
+            .undo(|request| {
+                let expiring = matches!(asked(request), Some(Request::ExpireInstalls {}));
+                assert!(expiring, "only held installs are looked at: {request}");
+                working(&session.sandbox.home)(request)
+            })
             .await;
         assert!(!undone, "session {which} lost its copy");
     }

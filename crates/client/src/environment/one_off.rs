@@ -77,6 +77,18 @@ pub(crate) async fn remove_app(
     }
 }
 
+pub(crate) async fn expire_installs(client: &Client, ownership: &Ownership) -> Result<()> {
+    let reply = match client.desktop().kind() {
+        Kind::User(login) => {
+            crate::user::environment::expire_installs_in(client, login, ownership).await?
+        }
+    };
+    if reply["ok"] == false {
+        return Err(backstage_core::transport::refusal(&reply));
+    }
+    Ok(())
+}
+
 /// How each of `ids` stands, read without control: each asked once, in as
 /// many reads as the worker's limit needs, their answers in one list. An
 /// answer this build cannot read is left out, as one never given.

@@ -58,6 +58,7 @@ pub fn worker(path: &Path, apply: bool) -> Result<Value> {
         Request::Installs { ids } => {
             installs::states(&home, &ids, &guard, &installs::Looks::system())
         }
+        Request::ExpireInstalls {} => installs::expire(&home, &guard),
     }
 }
 

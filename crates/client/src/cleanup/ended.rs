@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     client::{Actor, Client},
+    environment,
     host_session::{
         Key,
         names::{name_of, names},
@@ -26,6 +27,7 @@ use std::{path::Path, time::Duration};
 const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
 const LAST_RETRY: Duration = Duration::from_secs(60 * 60);
 const LATELY: Duration = Duration::from_secs(10 * 60);
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 static TRIES: Records = Records {
     folder: "undoing",
@@ -110,6 +112,10 @@ impl Tries {
         Key::digest("ran")
     }
 
+    fn expired() -> Key {
+        Key::digest("held installs")
+    }
+
     fn alone(&self) -> Result<LockFile> {
         self.folder.make()?;
         self.folder.lock()
@@ -137,17 +143,18 @@ impl Tries {
     }
 
     fn forget_all_but(&self, sessions: &[Key]) {
+        let own = [Self::ran(), Self::recovery(), Self::expired()];
         for key in self.folder.listed(LISTED) {
-            if !sessions.contains(&key) && key != Self::ran() && key != Self::recovery() {
+            if !sessions.contains(&key) && !own.contains(&key) {
                 self.folder.remove(&key);
             }
         }
     }
 
-    fn ran_lately(&self, now: u64) -> bool {
+    fn within(&self, pause: Duration, key: &Key) -> bool {
         self.folder
-            .read_json::<u64>(&Self::ran())
-            .is_some_and(|at| now.abs_diff(at) < ms(LATELY))
+            .read_json::<u64>(key)
+            .is_some_and(|at| now_ms().abs_diff(at) < ms(pause))
     }
 }
 
@@ -166,6 +173,11 @@ pub async fn undo_ended(client: &Client) -> Result<()> {
     if client.stop_marked() {
         return Ok(());
     }
+    undo_due(&client, output, &tries, &sessions).await?;
+    expire_held(&client, &tries).await
+}
+
+async fn undo_due(client: &Client, output: &Path, tries: &Tries, sessions: &[Key]) -> Result<()> {
     let now = now_ms();
     let due: Vec<&Key> = sessions
         .iter()
@@ -174,23 +186,39 @@ pub async fn undo_ended(client: &Client) -> Result<()> {
     if due.is_empty() {
         return Ok(());
     }
-    if let Err(error) = ready(&client, output, &tries).await {
+    if let Err(error) = ready(client, output, tries).await {
         for session in due {
             tries.note(session, CameTo::MustWait(error.error.clone()))?;
         }
         return Ok(());
     }
     for session in due {
-        if others_wait(&client) {
+        if others_wait(client) {
             break;
         }
-        tries.note(session, undo(&client, output, session).await)?;
+        tries.note(session, undo(client, output, session).await)?;
     }
     Ok(())
 }
 
+async fn expire_held(client: &Client, tries: &Tries) -> Result<()> {
+    if tries.within(DAY, &Tries::expired()) || others_wait(client) {
+        return Ok(());
+    }
+    if client.identity().await.is_err() {
+        return Ok(());
+    }
+    let Ok(ownership) = client.controller.acquire(false) else {
+        return Ok(());
+    };
+    tries.folder.write_json(&Tries::expired(), &now_ms())?;
+    environment::expire_installs(client, &ownership).await
+}
+
 pub fn overdue(output: &Path) -> bool {
-    !Tries::at(output).ran_lately(now_ms()) && !ended_with_copies(output).is_empty()
+    let tries = Tries::at(output);
+    !tries.within(LATELY, &Tries::ran())
+        && (!tries.within(DAY, &Tries::expired()) || !ended_with_copies(output).is_empty())
 }
 
 pub fn standing_sentences(output: &Path) -> Vec<String> {

@@ -1175,3 +1175,22 @@ fn a_path_among_the_held_installs_is_told_apart() {
         assert_eq!(is_held(Path::new(path)), held, "{path}");
     }
 }
+
+#[test]
+fn a_held_install_expires_without_another_install_or_removal() {
+    let homes = Homes::new();
+    let held = id();
+    homes.install(&held, "Probe.app").unwrap();
+    homes.remove(&held);
+    homes.held_days_ago(&held, 8);
+
+    let lately = id();
+    homes.install(&lately, "Probe.app").unwrap();
+    homes.remove(&lately);
+
+    let reply = expire_telling(&homes.home, &|| Ok(()), &|_, _| true).unwrap();
+    assert_eq!(reply["ok"], true);
+
+    assert!(homes.held(&lately).exists());
+    assert!(!homes.held(&held).exists());
+}

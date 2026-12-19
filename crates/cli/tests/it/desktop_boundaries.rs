@@ -1344,7 +1344,12 @@ const ALLOWED: &[(&str, &[&str], &str)] = &[
     ),
     (
         "crates/client/src/environment/one_off.rs",
-        &["install_app", "install_states", "remove_app"],
+        &[
+            "expire_installs",
+            "install_app",
+            "install_states",
+            "remove_app",
+        ],
         "owner: installing and removing an app, and how installs stand",
     ),
     (

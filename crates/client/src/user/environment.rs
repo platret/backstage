@@ -96,6 +96,15 @@ pub(crate) async fn remove_app_in(
     send(client, &helper, Some(ownership), request).await
 }
 
+pub(crate) async fn expire_installs_in(
+    client: &Client,
+    login: &backstage_core::user::User,
+    ownership: &Ownership,
+) -> Result<Value> {
+    let helper = helper_name(login.uid)?;
+    send(client, &helper, Some(ownership), Request::ExpireInstalls {}).await
+}
+
 /// [`rollback`] in the second login `login`.
 pub(crate) async fn rollback_in(
     client: &Client,

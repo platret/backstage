@@ -33,7 +33,9 @@ use files::*;
 pub use installs::HELD_DAYS;
 pub use list::list;
 use model::*;
-pub(crate) use one_off::{install_app, install_states, installed_app, placed_app, remove_app};
+pub(crate) use one_off::{
+    expire_installs, install_app, install_states, installed_app, placed_app, remove_app,
+};
 pub(crate) use reply::{InstallState, KeptReason, Outcome, RemovalReply, RunningFrom, SideEffect};
 pub(crate) use runner::NO_PROFILE;
 use serde::{Deserialize, Serialize};

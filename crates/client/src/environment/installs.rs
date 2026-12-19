@@ -665,6 +665,24 @@ pub(super) fn remove(
     remove_moving(home, id, guard, looks, &move_between, &volume, &register)
 }
 
+pub(super) fn expire(home: &Path, guard: &impl Fn() -> Result<()>) -> Result<Value> {
+    expire_telling(home, guard, &register)
+}
+
+fn expire_telling(
+    home: &Path,
+    guard: &impl Fn() -> Result<()>,
+    registrar: Registrar,
+) -> Result<Value> {
+    guard()?;
+    if directory(&home.join(INSTALLS), false)?.is_some()
+        && let Some(store) = Store::open(home, Lock::Exclusive)?
+    {
+        store.prune(now_ms(), registrar);
+    }
+    Ok(json!({"ok": true}))
+}
+
 /// What moves an entry between two folders; tests stand in for it to cut
 /// a move short.
 type Mover<'a> = &'a dyn Fn(&fs::File, &FileName, &fs::File, &FileName) -> std::io::Result<Moved>;

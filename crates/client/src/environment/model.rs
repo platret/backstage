@@ -81,6 +81,7 @@ pub(crate) enum Request {
     Installs {
         ids: Vec<String>,
     },
+    ExpireInstalls {},
 }
 
 impl Request {
@@ -96,7 +97,8 @@ impl Request {
             Request::Apply { .. }
             | Request::Run { .. }
             | Request::InstallApp { .. }
-            | Request::RemoveApp { .. } => true,
+            | Request::RemoveApp { .. }
+            | Request::ExpireInstalls {} => true,
         }
     }
 
@@ -110,7 +112,8 @@ impl Request {
             | Request::Transactions { .. }
             | Request::InstallApp { .. }
             | Request::RemoveApp { .. }
-            | Request::Installs { .. } => false,
+            | Request::Installs { .. }
+            | Request::ExpireInstalls {} => false,
         }
     }
 }
