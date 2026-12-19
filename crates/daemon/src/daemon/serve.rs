@@ -259,7 +259,7 @@ impl Daemon {
     fn installed(uid: u32, socket: &Path, manager: String) -> Result<Arc<Self>> {
         backstage_core::user::login_log::mark(&format!("daemon.start uid={uid}"));
         preferences::type_exactly();
-        preferences::keep_desktop()?;
+        preferences::keep_desktop();
 
         let mut daemon = Self::new(
             manager,

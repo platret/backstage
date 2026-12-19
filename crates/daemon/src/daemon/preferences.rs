@@ -32,12 +32,23 @@ pub(super) fn type_exactly() {
 
 /// Keep a wallpaper click from hiding every helper window. Called only after
 /// the daemon has proved it runs as the configured helper in its Aqua login.
-pub(super) fn keep_desktop() -> Result<()> {
+pub(super) fn keep_desktop() {
+    if let Err(error) = stop_wallpaper_clicks() {
+        eprintln!("{}", error.error);
+    }
+}
+
+fn stop_wallpaper_clicks() -> Result<()> {
     use objc2::AllocAnyThread;
     use objc2_foundation::{NSString, NSUserDefaults};
     let domain = NSString::from_str("com.apple.WindowManager");
     let key = NSString::from_str("EnableStandardClickToShowDesktop");
-    let failed = || Error::new(Code::Native, "Could not set the helper desktop preference");
+    let failed = || {
+        Error::new(
+            Code::Native,
+            "A click on the helper's wallpaper may still hide its windows: the setting could not be saved",
+        )
+    };
     let defaults = NSUserDefaults::initWithSuiteName(NSUserDefaults::alloc(), Some(&domain))
         .ok_or_else(failed)?;
     defaults.setBool_forKey(false, &key);
