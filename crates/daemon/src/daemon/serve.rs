@@ -4,7 +4,7 @@ use super::capture::{Capture, Screen, screenshot};
 use crate::daemon::{
     consent,
     console_agent::ConsoleAgent,
-    facts,
+    facts, input_service,
     job::{self, Jobs},
     preferences, proof, read,
     recorder::{self, Recorder},
@@ -460,6 +460,7 @@ pub(crate) async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Res
         move || restarter.restarting.notify_one(),
     ));
     let releasing = tokio::spawn(stream::release_kept_pictures(daemon.clone()));
+    let input = keep_input_service(uid, controller_uid);
     // Kept paused from here until serving ends, however it ends: a daemon
     // that is gone must not leave it paused.
     let _keeping = daemon.agent.start();
@@ -475,6 +476,9 @@ pub(crate) async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Res
         connections: Connections::new(),
     };
     let outcome = serving.listen(&listener).await;
+    if let Some(input) = input {
+        input.abort();
+    }
 
     // Running commands are asked to end (TERM, then KILL) before the daemon
     // exits; work that misses the deadline stays unknown. Background jobs
@@ -502,6 +506,16 @@ pub(crate) async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Res
         }
     }
     outcome.and(drained).and(runs)
+}
+
+fn keep_input_service(uid: u32, controller_uid: u32) -> Option<JoinHandle<()>> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let socket = crate::helper_paths::HelperPaths::new(uid, home.clone()).input_socket();
+    Some(tokio::spawn(input_service::keep_running(
+        socket.clone(),
+        || !facts::on_console() && backstage_native::native::accessibility_trusted(),
+        move || input_service::start(uid, controller_uid, &home, &socket),
+    )))
 }
 
 /// What serving holds until it ends: what can end it, and the connections it

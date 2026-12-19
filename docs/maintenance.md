@@ -60,7 +60,7 @@ If the app was replaced but moving the helper onto it failed, Backstage keeps a 
 
 Start with `backstage doctor --json` and read `nextSteps`. A logged-out helper needs you to log in once and switch back. Missing consent needs approval in the helper's System Settings. Neither case calls for deleting the account.
 
-When Backstage specifically asks for recovery, `backstage restart` confirms a new hidden helper before clearing an unknown action outcome. Take a screenshot first if the helper can answer, and inspect the result again afterward. Recovery is not a reason to replay the uncertain action. `backstage start-input` starts or resets the input service when that is the reported missing step.
+When Backstage specifically asks for recovery, `backstage restart` confirms a new hidden helper before clearing an unknown action outcome. Take a screenshot first if the helper can answer, and inspect the result again afterward. Recovery is not a reason to replay the uncertain action. `backstage start-input` starts or resets the input service when that is the reported missing step. An input service that crashes is started again by itself within a few seconds, up to three times in ten minutes; after that, use `backstage start-input`.
 
 The same active-work check protects `restart`, replacement of a stale input
 service by `start-input`, and service replacement during `init` and

@@ -104,12 +104,15 @@ pub(crate) async fn spawn_input_in(
 
     loop {
         let state = client.status().await;
-        if client
+        let ready = client
             .desktop()
             .prove(&Observation::decode(&state))
-            .is_ok_and(|session| session.input && session.epoch.input_pid == child)
-        {
-            return Ok(child);
+            .ok()
+            .filter(|session| session.input)
+            .map(|session| session.epoch.input_pid)
+            .filter(|pid| *pid == child || !process_exists(child));
+        if let Some(pid) = ready {
+            return Ok(pid);
         }
 
         if Instant::now() >= deadline {
@@ -125,7 +128,8 @@ pub(crate) async fn spawn_input_in(
     }
 }
 
-/// The process a launch printed, the only one that may satisfy readiness.
+/// The process a launch printed: it, or once it is gone the service that
+/// was there before it, satisfies readiness.
 /// Any other answer may still have started something.
 fn launched_pid(reply: &Value) -> Result<u32> {
     let failed = || {

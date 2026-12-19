@@ -82,6 +82,8 @@ Collecting a file reads in the helper and changes nothing there; the copy is kep
 
 Cleanup takes a thing away only after checking that thing itself, holds control from start to end, writes a receipt before each step and resumes from it after a crash. It moves an install into a private holding folder of the helper's install store (`~/.config/backstage/installs/held/<installId>/`) rather than deleting it, so a wrong judgement can be undone for 7 days. A record Backstage cannot read is kept and never acted on, and finishing an effect is separate from acknowledging its records, so bookkeeping is retried without repeating an effect.
 
+The helper daemon looks at the input service's socket once a second. A service that ends as intended takes its socket away and stays down; one that crashed leaves it behind, and the daemon starts it again, at most three times in ten minutes and only while the helper is off the screen and Backstage has Accessibility. A saved Stop still holds in the new service, and an action the crash cut off stays unknown.
+
 The input journal records held keys and mouse buttons separately. A replacement input service cleans up held input before accepting new work. On a full disk it still starts and lets go of what is held, since the journal already records it; new input is refused until the journal can be written. A journal of the helper's own that cannot be decoded is set aside beside it, never replayed; a link or a file of another account is refused. Tests for cancellation or recovery must include failure during execution and cleanup, not just a successful command followed by release.
 
 ## Native and embedded views

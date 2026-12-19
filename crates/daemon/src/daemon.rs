@@ -15,6 +15,8 @@ mod crop;
 mod display_mode;
 #[cfg(target_os = "macos")]
 pub mod facts;
+#[cfg(target_os = "macos")]
+mod input_service;
 pub mod job;
 #[cfg(target_os = "macos")]
 mod preferences;

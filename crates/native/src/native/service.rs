@@ -994,7 +994,7 @@ pub async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Result<()>
     // Accessibility which app has keyboard focus fails at once, so the first
     // checked keys would be refused. Listing them only reads; nothing is posted.
     let _ = super::windows::windows();
-    let (listener, _endpoint) = super::endpoint::bind(
+    let (listener, endpoint) = super::endpoint::bind(
         &socket,
         uid,
         "input service",
@@ -1029,7 +1029,7 @@ pub async fn serve(uid: u32, controller_uid: u32, socket: PathBuf) -> Result<()>
         look: Arc::new(LiveLook),
         outcomes: Arc::default(),
     });
-    service.listen(&listener, controller_uid).await
+    service.listen(&listener, endpoint, controller_uid).await
 }
 
 impl Service {
@@ -1037,7 +1037,12 @@ impl Service {
     /// this loop never waits for the journal. Posting briefly takes the gate;
     /// cancellation takes only the gate. Recovery serializes before draining work
     /// and acquiring the engine, never holding a gate guard across that wait.
-    async fn listen(self: &Arc<Self>, listener: &UnixListener, controller_uid: u32) -> Result<()> {
+    async fn listen(
+        self: &Arc<Self>,
+        listener: &UnixListener,
+        endpoint: super::endpoint::Endpoint,
+        controller_uid: u32,
+    ) -> Result<()> {
         let mut timer = tokio::time::interval(Duration::from_millis(50));
 
         // Once its login ends (a log-out) the service can never act again, yet
@@ -1096,6 +1101,9 @@ impl Service {
         };
 
         let cleanup = finish(&self.gate, &mut tasks, &self.operations, &self.engine).await;
+        if outcome.is_err() {
+            endpoint.leave_socket();
+        }
         combine_cleanup(outcome, cleanup)
     }
 

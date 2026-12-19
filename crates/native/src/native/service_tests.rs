@@ -4950,3 +4950,35 @@ async fn a_request_the_person_could_only_deny_is_refused_at_once_and_sends_nothi
     );
     assert_eq!(posted, 0, "nothing was sent");
 }
+
+#[tokio::test]
+async fn only_a_service_that_failed_leaves_its_socket_behind() {
+    for fails in [false, true] {
+        let directory = tempfile::tempdir().unwrap();
+        let socket = directory.path().join("input").join("input.sock");
+        let (listener, endpoint) = crate::native::endpoint::bind(
+            &socket,
+            nix::unistd::getuid().as_raw(),
+            "input service",
+            crate::native::endpoint::Directory::Shared(0o755),
+        )
+        .await
+        .unwrap();
+        let service = Arc::new(service(&socket.with_extension("stopped")));
+        if fails {
+            let grant = service
+                .gate
+                .acquire(&"a".repeat(48), super::Who::Agent)
+                .unwrap();
+            let gate = std::panic::AssertUnwindSafe(|| {
+                let _guard = grant.authorize().unwrap();
+                panic!("poison ownership");
+            });
+            assert!(std::panic::catch_unwind(gate).is_err());
+        } else {
+            service.stopping.notify_one();
+        }
+        let served = service.listen(&listener, endpoint, 0).await;
+        assert_eq!((served.is_err(), socket.exists()), (fails, fails));
+    }
+}

@@ -26,6 +26,12 @@ pub struct Endpoint {
     _lock: LockFile,
 }
 
+impl Endpoint {
+    pub(crate) fn leave_socket(self) {
+        std::mem::forget(self);
+    }
+}
+
 impl Drop for Endpoint {
     fn drop(&mut self) {
         if fs::symlink_metadata(&self.socket)
