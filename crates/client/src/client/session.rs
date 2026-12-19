@@ -246,14 +246,13 @@ impl Client {
         if !requested.as_ref().is_ok_and(|reply| reply["ok"] == true) {
             // Refused before anything happened: nothing is pending.
             if settled(&requested) {
-                self.controller.clear_if(&claim)?;
+                let _ = self.controller.clear_if(&claim);
             }
             return requested;
         }
 
         if self.desktop_gone(if force { 15 } else { 30 }).await {
-            self.controller.clear_if(&claim)?;
-            let mut reply = json!({"ok": true, "loggedOut": true});
+            let mut reply = self.cleared(&claim, json!({"ok": true, "loggedOut": true}));
             if let Some(jobs) = &jobs {
                 jobs.say(&mut reply);
             }

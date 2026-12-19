@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    client::tests::{answer, dispatched, native_client},
+    client::tests::{answer, answering, dispatched, native_client},
     test_support::client_in,
 };
 use std::fs;
@@ -162,30 +162,6 @@ async fn resume_clears_the_local_stop_only_after_native_acknowledgment() {
         assert_eq!(resuming.await.is_ok(), acknowledged);
         assert_eq!(person.controller.stop_noted(), !acknowledged);
     }
-}
-
-/// Answer every request on `listener` with `reply`, noting what came.
-fn answering(
-    listener: tokio::net::UnixListener,
-    reply: impl Fn(&Value) -> Value + Send + 'static,
-) -> std::sync::Arc<std::sync::Mutex<Vec<Value>>> {
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let noted = heard.clone();
-    tokio::spawn(async move {
-        while let Ok((peer, _)) = listener.accept().await {
-            let mut peer = BufReader::new(peer);
-            let mut line = String::new();
-            if peer.read_line(&mut line).await.unwrap_or(0) == 0 {
-                continue;
-            }
-            let request: Value = serde_json::from_str(&line).unwrap();
-            let answer = format!("{}\n", reply(&request));
-            noted.lock().unwrap().push(request);
-            let _ = peer.get_mut().write_all(answer.as_bytes()).await;
-        }
-    });
-    heard
 }
 
 #[tokio::test]

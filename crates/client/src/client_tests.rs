@@ -91,6 +91,29 @@ pub(super) async fn answer(peer: &mut BufReader<UnixStream>, reply: Value) {
         .unwrap();
 }
 
+/// Answer every request on `listener` with `reply`, noting what came.
+pub(super) fn answering(
+    listener: UnixListener,
+    reply: impl Fn(&Value) -> Value + Send + 'static,
+) -> std::sync::Arc<std::sync::Mutex<Vec<Value>>> {
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let noted = heard.clone();
+    tokio::spawn(async move {
+        while let Ok((peer, _)) = listener.accept().await {
+            let mut peer = BufReader::new(peer);
+            let mut line = String::new();
+            if peer.read_line(&mut line).await.unwrap_or(0) == 0 {
+                continue;
+            }
+            let request: Value = serde_json::from_str(&line).unwrap();
+            let answer = format!("{}\n", reply(&request));
+            noted.lock().unwrap().push(request);
+            let _ = peer.get_mut().write_all(answer.as_bytes()).await;
+        }
+    });
+    heard
+}
+
 /// Exercise the transaction after session verification, with no native
 /// events: the stand-in acknowledges a press and move without a release.
 async fn standalone_input(client: &Client, session: &Session) -> Result<Value> {

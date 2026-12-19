@@ -427,21 +427,26 @@ impl Client {
             && let Err(error) = self.acquire_input_waiting(owner, &session.epoch).await
         {
             if error.uncertain {
-                // The service may now hold input for `owner`: release it, or
-                // leave the outcome pending for recovery. The unacknowledged
-                // acquire stays pending even if this cleanup succeeds.
-                let _ = self
-                    .pending_until_known(self.native_control("release", owner))
-                    .await;
+                // The service may now hold input for `owner`. Released even
+                // when that cannot be noted, as on a full disk; the
+                // unacknowledged acquire stays pending either way.
+                let claim = self.controller.quarantine();
+                let released = self.native_control("release", owner).await;
+                if let (Ok(claim), false) = (claim, released.is_err_and(|error| error.uncertain)) {
+                    let _ = self.controller.clear_if(&claim);
+                }
             }
 
             return Err(error);
         }
 
-        let generation = lease
-            .is_none()
-            .then(|| self.controller.quarantine())
-            .transpose()?;
+        let generation = match lease.is_none().then(|| self.controller.quarantine()) {
+            Some(Err(error)) => {
+                let _ = self.native_control("release", owner).await;
+                return Err(error);
+            }
+            claimed => claimed.transpose()?,
+        };
         // An agent's input is judged by the person's accounts while they
         // list any; the person's own never is.
         let (asking, permits) = if lease.is_none() {
@@ -485,10 +490,16 @@ impl Client {
             .as_ref()
             .map_or_else(|error| error.uncertain, |reply| reply["uncertain"] == true);
         let Err(cleanup) = cleanup else {
-            if !unknown {
-                self.controller.clear_if(generation)?;
+            if unknown {
+                return result;
             }
-            return result;
+            return match result {
+                Ok(reply) => Ok(self.cleared(generation, reply)),
+                Err(error) => {
+                    let _ = self.controller.clear_if(generation);
+                    Err(error)
+                }
+            };
         };
 
         // A release the stop cut short says so, as its input may.
@@ -517,11 +528,28 @@ impl Client {
     ) -> Result<T> {
         let generation = self.controller.quarantine()?;
         let outcome = change.await;
-        if !outcome.as_ref().is_err_and(|error| error.uncertain) {
-            self.controller.clear_if(&generation)?;
+        if outcome.as_ref().is_err_and(|error| error.uncertain) {
+            return outcome;
         }
+        let cleared = self.controller.clear_if(&generation);
+        let done = outcome?;
+        cleared.map_err(Error::uncertain)?;
+        Ok(done)
+    }
 
-        outcome
+    /// `reply`, a known outcome, with its claim cleared, or a warning that
+    /// it could not be: what was done stays done.
+    pub(super) fn cleared(&self, generation: &str, mut reply: Value) -> Value {
+        if let Err(error) = self.controller.clear_if(generation) {
+            let warning = json!(format!(
+                "Operation completed, but its pending marker could not be cleared: {error}"
+            ));
+            match reply["warnings"].as_array_mut() {
+                Some(warnings) => warnings.push(warning),
+                None => reply["warnings"] = json!([warning]),
+            }
+        }
+        reply
     }
 }
 

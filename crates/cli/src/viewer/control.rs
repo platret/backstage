@@ -118,7 +118,8 @@ impl Viewer {
         // Native execution can end before its background recording does.
         // Shutdown also flushes when ownership has already ended.
         let _recording = self.input_recording.lock().await;
-        let recorded = client.flush_person_input().await;
+        // Rows that could not be written are kept for the next flush.
+        let _ = client.flush_person_input().await;
 
         if previous.is_some() {
             let mut lease = self.lease.lock().await;
@@ -128,8 +129,7 @@ impl Viewer {
             }
         }
 
-        completion?;
-        recorded
+        completion.map(drop)
     }
 
     /// End whichever control is held in a task of its own, which finishes
@@ -359,7 +359,6 @@ pub(super) async fn release_native(
 ) -> Result<Option<Value>> {
     let pending = client.controller.quarantine();
     let result = client.native_control("release", owner).await;
-    let generation = pending?;
 
     match result {
         Err(error) if unknown_acquire || error.code != Code::LeaseLost || error.uncertain => {
@@ -369,7 +368,9 @@ pub(super) async fn release_native(
             Err(Error::new(Code::Uncertain, message).uncertain())
         }
         result => {
-            client.controller.clear_if(&generation)?;
+            if let Ok(generation) = pending {
+                let _ = client.controller.clear_if(&generation);
+            }
             Ok(result
                 .ok()
                 .and_then(|mut reply| reply.get_mut("signedIn").map(Value::take)))

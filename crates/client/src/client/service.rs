@@ -139,15 +139,16 @@ impl Client {
             .uncertain());
         }
 
-        self.controller.clear_if(&generation)?;
-
-        Ok(json!({
-            "ok": true,
-            "upgraded": true,
-            "previousPid": previous,
-            "pid": pid,
-            "build": state["inputService"]["build"],
-        }))
+        Ok(self.cleared(
+            &generation,
+            json!({
+                "ok": true,
+                "upgraded": true,
+                "previousPid": previous,
+                "pid": pid,
+                "build": state["inputService"]["build"],
+            }),
+        ))
     }
 
     /// Ask exactly `pid` to shut down over its authenticated socket, then wait

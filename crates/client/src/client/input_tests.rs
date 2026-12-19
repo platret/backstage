@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     client::tests::{
-        another, answer, dispatched, native_client, received, recovery_settles_the_abandoned_claim,
-        stoppable, textedit,
+        another, answer, answering, dispatched, native_client, received,
+        recovery_settles_the_abandoned_claim, stoppable, textedit,
     },
     test_support::client_in,
 };
@@ -415,5 +415,68 @@ fn preparation_fits_before_the_client_reply_timeout() {
     assert_eq!(
         client.input_transport().timeout,
         std::time::Duration::from_secs(5)
+    );
+}
+
+/// One agent's key press beside another agent's running command, whose
+/// claim must stay in the marker, while the disk fills as the input service
+/// is asked `full_at`: what the agent heard, and the operations it was asked.
+async fn pressed_as_the_disk_fills(full_at: &'static str) -> (Result<Value>, Vec<String>) {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, client, listener, session) = native_client();
+    let state = dir.path().join("state");
+    let _running = client.controller.quarantine_command().unwrap();
+    let ownership = client.controller.acquire_beside_commands().unwrap();
+    let full = state.clone();
+    let heard = answering(listener, move |request| {
+        if request["op"] == full_at {
+            std::fs::set_permissions(&full, std::fs::Permissions::from_mode(0o500)).unwrap();
+        }
+        match request["op"].as_str() {
+            Some("input") => json!({"ok": true, "performed": 1}),
+            _ => json!({"ok": true}),
+        }
+    });
+    let actions = json!([{"type": "key", "key": "a"}]);
+    let outcome = client
+        .input_in_session(
+            actions::Batch::decode(&actions).unwrap(),
+            None,
+            None,
+            None,
+            &session,
+        )
+        .await;
+    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+    drop(ownership);
+    let asked = heard
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|request| request["op"].as_str().unwrap().to_owned())
+        .collect();
+    (outcome, asked)
+}
+
+#[tokio::test]
+async fn delivered_input_whose_marker_cannot_be_rewritten_is_still_reported_delivered() {
+    let (outcome, asked) = pressed_as_the_disk_fills("input").await;
+    assert_eq!(asked, ["acquire", "input", "release"], "it was delivered");
+    let reply = outcome.expect("delivered input is not a failure");
+    assert_eq!(reply["ok"], true);
+    assert!(
+        reply["warnings"].is_array(),
+        "what could not be settled is said"
+    );
+}
+
+#[tokio::test]
+async fn a_grant_whose_claim_cannot_be_settled_is_released_at_once() {
+    let (outcome, asked) = pressed_as_the_disk_fills("acquire").await;
+    assert!(outcome.is_err(), "{outcome:?}");
+    assert_eq!(
+        asked,
+        ["acquire", "release"],
+        "the input service keeps its grant until it expires"
     );
 }
