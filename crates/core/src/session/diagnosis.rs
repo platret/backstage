@@ -1,5 +1,5 @@
 //! Doctor checks and their public guidance, derived from one observation.
-use super::{Observation, Session, connection_refusal};
+use super::{Observation, Session, connection_refusal, helper::State};
 use crate::error::{Code, Error, Result};
 use serde_json::{Value, json};
 
@@ -262,6 +262,8 @@ pub const START_INPUT: &str = "Run backstage start-input.";
 pub const LOGGED_OUT: &str = "The helper is logged out (after a restart or a log-out). Log in \
      to it once, then switch back: backstage switch locks the screen for that.";
 
+pub const UNFINISHED: &str = "Setup is not finished. Open Backstage, or run backstage init.";
+
 impl Absence {
     /// Its name in a report, as the overview reads it.
     pub fn as_str(&self) -> &'static str {
@@ -271,28 +273,33 @@ impl Absence {
         }
     }
 
+    pub fn step(&self, state: State) -> &'static str {
+        match self {
+            Self::Missing => {
+                "The helper account no longer exists. Run backstage init to set up a new one."
+            }
+            Self::LoggedOut(_) if state == State::LoggedOut => LOGGED_OUT,
+            Self::LoggedOut(_) => UNFINISHED,
+        }
+    }
+
     /// Put this in a doctor report: `absence` and `account` for the
     /// overview, and the running check's step (in its place among the
     /// next steps) in words for the command line.
     ///
     /// Objects and legacy null reports are enriched. Other roots are
     /// replaced with a certain state-error report.
-    pub fn explain(&self, report: &mut Value) {
+    pub fn explain(&self, report: &mut Value, state: State) {
         if let Err(error) = require_report(report) {
             *report = json!(error);
             return;
         }
         report["absence"] = json!(self.as_str());
 
-        let step = match self {
-            Self::Missing => {
-                "The helper account no longer exists. Run backstage init to set up a new one."
-            }
-            Self::LoggedOut(name) => {
-                report["account"] = json!(name);
-                LOGGED_OUT
-            }
-        };
+        if let Self::LoggedOut(name) = self {
+            report["account"] = json!(name);
+        }
+        let step = self.step(state);
 
         let running = report["checks"].as_array_mut().and_then(|checks| {
             checks

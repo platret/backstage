@@ -67,7 +67,7 @@ backstage screenshot
 
 Backstage saves a PNG and returns its path. Open that file and confirm that it shows the helper's desktop. To watch the helper in a separate Backstage window, run `backstage monitor` or choose **Open Backstage** from the menu bar panel.
 
-After a Mac restart, log in to the helper once and switch back to your account. A logged-out helper cannot run tasks. You do not need to create another account or repeat `backstage init` just because it is logged out.
+After a Mac restart, log in to the helper once and switch back to your account. A logged-out helper cannot run tasks. You do not need to create another account or repeat `backstage init` just because it is logged out. If `backstage doctor` says that setup is not finished, open Backstage or run `backstage init`; both continue where setup stopped.
 
 ## Terminal setup
 

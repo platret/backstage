@@ -460,12 +460,13 @@ async fn observe(client: &Client, uid: u32, report: &mut Value) {
     let status = client.status().await;
     let reachable = status["ok"] == true;
     let session = require_hidden(&status, uid).ok();
-    let absence = crate::user::helper::look(client, &status).await.absence;
+    let look = crate::user::helper::look(client, &status).await;
 
     report["session"] = json!({
         "reachable": reachable,
         "code": status["code"],
-        "absence": absence.as_ref().map(backstage_core::session::Absence::as_str),
+        "absence": look.absence.as_ref().map(backstage_core::session::Absence::as_str),
+        "nextStep": look.absence.as_ref().map(|absence| absence.step(look.state())),
         "graphical": status["session"]["managerName"],
         "onConsole": status["session"]["onConsole"],
         "hidden": reachable.then_some(session.is_some()),
@@ -525,14 +526,12 @@ fn next_steps(report: &Value) -> Vec<String> {
                 .to_owned(),
         );
     } else if report["session"]["reachable"] != true {
-        let step = match report["session"]["absence"].as_str() {
-            Some("loggedOut") => backstage_core::session::LOGGED_OUT,
-            Some("missing") => {
-                "The helper account no longer exists. Run backstage init to set up a new one."
-            }
-            _ => "Start the helper: run backstage init (safe to run again).",
-        };
-        steps.push(step.to_owned());
+        steps.push(
+            report["session"]["nextStep"]
+                .as_str()
+                .unwrap_or("Start the helper: run backstage init (safe to run again).")
+                .to_owned(),
+        );
     } else if report["session"]["hidden"] != true {
         steps.push("Switch back to your own account without logging the helper out.".to_owned());
     }

@@ -1,6 +1,6 @@
 use super::{
-    Absence, FOCUS_APP, LOGGED_OUT, Observation, diagnosis, has_capability, input_build_current,
-    require_hidden, silent, validate_target_uid,
+    Absence, FOCUS_APP, LOGGED_OUT, Observation, UNFINISHED, diagnosis, has_capability,
+    helper::State, input_build_current, require_hidden, silent, validate_target_uid,
 };
 use crate::error::Code;
 use serde_json::json;
@@ -149,14 +149,27 @@ fn only_a_helper_that_did_not_answer_is_explained() {
 #[test]
 fn a_logged_out_helper_says_how_to_log_it_in() {
     let mut report = diagnosis(json!({"ok": false, "code": "io"}), 501).value;
-    Absence::LoggedOut("backstage".into()).explain(&mut report);
+    Absence::LoggedOut("backstage".into()).explain(&mut report, State::LoggedOut);
     assert_eq!(report["absence"], "loggedOut");
     assert_eq!(report["account"], "backstage");
     assert_eq!(report["checks"][0]["nextStep"], LOGGED_OUT);
     assert_eq!(report["nextSteps"][0], LOGGED_OUT);
 
+    for unfinished in [
+        State::NotChosen,
+        State::Asked,
+        State::Allowed,
+        State::Installed,
+        State::UnknownOutcome,
+    ] {
+        let mut report = diagnosis(json!({"ok": false, "code": "io"}), 501).value;
+        Absence::LoggedOut("backstage".into()).explain(&mut report, unfinished);
+        assert_eq!(report["absence"], "loggedOut");
+        assert_eq!(report["nextSteps"][0], UNFINISHED);
+    }
+
     let mut gone = diagnosis(json!({"ok": false, "code": "io"}), 501).value;
-    Absence::Missing.explain(&mut gone);
+    Absence::Missing.explain(&mut gone, State::NotChosen);
     assert_eq!(gone["absence"], "missing");
     assert!(gone.get("account").is_none());
 }
@@ -314,7 +327,7 @@ fn unsupported_report_roots_return_a_certain_error_instead_of_panicking() {
         for value in crate::test_support::unsupported_report_roots() {
             outcomes.push(std::panic::catch_unwind(|| {
                 let mut report = value;
-                absence.explain(&mut report);
+                absence.explain(&mut report, State::LoggedOut);
                 report
             }));
         }
@@ -332,10 +345,10 @@ fn unsupported_report_roots_return_a_certain_error_instead_of_panicking() {
 #[test]
 fn a_legacy_null_report_keeps_its_existing_absence_fields() {
     let mut missing = json!(null);
-    Absence::Missing.explain(&mut missing);
+    Absence::Missing.explain(&mut missing, State::NotChosen);
     assert_eq!(missing, json!({"absence": "missing", "checks": null}));
     let mut logged_out = json!(null);
-    Absence::LoggedOut("helper".into()).explain(&mut logged_out);
+    Absence::LoggedOut("helper".into()).explain(&mut logged_out, State::LoggedOut);
     assert_eq!(
         logged_out,
         json!({"absence": "loggedOut", "account": "helper", "checks": null})

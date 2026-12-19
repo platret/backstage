@@ -58,7 +58,9 @@ pub async fn report(
         .await
         .unwrap_or_else(|_| json!(late()));
     let mut doctor = match client.desktop().kind() {
-        Kind::User(login) => crate::user::overview::user_report(login, reply, until, idle).await,
+        Kind::User(login) => {
+            crate::user::overview::user_report(client, login, reply, until, idle).await
+        }
     };
     let status = &mut doctor.diagnosis.value;
 

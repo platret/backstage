@@ -28,7 +28,7 @@ static LOGINS: Shared<(Vec<u32>, bool)> = Shared::new(REUSE);
 static RESTARTS: Shared<Option<Vec<crate::console_agents::Restart>>> = Shared::new(RESTARTS_REUSE);
 
 /// Why the silent helper is down.
-static ABSENCE: Shared<Option<backstage_core::session::Absence>> = Shared::new(ABSENCE_REUSE);
+static ABSENCE: Shared<crate::user::helper::Look> = Shared::new(ABSENCE_REUSE);
 
 /// Whether the idle time apps read has stopped in this login.
 static IDLE_TIME: Shared<crate::idle_time::IdleTime> = Shared::new(IDLE_TIME_REUSE);
@@ -39,6 +39,7 @@ static IDLE_TIME: Shared<crate::idle_time::IdleTime> = Shared::new(IDLE_TIME_REU
 /// switching to and from it has stopped the idle time the person's apps
 /// read, which `idle` says may be restarted.
 pub(crate) async fn user_report(
+    client: &crate::client::Client,
     login: &backstage_core::user::User,
     reply: Value,
     until: Instant,
@@ -47,13 +48,17 @@ pub(crate) async fn user_report(
     let uid = login.uid;
     // Why a silent helper is down, asked off the runtime (and only then).
     let silent = backstage_core::session::silent(&reply);
-    let absence = if silent {
+    let look = if silent {
+        let controller = client.controller.clone();
         ABSENCE
             .get(uid, until, move || {
-                backstage_core::user::logins::absence(uid)
+                crate::user::helper::read(
+                    &controller,
+                    uid,
+                    backstage_core::session::helper::Answer::Silent,
+                )
             })
             .await
-            .flatten()
     } else {
         None
     };
@@ -61,9 +66,11 @@ pub(crate) async fn user_report(
     let answered = crate::console_agents::answered(&reply);
     let mut doctor = crate::user::capability::doctor_report(reply, login);
     let status = &mut doctor.diagnosis.value;
-    if let Some(absence) = &absence {
-        absence.explain(status);
-    }
+    let absence = look.and_then(|look| {
+        let absence = look.absence.clone()?;
+        absence.explain(status, look.state());
+        Some(absence)
+    });
 
     // Logins Backstage can close: deleted accounts' logins, and the helper's own
     // when its desktop is up but Backstage there stays silent. Unknown is none.

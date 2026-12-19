@@ -260,17 +260,24 @@ fn preview_names_its_helper_or_says_how() {
 }
 
 #[test]
-fn login_is_advised_only_for_a_confirmed_logout() {
-    for absence in [Some("loggedOut"), Some("missing"), None] {
+fn login_is_advised_only_for_a_confirmed_logout_after_a_finished_setup() {
+    use backstage_core::session::{Absence, helper::State};
+
+    let logged_out = Absence::LoggedOut("helper".into());
+    for (absence, state, login) in [
+        (Some(&logged_out), State::LoggedOut, true),
+        (Some(&logged_out), State::Asked, false),
+        (Some(&Absence::Missing), State::NotChosen, false),
+        (None, State::Starting, false),
+    ] {
         let steps = next_steps(&json!({
-            "session": {"reachable": false, "absence": absence},
+            "session": {
+                "reachable": false,
+                "nextStep": absence.map(|absence| absence.step(state)),
+            },
         }));
-        if absence == Some("loggedOut") {
-            assert!(steps[0].contains("Log in"));
-        } else {
-            assert!(!steps[0].contains("Log in"), "{absence:?}");
-            assert!(steps[0].contains("backstage init"), "{absence:?}");
-        }
+        assert_eq!(steps[0].contains("Log in"), login, "{state:?}");
+        assert_eq!(steps[0].contains("backstage init"), !login, "{state:?}");
     }
 }
 

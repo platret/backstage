@@ -15,9 +15,7 @@ pub(crate) async fn user_report(client: &Client, login: &backstage_core::user::U
 
     // Not answering because the helper is logged out or gone: only the
     // person can log it in again.
-    let absence = backstage_client::user::helper::look(client, &status)
-        .await
-        .absence;
+    let look = backstage_client::user::helper::look(client, &status).await;
 
     let shell_blocked = status["code"] == "blocked";
     let sound = sound_warning(&status);
@@ -40,8 +38,8 @@ pub(crate) async fn user_report(client: &Client, login: &backstage_core::user::U
         warnings.push(json!(warning));
     }
 
-    if let Some(absence) = &absence {
-        absence.explain(&mut report);
+    if let Some(absence) = &look.absence {
+        absence.explain(&mut report, look.state());
     }
 
     // Both states make the helper unusable; init refuses them too.

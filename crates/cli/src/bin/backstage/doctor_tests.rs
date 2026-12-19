@@ -464,3 +464,26 @@ fn an_agent_is_not_told_to_quit_an_app() {
     );
     assert_eq!(report["warnings"], json!([]));
 }
+
+#[tokio::test]
+async fn doctor_names_init_for_a_logged_out_helper_that_was_never_set_up() {
+    let uid = 89;
+    assert!(!backstage_client::user::setup::migrate::recorded(uid));
+    assert!(!backstage_client::user::setup::migrate::settled(uid));
+    let directory = tempfile::tempdir().unwrap();
+    let mut client = backstage_client::test_support::client(directory.path());
+    client.config.helper_uid = uid;
+    let login = backstage_core::user::User { uid };
+
+    let Observed { report, .. } = crate::user::doctor::user_report(&client, &login).await;
+
+    assert_eq!(report["absence"], "loggedOut", "{report}");
+    let running = report["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["name"] == "Helper running")
+        .unwrap();
+    let step = running["nextStep"].as_str().unwrap();
+    assert!(step.contains("backstage init"), "{step}");
+}

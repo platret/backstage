@@ -14,7 +14,7 @@ For `config-invalid`, read the filename and parse error. Repair that file rather
 
 ## The helper is logged out or on screen
 
-After a Mac restart, the helper needs one login before it can run tasks. Log in to that account, then switch back to your own account without logging the helper out. Run `backstage doctor --json` again. Do not rerun `backstage init` merely because the helper is logged out.
+After a Mac restart, the helper needs one login before it can run tasks. Log in to that account, then switch back to your own account without logging the helper out. Run `backstage doctor --json` again. Do not rerun `backstage init` merely because the helper is logged out; run it when `doctor` says that setup is not finished.
 
 If the helper is currently on screen, return to your own account. Backstage refuses automated input while the helper is the foreground login. If a command was interrupted by the switch, inspect its effects before continuing.
 

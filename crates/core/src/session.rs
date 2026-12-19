@@ -6,9 +6,9 @@ mod epoch;
 pub mod helper;
 
 pub use diagnosis::{Absence, silent};
-pub use diagnosis::{Diagnosis, Guidance, LOGGED_OUT, require_report};
+pub use diagnosis::{Diagnosis, Guidance, require_report};
 #[cfg(any(test, feature = "test-support"))]
-pub use diagnosis::{START_INPUT, diagnosis};
+pub use diagnosis::{LOGGED_OUT, START_INPUT, UNFINISHED, diagnosis};
 pub use epoch::{Display, Epoch, InputEpoch};
 
 use crate::account::FIRST_USER_UID;
