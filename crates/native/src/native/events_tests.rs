@@ -311,3 +311,100 @@ async fn each_character_after_the_first_is_judged_again_and_one_that_asks_stops_
         "the first character's down and up, nothing after"
     );
 }
+
+fn recovered(path: &std::path::Path, epoch: InputEpoch) -> (Result<()>, Engine, Vec<tap::Seen>) {
+    let (tap, seen) = tap::Tap::new();
+    let mut engine = Engine::tapped(epoch, None, tap);
+    let outcome = engine.recover(path.to_owned());
+    let seen = seen.lock().unwrap().clone();
+    (outcome, engine, seen)
+}
+
+fn own_epoch() -> InputEpoch {
+    InputEpoch {
+        uid: nix::unistd::getuid().as_raw(),
+        ..epoch()
+    }
+}
+
+fn crashed_holding(path: &std::path::Path, button: Option<Button>, keys: Vec<u16>, flags: u64) {
+    Journal::new(path.to_owned(), None)
+        .write(Held {
+            epoch: own_epoch(),
+            button,
+            keys,
+            x: 10.0,
+            y: 20.0,
+            count: 1,
+            mouse_number: 7,
+            flags,
+        })
+        .unwrap();
+}
+
+#[test]
+fn recovery_on_a_full_disk_releases_what_was_held_and_starts() {
+    let (up, key_up, modifier) = (
+        CGEventType::LeftMouseUp.0,
+        CGEventType::KeyUp.0,
+        CGEventType::FlagsChanged.0,
+    );
+    for (button, keys, flags, expected) in [
+        (Some(Button::Left), Vec::new(), 0, vec![(up, 0)]),
+        (
+            Some(Button::Left),
+            vec![12],
+            COMMAND,
+            vec![(up, 0), (key_up, 12)],
+        ),
+        (
+            None,
+            Vec::new(),
+            COMMAND | SHIFT,
+            vec![(modifier, 55), (modifier, 56)],
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("held.json");
+        crashed_holding(&path, button, keys, flags);
+        let full = path.with_extension("pending");
+        std::fs::create_dir(&full).unwrap();
+
+        let restarted = InputEpoch {
+            process_id: 2,
+            width: 5.0,
+            ..own_epoch()
+        };
+        let (outcome, mut engine, seen) = recovered(&path, restarted);
+        assert!(outcome.is_ok(), "the service starts: {outcome:?}");
+        let released: Vec<_> = posts(&seen)
+            .iter()
+            .map(|posted| (posted.kind, posted.key))
+            .collect();
+        assert_eq!(released, expected);
+        assert!(!engine.held_input());
+        assert!(engine.unsettled(), "the journal is still to be written");
+
+        std::fs::remove_dir(&full).unwrap();
+        engine.release().unwrap();
+        let clean = journal::load(&path, &own_epoch()).unwrap().unwrap();
+        assert!(clean.button.is_none() && clean.keys.is_empty() && clean.flags == 0);
+    }
+}
+
+#[test]
+fn a_service_with_nothing_held_starts_on_a_full_disk_but_posts_nothing_new() {
+    for (case, journal) in [("a clean journal", true), ("no journal yet", false)] {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("held.json");
+        if journal {
+            crashed_holding(&path, None, Vec::new(), 0);
+        }
+        std::fs::create_dir(path.with_extension("pending")).unwrap();
+        let (outcome, mut engine, _seen) = recovered(&path, own_epoch());
+        assert!(outcome.is_ok(), "{case}: {outcome:?}");
+        assert!(engine.rebind(own_epoch()).is_ok(), "{case}: nor a reset");
+        assert!(engine.key(0, 0, None).is_err(), "{case}: no new press");
+        assert_eq!(engine.posted, 0, "{case}");
+    }
+}

@@ -44,7 +44,9 @@ fn nonzero_press_number_survives_restart_and_cleanup_commit() {
         mouse_number: 37,
         flags: 1 << 20,
     };
-    Journal::new(path.clone()).write(held.clone()).unwrap();
+    Journal::new(path.clone(), None)
+        .write(held.clone())
+        .unwrap();
 
     // A replacement input process must retain the interrupted press's
     // number so its release can match the already-posted mouse-down.
@@ -59,7 +61,9 @@ fn nonzero_press_number_survives_restart_and_cleanup_commit() {
     recovered.keys.clear();
     recovered.flags = 0;
 
-    Journal::new(path.clone()).write(recovered.clone()).unwrap();
+    Journal::new(path.clone(), None)
+        .write(recovered.clone())
+        .unwrap();
     let clean = load(&path, &epoch).unwrap().unwrap();
     assert!(clean == recovered);
     assert_eq!(clean.mouse_number, 37);
@@ -214,7 +218,7 @@ fn a_failed_pointer_move_write_still_allows_the_release_to_be_posted() {
         mouse_number: 1,
         flags: 0,
     };
-    let mut journal = Journal::new(path.clone());
+    let mut journal = Journal::new(path.clone(), None);
     let mut posted = Vec::new();
     {
         // Posting is recorded only after the conservative journal write succeeds.
@@ -265,7 +269,7 @@ fn failed_clean_commit_is_retried_without_losing_the_held_record() {
         mouse_number: 0,
         flags: 1 << 20,
     };
-    let mut journal = Journal::new(path.clone());
+    let mut journal = Journal::new(path.clone(), None);
     journal.write(held.clone()).unwrap();
 
     held.keys.clear();

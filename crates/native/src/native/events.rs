@@ -176,7 +176,7 @@ impl Engine {
     #[cfg(test)]
     pub(super) fn tapped(epoch: InputEpoch, journal: Option<PathBuf>, tap: tap::Tap) -> Self {
         let mut engine = Self::with_source(epoch, Source(None));
-        engine.journal = journal.map(Journal::new);
+        engine.journal = journal.map(|path| Journal::new(path, None));
         engine.tap = Some(tap);
         engine
     }
@@ -300,9 +300,10 @@ impl Engine {
     }
 
     pub(super) fn recover(&mut self, path: PathBuf) -> Result<()> {
-        if let Some(held) = journal::load(&path, &self.epoch)? {
+        let mut saved = journal::load(&path, &self.epoch)?;
+        if let Some(held) = &mut saved {
             self.held = held.button;
-            self.held_keys = held.keys;
+            self.held_keys = held.keys.clone();
             self.flags = held.flags;
             self.click_count = held.count;
             self.mouse_number = held.mouse_number;
@@ -310,12 +311,27 @@ impl Engine {
                 x: held.x,
                 y: held.y,
             });
+            (held.x, held.y) = (self.position.x, self.position.y);
         }
 
-        self.journal = Some(Journal::new(path));
+        self.journal = Some(Journal::new(path, saved));
         self.journal_dirty = true;
 
-        self.release()
+        self.settle()
+    }
+
+    fn settle(&mut self) -> Result<()> {
+        let released = self.release();
+        if self.held_input() {
+            return released;
+        }
+        if let Err(error) = released {
+            eprintln!(
+                "Nothing is held, but that could not be saved yet: {}",
+                error.error
+            );
+        }
+        Ok(())
     }
 
     pub(super) fn rebind(&mut self, current: InputEpoch) -> Result<()> {
@@ -332,7 +348,7 @@ impl Engine {
         self.journal_dirty = true;
         self.position = self.on_display(self.position);
 
-        self.release()
+        self.settle()
     }
 
     /// `point`, moved onto the display if it lies past an edge.
@@ -343,18 +359,28 @@ impl Engine {
         }
     }
 
+    fn holding(&self, point: Point, flags: u64) -> Held {
+        Held {
+            epoch: self.epoch.clone(),
+            button: self.held,
+            keys: self.held_keys.clone(),
+            x: point.x,
+            y: point.y,
+            count: self.click_count,
+            mouse_number: self.mouse_number,
+            flags,
+        }
+    }
+
+    fn recorded(&self, point: Point, flags: u64) -> bool {
+        self.journal
+            .as_ref()
+            .is_some_and(|journal| journal.covers(&self.holding(point, flags)))
+    }
+
     fn persist(&mut self, point: Point, flags: u64) -> Result<()> {
+        let held = self.holding(point, flags);
         if let Some(journal) = &mut self.journal {
-            let held = Held {
-                epoch: self.epoch.clone(),
-                button: self.held,
-                keys: self.held_keys.clone(),
-                x: point.x,
-                y: point.y,
-                count: self.click_count,
-                mouse_number: self.mouse_number,
-                flags,
-            };
             #[cfg(test)]
             if let Some(tap) = &mut self.tap {
                 tap.before_write(&held)?;
@@ -382,7 +408,11 @@ impl Engine {
         // states may need releasing after a crash.
         self.flags |= flags;
         self.journal_dirty = true;
-        self.persist(point, self.flags)?;
+        if let Err(error) = self.persist(point, self.flags)
+            && !self.recorded(point, self.flags)
+        {
+            return Err(error);
+        }
 
         self.check()?;
         let _authorization = self.grant.as_ref().map(Grant::authorize).transpose()?;

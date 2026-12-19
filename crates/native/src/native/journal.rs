@@ -27,6 +27,16 @@ pub(super) struct Held {
     pub(super) flags: u64,
 }
 
+impl Held {
+    fn covers(&self, later: &Self) -> bool {
+        (later.button.is_none() || later.button == self.button)
+            && later.keys.iter().all(|key| self.keys.contains(key))
+            && later.flags & !self.flags == 0
+            && (later.x, later.y) == (self.x, self.y)
+            && (later.count, later.mouse_number) == (self.count, self.mouse_number)
+    }
+}
+
 /// The last successful replacement is cached only to avoid writing an unchanged
 /// record twice. A failed replacement preserves the last successful record.
 pub(super) struct Journal {
@@ -35,8 +45,12 @@ pub(super) struct Journal {
 }
 
 impl Journal {
-    pub(super) fn new(path: PathBuf) -> Self {
-        Self { path, saved: None }
+    pub(super) fn new(path: PathBuf, saved: Option<Held>) -> Self {
+        Self { path, saved }
+    }
+
+    pub(super) fn covers(&self, held: &Held) -> bool {
+        self.saved.as_ref().is_some_and(|saved| saved.covers(held))
     }
 
     pub(super) fn write(&mut self, held: Held) -> Result<()> {
