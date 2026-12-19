@@ -569,52 +569,6 @@ async fn failed_recovery_keeps_unknown_outcomes_pending() {
     assert_eq!(status["overview"]["pending"], 1);
 }
 
-/// Only the viewer process a record names counts as running: not
-/// another process, and not another program answering on the port.
-#[tokio::test]
-async fn a_running_viewer_is_the_process_its_record_names() {
-    let dir = tempfile::tempdir().unwrap();
-    let (viewer, server) = served(dir.path(), CONNECTIONS).await;
-    let port = viewer
-        .authority
-        .rsplit(':')
-        .next()
-        .unwrap()
-        .parse()
-        .unwrap();
-    let record = dir.path().join(MENUBAR_RECORD);
-    let check =
-        |record: std::path::PathBuf| tokio::task::spawn_blocking(move || running(&record, port));
-
-    let write = |pid: u32, url: &str| {
-        std::fs::write(&record, json!({"url": url, "pid": pid}).to_string()).unwrap();
-    };
-
-    write(std::process::id(), &viewer.url);
-    assert!(check(record.clone()).await.unwrap().is_some());
-
-    write(1, &viewer.url);
-    assert!(
-        check(record.clone()).await.unwrap().is_none(),
-        "another process"
-    );
-
-    // A program that answers anything with a 200.
-    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/secret/", other.local_addr().unwrap());
-    std::thread::spawn(move || {
-        use std::io::{Read, Write};
-
-        for mut stream in other.incoming().flatten() {
-            let _ = stream.read(&mut [0u8; 1024]);
-            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 11\r\n\r\n{\"ok\":true}");
-        }
-    });
-    assert_eq!(answering_off(&url).await, None);
-
-    server.abort();
-}
-
 /// With every request slot taken, the viewer can still be found and
 /// control can still be ended.
 #[tokio::test]
@@ -867,9 +821,9 @@ async fn a_settings_change_moves_the_viewer_to_the_new_helper() {
 
     let record = base.join("out").join(MENUBAR_RECORD);
     std::fs::create_dir_all(record.parent().unwrap()).unwrap();
-    let written = json!({"url": viewer.url, "pid": std::process::id()});
-    std::fs::write(&record, written.to_string()).unwrap();
-    *viewer.record.lock().unwrap() = Some((record.clone(), written));
+    let written = MenuBar::here(&viewer.url).unwrap();
+    written.save(&base.join("out")).unwrap();
+    *viewer.record.lock().unwrap() = Some((base.join("out"), written));
     viewer.lease.lock().await.acquire(&controller).unwrap();
 
     viewer.follow_settings().await;
@@ -901,7 +855,10 @@ async fn a_settings_change_moves_the_viewer_to_the_new_helper() {
     let elsewhere = base.join("elsewhere").join(MENUBAR_RECORD);
     assert!(elsewhere.exists());
     assert!(!moved.exists());
-    assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, elsewhere);
+    assert_eq!(
+        viewer.record.lock().unwrap().as_ref().unwrap().0,
+        base.join("elsewhere")
+    );
 }
 
 /// A stand-in for the helper's input service at `socket`. It reports
@@ -3148,26 +3105,127 @@ async fn only_app_status_contains_populated_private_account_inventory_and_note()
 }
 
 #[tokio::test]
-async fn a_second_menu_bar_on_another_port_refuses_and_leaves_the_running_ones_record_alone() {
+async fn a_second_menu_bar_ends_and_leaves_the_running_ones_record_alone() {
     let dir = tempfile::tempdir().unwrap();
     let client = client(dir.path());
     let output = client.output_dir().unwrap().to_path_buf();
-    let record = output.join(MENUBAR_RECORD);
-    let written = br#"{"url":"http://127.0.0.1:8799/private/","pid":4242}"#;
-    std::fs::write(&record, written).unwrap();
-    let _running = crate::menubar::alone(&output).unwrap();
+    let running = MenuBar::here("http://127.0.0.1:8799/private/").unwrap();
+    running.save(&output).unwrap();
+    let _running = crate::menubar::alone(&output).unwrap().unwrap();
 
-    let program = crate::menubar::Program {
-        executable: dir.path().join("never started"),
-        config: dir.path().join("u.toml"),
-    };
-    let error = serve(client, 0, program, |_| panic!("a second menu bar started"))
+    let second = async |port| {
+        let program = crate::menubar::Program {
+            executable: dir.path().join("never started"),
+            config: dir.path().join("u.toml"),
+        };
+        serve(client.clone(), port, program, |_| {
+            panic!("a second menu bar started")
+        })
         .await
-        .unwrap_err();
+    };
+    let pid = std::process::id();
+    for port in [None, Some(8799)] {
+        assert_eq!(
+            second(port).await.unwrap(),
+            json!({"ok": true, "alreadyRunning": true, "running": true, "pid": pid})
+        );
+    }
+    let error = second(Some(8800)).await.unwrap_err();
     assert_eq!(error.code, Code::Menubar);
     assert_eq!(
         error.error,
-        "The menu bar already runs as process 4242 on port 8799"
+        format!("The menu bar already runs as process {pid} on port 8799")
     );
-    assert_eq!(std::fs::read(&record).unwrap(), written);
+    assert_eq!(menu_bar(&output).alive(), Some(running));
+}
+
+#[tokio::test]
+async fn the_menu_bar_takes_a_free_port_unless_told_one_and_says_when_that_is_taken() {
+    let dir = tempfile::tempdir().unwrap();
+    let client = client(dir.path());
+    let output = client.output_dir().unwrap().to_path_buf();
+    let program = || crate::menubar::Program {
+        executable: "/usr/bin/true".into(),
+        config: dir.path().join("u.toml"),
+    };
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port();
+
+    let error = serve(client.clone(), Some(port), program(), |_| {
+        panic!("the port is taken")
+    })
+    .await
+    .unwrap_err();
+    assert_eq!(error.code, Code::PortInUse);
+    assert_eq!(
+        error.error,
+        format!("Port {port} is in use by another program.")
+    );
+    assert!(matches!(menu_bar(&output), Presence::Absent));
+
+    let ready = std::cell::Cell::new(None);
+    serve(client.clone(), None, program(), |shown| {
+        assert!(!shown.to_string().contains("127.0.0.1"), "{shown}");
+        ready.set(menu_bar(&output).alive());
+    })
+    .await
+    .unwrap();
+    let found = ready.take().expect("found through its record");
+    assert_ne!(found.port(), Some(port));
+    assert_ne!(found.port(), Some(0));
+    assert!(
+        matches!(menu_bar(&output), Presence::Absent),
+        "its record goes with it"
+    );
+}
+
+#[tokio::test]
+async fn a_record_that_could_not_be_written_leaves_none() {
+    const TEST: &str = "viewer::tests::a_record_that_could_not_be_written_leaves_none";
+    const DIRECTORY: &str = "BACKSTAGE_RECORD_TEST_DIRECTORY";
+    if let Some(directory) = std::env::var_os(DIRECTORY).map(std::path::PathBuf::from) {
+        let program = crate::menubar::Program {
+            executable: "/bin/cat".into(),
+            config: directory.join("u.toml"),
+        };
+        let started = tokio::time::timeout(
+            Duration::from_secs(20),
+            serve(client(&directory), None, program, |_| {
+                panic!("the record was written")
+            }),
+        )
+        .await
+        .expect("a menu bar without a record does not serve");
+        assert!(started.is_err());
+        return;
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let output = client(dir.path()).output_dir().unwrap().to_path_buf();
+    let test = backstage_core::test_support::rerun(TEST);
+    let child = backstage_core::spawn::output(
+        std::process::Command::new("/bin/sh")
+            .args(["-c", "trap '' XFSZ; ulimit -f 0; exec \"$@\"", "sh"])
+            .arg(test.get_program())
+            .args(test.get_args())
+            .arg("--nocapture")
+            .env(DIRECTORY, dir.path()),
+    )
+    .unwrap();
+    assert!(
+        child.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&child.stdout),
+        String::from_utf8_lossy(&child.stderr)
+    );
+
+    let left = std::fs::read(output.join(MENUBAR_RECORD)).ok();
+    crate::menubar::LISTED.with(|listing| *listing.borrow_mut() = Some(Vec::new()));
+    let stopped = crate::menubar::stop(&output).map_err(|error| error.error);
+    crate::menubar::LISTED.with(|listing| listing.borrow_mut().take());
+    assert_eq!(
+        (left, stopped),
+        (None, Ok(None)),
+        "no menu bar runs, so there is none to stop"
+    );
 }

@@ -90,18 +90,17 @@ impl Server {
     /// Find the viewer, starting the menu bar when it is not running.
     async fn viewer(&self) -> Result<String> {
         let output = self.client.output_dir()?.to_path_buf();
-        let port = self.port;
         let found = {
             let output = output.clone();
-            tokio::task::spawn_blocking(move || crate::viewer::local(&output, port))
+            tokio::task::spawn_blocking(move || crate::viewer::menu_bar(&output).alive())
                 .await
                 .ok()
                 .flatten()
         };
 
         match found {
-            Some(url) => Ok(url),
-            None => crate::viewer::launched_url(&self.config, port, &output).await,
+            Some(bar) => Ok(bar.url),
+            None => crate::viewer::launched_url(&self.config, None, &output).await,
         }
     }
 

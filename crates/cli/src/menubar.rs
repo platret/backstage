@@ -4,6 +4,7 @@
 //! with SwiftPM. It renders the local viewer's status and frame and
 //! runs `backstage` commands; it reaches nothing else. The capability URL
 //! travels on its stdin, never in argv, and closing stdin makes it quit.
+use crate::viewer::{MenuBar, Presence};
 use backstage_core::{
     app_bundle::{APP_EXECUTABLE, INSTALL_COMMAND, LOGIN_JOB, checkout, shipped_app},
     error::{Code, Error, Result},
@@ -20,9 +21,6 @@ use tokio::{
     process::{Child, ChildStdin, Command},
 };
 
-/// The port the menu bar serves unless told another.
-pub const PORT: u16 = 8765;
-
 /// Whether this process is the menu bar's login agent, which serves the
 /// menu bar itself rather than starting it.
 pub fn started_at_login() -> bool {
@@ -30,50 +28,44 @@ pub fn started_at_login() -> bool {
 }
 
 /// Hold the place of the menu bar whose records `output` keeps, for as
-/// long as it serves: one menu bar serves them, on whatever port. Its
-/// record is only read, to name the one that holds it.
+/// long as it serves: one menu bar serves them, on whatever port. None
+/// while another holds it.
 ///
 /// # Errors
 ///
-/// Returns a menu bar error naming the one that serves already, or the
-/// failure to open or lock its lock file.
-pub(crate) fn alone(output: &Path) -> Result<backstage_core::files::LockFile> {
+/// Returns the failure to open or lock its lock file.
+pub(crate) fn alone(output: &Path) -> Result<Option<backstage_core::files::LockFile>> {
     let lock = backstage_core::files::open_lock(&output.join("menubar-serve.lock"))?;
     match fs2::FileExt::try_lock_exclusive(&lock.0) {
-        Ok(()) => return Ok(lock),
-        Err(error) if error.kind() != std::io::ErrorKind::WouldBlock => return Err(error.into()),
-        Err(_) => {}
+        Ok(()) => Ok(Some(lock)),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+        Err(error) => Err(error.into()),
     }
+}
 
-    let record = crate::viewer::read_record(&output.join(crate::viewer::MENUBAR_RECORD));
-    let named = record.as_ref().and_then(|record| {
-        Some((
-            crate::viewer::process(record)?,
-            crate::viewer::recorded_port(record)?,
-        ))
-    });
-    Err(Error::new(
-        Code::Menubar,
-        named.map_or_else(
-            || "Another menu bar already runs".to_owned(),
-            |(pid, port)| format!("The menu bar already runs as process {pid} on port {port}"),
-        ),
-    )
-    .with(
-        "next",
-        serde_json::json!(backstage_core::error::advice::MENUBAR_RUNNING),
-    ))
+/// [`launch`], saying only whether it ran already and its process.
+///
+/// # Errors
+///
+/// Returns what [`launch`] returns.
+pub async fn start(config: &Path, port: Option<u16>, output: &Path) -> Result<(bool, i32)> {
+    let (already, bar) = launch(config, port, output).await?;
+    Ok((already, bar.process.pid))
 }
 
 /// Start the menu bar unless it runs already: whether it did, and its
-/// private record (pid and viewer URL). One start runs at a time; a start
-/// that fails is stopped, never left half-running.
+/// private record. It takes a free port unless `port` names one. One start
+/// runs at a time; a start that fails is stopped, never left half-running.
 ///
 /// # Errors
 ///
 /// Returns configuration, lock, spawn, readiness or cleanup failures. Cancellation keeps
 /// the startup worker responsible for its child; unknown termination retains exclusion.
-pub async fn launch(config: &Path, port: u16, output: &Path) -> Result<(bool, serde_json::Value)> {
+pub(crate) async fn launch(
+    config: &Path,
+    port: Option<u16>,
+    output: &Path,
+) -> Result<(bool, MenuBar)> {
     launch_startup(Startup {
         config: config.to_owned(),
         output: output.to_owned(),
@@ -87,7 +79,7 @@ pub async fn launch(config: &Path, port: u16, output: &Path) -> Result<(bool, se
     .await
 }
 
-async fn launch_startup(startup: Startup) -> Result<(bool, serde_json::Value)> {
+async fn launch_startup(startup: Startup) -> Result<(bool, MenuBar)> {
     let (ready, result) = tokio::sync::oneshot::channel();
     let (accept, accepted) = std::sync::mpsc::channel();
     let worker = tokio::task::spawn_blocking(move || startup.run(ready, accepted));
@@ -113,15 +105,15 @@ fn startup_worker_failed() -> Error {
     Error::new(Code::Menubar, "The menu bar start worker stopped")
 }
 
-type Ready = tokio::sync::oneshot::Sender<Result<(bool, serde_json::Value)>>;
+type Ready = tokio::sync::oneshot::Sender<Result<(bool, MenuBar)>>;
 
 /// One blocking worker owns files, the start lock, probes and the unreaped
 /// child. Lock -> child is the only acquisition order; no runtime worker
-/// waits on storage, process cleanup or the viewer's one-second socket probe.
+/// waits on storage or process cleanup.
 struct Startup {
     config: PathBuf,
     output: PathBuf,
-    port: u16,
+    port: Option<u16>,
     lock: Option<backstage_core::files::LockFile>,
     child: Option<std::process::Child>,
     child_identity_lost: bool,
@@ -180,11 +172,10 @@ impl Startup {
         }
     }
 
-    fn prepare(&mut self, ready: &Ready) -> Result<(bool, serde_json::Value)> {
+    fn prepare(&mut self, ready: &Ready) -> Result<(bool, MenuBar)> {
         self.lock = Some(self.starting(ready)?);
-        let record = self.output.join(crate::viewer::MENUBAR_RECORD);
-        if let Some(running) = self.viewer_running(&record) {
-            return Ok((true, running));
+        if let Some(running) = self.serving() {
+            return Ok((true, running.serves(self.port)?));
         }
         self.check(ready, "before spawn")?;
         let log_path = self.output.join("menubar.log");
@@ -198,8 +189,7 @@ impl Startup {
             command
                 .arg("menubar")
                 .arg("--serve")
-                .arg("--port")
-                .arg(self.port.to_string())
+                .args(self.port.map(|port| format!("--port={port}")))
                 .arg("--config")
                 .arg(fs::canonicalize(&self.config)?)
                 .env("BACKSTAGE_JSON", "1")
@@ -207,7 +197,10 @@ impl Startup {
                 .stdout(log.try_clone()?)
                 .stderr(log),
         )?);
-        let pid = self.child.as_ref().map(std::process::Child::id);
+        let pid = self
+            .child
+            .as_ref()
+            .and_then(|child| i32::try_from(child.id()).ok());
         let timeout = Duration::from_secs(20);
         #[cfg(test)]
         let timeout = self.test.as_ref().map_or(timeout, |test| test.timeout);
@@ -217,11 +210,11 @@ impl Startup {
         loop {
             self.check(ready, "before readiness")?;
             if let Some(status) = self.poll()? {
-                return self.exited(status, &log_path, &record, ready);
+                return self.exited(status, &log_path, ready);
             }
             if let Some(running) = self
-                .viewer_running(&record)
-                .filter(|running| crate::viewer::process(running) == pid)
+                .serving()
+                .filter(|running| Some(running.process.pid) == pid)
             {
                 self.check(ready, "after readiness")?;
                 return Ok((false, running));
@@ -243,9 +236,8 @@ impl Startup {
         &mut self,
         status: std::process::ExitStatus,
         log: &Path,
-        record: &Path,
         ready: &Ready,
-    ) -> Result<(bool, serde_json::Value)> {
+    ) -> Result<(bool, MenuBar)> {
         // Only these fields of the serving process's last reply decide a
         // failed start; one of another shape says nothing.
         let reply = last_reply(log).unwrap_or_default();
@@ -255,21 +247,18 @@ impl Startup {
             .unwrap_or(Code::Menubar);
         let already = status.success() && reply["alreadyRunning"] == true;
 
-        // A competing menu bar can hold the port before its record appears.
-        if already || code == Code::PortInUse {
+        // A competing menu bar can hold its place before its record appears.
+        if already {
             for _ in 0..25 {
-                self.check(ready, "port contention")?;
-                if let Some(running) = self.viewer_running(record) {
-                    return Ok((true, running));
+                self.check(ready, "waiting for another's record")?;
+                if let Some(running) = self.serving() {
+                    return Ok((true, running.serves(self.port)?));
                 }
                 std::thread::sleep(Duration::from_millis(200));
             }
         }
         let reason = if already {
-            format!(
-                "another menu bar holds port {} but did not answer",
-                self.port
-            )
+            "another menu bar is starting but has not said where it serves".to_owned()
         } else {
             reply["error"].as_str().map_or_else(
                 || format!("it stopped; see {}", log.display()),
@@ -290,16 +279,14 @@ impl Startup {
         Ok(())
     }
 
-    fn viewer_running(&mut self, record: &Path) -> Option<serde_json::Value> {
+    fn serving(&mut self) -> Option<MenuBar> {
         #[cfg(test)]
         if let Some(test) = &mut self.test
             && let Some(probe) = &mut test.probe
         {
             return probe(self.child.as_ref().map(std::process::Child::id));
         }
-        // Direct, sequential, bounded socket probes; there are no nested workers
-        // or socket joins left behind when startup is cancelled.
-        crate::viewer::running(record, self.port)
+        crate::viewer::menu_bar(&self.output).alive()
     }
 
     fn poll(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
@@ -471,20 +458,25 @@ fn last_reply(log: &Path) -> Option<serde_json::Value> {
     serde_json::from_str(said[start..].trim()).ok()
 }
 
-/// Stop every running menu bar (as `uninstall` and `update` must): the
-/// port it was serving, so it can be started again there. The one its
-/// record names is signalled only when its viewer answers as it and it is
-/// Backstage; a stale record naming anything else is not. Any other process of
+/// A menu bar that was stopped, and the port it was told to serve, when it
+/// was told one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stopped {
+    pub port: Option<u16>,
+}
+
+/// Stop every running menu bar (as `uninstall` and `update` must), so it
+/// can be started again as it was. The one its record names is signalled
+/// only while the very process that wrote it runs. Any other process of
 /// this account that runs `backstage menubar` to serve it is a menu bar too,
 /// one whose record was lost or replaced. None only when no menu bar runs.
 ///
 /// # Errors
 ///
 /// Returns a menu bar error when its record, this account's processes or a
-/// command line can't be read, the recorded one runs but does not answer,
-/// one can't be signalled, or one has not been seen to exit by the
-/// deadline. It may still run then, and its record stays.
-pub fn stop(output: &Path) -> Result<Option<u16>> {
+/// command line can't be read, one can't be signalled, or one has not been
+/// seen to exit by the deadline. It may still run then, and its record stays.
+pub fn stop(output: &Path) -> Result<Option<Stopped>> {
     // A start under way finishes first, so the menu bar it starts is found,
     // and no other starts while they are found and stopped.
     let starting = backstage_core::files::open_lock(&output.join(START_LOCK))?;
@@ -495,17 +487,14 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
     )
     .map_err(|held| start_refused().with_source(held.0))?;
 
-    let record = output.join(crate::viewer::MENUBAR_RECORD);
-    let recorded = serving(
-        &record,
-        |record| fs::read(record),
-        backstage_core::process::info,
-        crate::viewer::answering,
-        backstage_executable,
-    )?;
+    let recorded = match crate::viewer::menu_bar(output) {
+        Presence::Alive(bar) if !bar.process.is_this_one() => Some(bar.process),
+        Presence::Alive(_) | Presence::Absent => None,
+        Presence::Unknown(error) => return Err(error),
+    };
     let exe = std::env::current_exe()?;
     let me = i32::try_from(std::process::id()).unwrap_or(-1);
-    let unrecorded = menu_bars(
+    let mut found = menu_bars(
         listed(),
         me,
         exe.file_name().unwrap_or_default(),
@@ -515,15 +504,19 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
             Err(error) => Err(error),
         },
     )?;
+    if let Some(process) = recorded
+        && !found.iter().any(|(_, listed)| *listed == process)
+    {
+        found.push((Stopped { port: None }, process));
+    }
 
     // Each finishes what changes the helper first (a Recover can take most
-    // of a minute), and keeps its port until then. The recorded one, also
-    // listed, is not signalled twice: once gone, it is not signalled again.
+    // of a minute), and keeps its port until then.
     let deadline = std::time::Instant::now() + STOP_WAIT;
-    let mut port = None;
-    for (serving, instance) in recorded.into_iter().chain(unrecorded) {
+    let mut ran = None;
+    for (bar, instance) in found {
         let stopped = stopped(
-            serving,
+            bar,
             || instance.state(),
             || {
                 nix::sys::signal::kill(
@@ -536,9 +529,9 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
                 std::time::Instant::now() < deadline
             },
         )?;
-        port = port.or(stopped);
+        ran = ran.or(stopped);
     }
-    Ok(port)
+    Ok(ran)
 }
 
 /// [`stop`] the menu bar whose records `output` holds. When where they are
@@ -549,7 +542,7 @@ pub fn stop(output: &Path) -> Result<Option<u16>> {
 ///
 /// Returns what [`stop`] returns, or a menu bar error when `output` failed
 /// and this account's processes can't be listed or another runs Backstage.
-pub fn stop_located(output: Result<PathBuf>) -> Result<Option<u16>> {
+pub fn stop_located(output: Result<PathBuf>) -> Result<Option<Stopped>> {
     match output {
         Ok(output) => stop(&output),
         Err(unlocated) => {
@@ -585,7 +578,7 @@ fn elsewhere(
     processes: Result<Vec<backstage_core::process::Info>>,
     me: i32,
     name: &std::ffi::OsStr,
-) -> Result<Option<u16>> {
+) -> Result<Option<Stopped>> {
     let processes = processes.map_err(|error| undecided().with_source(error))?;
 
     let mut mine = vec![me];
@@ -623,7 +616,7 @@ fn named(process: &backstage_core::process::Info, name: &std::ffi::OsStr) -> boo
     process.name.as_bytes() == name.get(..16).unwrap_or(name)
 }
 
-/// The menu bars among `processes`, and the port each serves: live ones
+/// The menu bars among `processes`, and how each was started: live ones
 /// other than `me`, named `name`, whose command line as `arguments` reads
 /// it (None once gone) runs `backstage menubar` to serve it. An ancestor of
 /// `me` counts: the menu bar's app starts updates of its own.
@@ -632,7 +625,7 @@ fn menu_bars(
     me: i32,
     name: &std::ffi::OsStr,
     mut arguments: impl FnMut(&backstage_core::process::Info) -> Result<Option<Vec<String>>>,
-) -> Result<Vec<(u16, backstage_core::process::Instance)>> {
+) -> Result<Vec<(Stopped, backstage_core::process::Instance)>> {
     let processes = processes.map_err(|error| undecided().with_source(error))?;
     let mut found = Vec::new();
     for process in processes
@@ -640,21 +633,20 @@ fn menu_bars(
         .filter(|process| !process.zombie && process.instance.pid != me && named(process, name))
     {
         let arguments = arguments(process).map_err(|error| undecided().with_source(error))?;
-        if let Some(port) = arguments.and_then(|arguments| menu_bar_port(&arguments, process.ppid))
-        {
-            found.push((port, process.instance));
+        if let Some(bar) = arguments.and_then(|arguments| started_as(&arguments, process.ppid)) {
+            found.push((bar, process.instance));
         }
     }
     Ok(found)
 }
 
-/// The port served by the `backstage menubar` whose arguments are `arguments`
-/// and whose parent is `parent`: one asked to `--serve`, or started at
+/// How the `backstage menubar` whose arguments are `arguments` and whose
+/// parent is `parent` was started, when it serves: one asked to `--serve`, or started at
 /// login, as launchd's child. None for any other command, and for one that
 /// renders or changes its login item.
-fn menu_bar_port(arguments: &[String], parent: i32) -> Option<u16> {
+fn started_as(arguments: &[String], parent: i32) -> Option<Stopped> {
     let mut rest = arguments.iter().skip(1).map(String::as_str);
-    let (mut menubar, mut serve, mut port) = (false, false, PORT);
+    let (mut menubar, mut serve, mut port) = (false, false, None);
     while let Some(argument) = rest.next() {
         let (flag, value) = argument
             .split_once('=')
@@ -662,7 +654,7 @@ fn menu_bar_port(arguments: &[String], parent: i32) -> Option<u16> {
         match flag {
             "menubar" if !menubar && value.is_none() => menubar = true,
             "--serve" => serve = true,
-            "--port" => port = value.or_else(|| rest.next())?.parse().ok()?,
+            "--port" => port = Some(value.or_else(|| rest.next())?.parse().ok()?),
             "--config" | "--wait" if value.is_none() => {
                 rest.next();
             }
@@ -672,7 +664,7 @@ fn menu_bar_port(arguments: &[String], parent: i32) -> Option<u16> {
             _ => return None,
         }
     }
-    (menubar && (serve || parent == 1)).then_some(port)
+    (menubar && (serve || parent == 1)).then_some(Stopped { port })
 }
 
 fn undecided() -> Error {
@@ -682,82 +674,26 @@ fn undecided() -> Error {
     )
 }
 
-/// The port and process of the menu bar `record` names, when it runs and
-/// its viewer answers as it; None when it is known not to run. It reads the
-/// record with `read`, the process with `info`, asks the viewer at the
-/// record's address which process it is with `answering`, and whether a
-/// process runs Backstage with `backstage`.
-fn serving(
-    record: &Path,
-    read: impl FnOnce(&Path) -> std::io::Result<Vec<u8>>,
-    info: impl FnOnce(i32) -> Result<Option<backstage_core::process::Info>>,
-    answering: impl FnOnce(&str) -> Option<u32>,
-    backstage: impl FnOnce(i32) -> std::io::Result<bool>,
-) -> Result<Option<(u16, backstage_core::process::Instance)>> {
-    let unreadable = || {
-        Error::new(
-            Code::Menubar,
-            format!(
-                "The menu bar's record, {}, can't be read",
-                backstage_core::config::tilde(record)
-            ),
-        )
-    };
-
-    let bytes = match read(record) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(unreadable().with_source(error)),
-    };
-    let written: serde_json::Value =
-        serde_json::from_slice(&bytes).map_err(|error| unreadable().with_source(error))?;
-    let (Some(port), Some(address), Some(pid)) = (
-        crate::viewer::recorded_port(&written),
-        crate::viewer::address(&written),
-        crate::viewer::process(&written).and_then(|pid| i32::try_from(pid).ok()),
-    ) else {
-        return Err(unreadable());
-    };
-
-    // The menu bar is this account's own, and never the process asking.
-    let me = nix::unistd::getuid().as_raw();
-    let Some(process) = info(pid).map_err(|error| undecided().with_source(error))? else {
-        return Ok(None);
-    };
-    if process.zombie || !process.owned_by(me) || process.instance.is_this_one() {
-        return Ok(None);
-    }
-
-    let answers = answering(address).is_some_and(|answered| u32::try_from(pid) == Ok(answered));
-    match (answers, backstage(pid)) {
-        (true, Ok(true)) => Ok(Some((port, process.instance))),
-        (true, Ok(false)) => Err(Error::new(
-            Code::Menubar,
-            "The process serving the menu bar is not Backstage",
-        )),
-        // Its PID is another program's now.
-        (false, Ok(false)) => Ok(None),
-        (false, Ok(true)) => Err(Error::new(
-            Code::Menubar,
-            "The menu bar runs but does not answer",
-        )),
-        (_, Err(error)) => Err(undecided().with_source(error)),
-    }
-}
-
-/// Ask the menu bar serving `port` to stop with `signal`, then `look` at
-/// its process until it is gone, while `wait` allows: only a process seen
-/// gone has stopped. One already gone is not signalled, and was not
-/// running to be stopped.
+/// Ask the menu bar `bar` to stop with `signal`, then `look` at its process
+/// until it is gone, while `wait` allows: only a process seen gone has
+/// stopped. One already gone is not signalled, and was not running to be
+/// stopped; a suspended one can't quit, so it is refused at once.
 fn stopped(
-    port: u16,
+    bar: Stopped,
     mut look: impl FnMut() -> backstage_core::process::State,
     signal: impl FnOnce() -> nix::Result<()>,
     mut wait: impl FnMut() -> bool,
-) -> Result<Option<u16>> {
+) -> Result<Option<Stopped>> {
     use backstage_core::process::State;
-    if look() == State::Gone {
-        return Ok(None);
+    match look() {
+        State::Gone => return Ok(None),
+        State::Stopped => {
+            return Err(Error::new(
+                Code::Menubar,
+                "The menu bar is suspended, so it can't quit",
+            ));
+        }
+        State::Running | State::Unknown => {}
     }
     match signal() {
         Ok(()) | Err(nix::errno::Errno::ESRCH) => {}
@@ -770,7 +706,7 @@ fn stopped(
     }
     loop {
         if look() == State::Gone {
-            return Ok(Some(port));
+            return Ok(Some(bar));
         }
         if !wait() {
             return Err(Error::new(
@@ -784,35 +720,6 @@ fn stopped(
 /// How long [`stop`] waits for the menu bar to exit: 60 seconds, beyond a
 /// Recover's worst case of about 50, which it lets finish.
 const STOP_WAIT: Duration = Duration::from_secs(60);
-
-/// Whether process `pid` runs an executable named like this one (`backstage`).
-/// One that can't be read is not.
-pub(crate) fn is_backstage(pid: i32) -> bool {
-    backstage_executable(pid).unwrap_or(false)
-}
-
-/// Whether process `pid` runs an executable named like this one (`backstage`),
-/// or the failure to tell, a process that has gone among them.
-fn backstage_executable(pid: i32) -> std::io::Result<bool> {
-    let exe = std::env::current_exe()?;
-    let name = exe
-        .file_name()
-        .ok_or_else(|| std::io::Error::other("this executable has no name"))?;
-
-    let output = backstage_core::spawn::spawn(
-        std::process::Command::new("/bin/ps")
-            .args(["-o", "comm=", "-p", &pid.to_string()])
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null()),
-    )
-    .and_then(std::process::Child::wait_with_output)?;
-    if !output.status.success() {
-        return Err(std::io::Error::other("ps could not describe the process"));
-    }
-    let command = String::from_utf8_lossy(&output.stdout);
-    Ok(Path::new(command.trim()).file_name() == Some(name))
-}
 
 /// What to do with "Open at Login".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]

@@ -285,11 +285,11 @@ fn an_update_that_cant_stop_the_menu_bar_says_so_and_keeps_the_previous_app() {
     );
     assert!(report.get("previous").is_none(), "{report}");
 
-    for running in [Some(8123), None] {
+    for running in [Some(Stopped { port: Some(8123) }), None] {
         let mut report = json!({"ok": true});
-        let port =
+        let stopped =
             retire_previous(&mut report, || Ok(running), || Ok(json!({"removed": true}))).unwrap();
-        assert_eq!(port, running, "restarted only where it ran");
+        assert_eq!(stopped, running, "restarted only where it ran");
         assert_eq!(report["previous"], json!({"removed": true}));
     }
 }
@@ -301,9 +301,9 @@ fn finishing_an_update_moves_the_menu_bar_onto_the_new_version_or_keeps_the_prev
     let mut restarted_on = None;
     let moved = move_menubar(
         finished(),
-        || Ok(Some(8123)),
-        |port| {
-            restarted_on = Some(port);
+        || Ok(Some(Stopped { port: Some(8123) })),
+        |stopped| {
+            restarted_on = stopped.port;
             true
         },
     );
@@ -314,7 +314,11 @@ fn finishing_an_update_moves_the_menu_bar_onto_the_new_version_or_keeps_the_prev
     let none = move_menubar(finished(), || Ok(None), |_| panic!("none ran"));
     assert!(none["menubarRestarted"].is_null(), "{none}");
     assert_eq!(
-        move_menubar(finished(), || Ok(Some(8123)), |_| false)["menubarRestarted"],
+        move_menubar(
+            finished(),
+            || Ok(Some(Stopped { port: Some(8123) })),
+            |_| false
+        )["menubarRestarted"],
         false
     );
 

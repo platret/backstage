@@ -72,7 +72,7 @@ type Mark = Option<(u64, SystemTime)>;
 ///
 /// Returns configuration, output, listener or watch-service failures. Streaming
 /// observations do not authorize later input against a changed session.
-pub async fn watch(client: Client, port: u16, frames: Option<PathBuf>, once: bool) -> Result<()> {
+pub async fn watch(client: Client, frames: Option<PathBuf>, once: bool) -> Result<()> {
     // Only a folder this watch made is removed at the end.
     let made = frames.as_ref().is_some_and(|frames| !frames.exists());
     if let Some(frames) = &frames {
@@ -97,7 +97,7 @@ pub async fn watch(client: Client, port: u16, frames: Option<PathBuf>, once: boo
     // A look is never cut short (each step has its own time limit), so the
     // screen it was writing is whole before it is cleared.
     let began = Instant::now();
-    while watch.tick(&client, &output, port, &mut lines).await {
+    while watch.tick(&client, &output, &mut lines).await {
         // Once: the first status, or nothing once a busy viewer has had
         // its time.
         if once && (!watch.said.is_null() || began.elapsed() >= ONCE_LIMIT) {
@@ -187,7 +187,7 @@ impl Watch {
 
     /// One look: the status when it is due, then the screen, then a blank
     /// line when nothing was said for a while. False once the reader went.
-    async fn tick(&mut self, client: &Client, output: &Path, port: u16, lines: &mut Lines) -> bool {
+    async fn tick(&mut self, client: &Client, output: &Path, lines: &mut Lines) -> bool {
         let mark = log_mark(output);
         let now = Instant::now();
         if self.read_due(mark, now) {
@@ -196,7 +196,7 @@ impl Watch {
 
             // A viewer that runs but did not answer leaves the last status
             // standing, rather than a guess at who holds control.
-            if let Some((mut status, source)) = read_typed(client, output, port).await {
+            if let Some((mut status, source)) = read_typed(client, output).await {
                 self.add_own_session(client, &mut status).await;
                 if status.state == State::NotReady {
                     self.forget_frame();
@@ -211,7 +211,7 @@ impl Watch {
         }
 
         if self.frame_due(Instant::now())
-            && let Some(line) = self.keep_frame(client, output, port).await
+            && let Some(line) = self.keep_frame(client, output).await
             && !lines.line(&line)
         {
             return false;
@@ -286,10 +286,10 @@ impl Watch {
 
     /// Keep the helper's newest screen, and the line that says so; None
     /// when there is none to keep or it has not changed.
-    async fn keep_frame(&mut self, client: &Client, output: &Path, port: u16) -> Option<Value> {
+    async fn keep_frame(&mut self, client: &Client, output: &Path) -> Option<Value> {
         self.framed_at = Some(Instant::now());
         let frames = self.frames.clone()?;
-        let png = screen(client, output, port).await?.png;
+        let png = screen(client, output).await?.png;
         let (width, height) = png_dimensions(&png).ok()?;
 
         let digest: [u8; 32] = Sha256::digest(&png).into();
@@ -357,24 +357,17 @@ impl Lines {
 /// (or the helper, read here, when that viewer is from a build that does
 /// not say the state yet); the helper when no viewer runs. None when a
 /// viewer runs but did not answer: only it knows who holds control.
-pub(crate) async fn read(
-    client: &Client,
-    output: &Path,
-    port: u16,
-) -> Option<(Value, &'static str)> {
-    read_typed(client, output, port)
+pub(crate) async fn read(client: &Client, output: &Path) -> Option<(Value, &'static str)> {
+    read_typed(client, output)
         .await
         .map(|(status, source)| (status.value, source))
 }
 
-async fn read_typed(client: &Client, output: &Path, port: u16) -> Option<(Reading, &'static str)> {
+async fn read_typed(client: &Client, output: &Path) -> Option<(Reading, &'static str)> {
     let output = output.to_path_buf();
     let viewer = tokio::task::spawn_blocking(move || {
-        let Some(url) = crate::viewer::local(&output, port) else {
-            // Recorded and running, but slow to answer: busy, not gone.
-            return crate::viewer::recorded(&output, port).then_some(None);
-        };
-        let status = crate::viewer::fetch(&url, "status.json", VIEWER_DEADLINE, STATUS_LIMIT)
+        let bar = crate::viewer::menu_bar(&output).alive()?;
+        let status = crate::viewer::fetch(&bar.url, "status.json", VIEWER_DEADLINE, STATUS_LIMIT)
             .ok()
             .and_then(|body| {
                 serde_json::from_slice::<Value>(&body)
@@ -405,10 +398,10 @@ pub(crate) struct Screen {
 /// The helper's newest screen: the viewer's shared frame when it runs, else
 /// a capture of the verified helper. None while the person signs the helper
 /// in to an account, or when a sign-in began or ended while it was read.
-pub(crate) async fn screen(client: &Client, output: &Path, port: u16) -> Option<Screen> {
+pub(crate) async fn screen(client: &Client, output: &Path) -> Option<Screen> {
     client
         .controller
-        .shown(async { screen_now(client, output, port).await.ok_or_else(unseen) })
+        .shown(async { screen_now(client, output).await.ok_or_else(unseen) })
         .await
         .ok()
 }
@@ -419,11 +412,11 @@ fn unseen() -> Error {
 }
 
 /// [`screen`], whatever the screen's privacy.
-async fn screen_now(client: &Client, output: &Path, port: u16) -> Option<Screen> {
+async fn screen_now(client: &Client, output: &Path) -> Option<Screen> {
     let output = output.to_path_buf();
     let shared = tokio::task::spawn_blocking(move || {
-        let url = crate::viewer::local(&output, port)?;
-        Some(crate::viewer::fetch_frame(&url, VIEWER_DEADLINE, FRAME_LIMIT).ok())
+        let bar = crate::viewer::menu_bar(&output).alive()?;
+        Some(crate::viewer::fetch_frame(&bar.url, VIEWER_DEADLINE, FRAME_LIMIT).ok())
     })
     .await
     .ok()

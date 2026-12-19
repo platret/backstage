@@ -192,20 +192,17 @@ pub async fn monitor(
     result.and(cleanup)
 }
 
-/// Where the running menu bar's record is, and the helper it must serve.
+/// Where the running menu bar keeps its record, and the helper it must serve.
 #[derive(Clone)]
 struct Discovery {
-    record: Option<std::path::PathBuf>,
+    output: Option<std::path::PathBuf>,
     helper: u32,
 }
 
 impl Discovery {
     fn of(client: &Client) -> Self {
         Self {
-            record: client
-                .output_dir()
-                .ok()
-                .map(|output| output.join(viewer::MENUBAR_RECORD)),
+            output: client.output_dir().ok().map(std::path::Path::to_path_buf),
             helper: client.transport.peer_uid,
         }
     }
@@ -218,14 +215,11 @@ async fn shared(client: &Client) -> Option<(String, Value)> {
 }
 
 async fn discover(found: Discovery) -> Option<(String, Value)> {
-    let record = found.record?;
+    let output = found.output?;
     let helper = found.helper;
     tokio::task::spawn_blocking(move || {
-        let found = viewer::read_record(&record)?;
-        let port = viewer::recorded_port(&found)?;
-        let running = viewer::running(&record, port)?;
-        let url = viewer::address(&running)?.to_owned();
-        viewer::frame_service(&url, helper).map(|descriptor| (url, descriptor))
+        let bar = viewer::menu_bar(&output).alive()?;
+        viewer::frame_service(&bar.url, helper).map(|descriptor| (bar.url, descriptor))
     })
     .await
     .ok()

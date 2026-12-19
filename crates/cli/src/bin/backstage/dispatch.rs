@@ -302,11 +302,9 @@ async fn carry_out(
         Command::Environment(args) => provision(client, args).await,
         Command::Install => client()?.install(),
         Command::StartInput => client()?.start_input().await,
-        Command::Watch { port, frames, once } => {
-            backstage_cli::watch::watch(client()?, port, frames, once)
-                .await
-                .map(|()| Value::Null)
-        }
+        Command::Watch { frames, once } => backstage_cli::watch::watch(client()?, frames, once)
+            .await
+            .map(|()| Value::Null),
         Command::Stop => client()?.hold(true).await,
         Command::Resume => client()?.hold(false).await,
         Command::Mcp(args) => mcp(config, client()?, args).await,
@@ -460,7 +458,6 @@ async fn mcp(config: &Path, client: Client, args: cli::Mcp) -> Result<Value> {
     backstage_cli::mcp::serve(
         client,
         config.to_path_buf(),
-        args.port,
         args.read_only,
         args.guard_app_controls,
     )
@@ -850,8 +847,8 @@ async fn menu_bar(
         }
         None => {
             let output = client.output_dir()?.to_path_buf();
-            let (already, record) = menubar::launch(config, args.port, &output).await?;
-            output::started_menu_bar(already, &record);
+            let (already, pid) = menubar::start(config, args.port, &output).await?;
+            output::started_menu_bar(already, pid);
             Ok(Value::Null)
         }
     }

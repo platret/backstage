@@ -181,7 +181,7 @@ impl Drop for Recording {
 }
 
 type Operation = Box<dyn FnMut(&str) -> std::io::Result<()> + Send>;
-type Probe = Box<dyn FnMut(Option<u32>) -> Option<serde_json::Value> + Send>;
+type Probe = Box<dyn FnMut(Option<u32>) -> Option<MenuBar> + Send>;
 
 pub(super) struct StartupTest {
     pub command: Option<std::process::Command>,
@@ -242,7 +242,7 @@ fn startup(recording: &Recording, operation: Operation) -> Startup {
     Startup {
         config: recording.program.config.clone(),
         output: recording.directory.path().to_owned(),
-        port: 12345,
+        port: Some(12345),
         lock: None,
         child: None,
         child_identity_lost: false,
@@ -289,12 +289,12 @@ fn hung_startup() -> Recording {
     )
 }
 
-fn ready_record(pid: u32) -> serde_json::Value {
-    serde_json::json!({
-        "pid": pid,
-        "url": "http://127.0.0.1:12345/private-viewer-canary",
-        "extension": {"kept": true}
-    })
+fn ready_record(pid: u32) -> MenuBar {
+    MenuBar {
+        url: "http://127.0.0.1:12345/private-viewer-canary".into(),
+        process: backstage_core::process::Instance::new(pid.try_into().unwrap(), [1, 2]),
+        started_at: "1".into(),
+    }
 }
 
 #[tokio::test]
@@ -504,7 +504,7 @@ async fn a_competing_start_observes_the_existing_verified_service() {
     assert_eq!(
         args,
         format!(
-            "menubar\0--serve\0--port\012345\0--config\0{}\0",
+            "menubar\0--serve\0--port=12345\0--config\0{}\0",
             recording.program.config.display()
         )
         .as_bytes()
@@ -589,11 +589,35 @@ async fn cancellation_while_waiting_for_the_start_lock_never_spawns() {
 }
 
 #[tokio::test]
-async fn port_contention_uses_the_other_services_record_and_preserves_startup_errors() {
-    for reply in [
-        r#"{"ok":true,"alreadyRunning":true}"#,
-        r#"{"ok":false,"code":"port-in-use","error":"The port is in use"}"#,
-        r#"{"ok":false,"code":"menubar","error":"A startup failure"}"#,
+async fn a_start_beside_another_waits_for_its_record_and_preserves_startup_errors() {
+    for (reply, other, expected) in [
+        (
+            r#"{"ok":true,"alreadyRunning":true}"#,
+            Some(12345),
+            Ok(12345),
+        ),
+        (r#"{"ok":true,"alreadyRunning":true}"#, None, Ok(12345)),
+        (
+            r#"{"ok":true,"alreadyRunning":true}"#,
+            Some(9000),
+            Err((
+                "menubar",
+                "The menu bar already runs as process 42 on port 12345",
+            )),
+        ),
+        (
+            r#"{"ok":false,"code":"port-in-use","error":"Port 12345 is in use by another program."}"#,
+            Some(12345),
+            Err((
+                "port-in-use",
+                "The menu bar did not start: Port 12345 is in use by another program.",
+            )),
+        ),
+        (
+            r#"{"ok":false,"code":"menubar","error":"A startup failure"}"#,
+            Some(12345),
+            Err(("menubar", "The menu bar did not start: A startup failure")),
+        ),
     ] {
         let recording = Recording::new(&format!("printf '%s\\n' '{reply}'"));
         let (mut gate, arrival, release) = Gate::new("after spawn");
@@ -604,6 +628,7 @@ async fn port_contention_uses_the_other_services_record_and_preserves_startup_er
                 Ok(())
             }),
         );
+        owner.port = other;
         let mut probes = 0;
         owner.test.as_mut().unwrap().probe = Some(Box::new(move |_| {
             probes += 1;
@@ -615,88 +640,69 @@ async fn port_contention_uses_the_other_services_record_and_preserves_startup_er
         recording.wait_for("started").await;
         release.send(()).unwrap();
         let result = launching.await.unwrap();
-        if reply.contains("A startup failure") {
-            let error = result.unwrap_err();
-            assert_eq!(error.error, "The menu bar did not start: A startup failure");
-            assert_eq!(error.code, "menubar");
-            assert!(!error.uncertain);
-        } else {
-            assert_eq!(result.unwrap(), (true, ready_record(42)));
+        match expected {
+            Ok(port) => {
+                let (already, bar) = result.unwrap();
+                assert!(already);
+                assert_eq!(bar.port(), Some(port));
+            }
+            Err((code, said)) => {
+                let error = result.unwrap_err();
+                assert_eq!((error.code.as_str(), error.error.as_str()), (code, said));
+                assert!(!error.uncertain);
+            }
         }
     }
 }
 
 #[test]
-fn startup_requires_a_matching_record_and_socket_reply() {
-    use std::io::Read;
-    use std::os::fd::AsFd;
-
+fn a_start_finds_the_running_menu_bar_whatever_its_port_unless_one_is_named() {
     let recording = hung_startup();
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let pid = std::process::id();
-    let record_path = recording
-        .directory
-        .path()
-        .join(crate::viewer::MENUBAR_RECORD);
-    let record = serde_json::json!({
-        "pid": pid,
-        "url": format!("http://127.0.0.1:{port}/private-socket-canary"),
-        "extension": {"kept": true}
-    });
-    fs::write(&record_path, serde_json::to_vec(&record).unwrap()).unwrap();
-    std::thread::scope(|scope| {
-        let server = scope.spawn(move || {
-            for answering in [pid + 1, pid] {
-                let mut socket = [nix::poll::PollFd::new(
-                    listener.as_fd(),
-                    nix::poll::PollFlags::POLLIN,
-                )];
-                assert_eq!(nix::poll::poll(&mut socket, 10_000u16).unwrap(), 1);
-                let (mut stream, _) = listener.accept().unwrap();
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(10)))
-                    .unwrap();
-                stream
-                    .set_write_timeout(Some(Duration::from_secs(10)))
-                    .unwrap();
-                let mut request = Vec::new();
-                let mut byte = [0];
-                while !request.ends_with(b"\r\n\r\n") {
-                    stream.read_exact(&mut byte).unwrap();
-                    request.extend_from_slice(&byte);
-                    assert!(request.len() < 4096);
-                }
-                let body =
-                    serde_json::json!({"ok":true,"service":"backstage-viewer","pid":answering})
-                        .to_string();
-                write!(
-                    stream,
-                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                    body.len()
-                )
-                .unwrap();
-            }
-        });
+    let output = recording.directory.path();
+    let bar = MenuBar::here("http://127.0.0.1:8799/private/").unwrap();
+    bar.save(output).unwrap();
+    let prepared = |port| {
         let mut owner = startup(
             &recording,
             Box::new(|point| {
-                assert_ne!(
-                    point, "before spawn",
-                    "an existing verified service must not spawn"
-                );
+                assert_ne!(point, "before spawn", "the running one is found first");
                 Ok(())
             }),
         );
         owner.port = port;
         owner.test.as_mut().unwrap().probe = None;
-        assert!(owner.viewer_running(&record_path).is_none());
         let (ready, _result) = tokio::sync::oneshot::channel();
-        assert_eq!(owner.prepare(&ready).unwrap(), (true, record));
-        assert!(owner.child.is_none());
-        assert!(!recording.directory.path().join("menubar.log").exists());
-        server.join().unwrap();
-    });
+        owner.prepare(&ready)
+    };
+    assert_eq!(prepared(None).unwrap(), (true, bar.clone()));
+    assert_eq!(prepared(Some(8799)).unwrap(), (true, bar));
+    let error = prepared(Some(8800)).unwrap_err();
+    assert_eq!(
+        error.error,
+        format!(
+            "The menu bar already runs as process {} on port 8799",
+            std::process::id()
+        )
+    );
+    assert_eq!(
+        error.details["next"],
+        backstage_core::error::advice::MENUBAR_RUNNING,
+        "it says to use the running one or quit it, not that Backstage works without it"
+    );
+}
+
+#[tokio::test]
+async fn a_start_without_a_port_leaves_the_choice_to_the_menu_bar() {
+    let recording = hung_startup();
+    let mut owner = startup(&recording, Box::new(|_| Ok(())));
+    owner.port = None;
+    owner.test.as_mut().unwrap().probe = Some(Box::new(|pid| pid.map(ready_record)));
+    assert!(!launch_startup(owner).await.unwrap().0);
+    let identity = recording.started().await;
+    let args = fs::read_to_string(recording.directory.path().join("argv")).unwrap();
+    assert!(!args.contains("--port"), "{args}");
+    kill(Pid::from_raw(identity.pid), Signal::SIGKILL).unwrap();
+    recording.reaped().await;
 }
 
 #[tokio::test]
@@ -984,18 +990,16 @@ fn open_at_login_takes_only_its_three_states() {
 }
 
 #[test]
-fn a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent() {
+fn a_suspended_menu_bar_is_not_reported_absent() {
     use backstage_core::test_support::{TestChild, message, permitted, rerun};
-    const NAME: &str =
-        "menubar::tests::a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent";
+    const NAME: &str = "menubar::tests::a_suspended_menu_bar_is_not_reported_absent";
     if std::env::var_os("BACKSTAGE_SUSPENDED_MENUBAR").is_some() {
         message("ready");
         permitted("continue");
         return;
     }
 
-    // A live process of this very executable stands in for the menu bar;
-    // its port takes connections and never answers.
+    // A live process of this very executable stands in for the menu bar.
     let mut child = TestChild::spawn(
         rerun(NAME)
             .arg("--nocapture")
@@ -1004,23 +1008,27 @@ fn a_suspended_menu_bar_that_does_not_answer_is_not_reported_absent() {
     child.expect("ready");
     let pid = Pid::from_raw(i32::try_from(child.process.id()).unwrap());
     kill(pid, Signal::SIGSTOP).unwrap();
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
     let output = tempfile::tempdir().unwrap();
     let record = output.path().join(crate::viewer::MENUBAR_RECORD);
-    fs::write(
-        &record,
-        serde_json::json!({"url": format!("http://127.0.0.1:{port}/private/"), "pid": pid.as_raw()})
-            .to_string(),
-    )
-    .unwrap();
+    let bar = MenuBar {
+        url: "http://127.0.0.1:9/private/".into(),
+        process: backstage_core::process::info(pid.as_raw())
+            .unwrap()
+            .unwrap()
+            .instance,
+        started_at: "1".into(),
+    };
+    bar.save(output.path()).unwrap();
 
+    LISTED.with(|listing| *listing.borrow_mut() = Some(Vec::new()));
     let outcome = stop(output.path());
+    LISTED.with(|listing| listing.borrow_mut().take());
     kill(pid, Signal::SIGCONT).unwrap();
     child.permit("continue");
     assert!(child.wait().success());
     let error = outcome.expect_err("a menu bar that may still run is not absent");
     assert_eq!(error.code, Code::Menubar);
+    assert_eq!(error.error, "The menu bar is suspended, so it can't quit");
     assert!(record.exists());
 }
 
@@ -1080,196 +1088,24 @@ fn a_menu_bar_whose_records_are_unknown_runs_while_any_other_backstage_does() {
 }
 
 #[test]
-fn only_a_menu_bar_known_not_to_run_is_reported_absent() {
-    use backstage_core::process::{Info, Instance};
-    use std::io::ErrorKind;
-
-    const PID: i32 = 4242;
-    let me = nix::unistd::getuid().as_raw();
-    let live = |uid: u32, zombie: bool| Info {
-        instance: Instance::new(PID, [1, 2]),
-        ppid: 1,
-        pgid: PID,
-        uid,
-        ruid: uid,
-        svuid: uid,
-        zombie,
-        stopped: false,
-        name: "backstage".into(),
-    };
-    let written = serde_json::json!({"url": "http://127.0.0.1:8123/private/", "pid": PID});
-    let record = Path::new("/nowhere/menubar.json");
-
-    #[derive(Clone)]
-    struct World {
-        read: std::result::Result<Vec<u8>, ErrorKind>,
-        info: std::result::Result<Option<Info>, ()>,
-        answers: Option<u32>,
-        backstage: std::result::Result<bool, ()>,
-    }
-    let find = |world: World| {
-        serving(
-            record,
-            |_| world.read.map_err(std::io::Error::from),
-            |_| {
-                world
-                    .info
-                    .map_err(|()| Error::new(Code::State, "unreadable"))
-            },
-            |url| {
-                assert_eq!(url, "http://127.0.0.1:8123/private/");
-                world.answers
-            },
-            |pid| {
-                assert_eq!(pid, PID);
-                world
-                    .backstage
-                    .map_err(|()| std::io::Error::other("ps failed"))
-            },
-        )
-    };
-    let running = World {
-        read: Ok(written.to_string().into_bytes()),
-        info: Ok(Some(live(me, false))),
-        answers: Some(4242),
-        backstage: Ok(true),
-    };
-    assert_eq!(
-        find(running.clone()).unwrap(),
-        Some((8123, Instance::new(PID, [1, 2])))
-    );
-
-    let absent = [
-        (
-            "no record",
-            World {
-                read: Err(ErrorKind::NotFound),
-                ..running.clone()
-            },
-        ),
-        (
-            "no process",
-            World {
-                info: Ok(None),
-                answers: None,
-                ..running.clone()
-            },
-        ),
-        (
-            "an exited process",
-            World {
-                info: Ok(Some(live(me, true))),
-                ..running.clone()
-            },
-        ),
-        (
-            "another account's",
-            World {
-                info: Ok(Some(live(me + 1, false))),
-                ..running.clone()
-            },
-        ),
-        (
-            "another program",
-            World {
-                answers: None,
-                backstage: Ok(false),
-                ..running.clone()
-            },
-        ),
-    ];
-    for (case, world) in absent {
-        assert_eq!(find(world).unwrap(), None, "{case}");
-    }
-
-    let unknown = [
-        (
-            "an unreadable record",
-            World {
-                read: Err(ErrorKind::PermissionDenied),
-                ..running.clone()
-            },
-            "can't be read",
-        ),
-        (
-            "a malformed record",
-            World {
-                read: Ok(b"{\"url\":".to_vec()),
-                ..running.clone()
-            },
-            "can't be read",
-        ),
-        (
-            "a record without its process",
-            World {
-                read: Ok(br#"{"url":"http://127.0.0.1:8123/private/"}"#.to_vec()),
-                ..running.clone()
-            },
-            "can't be read",
-        ),
-        (
-            "an unreadable process",
-            World {
-                info: Err(()),
-                ..running.clone()
-            },
-            "could not tell",
-        ),
-        (
-            "a suspended menu bar",
-            World {
-                answers: None,
-                ..running.clone()
-            },
-            "does not answer",
-        ),
-        (
-            "another answering process",
-            World {
-                answers: Some(7),
-                ..running.clone()
-            },
-            "does not answer",
-        ),
-        (
-            "a failed executable check",
-            World {
-                answers: None,
-                backstage: Err(()),
-                ..running.clone()
-            },
-            "could not tell",
-        ),
-        (
-            "an answering process that is not Backstage",
-            World {
-                backstage: Ok(false),
-                ..running.clone()
-            },
-            "not Backstage",
-        ),
-    ];
-    for (case, world, said) in unknown {
-        let error = find(world).unwrap_err();
-        assert_eq!(error.code, Code::Menubar, "{case}");
-        assert!(error.error.contains(said), "{case}: {}", error.error);
-    }
-}
-
-#[test]
 fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
     use backstage_core::process::State;
     use nix::errno::Errno;
 
+    const BAR: Stopped = Stopped { port: Some(8123) };
+
     /// Stop with each look answering the next of `looks` (the last again
     /// once they run out), `signal`'s outcome and three waits allowed.
-    fn stop_seeing(looks: &[State], signal: nix::Result<()>) -> (Result<Option<u16>>, bool, usize) {
+    fn stop_seeing(
+        looks: &[State],
+        signal: nix::Result<()>,
+    ) -> (Result<Option<Stopped>>, bool, usize) {
         let mut looks = looks.iter().copied();
         let mut last = State::Running;
         let mut signalled = false;
         let mut waits = 0;
         let outcome = stopped(
-            8123,
+            BAR,
             || {
                 last = looks.next().unwrap_or(last);
                 last
@@ -1286,7 +1122,7 @@ fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
         (outcome, signalled, waits)
     }
 
-    for still in [State::Running, State::Stopped, State::Unknown] {
+    for still in [State::Running, State::Unknown] {
         let (outcome, signalled, waits) = stop_seeing(&[still], Ok(()));
         let error = outcome.unwrap_err();
         assert_eq!(error.code, Code::Menubar, "{still:?}");
@@ -1295,17 +1131,21 @@ fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
         assert_eq!(waits, 3, "it waits out its deadline: {still:?}");
     }
 
+    let (outcome, signalled, waits) = stop_seeing(&[State::Stopped], Ok(()));
+    assert_eq!(
+        outcome.unwrap_err().error,
+        "The menu bar is suspended, so it can't quit"
+    );
+    assert!(!signalled);
+    assert_eq!(waits, 0);
+
     let (outcome, signalled, _) =
         stop_seeing(&[State::Running, State::Running, State::Gone], Ok(()));
-    assert_eq!(outcome.unwrap(), Some(8123), "seen to exit");
+    assert_eq!(outcome.unwrap(), Some(BAR), "seen to exit");
     assert!(signalled);
 
     let (outcome, signalled, _) = stop_seeing(&[State::Running, State::Gone], Err(Errno::ESRCH));
-    assert_eq!(
-        outcome.unwrap(),
-        Some(8123),
-        "gone before the signal landed"
-    );
+    assert_eq!(outcome.unwrap(), Some(BAR), "gone before the signal landed");
     assert!(signalled);
 
     let (outcome, signalled, waits) = stop_seeing(&[State::Running], Err(Errno::EPERM));
@@ -1322,42 +1162,23 @@ fn a_menu_bar_surviving_its_stop_deadline_is_not_reported_stopped() {
 }
 
 #[test]
-fn a_second_menu_bar_refuses_while_one_serves_and_leaves_its_record_alone() {
+fn a_folder_has_one_menu_bar_at_a_time() {
     let output = tempfile::tempdir().unwrap();
-    let record = output.path().join(crate::viewer::MENUBAR_RECORD);
-    let written = br#"{"url":"http://127.0.0.1:8799/private/","pid":4242}"#;
-    fs::write(&record, written).unwrap();
-
     let serving = alone(output.path()).unwrap();
-    let error = alone(output.path()).unwrap_err();
-    assert_eq!(error.code, Code::Menubar);
-    assert_eq!(
-        error.error,
-        "The menu bar already runs as process 4242 on port 8799"
-    );
-    assert_eq!(
-        error.details["next"],
-        backstage_core::error::advice::MENUBAR_RUNNING,
-        "it says to use the running one or quit it, not that Backstage works without it"
-    );
-    assert_eq!(fs::read(&record).unwrap(), written);
-
-    fs::remove_file(&record).unwrap();
-    assert_eq!(
-        alone(output.path()).unwrap_err().error,
-        "Another menu bar already runs",
-        "one that has not recorded itself yet"
-    );
-
+    assert!(serving.is_some());
+    assert!(alone(output.path()).unwrap().is_none());
     drop(serving);
-    assert!(alone(output.path()).is_ok(), "free once it stops");
+    assert!(
+        alone(output.path()).unwrap().is_some(),
+        "free once it stops"
+    );
 }
 
 #[test]
-fn only_backstage_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
+fn only_backstage_menubar_serving_is_taken_for_a_menu_bar() {
     let port = |arguments: &[&str], parent: i32| {
         let arguments: Vec<String> = arguments.iter().map(|&argument| argument.into()).collect();
-        menu_bar_port(&arguments, parent)
+        started_as(&arguments, parent).map(|bar| bar.port)
     };
 
     let launched = [
@@ -1369,29 +1190,29 @@ fn only_backstage_menubar_serving_is_taken_for_a_menu_bar_on_its_port() {
         "--config",
         "/a --render b.toml",
     ];
-    assert_eq!(port(&launched, 40), Some(8799));
+    assert_eq!(port(&launched, 40), Some(Some(8799)));
     assert_eq!(
         port(
             &["backstage", "--json", "menubar", "--serve", "--port=8799"],
             40
         ),
-        Some(8799)
+        Some(Some(8799))
     );
     assert_eq!(
         port(
             &["backstage", "--config", "menubar", "menubar", "--serve"],
             40
         ),
-        Some(PORT)
+        Some(None)
     );
     assert_eq!(
         port(&["backstage", "menubar"], 1),
-        Some(PORT),
+        Some(None),
         "started at login"
     );
     assert_eq!(
         port(&["backstage", "menubar", "--serve", "--"], 40),
-        Some(PORT),
+        Some(None),
         "an empty end of options"
     );
 
@@ -1459,8 +1280,8 @@ fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
     assert_eq!(
         found.unwrap(),
         [
-            (8799, Instance::new(10, [1, 0])),
-            (PORT, Instance::new(20, [1, 0]))
+            (Stopped { port: Some(8799) }, Instance::new(10, [1, 0])),
+            (Stopped { port: None }, Instance::new(20, [1, 0]))
         ]
     );
 
@@ -1490,7 +1311,7 @@ fn a_menu_bar_is_found_among_this_accounts_processes_by_its_command_line() {
 /// this executable and serving port 8123 by its command line: what `stop`
 /// says, and whether the stand-in ended by its interrupt. Other tests see
 /// it as xargs, waiting for input, never as a menu bar.
-fn stopping_a_stand_in(output: &Path) -> (Result<Option<u16>>, bool) {
+fn stopping_a_stand_in(output: &Path) -> (Result<Option<Stopped>>, bool) {
     use std::os::unix::process::{CommandExt, ExitStatusExt};
     let mut stand_in = backstage_core::spawn::spawn(
         std::process::Command::new("/usr/bin/xargs")
@@ -1520,25 +1341,23 @@ fn stopping_a_stand_in(output: &Path) -> (Result<Option<u16>>, bool) {
 fn an_update_with_no_record_still_stops_and_restarts_the_running_menu_bar() {
     let output = tempfile::tempdir().unwrap();
     let (outcome, interrupted) = stopping_a_stand_in(output.path());
-    assert_eq!(outcome.unwrap(), Some(8123), "restarted on its port");
+    assert_eq!(
+        outcome.unwrap(),
+        Some(Stopped { port: Some(8123) }),
+        "restarted on its port"
+    );
     assert!(interrupted, "asked to stop as a recorded menu bar is");
 }
 
 #[test]
 fn an_update_with_a_stale_record_finds_the_running_menu_bar() {
     let output = tempfile::tempdir().unwrap();
-    let mut exited =
-        backstage_core::spawn::spawn(&mut std::process::Command::new("/usr/bin/true")).unwrap();
-    let gone = exited.id();
-    exited.wait().unwrap();
-    fs::write(
-        output.path().join(crate::viewer::MENUBAR_RECORD),
-        serde_json::json!({"url": "http://127.0.0.1:9/private/", "pid": gone}).to_string(),
-    )
-    .unwrap();
+    ready_record(std::process::id())
+        .save(output.path())
+        .unwrap();
 
     let (outcome, interrupted) = stopping_a_stand_in(output.path());
-    assert_eq!(outcome.unwrap(), Some(8123));
+    assert_eq!(outcome.unwrap(), Some(Stopped { port: Some(8123) }));
     assert!(interrupted);
 }
 

@@ -8,6 +8,7 @@ mod control;
 mod frames;
 mod http;
 mod local;
+mod menu_bar;
 mod reads;
 mod settings;
 mod sign_in;
@@ -16,10 +17,8 @@ mod terminal;
 pub(crate) use app::{launched_url, open_viewer};
 pub use app::{monitor, render_menubar, serve};
 pub(crate) use control::LeaseRefusal;
-pub(crate) use local::{
-    SharedFrame, address, answering, fetch, fetch_frame, frame_service, local, post_local, process,
-    read_record, recorded, recorded_port, running,
-};
+pub(crate) use local::{SharedFrame, fetch, fetch_frame, frame_service, post_local};
+pub(crate) use menu_bar::{MenuBar, Presence, menu_bar};
 pub(crate) use reads::{Named, activity_of};
 pub(crate) use terminal::{TerminalFrames, TerminalService};
 
@@ -101,8 +100,9 @@ struct Viewer {
     /// The helper daemon and display input was last started or re-pinned
     /// for, so each gets one try.
     input_started: std::sync::Mutex<Option<String>>,
-    /// Where this viewer's record is kept and what it says, once written.
-    record: std::sync::Mutex<Option<(PathBuf, Value)>>,
+    /// The folder this viewer's record is kept in and what it says, once
+    /// written.
+    record: std::sync::Mutex<Option<(PathBuf, MenuBar)>>,
     /// The home folder whose record of the helper's accounts this viewer
     /// shows and changes: the person's.
     accounts_home: std::sync::Mutex<Option<PathBuf>>,

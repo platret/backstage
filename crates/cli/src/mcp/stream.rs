@@ -92,9 +92,9 @@ impl Server {
     /// this helper.
     async fn frame_service(&self) -> Option<Value> {
         let output = self.client.output_dir().ok()?.to_path_buf();
-        let (port, helper) = (self.port, self.client.transport.peer_uid);
+        let helper = self.client.transport.peer_uid;
         tokio::task::spawn_blocking(move || {
-            crate::viewer::frame_service(&crate::viewer::local(&output, port)?, helper)
+            crate::viewer::frame_service(&crate::viewer::menu_bar(&output).alive()?.url, helper)
         })
         .await
         .ok()

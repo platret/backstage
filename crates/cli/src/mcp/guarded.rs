@@ -95,7 +95,6 @@ impl Entry {
         let mut child = Server::new(
             root.client.clone(),
             root.config.clone(),
-            root.port,
             root.read_only,
             root.host_session.clone(),
         );

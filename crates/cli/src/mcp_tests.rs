@@ -12,7 +12,6 @@ pub(super) fn server(dir: &std::path::Path) -> Server {
     Server::new(
         backstage_client::test_support::client_in(dir),
         dir.join("u.toml"),
-        1,
         false,
         None,
     )
@@ -302,18 +301,11 @@ async fn result_flags_match_offered_tools_on_successful_and_failed_calls() {
         }
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        server.port = listener.local_addr().unwrap().port();
-        let url = format!("http://127.0.0.1:{}/viewer/", server.port);
-        let record = json!({"url": url, "pid": std::process::id()});
-        std::fs::write(
-            server
-                .client
-                .output_dir()
-                .unwrap()
-                .join(crate::viewer::MENUBAR_RECORD),
-            record.to_string(),
-        )
-        .unwrap();
+        let url = format!("http://{}/viewer/", listener.local_addr().unwrap());
+        crate::viewer::MenuBar::here(&url)
+            .unwrap()
+            .save(server.client.output_dir().unwrap())
+            .unwrap();
         let app = Router::new()
             .route("/viewer/", get(|| async {
                 Json(json!({"service": "backstage-viewer", "pid": std::process::id()}))

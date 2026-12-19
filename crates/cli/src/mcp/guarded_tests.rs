@@ -266,6 +266,7 @@ enum Acquire {
 /// A menu bar viewer recorded for `root`, whose status read fails while
 /// `status_fails` is set and whose control requests are recorded.
 struct Viewer {
+    url: String,
     status_fails: Arc<AtomicBool>,
     acquire: Arc<Mutex<Acquire>>,
     acquired: Arc<Mutex<Vec<String>>>,
@@ -281,15 +282,12 @@ impl Viewer {
             routing::{get, post},
         };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        root.port = listener.local_addr().unwrap().port();
         let output = root.client.output_dir().unwrap().to_path_buf();
-        std::fs::create_dir_all(&output).unwrap();
-        let url = format!("http://127.0.0.1:{}/viewer/", root.port);
-        std::fs::write(
-            output.join(crate::viewer::MENUBAR_RECORD),
-            json!({"url": url, "pid": std::process::id()}).to_string(),
-        )
-        .unwrap();
+        let url = format!("http://{}/viewer/", listener.local_addr().unwrap());
+        crate::viewer::MenuBar::here(&url)
+            .unwrap()
+            .save(&output)
+            .unwrap();
 
         let status_fails = Arc::new(AtomicBool::new(true));
         let acquire = Arc::new(Mutex::new(Acquire::Granted));
@@ -364,6 +362,7 @@ impl Viewer {
                 }),
             );
         Self {
+            url,
             status_fails,
             acquire,
             acquired,
@@ -488,7 +487,7 @@ async fn an_acquire_whose_acknowledgement_is_unknown_keeps_its_view() {
         // A later acknowledged release never clears that unknown acquire.
         let child = registry.locked()[0].child.clone();
         *child.held.lock().await = Some(Held {
-            url: format!("http://127.0.0.1:{}/viewer/", root.port),
+            url: viewer.url.clone(),
             lease: "known".into(),
             kept: Instant::now(),
         });

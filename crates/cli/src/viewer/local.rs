@@ -1,83 +1,23 @@
 //! Discovery and bounded HTTP access to the local menu bar viewer.
-use super::{MENUBAR_RECORD, SERVICE, unanswered};
+use super::unanswered;
 use backstage_core::error::{Code, Error, Result};
 use serde_json::Value;
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 /// The most bytes a reply may take, unless its caller says.
 const REPLY_LIMIT: usize = 1 << 16;
 
-/// The JSON record at `path`, when it reads as one.
-pub(crate) fn read_record(path: &Path) -> Option<Value> {
-    let bytes = std::fs::read(path).ok()?;
-    serde_json::from_slice(&bytes).ok()
-}
-
-/// The private address `record` names.
-pub(crate) fn address(record: &Value) -> Option<&str> {
-    record["url"].as_str()
-}
-
-/// Whether `record` names a viewer on `port`.
-fn serves(record: &Value, port: u16) -> bool {
-    address(record).is_some_and(|url| url.starts_with(&format!("http://127.0.0.1:{port}/")))
-}
-
-/// The port `record` says its viewer serves.
-pub(crate) fn recorded_port(record: &Value) -> Option<u16> {
-    address(record)?
-        .strip_prefix("http://127.0.0.1:")?
-        .split('/')
-        .next()?
-        .parse()
-        .ok()
-}
-
-/// The process `reply` names, as a viewer or its record says it.
-pub(crate) fn process(reply: &Value) -> Option<u32> {
-    reply["pid"]
-        .as_u64()
-        .and_then(|pid| u32::try_from(pid).ok())
-}
-
-/// The viewer recorded at `record`, if it serves `port` and answers there
-/// now as the very process the record names. It blocks for up to a second:
-/// call it off the async runtime.
-pub(crate) fn running(record: &Path, port: u16) -> Option<Value> {
-    read_record(record).filter(|running| {
-        serves(running, port)
-            && process(running)
-                .is_some_and(|recorded| address(running).and_then(answering) == Some(recorded))
-    })
-}
-
 /// The process serving the viewer that answers at `url` (its private
 /// address) right now; `None` when no viewer answers there.
+#[cfg(test)]
 pub(crate) fn answering(url: &str) -> Option<u32> {
     exchange(url, "GET", "", None, Duration::from_secs(1), REPLY_LIMIT)
         .ok()
         .filter(|reply| reply.status == 200)
         .and_then(|reply| serde_json::from_slice::<Value>(&reply.body).ok())
-        .filter(|reply| reply["service"] == SERVICE)
-        .and_then(|reply| process(&reply))
-}
-
-/// Whether the menu bar's viewer is recorded in `output` as serving `port`
-/// and its process still runs Backstage, answering or not.
-pub(crate) fn recorded(output: &Path, port: u16) -> bool {
-    read_record(&output.join(MENUBAR_RECORD))
-        .filter(|record| serves(record, port))
-        .and_then(|record| process(&record))
-        .and_then(|pid| i32::try_from(pid).ok())
-        .is_some_and(crate::menubar::is_backstage)
-}
-
-/// The private address of the menu bar's viewer, when it runs and answers
-/// as the process its record names. It blocks for up to a second: call it
-/// off the async runtime.
-pub(crate) fn local(output: &Path, port: u16) -> Option<String> {
-    running(&output.join(MENUBAR_RECORD), port)
-        .and_then(|running| address(&running).map(str::to_owned))
+        .filter(|reply| reply["service"] == super::SERVICE)
+        .and_then(|reply| reply["pid"].as_u64())
+        .and_then(|pid| u32::try_from(pid).ok())
 }
 
 /// What the local viewer at `url` serves at `route`, read within `deadline`

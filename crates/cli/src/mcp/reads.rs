@@ -128,7 +128,7 @@ impl Server {
     pub(super) async fn status(&self) -> Result<Value> {
         let began = Instant::now();
         let output = self.client.output_dir()?.to_path_buf();
-        let (status, _) = crate::watch::read(&self.client, &output, self.port)
+        let (status, _) = crate::watch::read(&self.client, &output)
             .await
             .ok_or_else(|| Error::new(Code::Menubar, "Backstage's menu bar is busy; try again"))?;
         // The records and notes are read under their locks, off the runtime.
@@ -191,7 +191,7 @@ impl Server {
             ),
             None => {
                 let output = self.client.output_dir()?.to_path_buf();
-                let screen = crate::watch::screen(&self.client, &output, self.port).await;
+                let screen = crate::watch::screen(&self.client, &output).await;
                 let shared = screen.as_ref().and_then(|screen| screen.shared.clone());
                 (screen.map(|screen| Shot::Png(screen.png)), shared, false)
             }

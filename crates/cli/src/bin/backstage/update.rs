@@ -1,5 +1,5 @@
 //! App replacement and handover to the newly installed executable.
-use backstage_cli::ui::progress::Spinner;
+use backstage_cli::{menubar::Stopped, ui::progress::Spinner};
 use backstage_client::client::Client;
 use backstage_core::host::HostSession;
 use backstage_core::{
@@ -114,7 +114,7 @@ async fn update_using(
         // finishes; one older than that leaves it to this one. Either way
         // it stops before the previous app, the bundle it ran from, goes.
         let handed_over = report["helper"].get("menubarRestarted").cloned();
-        let port = retire_previous(
+        let stopped = retire_previous(
             &mut report,
             || match handed_over {
                 Some(_) => Ok(None),
@@ -126,9 +126,9 @@ async fn update_using(
             report["menubarRestarted"] = restarted;
         }
 
-        if let Some(port) = port {
+        if let Some(stopped) = stopped {
             spinner.set("Restarting the menu bar…");
-            report["menubarRestarted"] = json!(restart_menubar(&executable, config, port));
+            report["menubarRestarted"] = json!(restart_menubar(&executable, config, stopped));
         }
     } else if report["helper"]["failedStep"] == "menubar" {
         report["next"] = json!(QUIT_MENU_BAR);
@@ -142,14 +142,17 @@ async fn update_using(
 /// What the person does when a menu bar may still run from the previous app.
 const QUIT_MENU_BAR: &str = "Quit the menu bar, then run backstage update again";
 
-/// Start the menu bar with `executable` on `port`, as the settings at
-/// `config` say: whether it started.
-fn restart_menubar(executable: &std::path::Path, config: &std::path::Path, port: u16) -> bool {
+/// Start the menu bar with `executable` as the `stopped` one was, with the
+/// settings at `config`: whether it started.
+fn restart_menubar(
+    executable: &std::path::Path,
+    config: &std::path::Path,
+    stopped: Stopped,
+) -> bool {
     backstage_core::spawn::status(
         std::process::Command::new(executable)
             .arg("menubar")
-            .arg("--port")
-            .arg(port.to_string())
+            .args(stopped.port.map(|port| format!("--port={port}")))
             .arg("--config")
             .arg(config)
             .env("BACKSTAGE_JSON", "1")
@@ -163,7 +166,7 @@ fn restart_menubar(executable: &std::path::Path, config: &std::path::Path, port:
 /// Stop the menu bar of the settings at `config`. Settings that don't say
 /// where its records are leave it known not to run only when no other
 /// Backstage process runs.
-fn stop_menubar(config: &std::path::Path) -> Result<Option<u16>> {
+fn stop_menubar(config: &std::path::Path) -> Result<Option<Stopped>> {
     let output = Config::load(config)
         .and_then(Client::new)
         .and_then(|client| client.output_dir().map(std::path::Path::to_path_buf));
@@ -171,17 +174,17 @@ fn stop_menubar(config: &std::path::Path) -> Result<Option<u16>> {
 }
 
 /// Stop a running menu bar with `stop`, then drop the previous app with
-/// `finish`, noting it in `report`: the port the menu bar served, to start
-/// it again there. A menu bar not seen to stop may still run from the
+/// `finish`, noting it in `report`: how the menu bar was started, to start
+/// it again so. A menu bar not seen to stop may still run from the
 /// previous app, which is kept, as is the record that resumes the update.
 fn retire_previous(
     report: &mut Value,
-    stop: impl FnOnce() -> Result<Option<u16>>,
+    stop: impl FnOnce() -> Result<Option<Stopped>>,
     finish: impl FnOnce() -> Result<Value>,
-) -> Result<Option<u16>> {
-    let port = stop().map_err(previous_kept)?;
+) -> Result<Option<Stopped>> {
+    let stopped = stop().map_err(previous_kept)?;
     report["previous"] = finish()?;
-    Ok(port)
+    Ok(stopped)
 }
 
 /// `error`, the menu bar's failure to stop, saying the previous app stays.
@@ -199,19 +202,18 @@ fn previous_kept(error: Error) -> Error {
 }
 
 /// Move the running menu bar onto this version, noting it in `finished`,
-/// what finishing the update says: stop it with `stop`, then `restart` it on
-/// the port it served, `menubarRestarted` saying whether it did (null when
-/// none ran). One not seen to stop may still run from the previous app, so
+/// what finishing the update says: stop it with `stop`, then `restart` it as it
+/// was, `menubarRestarted` saying whether it did (null when none ran). One not seen to stop may still run from the previous app, so
 /// the reply becomes the failure of the `menubar` step, which keeps that
 /// app and the record that resumes the update.
 fn move_menubar(
     mut finished: Value,
-    stop: impl FnOnce() -> Result<Option<u16>>,
-    restart: impl FnOnce(u16) -> bool,
+    stop: impl FnOnce() -> Result<Option<Stopped>>,
+    restart: impl FnOnce(Stopped) -> bool,
 ) -> Value {
     match stop() {
-        Ok(port) => {
-            finished["menubarRestarted"] = json!(port.map(restart));
+        Ok(stopped) => {
+            finished["menubarRestarted"] = json!(stopped.map(restart));
             finished
         }
         Err(error) => json!({
@@ -302,7 +304,7 @@ async fn update_finish_using(
                 client.output_dir().map(std::path::Path::to_path_buf),
             )
         },
-        |port| restart_menubar(&executable, config, port),
+        |stopped| restart_menubar(&executable, config, stopped),
     ))
 }
 

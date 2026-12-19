@@ -270,9 +270,7 @@ Usage: backstage menubar [OPTIONS]
 
 Options:
       --port <PORT>
-          Local port for the viewer it opens
-          
-          [default: 8765]
+          Local port for the viewer it opens. Without it, macOS picks a free one
 
       --render <DIR>
           Instead, draw the panel in light and dark to PNGs in DIR and exit
@@ -1699,9 +1697,7 @@ Options:
           With --pipe, send no pictures and read positions as points of the helper's screen, for a program that shows the window another way
 
       --port <PORT>
-          Local port for the native viewer
-          
-          [default: 8765]
+          Local port for the menu bar's viewer. Without it, macOS picks a free one
 
   -h, --help
           Print help (see a summary with '-h')

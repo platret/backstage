@@ -1,9 +1,9 @@
 use super::*;
-use crate::viewer::http::bind;
+use crate::viewer::{MENUBAR_RECORD, MenuBar, http::bind, menu_bar};
 use backstage_client::test_support::client_in;
 use backstage_core::test_support::SETTINGS;
 use serde_json::json;
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 /// A viewer following `settings` (written from SETTINGS) in `base`, with its
 /// own record kept in `out`.
@@ -15,10 +15,15 @@ async fn followed(base: &Path, settings: &Path) -> (Arc<Viewer>, std::path::Path
 
     let record = base.join("out").join(MENUBAR_RECORD);
     std::fs::create_dir_all(record.parent().unwrap()).unwrap();
-    let written = json!({"url": viewer.url, "pid": std::process::id()});
-    std::fs::write(&record, written.to_string()).unwrap();
-    *viewer.record.lock().unwrap() = Some((record.clone(), written));
+    let written = MenuBar::here(&viewer.url).unwrap();
+    written.save(&base.join("out")).unwrap();
+    *viewer.record.lock().unwrap() = Some((base.join("out"), written));
     (viewer, record)
+}
+
+fn kept(viewer: &Viewer) -> std::path::PathBuf {
+    let record = viewer.record.lock().unwrap();
+    record.as_ref().unwrap().0.join(MENUBAR_RECORD)
 }
 
 /// Keep `record` from being written with a folder in its place, inside a
@@ -61,18 +66,15 @@ async fn an_unchanged_settings_file_retries_a_failed_viewer_record_move() {
         assert_eq!(viewer.client().config.helper_uid, uid);
         assert_eq!(viewer.client().output_dir().unwrap(), base.join(folder));
         assert!(record.exists(), "{folder}: discovery stays where it was");
-        assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, record);
+        assert_eq!(kept(&viewer), record);
 
         std::fs::remove_dir(&moved).unwrap();
         viewer.follow_settings().await;
         assert!(moved.is_file(), "{folder}: a later read moves it");
         assert_eq!(mode(&moved), 0o600);
-        assert_eq!(
-            read_record(&moved).unwrap()["pid"],
-            json!(std::process::id())
-        );
+        assert!(menu_bar(&base.join(folder)).alive().is_some());
         assert!(!record.exists(), "{folder}: its old record is removed");
-        assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, moved);
+        assert_eq!(kept(&viewer), moved);
     }
 }
 
@@ -83,7 +85,7 @@ async fn a_menu_bar_record_never_moves_into_a_folder_another_menu_bar_keeps() {
     let base = std::fs::canonicalize(dir.path()).unwrap();
     let settings = base.join("u.toml");
     let (viewer, record) = followed(&base, &settings).await;
-    *viewer.alone.lock().unwrap() = Some(crate::menubar::alone(record.parent().unwrap()).unwrap());
+    *viewer.alone.lock().unwrap() = crate::menubar::alone(record.parent().unwrap()).unwrap();
     let folder = base.join("moved");
     std::fs::DirBuilder::new()
         .mode(0o700)
@@ -92,25 +94,31 @@ async fn a_menu_bar_record_never_moves_into_a_folder_another_menu_bar_keeps() {
     let theirs = folder.join(MENUBAR_RECORD);
     let written = br#"{"url":"http://127.0.0.1:8799/private/","pid":4242}"#;
     std::fs::write(&theirs, written).unwrap();
-    let held = crate::menubar::alone(&folder).unwrap();
+    let held = crate::menubar::alone(&folder).unwrap().unwrap();
 
     std::fs::write(&settings, SETTINGS.replace("\"out\"", "\"moved\"")).unwrap();
     viewer.follow_settings().await;
     assert_eq!(viewer.client().output_dir().unwrap(), folder);
-    assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, record);
+    assert_eq!(kept(&viewer), record);
     assert!(record.exists(), "its record stays where it was");
-    assert!(crate::menubar::alone(record.parent().unwrap()).is_err());
+    assert!(
+        crate::menubar::alone(record.parent().unwrap())
+            .unwrap()
+            .is_none()
+    );
     assert_eq!(std::fs::read(&theirs).unwrap(), written);
 
     drop(held);
     viewer.follow_settings().await;
-    assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, theirs);
+    assert_eq!(kept(&viewer), theirs);
     assert!(
-        crate::menubar::alone(&folder).is_err(),
+        crate::menubar::alone(&folder).unwrap().is_none(),
         "it holds where it moved"
     );
     assert!(
-        crate::menubar::alone(record.parent().unwrap()).is_ok(),
+        crate::menubar::alone(record.parent().unwrap())
+            .unwrap()
+            .is_some(),
         "and lets go of where it was"
     );
 }
@@ -201,17 +209,17 @@ async fn a_record_retry_publishes_the_current_output_after_another_settings_chan
     assert!(record.exists());
 
     // Another viewer has since recorded itself where this one was.
-    let other = json!({"url": "http://127.0.0.1:1/other/", "pid": std::process::id() + 1});
-    std::fs::write(&record, other.to_string()).unwrap();
+    let other = r#"{"url":"http://127.0.0.1:1/other/"}"#;
+    std::fs::write(&record, other).unwrap();
     std::fs::write(&settings, SETTINGS.replace("\"out\"", "\"newest\"")).unwrap();
     viewer.follow_settings().await;
 
     let newest = base.join("newest").join(MENUBAR_RECORD);
     assert!(newest.is_file());
-    assert_eq!(viewer.record.lock().unwrap().as_ref().unwrap().0, newest);
+    assert_eq!(kept(&viewer), newest);
     assert!(blocked.is_dir(), "the older output is never published");
     assert_eq!(
-        read_record(&record).unwrap(),
+        std::fs::read_to_string(&record).unwrap(),
         other,
         "another's record stays"
     );

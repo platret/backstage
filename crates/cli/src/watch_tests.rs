@@ -229,13 +229,11 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
     let client = backstage_client::test_support::client_in(dir.path());
     let output = client.output_dir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let url = format!("http://127.0.0.1:{port}/viewer/");
-    fs::write(
-        output.join(crate::viewer::MENUBAR_RECORD),
-        json!({"url": url, "pid": std::process::id()}).to_string(),
-    )
-    .unwrap();
+    let url = format!("http://{}/viewer/", listener.local_addr().unwrap());
+    crate::viewer::MenuBar::here(&url)
+        .unwrap()
+        .save(output)
+        .unwrap();
     let observed = Arc::new(Mutex::new((
         StatusCode::OK,
         status("working", "working", 0),
@@ -284,7 +282,7 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
         written: Instant::now(),
     };
 
-    assert!(watch.tick(&client, output, port, &mut lines).await);
+    assert!(watch.tick(&client, output, &mut lines).await);
     assert_eq!(watch.said["overview"]["state"], "working");
     assert!(frames.join("frame.png").exists());
     assert!(frames.join("frame.json").exists());
@@ -296,8 +294,8 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
     watch.framed_at = Some(framed);
     watch.read_at = None;
     *observed.lock().await = (StatusCode::SERVICE_UNAVAILABLE, json!({}));
-    assert!(read(&client, output, port).await.is_none());
-    assert!(watch.tick(&client, output, port, &mut lines).await);
+    assert!(read(&client, output).await.is_none());
+    assert!(watch.tick(&client, output, &mut lines).await);
     assert_eq!(
         watch.said, said,
         "an unanswered viewer is not a guessed helper state"
@@ -313,7 +311,7 @@ async fn a_busy_viewer_keeps_known_cadence_until_not_ready_forgets_the_screen() 
 
     watch.read_at = None;
     *observed.lock().await = (StatusCode::OK, status("notReady", "not ready", 0));
-    assert!(watch.tick(&client, output, port, &mut lines).await);
+    assert!(watch.tick(&client, output, &mut lines).await);
     assert_eq!(watch.said["overview"]["state"], "notReady");
     assert!(watch.kept.is_none());
     assert!(!frames.join("frame.png").exists());

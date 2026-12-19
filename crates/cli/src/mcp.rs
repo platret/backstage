@@ -60,7 +60,6 @@ type RequestLine = std::result::Result<String, Value>;
 struct Server {
     client: Client,
     config: PathBuf,
-    port: u16,
     /// Offer only what looks: no Stop, Resume, Recover or viewer.
     read_only: bool,
     /// Only a guarded root has a registry. Children are private tool contexts.
@@ -102,14 +101,12 @@ struct Server {
 pub async fn serve(
     client: Client,
     config: PathBuf,
-    port: u16,
     read_only: bool,
     guard_app_controls: bool,
 ) -> Result<()> {
     let server = Arc::new(Server::new(
         client,
         config,
-        port,
         read_only,
         HostSession::from_env(),
     ));
@@ -268,14 +265,12 @@ impl Server {
     fn new(
         client: Client,
         config: PathBuf,
-        port: u16,
         read_only: bool,
         host_session: Option<HostSession>,
     ) -> Self {
         Self {
             client,
             config,
-            port,
             read_only,
             app_views: OnceLock::new(),
             views: AtomicBool::new(false),
@@ -498,7 +493,7 @@ impl Server {
     /// Open Backstage's own viewer window on the person's desktop.
     async fn open_viewer(&self) -> Result<Value> {
         let output = self.client.output_dir()?.to_path_buf();
-        crate::viewer::open_viewer(&self.config, self.port, &output).await?;
+        crate::viewer::open_viewer(&self.config, None, &output).await?;
         Ok(tool_result(
             "Backstage's viewer is open.",
             json!({"viewer": "open"}),

@@ -1,14 +1,10 @@
 //! Following the settings file: a new output folder keeps the helper and
 //! moves the viewer's record, and another helper is served once control in
 //! the previous one has ended.
-use super::{
-    MENUBAR_RECORD, Viewer,
-    local::{process, read_record},
-    unpoisoned,
-};
+use super::{Viewer, unpoisoned};
 use backstage_client::client::Client;
-use backstage_core::{config::Config, error::Error, files};
-use std::{path::Path, sync::Arc};
+use backstage_core::config::Config;
+use std::sync::Arc;
 
 impl Viewer {
     /// Follow the settings file. Only a change to the file's text is read.
@@ -128,36 +124,26 @@ impl Viewer {
         // Moves take the record first and the client inside it, so the last
         // one to run writes where the newest client says.
         let mut kept = unpoisoned(&self.record);
-        let Some((path, record)) = kept.clone() else {
+        let Some((folder, record)) = kept.clone() else {
             return;
         };
 
         // Every read comes here: the folder is checked only to move.
         let client = self.client();
-        let moved = client.config.output_dir.join(MENUBAR_RECORD);
-        if moved == path || client.output_dir().is_err() {
+        let moved = &client.config.output_dir;
+        if *moved == folder || client.output_dir().is_err() {
             return;
         }
         // A folder another menu bar keeps its record in stays its own.
-        let Ok(alone) = crate::menubar::alone(&client.config.output_dir) else {
+        let Ok(Some(alone)) = crate::menubar::alone(moved) else {
             return;
         };
 
-        let written = serde_json::to_vec_pretty(&record)
-            .map_err(Error::from)
-            .and_then(|bytes| files::write_private(&moved, &bytes));
-        if written.is_ok() {
-            remove_record(&path);
-            *kept = Some((moved, record));
+        if record.save(moved).is_ok() {
+            record.forget(&folder);
+            *kept = Some((moved.clone(), record));
             *unpoisoned(&self.alone) = Some(alone);
         }
-    }
-}
-
-/// Remove the record at `path` when it names this process.
-pub(super) fn remove_record(path: &Path) {
-    if read_record(path).is_some_and(|record| process(&record) == Some(std::process::id())) {
-        let _ = std::fs::remove_file(path);
     }
 }
 

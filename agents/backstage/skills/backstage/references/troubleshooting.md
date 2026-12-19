@@ -59,7 +59,7 @@ follow the guide. Read `error` to the person when you stop.
 | `onboarding` | A setup step from the Backstage window could not finish. | Show `error` to the person; they open Backstage again (or run `backstage init`) to carry on. |
 | `permission` | Screen Recording or Accessibility is not allowed in the helper, or the request came from inside the helper, which Backstage refuses. | Tell the person; they allow it in the helper's System Settings (setup skill). Run Backstage commands from your own shell, never through `backstage run`. |
 | `platform` | Backstage runs on macOS only. | Stop. |
-| `port-in-use` | The viewer's port is taken by another program. | Tell the person; pass `--port` with a free port. |
+| `port-in-use` | Another program has the port `--port` names. | Leave out `--port`; Backstage then picks a free one. |
 | `protocol` | A reply was malformed or too large. | Retry once; then `backstage doctor`. |
 | `restart` | Recovery did not confirm a new helper, or the helper stopped while `backstage run` ran (uncertain). | After `run`: take a screenshot, run `backstage restart`, and check what the command did before running it again. Otherwise run `backstage doctor`; tell the person if it is not ready. |
 | `session-changed` | The helper session or display changed during an action. | Observe again; the previous plan may no longer apply. |

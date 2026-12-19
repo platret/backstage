@@ -18,7 +18,7 @@ pub(super) fn serving_menu_bar(shown: &Value) {
 }
 
 /// Report a detached menu bar using only public process facts.
-pub(super) fn started_menu_bar(already: bool, record: &Value) {
+pub(super) fn started_menu_bar(already: bool, pid: i32) {
     if backstage_cli::ui::human() {
         let what = if already {
             "is already running"
@@ -32,7 +32,7 @@ pub(super) fn started_menu_bar(already: bool, record: &Value) {
     } else {
         println!(
             "{}",
-            json!({"ok": true, "running": true, "alreadyRunning": already, "pid": record["pid"]})
+            json!({"ok": true, "running": true, "alreadyRunning": already, "pid": pid})
         );
     }
 }

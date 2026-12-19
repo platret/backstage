@@ -321,7 +321,7 @@ pub fn fix(code: Code) -> Option<&'static str> {
         Code::Install => "Move Backstage.app to /Applications, then try again.",
         Code::Interrupted => "Run it again if you still want it; look at the helper first.",
         Code::InvalidJson => "Check the JSON you passed.",
-        Code::PortInUse => "Pass --port with a free port, or stop what is using it.",
+        Code::PortInUse => "Leave out --port to use any free port, or stop what is using it.",
         Code::Io => "Check the path and its permissions, then try again.",
         Code::LeaseLost => "Control was taken back. Take a screenshot before trying again.",
         Code::LoggedOut => {

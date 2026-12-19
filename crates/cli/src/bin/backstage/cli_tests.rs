@@ -455,8 +455,16 @@ fn the_menu_bar_serves_or_renders() {
         panic!("menubar did not parse");
     };
 
-    assert_eq!((port, render), (8765, Some(PathBuf::from("out"))));
-    assert!(parse(&["menubar", "--port", "9000"]).is_ok());
+    assert_eq!((port, render), (None, Some(PathBuf::from("out"))));
+    let named = |arguments: &[&str]| match parse(arguments).unwrap().command {
+        Some(Command::Menubar(Menubar { port, .. }) | Command::Monitor { port, .. }) => port,
+        _ => unreachable!(),
+    };
+    for command in ["menubar", "monitor"] {
+        assert_eq!(named(&[command]), None, "macOS picks a free port");
+        assert_eq!(named(&[command, "--port", "9000"]), Some(9000));
+        assert!(parse(&[command, "--port", "0"]).is_err());
+    }
 
     use backstage_cli::menubar::Login;
     for (state, expected) in [

@@ -1,18 +1,14 @@
 //! The viewer as the menu bar app's own: serving it until the person quits,
 //! opening its viewer window, and rendering its panel for visual checks.
 use super::{
-    MENUBAR_RECORD, Viewer,
+    MenuBar, Presence, Viewer,
     http::{CONNECTIONS, accept, bind},
-    local::{address, post_local, running},
-    settings::remove_record,
-    unanswered, unpoisoned,
+    local::post_local,
+    menu_bar, unanswered, unpoisoned,
 };
 use crate::menubar::{App, Line};
 use backstage_client::client::Client;
-use backstage_core::{
-    error::{Code, Error, Result},
-    files,
-};
+use backstage_core::error::{Code, Error, Result};
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -30,9 +26,10 @@ impl Viewer {
 }
 
 /// Serve the viewer for the menu bar app until the person quits it, or
-/// until interrupted, terminated or hung up: nothing to report then. When
-/// the menu bar already runs on `port`, it says so instead; one serving the
-/// same records on another port refuses it.
+/// until interrupted, terminated or hung up: nothing to report then. It
+/// takes a free port unless `port` names one. When a menu bar already keeps
+/// its record in the same folder, it says so instead; one serving another
+/// port than the one named refuses it.
 /// `ready` receives the redacted startup record after the app launches and its
 /// private record is saved, before accepting requests. Binding, launching or
 /// recording failures are returned without reporting readiness.
@@ -43,25 +40,20 @@ impl Viewer {
 /// cleanup retain unknown input outcomes and never acknowledge them from a timeout.
 pub async fn serve(
     client: Client,
-    port: u16,
+    port: Option<u16>,
     program: crate::menubar::Program,
     ready: impl FnOnce(&Value),
 ) -> Result<Value> {
     use tokio::signal::unix::{SignalKind, signal};
 
     let output = client.output_dir()?.to_path_buf();
-    let path = output.join(MENUBAR_RECORD);
-
-    let (listener, viewer) = match bind(client, port, Some(&program.config)).await {
-        Ok(bound) => bound,
-        Err(error) if error.code == Code::PortInUse => {
-            return blocking(move || already_running(&output, port, error)).await;
-        }
-        Err(error) => return Err(error),
-    };
     // One menu bar keeps its record in a folder, on whatever port, until
-    // the record is gone; another is refused before it launches or records.
-    *unpoisoned(&viewer.alone) = Some(crate::menubar::alone(&output)?);
+    // the record is gone; another ends before it launches or records.
+    let Some(alone) = crate::menubar::alone(&output)? else {
+        return already_running(&output, port);
+    };
+    let (listener, viewer) = bind(client, port.unwrap_or_default(), Some(&program.config)).await?;
+    *unpoisoned(&viewer.alone) = Some(alone);
     viewer.idle_leave.give();
 
     // Stopping it any of these ways releases control and removes its record.
@@ -79,18 +71,17 @@ pub async fn serve(
     // does not start.
     let mut app = App::launch(&program, &viewer.url, &viewer.app_secret, receiver).await?;
     *unpoisoned(&viewer.app_process) = app.process();
-    let record = json!({
-        "url": viewer.url,
-        "pid": std::process::id(),
-        "startedAt": backstage_core::time::timestamp().to_string(),
-    });
-    files::write_private(&path, &serde_json::to_vec_pretty(&record)?)?;
-    *unpoisoned(&viewer.record) = Some((path, record.clone()));
+    let record = MenuBar::here(&viewer.url)?;
+    record.save(&output)?;
 
     // The URL is a bearer capability: it stays in the private record and
     // with the app, never in output.
-    let mut shown = record.clone();
-    shown["url"] = json!("held by the menu bar");
+    let shown = json!({
+        "url": "held by the menu bar",
+        "pid": record.process.pid,
+        "startedAt": record.started_at,
+    });
+    *unpoisoned(&viewer.record) = Some((output, record));
 
     ready(&shown);
 
@@ -129,8 +120,8 @@ pub async fn serve(
     let _ = pipe.await;
 
     // The record goes with this viewer, unless another has replaced it.
-    if let Some((path, _)) = unpoisoned(&viewer.record).take() {
-        remove_record(&path);
+    if let Some((folder, record)) = unpoisoned(&viewer.record).take() {
+        record.forget(&folder);
     }
     viewer.idle_leave.take_back();
     unpoisoned(&viewer.alone).take();
@@ -303,28 +294,28 @@ async fn blocking<T: Send + 'static>(
         .map_err(|error| unanswered().with_source(error))?
 }
 
-/// The port is taken. When the menu bar holds it, that succeeds: it is
-/// already running, as its process.
-fn already_running(output: &Path, port: u16, taken: Error) -> Result<Value> {
-    let Some(bar) = running(&output.join(MENUBAR_RECORD), port) else {
-        return Err(taken);
+fn already_running(output: &Path, port: Option<u16>) -> Result<Value> {
+    let pid = match menu_bar(output) {
+        Presence::Alive(bar) => Some(bar.serves(port)?.process.pid),
+        Presence::Absent | Presence::Unknown(_) => None,
     };
-
-    Ok(json!({"ok": true, "alreadyRunning": true, "running": true, "pid": bar["pid"]}))
+    Ok(json!({"ok": true, "alreadyRunning": true, "running": true, "pid": pid}))
 }
 
 /// The private address of the menu bar's viewer, starting the menu bar
 /// first when it is not running.
-pub(crate) async fn launched_url(config: &Path, port: u16, output: &Path) -> Result<String> {
-    let (_, record) = crate::menubar::launch(config, port, output).await?;
-    address(&record)
-        .map(str::to_owned)
-        .ok_or_else(|| Error::new(Code::Menubar, "The menu bar's record names no viewer"))
+pub(crate) async fn launched_url(
+    config: &Path,
+    port: Option<u16>,
+    output: &Path,
+) -> Result<String> {
+    let (_, bar) = crate::menubar::launch(config, port, output).await?;
+    Ok(bar.url)
 }
 
 /// Open the viewer window in the menu bar app, starting the menu bar first
 /// when it is not running. It prints nothing.
-pub(crate) async fn open_viewer(config: &Path, port: u16, output: &Path) -> Result<()> {
+pub(crate) async fn open_viewer(config: &Path, port: Option<u16>, output: &Path) -> Result<()> {
     let url = launched_url(config, port, output).await?;
     blocking(move || post_local(&url, "app/viewer", &json!({}))).await?;
     Ok(())
@@ -336,7 +327,7 @@ pub(crate) async fn open_viewer(config: &Path, port: u16, output: &Path) -> Resu
 ///
 /// Returns viewer configuration, launch or readiness failures. A failed launch can leave
 /// owned work requiring cleanup.
-pub async fn monitor(config: &Path, port: u16, output: &Path) -> Result<Value> {
+pub async fn monitor(config: &Path, port: Option<u16>, output: &Path) -> Result<Value> {
     open_viewer(config, port, output).await?;
     Ok(json!({"ok": true, "viewer": "open"}))
 }

@@ -147,9 +147,9 @@ pub(super) enum Command {
         /// With --pipe, send no pictures and read positions as points of the helper's screen, for a program that shows the window another way.
         #[arg(long, requires = "pipe")]
         input_only: bool,
-        /// Local port for the native viewer.
-        #[arg(long, default_value_t = 8765, conflicts_with = "terminal")]
-        port: u16,
+        /// Local port for the menu bar's viewer. Without it, macOS picks a free one.
+        #[arg(long, conflicts_with = "terminal", value_parser = clap::value_parser!(u16).range(1..))]
+        port: Option<u16>,
     },
     /// Stop agents in the helper until the person resumes them.
     #[command(hide = true)]
@@ -165,9 +165,6 @@ pub(super) enum Command {
     /// The helper's status as it changes, one JSON line each, for agent apps.
     #[command(hide = true)]
     Watch {
-        /// Local port of the menu bar's viewer.
-        #[arg(long, default_value_t = 8765)]
-        port: u16,
         /// A private folder to keep the helper's newest screen in.
         #[arg(long)]
         frames: Option<std::path::PathBuf>,
@@ -556,9 +553,6 @@ pub(super) struct Doctor {
 
 #[derive(clap::Args)]
 pub(super) struct Mcp {
-    /// Local port of the menu bar's viewer.
-    #[arg(long, default_value_t = 8765)]
-    pub(super) port: u16,
     /// Offer only the status and the screen: no Stop, Resume or Recover.
     #[arg(long)]
     pub(super) read_only: bool,
@@ -569,9 +563,9 @@ pub(super) struct Mcp {
 
 #[derive(clap::Args)]
 pub(super) struct Menubar {
-    /// Local port for the viewer it opens.
-    #[arg(long, default_value_t = backstage_cli::menubar::PORT, value_parser = clap::value_parser!(u16).range(1..))]
-    pub(super) port: u16,
+    /// Local port for the viewer it opens. Without it, macOS picks a free one.
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+    pub(super) port: Option<u16>,
     /// Serve the menu bar from this process (how it runs on its own).
     #[arg(long, hide = true, conflicts_with_all = ["render", "login"])]
     pub(super) serve: bool,

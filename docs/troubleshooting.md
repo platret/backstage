@@ -93,7 +93,7 @@ Cursor's embedded view establishes private authority before enabling person-oper
 
 For Activity or Screenshots errors, keep the pane's exact message. Check the corresponding observation where available, such as `backstage activity`, and compare the native viewer with the embedded card. Avoid reinstalling the helper merely because one host cannot load a pane.
 
-If `monitor` reports `port-in-use`, choose a free local port with `backstage monitor --port PORT`, replacing `PORT` with that number. Do not stop an unrelated process just to free the default port.
+The menu bar takes any free local port, so another program cannot keep it from starting. Only `--port PORT` ties `backstage menubar` or `backstage monitor` to one port; if that reports `port-in-use`, leave out `--port` or name another. Commands and agents find the menu bar by itself, whatever its port.
 
 ## The agent cannot find Backstage
 

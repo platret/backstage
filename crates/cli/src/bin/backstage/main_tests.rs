@@ -10,7 +10,7 @@ fn terminal_viewing_uses_installed_settings_instead_of_checkout_settings() {
         app: None,
         pipe: false,
         input_only: false,
-        port: 8765,
+        port: None,
     };
     assert_eq!(
         configuration(Some(&command), None),
@@ -29,7 +29,7 @@ fn terminal_viewing_uses_installed_settings_instead_of_checkout_settings() {
         app: None,
         pipe: false,
         input_only: false,
-        port: 8765,
+        port: None,
     };
     assert_eq!(
         configuration(Some(&native), None),
