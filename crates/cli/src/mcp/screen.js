@@ -1110,7 +1110,7 @@ if (typeof document !== 'undefined') {
 
   // A host's icon before a caption's words: its logo or its mark from the
   // page. Marks take the namespace of the page's own SVG.
-  const svg = (name) => document.createElementNS(one('[data-orbit]').namespaceURI, name);
+  const svg = (name) => document.createElementNS(one('[data-curtain]').namespaceURI, name);
   const icon = (shown) => {
     if (shown.logo) {
       const image = el('img', 'ic');

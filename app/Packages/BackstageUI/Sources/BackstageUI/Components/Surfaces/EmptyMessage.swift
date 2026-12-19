@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Why there is nothing to show, on the empty stage: a quiet orbit, a headline, a sentence and, at most, one
+/// Why there is nothing to show, on the empty stage: a quiet curtain, a headline, a sentence and, at most, one
 /// button. It reads as one unless it offers a button to reach. On the main window's stage it uses the waiting
 /// stage's layout: the mark at 64, a 17-point title, one line and one button, the mark ringed while something
 /// connects; in a pane's body the mark gives way to the pane's own symbol in a quiet tile.
 struct EmptyMessage: View {
   /// How large the message is drawn.
   enum Size: Sendable {
-    /// In a pane: a 30 orbit, a 15 headline and a 13 sentence.
+    /// In a pane: a 30 curtain, a 15 headline and a 13 sentence.
     case regular
-    /// In a small window: a 26 orbit, a 14 headline and a 12 sentence.
+    /// In a small window: a 26 curtain, a 14 headline and a 12 sentence.
     case small
     /// On the main window's stage, waiting on the helper: a 64 mark, a 17 title, a 13 line and a 34 button.
     case stage
@@ -69,11 +69,11 @@ struct EmptyMessage: View {
     .accessibilityElement(children: children)
   }
 
-  /// The orbit, quiet in a pane, whole on the stage with its ring while something connects.
+  /// The curtain, quiet in a pane, whole on the stage with its ring while something connects.
   @ViewBuilder private var mark: some View {
     switch size {
     case .regular, .small:
-      OrbitMark(height: orbit)
+      CurtainMark(size: markSize)
         .foregroundStyle(Color.textTertiary)
     case .stage:
       if let symbol {
@@ -102,11 +102,11 @@ struct EmptyMessage: View {
 
   /// Backstage's mark at 64, ringed while something connects.
   private var stageMark: some View {
-    OrbitMark(size: IconSize.xxl)
+    CurtainMark(size: IconSize.xxl)
       .foregroundStyle(Color.textPrimary)
       .overlay {
         if tracesMark {
-          OrbitRing()
+          WaitingRing()
             .transition(.opacity)
         }
       }
@@ -118,11 +118,11 @@ struct EmptyMessage: View {
     state.action == nil ? .combine : .contain
   }
 
-  /// The orbit's height.
-  private var orbit: CGFloat {
+  /// The curtain's height.
+  private var markSize: CGFloat {
     switch size {
-    case .regular, .stage: EmptyMessageLayout.orbit
-    case .small: EmptyMessageLayout.smallOrbit
+    case .regular, .stage: EmptyMessageLayout.mark
+    case .small: EmptyMessageLayout.smallMark
     }
   }
 

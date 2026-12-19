@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source srcset="assets/logo-dark.svg" media="(prefers-color-scheme: dark)">
-    <source srcset="assets/logo-light.svg" media="(prefers-color-scheme: light)">
-    <img src="assets/logo-light.svg" alt="Backstage logo" height="64">
-  </picture>
+  <img src="agents/backstage/assets/backstage.svg" alt="Backstage logo" height="96">
 </p>
 <h3 align="center">hypervised desktop<br>for autonomous agents</h3>
 <p align="center">Backstage gives your agent a hidden second desktop on your Mac.<br>It clicks, types and tests apps there while you keep working on yours.</p>

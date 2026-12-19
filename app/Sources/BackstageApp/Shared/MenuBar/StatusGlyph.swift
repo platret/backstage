@@ -2,8 +2,8 @@ import AppKit
 import BackstageStatus
 import BackstageUI
 
-/// The menu bar item's look: Backstage's orbit, a flat planet with a ring passing in front of it, or, when the person
-/// picks Screen, the orbit on a display (``MenuBarIcon``), in a box the item's size (``StatusItem/Layout``) for every
+/// The menu bar item's look: Backstage's mark, two curtains drawn aside with a pointer between them, or, when the person
+/// picks Screen, the pointer on a display (``MenuBarIcon``), in a box the item's size (``StatusItem/Layout``) for every
 /// state, so the items to its left never move. The glyph is always a template the menu bar inks in its own colour, so
 /// it reads on any menu bar, tinted or under Reduce Transparency; a state tells itself apart by a small badge at the
 /// item's lower right, and two quiet states dim the glyph too:
@@ -112,14 +112,9 @@ enum StatusGlyph {
       context.beginTransparencyLayer(auxiliaryInfo: nil)
       let pixel = 1 / pixelScale()
       switch icon {
-      case .orbit:
-        Orbit(
-          center: StatusGlyphLayout.orbitCentre,
-          width: StatusGlyphLayout.orbit,
-          pixel: pixel,
-          least: StatusGlyphLayout.orbitLeast
-        )
-        .draw(in: context)
+      case .curtain:
+        Curtain(center: StatusGlyphLayout.curtainCentre, width: StatusGlyphLayout.curtain)
+          .draw(in: context)
       case .screen:
         drawScreen(in: context, pixel: pixel)
       }

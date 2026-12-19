@@ -11,7 +11,7 @@ struct SettingsFacts {
   /// Where Open at Login stands.
   var opensAtLogin = OpenAtLogin.State(isAvailable: false, isEnabled: false)
   /// The glyph the menu bar item draws.
-  var menuBarIcon = MenuBarIcon.orbit
+  var menuBarIcon = MenuBarIcon.curtain
   /// The picture choice in force.
   var picture = SettingsPicture.live
   /// Whether Paused can be chosen now.

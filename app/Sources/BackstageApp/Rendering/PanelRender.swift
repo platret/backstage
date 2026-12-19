@@ -118,7 +118,7 @@ enum PanelRender {
     // The menu bar item at its own size, centred in the strip as the menu bar does.
     let item = MenuBarRender.item(
       PanelPresenter.mode(snapshot).kind,
-      icon: .orbit,
+      icon: .curtain,
       appearance: appearance ?? NSAppearance.currentDrawing()
     )
     item.setFrameOrigin(

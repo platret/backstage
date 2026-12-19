@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The message's own measures for compact windows and the waiting stage.
 enum EmptyMessageLayout {
-  /// 30: the orbit's height in the main window; only an empty message draws an orbit this large.
-  static let orbit: CGFloat = 30
-  /// 26: the orbit's height in a small window.
-  static let smallOrbit: CGFloat = 26
+  /// 30: the curtain's height in the main window; only an empty message draws a curtain this large.
+  static let mark: CGFloat = 30
+  /// 26: the curtain's height in a small window.
+  static let smallMark: CGFloat = 26
   /// 380: the widest the sentence runs in the main window.
   static let width: CGFloat = 380
   /// 360: the widest it runs in a small window.

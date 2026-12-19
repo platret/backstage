@@ -14,7 +14,7 @@
 // `Typography.font(size:)`, the door for a glyph sized from its frame, which
 // takes a frame-derived size and never a number. Exempt by path: the design
 // system, PreviewStates/Samples/ and Rendering/ (sample and render sizes),
-// and Components/Brand/Orbit.swift (drawing geometry). A heuristic over
+// and Components/Brand/Curtain.swift (drawing geometry). A heuristic over
 // source text, deliberately simple; comments and strings are blanked first,
 // and every match is reported at the line it starts on.
 import { codeOnly, lineOf } from './swift-source.mjs';
@@ -88,11 +88,11 @@ const NAMED_CONSTANT = /\bstatic\s+let\s+\w+(?:\s*:\s*[\w.<>[\]?]+)?\s*=/g;
 // The design system, where literals are at home and only names are checked.
 const DESIGN_SYSTEM = /\/BackstageUI\/DesignSystem\//;
 
-// Exempt by path: samples, renders and the Orbit drawing.
+// Exempt by path: samples, renders and the Curtain drawing.
 const EXEMPT_PATHS = [
   /\/PreviewStates\/Samples\//,
   /\/Rendering\//,
-  /\/Components\/Brand\/Orbit\.swift$/,
+  /\/Components\/Brand\/Curtain\.swift$/,
 ];
 
 // The [start, end) offsets of every `static let` statement: from `static` to

@@ -139,7 +139,7 @@ export const MENUBAR_STATES = [
 
 export const MENUBAR_BARS = ['light', 'dark'];
 
-// MenuBarRender.icons' file name prefixes: none for the Orbit, then Screen.
+// MenuBarRender.icons' file name prefixes: none for the Curtain, then Screen.
 export const MENUBAR_ICON_PREFIXES = ['', 'screen-'];
 
 // The files --render-menubar writes, one a state on each bar for each icon.

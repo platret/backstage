@@ -1936,7 +1936,7 @@ test('the page declares adaptive colour tokens and keeps the screen and chip in 
   const contrastingInk = new Map([
     ['.menu button:hover:not([disabled]), .menu button:focus-visible', '#ffffff'],
     ['.menu button:hover .key', '#ffffff'],
-    ['.alert .badge', '#1d1d1f'],
+    ['.alert .badge', '#fffaf2'],
     ['.alert .buttons button.default', '#ffffff'],
   ]);
   for (const rule of rules.filter((rule) => !rule.selectors.includes(':root'))) {

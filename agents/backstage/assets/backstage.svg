@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <mask id="gap" maskUnits="userSpaceOnUse" x="-8" y="0" width="80" height="70">
-      <rect x="-8" y="0" width="80" height="70" fill="#fff"/>
-      <path d="M6.4 33A25.6 6.9 0 0 0 57.6 33" transform="rotate(-20 32 33)" fill="none" stroke="#000" stroke-width="5.72"/>
-    </mask>
+    <linearGradient id="stage" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256"><stop stop-color="#24060d"/><stop offset="1" stop-color="#6a1423"/></linearGradient>
+    <linearGradient id="cloth" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256"><stop stop-color="#e8454e"/><stop offset="1" stop-color="#b51a30"/></linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256"><stop stop-color="#cb2c3b"/><stop offset="1" stop-color="#931025"/></linearGradient>
+    <linearGradient id="pointer" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256"><stop stop-color="#fffaf2"/><stop offset="1" stop-color="#ffe3c8"/></linearGradient>
+    <clipPath id="tile"><rect width="256" height="256" rx="58"/></clipPath>
+    <g id="side"><path fill="url(#cloth)" d="M123 -8C123 80 98 140 41 168Q31 173 34 182C41 212 44 236 44 264L-12 264C-12 236 -12 212 -12 172L-12 154C-14 128 -12 80 -12 -8Z"/><path fill="url(#fold)" d="M100.5 -8C100.5 80 79.333 138 32.167 165.67Q22.167 170.67 26.333 180.33C32.167 212 34.667 236 34.667 264L25.333 264C25.333 236 23.333 212 18.667 178.67L23.333 163.33C60.667 136 78 80 78 -8ZM55.5 -8C55.5 80 42 134 14.5 161Q4.5 166 11 177C14.5 212 16 236 16 264L6.6667 264C6.6667 236 5.6667 212 3.3333 175.33L5.6667 158.67C23.333 132 33 80 33 -8ZM10.5 -8C10.5 80 4.6667 130 -3.1667 156.33Q-13.167 161.33 -4.3333 173.67C-3.1667 212 -2.6667 236 -2.6667 264L-12 264C-12 236 -12 212 -12 172L-12 154C-14 128 -12 80 -12 -8Z"/></g>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="#fff"/>
-  <g transform="translate(512 512) scale(11.922) translate(-32 -33)">
-    <ellipse cx="32" cy="33" rx="25.6" ry="6.9" transform="rotate(-20 32 33)" fill="none" stroke="#000" stroke-width="2.6"/>
-    <circle cx="32" cy="33" r="14.6" fill="#000" mask="url(#gap)"/>
-    <path d="M6.4 33A25.6 6.9 0 0 0 57.6 33" transform="rotate(-20 32 33)" fill="none" stroke="#000" stroke-width="2.6"/>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#stage)"/>
+    <use href="#side"/>
+    <use href="#side" transform="matrix(-1 0 0 1 256 0)"/>
+    <path fill="url(#pointer)" d="M93 168L93 207.92C93 212.06 96.358 215.42 100.5 215.42C102.26 215.42 103.97 214.8 105.32 213.67L126.47 195.93C127.28 195.25 128.3 194.88 129.36 194.88L157.77 194.88C161.92 194.88 165.27 191.52 165.27 187.38C165.27 185.39 164.48 183.48 163.08 182.08L105.8 124.8C102.87 121.87 98.126 121.87 95.197 124.8C93.79 126.21 93 128.12 93 130.11Z"/>
   </g>
 </svg>

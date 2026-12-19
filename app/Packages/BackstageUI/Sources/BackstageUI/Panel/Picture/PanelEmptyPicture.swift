@@ -18,7 +18,7 @@ struct PanelEmptyPicture: View {
   /// Backstage's mark over the line saying why there is no screen.
   var body: some View {
     VStack(spacing: Spacing.m) {
-      OrbitMark(size: PanelLayout.emptyMark)
+      CurtainMark(size: PanelLayout.emptyMark)
         .foregroundStyle(Color.textPrimary)
         .opacity(Self.markOpacity(breathes: breathes, isInhaled: isInhaled, isStill: isStill))
         .opacity(breathes && animatesArrivals && !isShown ? 0 : 1)

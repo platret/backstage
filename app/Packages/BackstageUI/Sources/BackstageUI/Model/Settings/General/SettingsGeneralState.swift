@@ -49,7 +49,7 @@ public struct SettingsGeneralState: Equatable, Sendable {
   /// - Parameters:
   ///   - opensAtLogin: Whether Backstage opens at login.
   ///   - canOpenAtLogin: Whether this build can open at login at all.
-  ///   - menuBarIcon: The glyph Backstage's menu bar item draws; the Orbit by default.
+  ///   - menuBarIcon: The glyph Backstage's menu bar item draws; the Curtain by default.
   ///   - picture: How often the windows show the helper's screen.
   ///   - pictureOptions: The picture's choices, in menu order.
   ///   - muteHelper: Whether apps in the helper stay silent on the person's speakers.
@@ -66,7 +66,7 @@ public struct SettingsGeneralState: Equatable, Sendable {
   public init(
     opensAtLogin: Bool,
     canOpenAtLogin: Bool,
-    menuBarIcon: MenuBarIcon = .orbit,
+    menuBarIcon: MenuBarIcon = .curtain,
     picture: SettingsPicture,
     pictureOptions: [PopupOption<SettingsPicture>],
     muteHelper: Bool,

@@ -20,10 +20,10 @@ enum MenuBarRender {
     ("connecting", .connecting),
     ("inUseElsewhere", .inUseElsewhere),
   ]
-  /// Each glyph with the prefix of its renders' file names: none for the Orbit, as before Screen was offered.
+  /// Each glyph with the prefix of its renders' file names: none for the Curtain, as before Screen was offered.
   /// `scripts/render-app.mjs` keeps the same list; `tests/test_render_table.mjs` checks that it does.
   nonisolated static let icons: [(prefix: String, icon: MenuBarIcon)] = [
-    ("", .orbit),
+    ("", .curtain),
     ("screen-", .screen),
   ]
   /// The two menu bars each state is drawn on, by file suffix: light and dark menu bar backgrounds for

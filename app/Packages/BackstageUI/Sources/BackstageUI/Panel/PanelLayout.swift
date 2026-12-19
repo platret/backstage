@@ -14,8 +14,8 @@ enum PanelLayout {
   static let pictureAspects: ClosedRange<CGFloat> = (4.0 / 3.0)...(16.0 / 9.0)
   /// 7: between the status's dot and its word.
   static let wordGap: CGFloat = 7
-  /// 40: Backstage's mark on the empty stage, by its width.
-  static let emptyMark: CGFloat = 40
+  /// 32: Backstage's mark on the empty stage.
+  static let emptyMark: CGFloat = 32
   /// 36: the empty stage's side inset, so its line wraps well inside the frame.
   static let emptyInset: CGFloat = 36
   /// 24: the sessions' "+N more" row's least height.

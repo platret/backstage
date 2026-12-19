@@ -2,8 +2,9 @@ import AppKit
 import BackstageUI
 
 extension StatusGlyph {
-  /// Draws the Screen glyph in the current colour, top down: the display's outline, its stand, and the orbit on the
-  /// display. Every line keeps at least 1.2 device pixels, as the orbit's does, so it holds on standard displays.
+  /// Draws the Screen glyph in the current colour, top down: the display's outline, its stand, and the mark's pointer
+  /// on the display, where the curtains would be too small to read. Every line keeps at least 1.2 device pixels, so it
+  /// holds on standard displays.
   ///
   /// - Parameters:
   ///   - context: The context to draw into, already in the glyph's one layer.
@@ -27,12 +28,7 @@ extension StatusGlyph {
     context.addLine(to: StatusScreenLayout.stand.to)
     context.strokePath()
     context.restoreGState()
-    Orbit(
-      center: StatusScreenLayout.orbitCentre,
-      width: StatusScreenLayout.orbit,
-      pixel: pixel,
-      least: StatusScreenLayout.orbitLeast
-    )
-    .draw(in: context)
+    context.addPath(Curtain.pointer(tip: StatusScreenLayout.pointerTip, height: StatusScreenLayout.pointer))
+    context.fillPath()
   }
 }

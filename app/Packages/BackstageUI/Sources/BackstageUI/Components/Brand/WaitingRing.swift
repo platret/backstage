@@ -4,9 +4,9 @@ import SwiftUI
 /// quarter travels, one linear turn every ``Motion/Duration/trace``. It shows only once ``Motion/appear``'s delay has
 /// passed, so a connection that is quick never flashes it. Under Reduce Motion, and in a render, it holds still as a
 /// faint whole oval instead.
-struct OrbitRing: View {
+struct WaitingRing: View {
   /// Where along the oval the bright quarter starts, a fraction of one turn.
-  @State private var phase = OrbitRingLayout.start
+  @State private var phase = WaitingRingLayout.start
   @Environment(\.motionReduced) private var reduceMotion
   @Environment(\.animatesArrivals) private var animatesArrivals
 
@@ -17,7 +17,7 @@ struct OrbitRing: View {
         Ellipse()
           .stroke(Color.strokeHighlight, lineWidth: Stroke.emphasis)
       } else {
-        TracingArc(phase: phase, arc: OrbitRingLayout.arc)
+        TracingArc(phase: phase, arc: WaitingRingLayout.arc)
           .stroke(
             Color.textPrimary
               .opacity(Opacity.muted),
@@ -25,7 +25,7 @@ struct OrbitRing: View {
           )
       }
     }
-    .padding(-OrbitRingLayout.reach)
+    .padding(-WaitingRingLayout.reach)
     .appearsAfterDelay()
     .accessibilityHidden(true)
     .onAppear(perform: trace)
@@ -41,17 +41,17 @@ struct OrbitRing: View {
   private func trace() {
     var still = Transaction()
     still.disablesAnimations = true
-    withTransaction(still) { phase = OrbitRingLayout.start }
+    withTransaction(still) { phase = WaitingRingLayout.start }
     guard !isStill else { return }
-    withAnimation(Motion.trace) { phase = OrbitRingLayout.start + 1 }
+    withAnimation(Motion.trace) { phase = WaitingRingLayout.start + 1 }
   }
 }
 
 #if DEBUG
   #Preview("Samples") {
-    OrbitMark(size: IconSize.xxl)
+    CurtainMark(size: IconSize.xxl)
       .foregroundStyle(Color.textPrimary)
-      .overlay { OrbitRing() }
+      .overlay { WaitingRing() }
       .padding(Spacing.xxxl)
       .sampleSurface()
   }

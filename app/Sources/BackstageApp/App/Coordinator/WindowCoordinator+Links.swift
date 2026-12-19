@@ -61,7 +61,7 @@ extension WindowCoordinator {
         self?.parts?.panel?.opensAtLogin ?? OpenAtLogin.State(isAvailable: false, isEnabled: false)
       },
       setOpenAtLogin: { [weak self] on in await self?.parts?.panel?.setOpenAtLogin(on) },
-      menuBarIcon: { [weak self] in self?.parts?.menuBarIcon ?? .orbit },
+      menuBarIcon: { [weak self] in self?.parts?.menuBarIcon ?? .curtain },
       chooseMenuBarIcon: { [weak self] icon in self?.parts?.useMenuBarIcon(icon) },
       picture: { [weak self] in
         SettingsLinkRules.picture(viewer: self?.openViewerController, savedRate: preferences.loadRate())

@@ -53,12 +53,12 @@ final class StatusItem {
   ///
   /// - Parameters:
   ///   - bar: The status bar: the system's menu bar, or a bar of its own in tests, which never shows.
-  ///   - icon: The glyph the person picked; the Orbit by default.
+  ///   - icon: The glyph the person picked; the Curtain by default.
   ///   - reduceMotion: Reads whether Reduce Motion is on.
   ///   - tracking: Reads whether the main run loop is tracking events, as it does while a menu is open.
   init(
     bar: NSStatusBar = .system,
-    icon: MenuBarIcon = .orbit,
+    icon: MenuBarIcon = .curtain,
     reduceMotion: @escaping () -> Bool = { Appearance.reduceMotion },
     tracking: @escaping () -> Bool = { RunLoop.main.currentMode == .eventTracking }
   ) {

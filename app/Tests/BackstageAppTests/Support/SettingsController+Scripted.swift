@@ -19,7 +19,7 @@ extension SettingsController {
   ///   - actions: The helper's commands it shares with another window; its own over `commands` when nil.
   ///   - fileIcon: The icon a file shows, by its path; none by default.
   ///   - status: The shared status it reads; an empty one by default.
-  ///   - menuBarIcon: The menu bar's glyph, which its links read and set; the Orbit by default.
+  ///   - menuBarIcon: The menu bar's glyph, which its links read and set; the Curtain by default.
   ///   - edit: Changes the dependencies before the controller is made, such as its links; none by default.
   /// - Returns: The controller.
   static func scripted(

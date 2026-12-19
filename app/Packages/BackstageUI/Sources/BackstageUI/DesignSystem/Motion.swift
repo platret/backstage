@@ -65,7 +65,7 @@ public enum Motion {
     /// 0.2: how long a list's rows take to make room before what comes into it fades in, by when a spring with no
     /// bounce has gone nine tenths of the way.
     static let makeRoom = Duration(seconds: 0.2)
-    /// 0.25: the menu bar orbit's dim fading in or out.
+    /// 0.25: the menu bar curtain's dim fading in or out.
     public static let dim = Duration(seconds: 0.25)
     /// 0.25: a window's height easing to fit its pane on ``Motion/resizeCurve``, its top edge fixed;
     /// AppKit reads it.

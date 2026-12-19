@@ -18,7 +18,7 @@ struct MenuBarRenderTests {
     }
     #expect(MenuBarRender.bars.map(\.suffix) == ["light", "dark"])
     #expect(MenuBarRender.icons.map(\.icon) == MenuBarIcon.allCases)
-    #expect(MenuBarRender.icons.map(\.prefix) == ["", "screen-"], "the Orbit's renders keep their names")
+    #expect(MenuBarRender.icons.map(\.prefix) == ["", "screen-"], "the Curtain's renders keep their names")
   }
 
   @Test(
@@ -48,7 +48,7 @@ struct MenuBarRenderTests {
   /// - Throws: When the render could not be drawn.
   private static func colour(
     _ kind: Mode.Kind,
-    icon: MenuBarIcon = .orbit,
+    icon: MenuBarIcon = .curtain,
     on bar: String,
     at point: CGPoint
   ) throws -> NSColor {
@@ -61,12 +61,12 @@ struct MenuBarRenderTests {
     return try #require(pixel.usingColorSpace(.sRGB))
   }
 
-  @Test("the renders draw the badge in its colour at the orbit's lower right and the orbit in the bar's ink")
+  @Test("the renders draw the badge in its colour at the curtain's lower right and the curtain in the bar's ink")
   func theRendersDrawTheItemsColours() throws {
-    // The item sits 10 in and 1 down; the badge's centre is 20.5, 16.5 in it, the sphere's 12, 11, and Screen's
-    // sphere 12, 9.5.
+    // The item sits 10 in and 1 down; the badge's centre is 20.5, 16.5 in it, the left curtain is
+    // solid at 6, 5, and Screen's pointer at 11, 10.5.
     let badge = CGPoint(x: 30.5, y: 17.5)
-    let sphere = CGPoint(x: 22, y: 12)
+    let curtain = CGPoint(x: 16, y: 6)
     for icon in MenuBarIcon.allCases {
       for bar in ["light", "dark"] {
         let blue = try Self.colour(.working, icon: icon, on: bar, at: badge)
@@ -75,14 +75,14 @@ struct MenuBarRenderTests {
         #expect(orange.redComponent > 0.9 && orange.blueComponent < 0.3, "\(icon) stopped-\(bar)")
       }
     }
-    let screen = try Self.colour(.idle, icon: .screen, on: "dark", at: CGPoint(x: 22, y: 10.5))
-    #expect(screen.redComponent > 0.95 && screen.greenComponent > 0.95, "Screen's sphere in the bar's ink")
-    let white = try Self.colour(.idle, on: "dark", at: sphere)
+    let screen = try Self.colour(.idle, icon: .screen, on: "dark", at: CGPoint(x: 21, y: 11.5))
+    #expect(screen.redComponent > 0.95 && screen.greenComponent > 0.95, "Screen's pointer in the bar's ink")
+    let white = try Self.colour(.idle, on: "dark", at: curtain)
     #expect(white.redComponent > 0.95 && white.greenComponent > 0.95 && white.blueComponent > 0.95)
-    let black = try Self.colour(.idle, on: "light", at: sphere)
+    let black = try Self.colour(.idle, on: "light", at: curtain)
     #expect(black.redComponent < 0.05 && black.greenComponent < 0.05 && black.blueComponent < 0.05)
-    let control = try Self.colour(.control, on: "dark", at: sphere)
-    #expect(control.redComponent > 0.95 && control.blueComponent > 0.95, "control's orbit keeps the bar's ink")
+    let control = try Self.colour(.control, on: "dark", at: curtain)
+    #expect(control.redComponent > 0.95 && control.blueComponent > 0.95, "control's curtain keeps the bar's ink")
     let controlBadge = try Self.colour(.control, on: "dark", at: badge)
     #expect(controlBadge.blueComponent > 0.9 && controlBadge.redComponent < 0.2, "control's badge is a blue dot")
   }

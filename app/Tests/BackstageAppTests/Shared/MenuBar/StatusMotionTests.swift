@@ -31,7 +31,7 @@ struct StatusMotionTests {
     changes.filter { item.badge.layer.animation(forKey: $0) != nil }
   }
 
-  /// The orbit's dim fade on an item's button, if one runs.
+  /// The curtain's dim fade on an item's button, if one runs.
   ///
   /// - Parameter item: The item.
   /// - Returns: The fade.
@@ -142,7 +142,7 @@ struct StatusMotionTests {
     #expect(square.contains(CGPoint(x: 0.8, y: 0.8)), "the square's corners are only a little rounded")
   }
 
-  @Test("the orbit's dim fades in and out over a quarter second, on the button's layer, after the first state")
+  @Test("the curtain's dim fades in and out over a quarter second, on the button's layer, after the first state")
   func theDimFades() throws {
     let first = StatusItem(bar: NSStatusBar()) { false }
     first.show(.connecting, description: "Backstage")

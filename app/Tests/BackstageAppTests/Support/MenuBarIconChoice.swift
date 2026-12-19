@@ -9,8 +9,8 @@ final class MenuBarIconChoice {
 
   /// A choice starting on `icon`.
   ///
-  /// - Parameter icon: The glyph at first; the Orbit by default.
-  init(_ icon: MenuBarIcon = .orbit) {
+  /// - Parameter icon: The glyph at first; the Curtain by default.
+  init(_ icon: MenuBarIcon = .curtain) {
     self.icon = icon
   }
 

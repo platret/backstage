@@ -12,14 +12,14 @@ struct SettingsMenuBarIconTests {
     let controller = SettingsController.scripted(commands: ScriptedCommands([:]), menuBarIcon: icon)
     #expect(controller.state.general.menuBarIcon == .screen)
     var general = controller.state.general
-    general.menuBarIcon = .orbit
+    general.menuBarIcon = .curtain
 
     controller.update(general)
 
-    #expect(icon.picks == [.orbit])
-    #expect(controller.state.general.menuBarIcon == .orbit)
+    #expect(icon.picks == [.curtain])
+    #expect(controller.state.general.menuBarIcon == .curtain)
     controller.update(controller.state.general)
-    #expect(icon.picks == [.orbit], "a pane with nothing changed picks nothing")
+    #expect(icon.picks == [.curtain], "a pane with nothing changed picks nothing")
   }
 
   @Test("the icon row sits in General's Menu Bar section, after Open Backstage at login")
@@ -33,7 +33,7 @@ struct SettingsMenuBarIconTests {
     // Held, as the links reach the parts through it weakly.
     let coordinator = parts.coordinator()
     let links = coordinator.settingsLinks()
-    #expect(links.menuBarIcon() == .orbit)
+    #expect(links.menuBarIcon() == .curtain)
     links.chooseMenuBarIcon(.screen)
     #expect(parts.menuBarIcon == .screen)
     #expect(links.menuBarIcon() == .screen)

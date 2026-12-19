@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A stretch of an oval, `arc` of a turn long, starting `phase` of a turn along it, which SwiftUI moves round as
-/// `phase` changes: the bright quarter ``OrbitRing`` traces.
+/// `phase` changes: the bright quarter ``WaitingRing`` traces.
 struct TracingArc: Shape {
   /// Where the stretch starts, a fraction of one turn; past 1 it wraps.
   var phase: Double

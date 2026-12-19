@@ -39,7 +39,7 @@ final class StandInParts: WindowParts {
   /// How often the panel was asked to close, leaving its controller running.
   private(set) var panelClosures = 0
   /// The glyph the menu bar item draws, as the links last set it.
-  private(set) var menuBarIcon = MenuBarIcon.orbit
+  private(set) var menuBarIcon = MenuBarIcon.curtain
   /// Every window made, in order.
   private(set) var windows: [WindowStandIn] = []
   /// The window presented last, opened or brought forward: the one in front.

@@ -203,7 +203,7 @@ fn the_info_plist_is_valid_and_names_the_consented_executable() {
         "the helper's account picture is checked in"
     );
 
-    for file in ["icon.json", "Assets/Mark.png"] {
+    for file in ["icon.json", "Assets/Curtain.png", "Assets/Pointer.png"] {
         assert!(
             root()
                 .join("app/Resources/AppIcon.icon")
@@ -212,6 +212,12 @@ fn the_info_plist_is_valid_and_names_the_consented_executable() {
             "the Icon Composer icon the plist names is checked in: {file}"
         );
     }
+
+    let icon = fs::read_to_string(root().join("app/Resources/AppIcon.icon/icon.json")).unwrap();
+    assert!(
+        icon.contains(r#""appearance" : "dark""#),
+        "the icon names its own dark fill, which macOS would otherwise darken"
+    );
 
     for expected in [
         r#""CFBundleIdentifier":"com.platret.backstage""#,

@@ -70,7 +70,7 @@ struct StatusGlyphTests {
     #expect(StatusGlyph.look(for: .control) == StatusGlyph.Look(tint: .template, badge: .accentDot, breathes: false))
   }
 
-  @Test("only logged out and connecting dim the orbit")
+  @Test("only logged out and connecting dim the curtain")
   func theQuietStatesDim() {
     let quiet: [Mode.Kind] = [.loggedOut, .connecting]
     for (kind, look) in Self.looks {
@@ -176,7 +176,7 @@ struct StatusGlyphTests {
     #expect(badge.layer.animation(forKey: StatusBadge.breathKey) == nil, "turning Reduce Motion on stops a breath")
   }
 
-  @Test("the badge sits at the orbit's lower right whichever way the button's layer runs")
+  @Test("the badge sits at the curtain's lower right whichever way the button's layer runs")
   func theBadgeSitsInTheSamePlaceFlippedOrNot() throws {
     let box = try #require(StatusGlyph.frame(of: .attentionDot))
     // The image as a 24-point-high button draws it: one point down from its top.
@@ -203,14 +203,14 @@ struct StatusGlyphTests {
     #expect(item.badge.layer.animation(forKey: StatusBadge.breathKey) != nil)
   }
 
-  @Test("Screen draws the display where the Orbit draws nothing, as the item starts and when it is picked later")
+  @Test("Screen draws the display where the Curtain draws nothing, as the item starts and when it is picked later")
   func screenDrawsTheDisplay() throws {
-    // The display's left edge, well above the ring's left end.
+    // The display's left edge, clear of the curtain's.
     let edge = (x: 5, y: 12)
     let idle = StatusGlyph.look(for: .idle)
-    let orbit = try Self.bitmap(StatusGlyph.image(for: idle, icon: .orbit))
+    let curtain = try Self.bitmap(StatusGlyph.image(for: idle, icon: .curtain))
     let screen = try Self.bitmap(StatusGlyph.image(for: idle, icon: .screen))
-    #expect((orbit.colorAt(x: edge.x, y: edge.y)?.alphaComponent ?? 1) < 0.05)
+    #expect((curtain.colorAt(x: edge.x, y: edge.y)?.alphaComponent ?? 1) < 0.05)
     #expect((screen.colorAt(x: edge.x, y: edge.y)?.alphaComponent ?? 0) > 0.5)
     let started = StatusItem(bar: NSStatusBar(), icon: .screen) { false }
     started.show(.idle, description: "Backstage")
@@ -221,7 +221,7 @@ struct StatusGlyphTests {
   @Test("picking another icon redraws the item at once, keeping its state's badge and words")
   func pickingAnIconKeepsTheState() throws {
     let item = StatusItem(bar: NSStatusBar()) { false }
-    #expect(item.icon == .orbit)
+    #expect(item.icon == .curtain)
     item.show(.needsYou, description: "Backstage needs you")
     // The display's left edge, which only Screen inks.
     let edge = (x: 5, y: 12)

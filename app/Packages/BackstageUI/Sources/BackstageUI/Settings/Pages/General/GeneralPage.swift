@@ -62,10 +62,10 @@ struct GeneralPage: View {
     }
   }
 
-  /// The menu bar's icon as segments: the Orbit, or the Orbit on a display.
+  /// The menu bar's icon as segments: the Curtain, or the Curtain on a display.
   private var iconTabs: CapsuleTabsState<MenuBarIcon> {
     CapsuleTabsState(
-      tabs: [CapsuleTab(id: .orbit, title: "Orbit"), CapsuleTab(id: .screen, title: "Screen")],
+      tabs: [CapsuleTab(id: .curtain, title: "Curtain"), CapsuleTab(id: .screen, title: "Screen")],
       selected: state.menuBarIcon,
       label: "Menu bar icon"
     )

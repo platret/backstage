@@ -2,7 +2,7 @@ import BackstageUI
 
 /// What the menu bar item may move as it shows a state.
 enum StatusMotion: Equatable {
-  /// Everything: the badge's pop and crossfades, the orbit's dim and the breath.
+  /// Everything: the badge's pop and crossfades, the curtain's dim and the breath.
   case all
   /// Only a breath that runs: a menu is open, so a new state swaps in at once and nothing moves in the frame its
   /// tracking starts; a running breath keeps running, and none starts until the menu closes.

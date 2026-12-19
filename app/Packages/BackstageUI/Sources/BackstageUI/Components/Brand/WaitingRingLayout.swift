@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The ring's own measures.
-enum OrbitRingLayout {
+enum WaitingRingLayout {
   /// 14: how far outside the mark's box the oval lies.
   static let reach = Spacing.mPlus
   /// A quarter of the oval shines.
