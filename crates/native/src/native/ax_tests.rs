@@ -268,7 +268,7 @@ fn only_failures_other_than_a_missing_attribute_are_telling() {
 
 /// Bound `text` as a CFString would be.
 fn bound(text: &str) -> (String, bool) {
-    bounded_string(&CFString::from_str(text)).unwrap()
+    bounded_string(&CFString::from_str(text), TEXT_LIMIT).unwrap()
 }
 
 #[test]

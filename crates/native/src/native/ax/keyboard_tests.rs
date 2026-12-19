@@ -875,3 +875,62 @@ fn an_aimed_element_whose_description_getter_fails_remains_unnamed() {
     fake.set(FIELD, "AXDescription", Answer::Failed(AXError::Failure));
     assert_eq!(aimed_at(&mut fake, false).unwrap().name, None);
 }
+
+fn answered(value: CFRetained<CFType>, attribute: &str) -> Answer<usize> {
+    match answer(value, limit(attribute)) {
+        Answer::Text(text) => Answer::Text(text),
+        Answer::Cut => Answer::Cut,
+        _ => Answer::Other,
+    }
+}
+
+fn address_answer(address: &str) -> Answer<usize> {
+    let url = CFURL::from_string(None, &CFString::from_str(address), None).unwrap();
+    answered(url.into(), "AXURL")
+}
+
+#[test]
+fn a_long_page_address_still_gives_its_host() {
+    let page = "https://accounts.example.com/o?state=";
+    for length in [0, 100, 500, 2000, 50_000] {
+        let address = format!("{page}{}", "x".repeat(length));
+        let mut fake = Fake::app();
+        fake.set(FIELD, "AXSubrole", Answer::Text("AXSecureTextField".into()));
+        fake.set(GROUP, "AXRole", Answer::Text("AXWebArea".into()));
+        fake.set(GROUP, "AXURL", address_answer(&address));
+        let host = |address: Option<String>| {
+            address.and_then(|address| crate::native::service::page_host(&address))
+        };
+        let signing_in = host(page_of(&mut fake).unwrap().flatten());
+        let acting = host(aimed_at(&mut fake, false).unwrap().url);
+        assert_eq!(
+            signing_in.as_deref(),
+            Some("accounts.example.com"),
+            "{length}"
+        );
+        assert_eq!(acting, signing_in, "{length}");
+    }
+}
+
+#[test]
+fn an_address_cut_before_its_host_ends_gives_no_host() {
+    let long = "x".repeat(5000);
+    for address in [
+        format!("https://{long}.example.com/"),
+        format!("https://user:{long}@example.com/"),
+        format!("data:text/html,{long}"),
+    ] {
+        assert_eq!(address_answer(&address), Answer::Cut);
+    }
+}
+
+#[test]
+fn a_message_is_read_whole_up_to_what_the_person_is_shown() {
+    let text = |length| CFString::from_str(&"x".repeat(length)).into();
+    assert_eq!(
+        answered(text(PREVIEW), "AXValue"),
+        Answer::Text("x".repeat(PREVIEW))
+    );
+    assert_eq!(answered(text(PREVIEW + 1), "AXValue"), Answer::Cut);
+    assert_eq!(answered(text(201), "AXTitle"), Answer::Cut);
+}

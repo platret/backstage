@@ -6,7 +6,7 @@ use super::{
     INCOMPLETE, absent,
     batch::{BATCH, Batch, Source},
     ffi,
-    text::{bounded_string, getter_failed, prefix_range, prefix_text},
+    text::{TEXT_LIMIT, bounded_string, getter_failed, prefix_range, prefix_text},
 };
 use backstage_core::screen::{elements::Stop, geometry::Bounds};
 use objc2_application_services::{AXError, AXUIElement, AXValue};
@@ -259,7 +259,9 @@ impl Scan {
 
     pub(super) fn text(&mut self, from: Source, name: &'static str) -> Option<String> {
         let value = self.attribute(from, name)?;
-        let text = value.downcast_ref::<CFString>().and_then(bounded_string);
+        let text = value
+            .downcast_ref::<CFString>()
+            .and_then(|text| bounded_string(text, TEXT_LIMIT));
         if name == "AXSubrole" && text.is_none() {
             self.failed(AXError::Failure, name);
         }
@@ -323,7 +325,7 @@ impl Scan {
 
         let value = self.attribute(Source::Element(element), "AXValue")?;
         if let Some(text) = value.downcast_ref::<CFString>() {
-            let text = bounded_string(text);
+            let text = bounded_string(text, TEXT_LIMIT);
             return self.bounded(text, "AXValue");
         }
         let rendered = if let Some(number) = value.downcast_ref::<CFNumber>() {

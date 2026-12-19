@@ -20,7 +20,7 @@ pub(crate) mod live;
 mod words;
 
 /// The longest preview of a message the person sees in an ask.
-const PREVIEW: usize = 2000;
+pub(super) const PREVIEW: usize = 2000;
 
 /// What the client sends with an agent's request while the person lists any
 /// account: the accounts, whether the list could be read, and the grants

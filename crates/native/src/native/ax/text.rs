@@ -28,16 +28,16 @@ pub(super) const TEXT_ROLES: [&str; 5] = [
     "AXStaticText",
 ];
 
-/// At most the first `TEXT_LIMIT` UTF-16 units of a CFString, converted
+/// At most the first `limit` UTF-16 units of a CFString, converted
 /// without copying the rest and cut only between composed characters, so a
 /// surrogate pair, emoji sequence or combining mark is never split. Returns
 /// the text and whether it was cut.
-pub(super) fn bounded_string(value: &CFString) -> Option<(String, bool)> {
+pub(super) fn bounded_string(value: &CFString, limit: CFIndex) -> Option<(String, bool)> {
     let full = value.length();
-    let truncated = full > TEXT_LIMIT;
+    let truncated = full > limit;
     let length = if truncated {
         // The index is inside the string: it is longer than it.
-        ffi::composed_start(value, TEXT_LIMIT)?
+        ffi::composed_start(value, limit)?
     } else {
         full
     };
@@ -66,6 +66,6 @@ pub(super) fn prefix_range(characters: CFIndex) -> CFRange {
 /// it is not text or not longer than the limit, which the plain value then
 /// reports whole.
 pub(super) fn prefix_text(value: &CFType) -> Option<String> {
-    let (text, cut) = value.downcast_ref::<CFString>().and_then(bounded_string)?;
+    let (text, cut) = bounded_string(value.downcast_ref::<CFString>()?, TEXT_LIMIT)?;
     cut.then_some(text)
 }

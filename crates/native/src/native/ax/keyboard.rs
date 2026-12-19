@@ -7,14 +7,15 @@
 //! nothing is set but each element's own messaging timeout.
 use super::{
     absent, ffi,
-    text::{bounded_string, getter_failed},
+    text::{TEXT_LIMIT, bounded_string, getter_failed},
 };
+use crate::native::asking::PREVIEW;
 use backstage_core::{
     error::{Code, Error, Result},
     screen::{elements::Element, geometry::Bounds},
 };
 use objc2_application_services::{AXError, AXUIElement, AXValue, AXValueType};
-use objc2_core_foundation::{CFBoolean, CFNull, CFRetained, CFString, CFType, CFURL};
+use objc2_core_foundation::{CFBoolean, CFIndex, CFNull, CFRetained, CFString, CFType, CFURL};
 use serde::{Deserialize, Serialize};
 use std::{
     fmt,
@@ -1011,7 +1012,7 @@ impl Ask for Live {
     fn ask(&mut self, element: &Self::Element, attribute: &'static str) -> Answer<Self::Element> {
         let name = CFString::from_static_str(attribute);
         match ffi::copy(element, &name) {
-            Ok(Some(value)) => answer(value),
+            Ok(Some(value)) => answer(value, limit(attribute)),
             Ok(None) => Answer::Absent,
             Err(status) if absent(status) => Answer::Absent,
             Err(status) => Answer::Failed(status),
@@ -1026,13 +1027,27 @@ impl Ask for Live {
     }
 }
 
+fn limit(attribute: &str) -> CFIndex {
+    if matches!(attribute, "AXValue" | "AXURL") {
+        PREVIEW as CFIndex
+    } else {
+        TEXT_LIMIT
+    }
+}
+
+fn up_to_path(address: &str) -> Option<String> {
+    let host = address.find("://")? + 3;
+    let end = host + address[host..].find(['/', '?', '#'])?;
+    Some(address[..end].to_owned())
+}
+
 /// What a copied value is, as the read tells answers apart.
-fn answer(value: CFRetained<CFType>) -> Answer<CFRetained<AXUIElement>> {
+fn answer(value: CFRetained<CFType>, limit: CFIndex) -> Answer<CFRetained<AXUIElement>> {
     if value.downcast_ref::<CFNull>().is_some() {
         return Answer::Absent;
     }
     if let Some(text) = value.downcast_ref::<CFString>() {
-        return match bounded_string(text) {
+        return match bounded_string(text, limit) {
             Some((text, false)) => Answer::Text(text),
             Some((_, true)) => Answer::Cut,
             None => Answer::Other,
@@ -1043,9 +1058,9 @@ fn answer(value: CFRetained<CFType>) -> Answer<CFRetained<AXUIElement>> {
     }
     // A web page's address, as `AXURL` holds it.
     if let Some(url) = value.downcast_ref::<CFURL>() {
-        return match bounded_string(&url.string()) {
+        return match bounded_string(&url.string(), limit) {
             Some((text, false)) => Answer::Text(text),
-            Some((_, true)) => Answer::Cut,
+            Some((text, true)) => up_to_path(&text).map_or(Answer::Cut, Answer::Text),
             None => Answer::Other,
         };
     }
