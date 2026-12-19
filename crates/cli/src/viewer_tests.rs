@@ -569,6 +569,47 @@ async fn failed_recovery_keeps_unknown_outcomes_pending() {
     assert_eq!(status["overview"]["pending"], 1);
 }
 
+#[tokio::test]
+async fn silent_connections_do_not_keep_a_stop_out() {
+    use tokio::io::AsyncReadExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (viewer, server) = served(dir.path(), CONNECTIONS).await;
+    let asked = async || {
+        let found = answering_off(&viewer.url).await;
+        let (url, secret) = (viewer.url.clone(), viewer.app_secret.clone());
+        let stopping = std::time::Instant::now();
+        tokio::task::spawn_blocking(move || {
+            post_local_as_app(&url, &secret, "control/hold", &json!({"on": true}))
+        })
+        .await
+        .unwrap()
+        .unwrap();
+        (found, stopping.elapsed())
+    };
+    let (found, quiet) = asked().await;
+    assert_eq!(found, Some(std::process::id()));
+
+    let mut silent = tokio::task::JoinSet::new();
+    for _ in 0..2 * CONNECTIONS {
+        let authority = viewer.authority.clone();
+        silent.spawn(async move {
+            loop {
+                if let Ok(mut stream) = tokio::net::TcpStream::connect(&authority).await {
+                    let _ = stream.read(&mut [0u8; 1]).await;
+                }
+            }
+        });
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let (found, beside) = asked().await;
+    silent.abort_all();
+    server.abort();
+    assert!(
+        found == Some(std::process::id()) && beside < quiet + Duration::from_secs(1),
+        "found: {found:?}; Stop took {quiet:?} alone and {beside:?} beside silent connections"
+    );
+}
+
 /// With every request slot taken, the viewer can still be found and
 /// control can still be ended.
 #[tokio::test]

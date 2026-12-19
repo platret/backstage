@@ -21,10 +21,10 @@ use backstage_core::{
     files,
 };
 use serde_json::{Value, json};
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{collections::VecDeque, path::Path, sync::Arc, time::Duration};
 use tokio::{
     net::{TcpListener, TcpStream},
-    sync::{Mutex, OwnedSemaphorePermit, RwLock, Semaphore, watch},
+    sync::{Mutex, OwnedSemaphorePermit, RwLock, Semaphore, oneshot, watch},
 };
 
 /// How many requests the viewer serves at once.
@@ -33,6 +33,9 @@ pub(super) const CONCURRENT_REQUESTS: usize = 32;
 const URGENT_REQUESTS: usize = 8;
 /// How many connections are open at once; more wait to be accepted.
 pub(super) const CONNECTIONS: usize = 64;
+/// How many connections may be open that have not yet asked for something at
+/// the viewer's private address; one more closes the oldest.
+const SILENT_CONNECTIONS: usize = 16;
 /// How long a connection may take to send a request's headers. An idle
 /// connection closes after as long.
 const HEADER_DEADLINE: Duration = Duration::from_secs(15);
@@ -131,6 +134,7 @@ pub(super) async fn accept(
     http.timer(hyper_util::rt::TokioTimer::new())
         .header_read_timeout(HEADER_DEADLINE);
     tokio::pin!(shutdown);
+    let mut silent = VecDeque::new();
 
     loop {
         let next = tokio::select! {
@@ -141,7 +145,13 @@ pub(super) async fn accept(
             continue;
         };
 
-        serve_connection(&http, stream, permit, &viewer, closed.clone());
+        silent.retain(|waiting: &oneshot::Sender<()>| !waiting.is_closed());
+        if silent.len() >= SILENT_CONNECTIONS {
+            silent.pop_front();
+        }
+        let (waiting, crowded) = oneshot::channel();
+        silent.push_back(waiting);
+        serve_connection(&http, stream, permit, &viewer, closed.clone(), crowded);
     }
 
     drop(listener);
@@ -159,7 +169,8 @@ pub(super) async fn accept(
 /// Answer requests on `stream` in a task of its own, which holds `permit`
 /// until the connection closes. A connection that has not asked for
 /// anything at the viewer's private address within [`FIRST_REQUEST`]
-/// closes then; one that has stays open between requests for the app.
+/// closes then, or earlier once `crowded` ends; one that has stays open
+/// between requests for the app.
 /// Once `closed` changes, the request in progress finishes and the
 /// connection closes.
 fn serve_connection(
@@ -168,6 +179,7 @@ fn serve_connection(
     permit: OwnedSemaphorePermit,
     viewer: &Arc<Viewer>,
     mut closed: watch::Receiver<()>,
+    crowded: oneshot::Receiver<()>,
 ) {
     // Small input requests must not wait behind Nagle and delayed ACKs.
     if stream.set_nodelay(true).is_err() {
@@ -194,12 +206,16 @@ fn serve_connection(
         tokio::pin!(served);
 
         let first = async move {
-            tokio::time::timeout(FIRST_REQUEST, naming.wait_for(|named| *named))
-                .await
-                .is_ok_and(|named| named.is_ok())
+            tokio::select! {
+                biased;
+                named = naming.wait_for(|named| *named) => named.is_ok(),
+                _ = crowded => false,
+                () = tokio::time::sleep(FIRST_REQUEST) => false,
+            }
         };
 
         tokio::select! {
+            biased;
             _ = served.as_mut() => return,
             _ = closed.changed() => {}
             named = first => {
