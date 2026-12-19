@@ -347,8 +347,13 @@ pub(super) fn require_ended(record: &SessionRead, tasks: &[TaskRecord]) -> Resul
             .is_some_and(|process| process.state() == ProcessState::Gone);
         let reported = record.ended.is_some_and(|at| at >= record.last_seen);
         let last = record.last_seen.max(record.ended.unwrap_or_default());
+        let quiet = if gone {
+            now.abs_diff(last)
+        } else {
+            now.saturating_sub(last)
+        };
         (gone || reported)
-            && now.abs_diff(last) > backstage_core::time::ms(ACTIVE_FOR)
+            && quiet > backstage_core::time::ms(ACTIVE_FOR)
             && !tasks.iter().any(|task| task_alive(task, now))
     });
     if ended {

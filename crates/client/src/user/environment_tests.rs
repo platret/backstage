@@ -1735,3 +1735,41 @@ async fn an_unknown_outcome_is_not_recovered_unasked_while_a_session_is_active()
     );
     assert_eq!(ended.client.controller.pending().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_live_sessions_copies_stay_when_the_clock_went_back() {
+    let now = backstage_core::time::now_ms();
+    let ended = EndedSession::new().recorded(|record| {
+        record.host_process = crate::host_session::Instance::current();
+        record.last_seen = now;
+        record.ended = Some(now + 30 * 60 * 1000);
+    });
+    assert!(!ended.undo(working(&ended.sandbox.home)).await);
+}
+
+#[tokio::test]
+async fn an_undo_cut_short_is_recovered_without_being_asked() {
+    let ended = EndedSession::new();
+    let mut work = working(&ended.sandbox.home);
+    let undone = ended
+        .undo(|request| match asked(request) {
+            Some(Request::Rollback { apply: true, .. }) => {
+                Some(json!({"ok": false, "code": "transport", "error": "lost", "uncertain": true}))
+            }
+            _ => work(request),
+        })
+        .await;
+    assert!(!undone);
+    let controller = &ended.client.controller;
+    assert!(!controller.pending_causes().unwrap().is_empty());
+
+    fs::remove_dir_all(ended.client.output_dir().unwrap().join("undoing")).unwrap();
+    let mut recovering = false;
+    ended
+        .undo(|request| {
+            recovering |= request["op"] == "job";
+            None
+        })
+        .await;
+    assert!(recovering, "{:?}", ended.said());
+}

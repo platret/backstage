@@ -9,7 +9,7 @@ use crate::{
     client::{Actor, Client},
     environment,
     host_session::{
-        Key,
+        Host, HostSession, Key,
         names::{name_of, names},
         store::Store as Sessions,
     },
@@ -28,6 +28,7 @@ const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
 const LAST_RETRY: Duration = Duration::from_secs(60 * 60);
 const LATELY: Duration = Duration::from_secs(10 * 60);
 const OVERDUE: &str = "An ended session's copies or browser windows are still in the helper. Backstage takes them away once the menu bar runs and the disk has room";
+const ITSELF: &str = "backstage-cleanup";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 static TRIES: Records = Records {
@@ -249,8 +250,12 @@ fn unasked(client: &Client) -> Client {
     client.task = None;
     client.doing = None;
     client.allow_disrupt = false;
-    client.controller = client.controller.labelled(None);
+    client.controller = client.controller.labelled(itself().as_ref());
     client
+}
+
+fn itself() -> Option<HostSession> {
+    HostSession::new(Host::Named, ITSELF)
 }
 
 fn ended_with_work(output: &Path) -> Vec<Key> {
@@ -304,8 +309,9 @@ async fn ready(client: &Client, output: &Path, tries: &Tries) -> Result<()> {
         .iter()
         .any(|record| record.active(now));
     let theirs = client.controller.pending_causes()?.iter().all(|cause| {
-        let session = cause.session.as_ref();
-        session.is_some_and(|session| ended(output, session).is_some())
+        cause.session.as_ref().is_some_and(|session| {
+            *session == Key::of(Host::Named, ITSELF) || ended(output, session).is_some()
+        })
     });
     if active || !theirs || others_wait(client) || !tries.due(&Tries::recovery(), now) {
         return Err(unsettled());
