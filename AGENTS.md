@@ -5,7 +5,9 @@
   only exception to the no-TUI rule.
 - unsafe code is denied in every crate. Prefer safe crates (nix, objc2 bindings);
   FFI that has none lives in a module or function marked
-  allow(unsafe_code) with its reason, and every unsafe block has a SAFETY note.
+  allow(unsafe_code) with its reason.
+- New and changed code has no comments; names and tests explain it. The `///`
+  lines in the CLI grammar are its --help text and stay.
 - All controlled applications, screenshots and injected events belong to the
   configured hidden helper login. Backstage.app's viewer window may run on the main
   desktop.

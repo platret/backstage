@@ -139,25 +139,6 @@ test('the surfaces checker passes opaque fills, and glass or a material named on
   assert.deepEqual(lines, []);
 });
 
-test("the docs checker flags a package declaration, a local wire type or its field, and a field on its type's line, without a doc comment", () => {
-  const { status, lines, stdout } = check('docs', 'dirty');
-  assert.equal(status, 1);
-  assert.deepEqual(lines, [
-    'dirty/Status.swift:3: let without a doc comment',
-    'dirty/Status.swift:14: struct without a doc comment',
-    'dirty/Status.swift:15: let without a doc comment',
-    "dirty/Status.swift:18: let on its type's line, without a doc comment: give it a line and a doc",
-    'dirty/Status.swift:23: enum without a doc comment',
-    'dirty/Status.swift:24: case without a doc comment',
-  ]);
-  assert.equal(stdout, '');
-});
-
-test('the docs checker passes documented, private and local declarations, documented local wire types and one-line key lists', () => {
-  const { status, lines } = check('docs', 'clean');
-  assert.equal(status, 0, lines.join('\n'));
-});
-
 test('the tests checker flags a force unwrap in a test', () => {
   const { status, lines } = check('tests', 'dirty');
   assert.equal(status, 1);

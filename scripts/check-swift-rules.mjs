@@ -7,7 +7,6 @@
 // status.
 import fs from 'node:fs';
 import path from 'node:path';
-import { violations as docs } from './check-swift-docs.mjs';
 import { fixed, violations as modifiers } from './check-swift-modifiers.mjs';
 import { violations as surfaces } from './check-swift-surfaces.mjs';
 import { violations as tests } from './check-swift-tests.mjs';
@@ -47,7 +46,6 @@ const RULES = [
     check: surfaces,
     folders: () => ['app/Packages/BackstageUI/Sources', 'app/Sources/BackstageApp'],
   },
-  { name: 'docs', check: docs, folders: () => ['app/Sources', ...packageFolders('Sources')] },
   {
     name: 'tests',
     check: tests,

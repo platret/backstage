@@ -125,7 +125,7 @@ Keep UID, graphical-session, off-console and exact display-epoch guards. Input
 goes only to the session event tap. Normal macOS consent and the same Developer
 ID identity remain mandatory. Never modify TCC or use a global HID fallback.
 Unsafe code stays denied; prefer safe bindings, and give every necessary local
-allowance its reason and every unsafe block its `SAFETY` explanation.
+allowance its reason.
 
 Cancellation must not wait for the execution lock. Register work before effects,
 retain its owner through cleanup and join registered blocking work. Lost replies

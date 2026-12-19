@@ -134,11 +134,12 @@ These hold everywhere; a change that needs to break one needs an issue first.
   retry or replay it.
 - **`unsafe` is denied in every crate.** Prefer safe bindings (`nix`, `objc2`).
   FFI without one lives in a module or function marked `allow(unsafe_code)`
-  with its reason, and every `unsafe` block has a `SAFETY:` note.
+  with its reason.
 - **Swift** follows the package boundaries in
   [Architecture](docs/architecture.md#swift-package-boundaries). Use the design
-  tokens, one type per file, a `///` line on every declaration other code can
-  reach, and name tests as sentences.
+  tokens, one type per file, and name tests as sentences.
+- **No comments** in new and changed code; names and tests explain it. The
+  `///` lines in the CLI grammar are its `--help` text and stay.
 - **Plain words** in every message a person or agent reads: short, specific,
   no jargon.
 
