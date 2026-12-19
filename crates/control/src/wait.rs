@@ -33,6 +33,46 @@ pub(super) fn poll_with(remaining: Duration, jitter_ms: u64) -> Duration {
     Duration::from_millis(jitter_ms).min(remaining)
 }
 
+/// What one look at the queue found.
+#[derive(Clone, Copy, Debug)]
+struct Look {
+    /// Whether this try took the lock. It is tried only in this command's turn.
+    taken: bool,
+    person_has_control: bool,
+    stopped: bool,
+    time_left: bool,
+}
+
+/// Where a command in the queue goes next.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Hold,
+    Wait,
+    RefusedForPerson,
+    RefusedByStop,
+    RefusedBusy,
+}
+
+impl Look {
+    fn step(self) -> Step {
+        match self {
+            Self {
+                taken: false,
+                person_has_control: true,
+                ..
+            } => Step::RefusedForPerson,
+            Self { stopped: true, .. } => Step::RefusedByStop,
+            Self { taken: true, .. } => Step::Hold,
+            Self {
+                time_left: true, ..
+            } => Step::Wait,
+            Self {
+                time_left: false, ..
+            } => Step::RefusedBusy,
+        }
+    }
+}
+
 /// Where a wait for another controller has got to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg(any(test, feature = "test-support"))]
@@ -79,7 +119,7 @@ impl Controller {
     pub(super) fn take(&self, lock: &LockFile) -> Result<()> {
         let started = Instant::now();
         let first = self.wait.is_zero() || !turns::queued(&self.waiting);
-        if self.try_take(lock, started, first, Instant::now)? {
+        if self.try_take(lock, started, first && !self.gives_way(), Instant::now)? {
             return Ok(());
         }
 
@@ -104,7 +144,8 @@ impl Controller {
         loop {
             std::thread::sleep(poll(self.remaining()));
             self.interrupt.check_waiting(started.elapsed())?;
-            if self.try_take(lock, started, turn.first(), Instant::now)? {
+            let turn = turn.first() && !self.gives_way();
+            if self.try_take(lock, started, turn, Instant::now)? {
                 return Ok(());
             }
         }
@@ -124,27 +165,65 @@ impl Controller {
         now: impl Fn() -> Instant,
     ) -> Result<bool> {
         let tried = turn.then(|| FileExt::try_lock_exclusive(&lock.0));
-        let taken = matches!(tried, Some(Ok(())));
         let waited = (!self.wait.is_zero()).then(|| now().saturating_duration_since(started));
-        if !taken && self.person.exists() {
-            return Err(busy_person(waited));
+        let look = Look {
+            taken: matches!(tried, Some(Ok(()))),
+            person_has_control: self.person.exists(),
+            stopped: self.heeds_stop && waited.is_some() && self.stop_noted(),
+            time_left: !self.remaining_at(now()).is_zero(),
+        };
+        match look.step() {
+            Step::Hold => Ok(true),
+            Step::Wait => Ok(false),
+            Step::RefusedForPerson => Err(busy_person(waited)),
+            Step::RefusedByStop => Err(Error::stopped()),
+            Step::RefusedBusy => {
+                let busy = busy_agent(waited, self.wait, self.paused_holder());
+                Err(match tried {
+                    Some(Err(cause)) if cause.kind() != ErrorKind::WouldBlock => {
+                        busy.with_source(cause)
+                    }
+                    _ => busy,
+                })
+            }
         }
-        if self.heeds_stop && waited.is_some() && self.stop_noted() {
-            return Err(Error::stopped());
-        }
-        if taken {
-            return Ok(true);
-        }
-        if self.remaining_at(now()).is_zero() {
-            let busy = busy_agent(waited, self.wait);
-            return Err(match tried {
-                Some(Err(cause)) if cause.kind() != ErrorKind::WouldBlock => {
-                    busy.with_source(cause)
-                }
-                _ => busy,
-            });
-        }
+    }
+}
 
-        Ok(false)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_look_at_the_queue_has_one_next_step() {
+        use Step::{Hold, RefusedBusy, RefusedByStop, RefusedForPerson, Wait};
+        let table = [
+            ((false, false, false, false), RefusedBusy),
+            ((false, false, false, true), Wait),
+            ((false, false, true, false), RefusedByStop),
+            ((false, false, true, true), RefusedByStop),
+            ((false, true, false, false), RefusedForPerson),
+            ((false, true, false, true), RefusedForPerson),
+            ((false, true, true, false), RefusedForPerson),
+            ((false, true, true, true), RefusedForPerson),
+            ((true, false, false, false), Hold),
+            ((true, false, false, true), Hold),
+            ((true, false, true, false), RefusedByStop),
+            ((true, false, true, true), RefusedByStop),
+            // A note left by a viewer that ended: the lock says nobody has it.
+            ((true, true, false, false), Hold),
+            ((true, true, false, true), Hold),
+            ((true, true, true, false), RefusedByStop),
+            ((true, true, true, true), RefusedByStop),
+        ];
+        for ((taken, person_has_control, stopped, time_left), step) in table {
+            let look = Look {
+                taken,
+                person_has_control,
+                stopped,
+                time_left,
+            };
+            assert_eq!(look.step(), step, "{look:?}");
+        }
     }
 }

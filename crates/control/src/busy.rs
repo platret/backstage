@@ -26,9 +26,14 @@ pub(super) fn busy_person(waited: Option<Duration>) -> Error {
 /// Busy because another Backstage command kept control for all of `wait`, after
 /// this try `waited` that long; a controller given no wait answers at once.
 /// A command Backstage.app runs takes the lock too, so "agent" is another Backstage
-/// command, usually another agent's.
-pub(super) fn busy_agent(waited: Option<Duration>, wait: Duration) -> Error {
+/// command, usually another agent's. `paused` is its process when it is
+/// suspended, as it then keeps control until someone continues or ends it.
+pub(super) fn busy_agent(waited: Option<Duration>, wait: Duration, paused: Option<i32>) -> Error {
     let message = match waited {
+        _ if paused.is_some() => format!(
+            "The Backstage command that has control is paused (process {}). It keeps control until it is continued or quit.",
+            paused.unwrap_or_default()
+        ),
         Some(_) => format!(
             "Another Backstage command, often another agent's, kept control for all of the {} seconds Backstage could wait.",
             seconds(wait)
@@ -37,7 +42,10 @@ pub(super) fn busy_agent(waited: Option<Duration>, wait: Duration) -> Error {
             .to_owned(),
     };
 
-    let error = Error::new(Code::Busy, message).held_by(Holder::Agent);
+    let mut error = Error::new(Code::Busy, message).held_by(Holder::Agent);
+    if let Some(process) = paused {
+        error = error.with("pausedProcess", serde_json::json!(process));
+    }
     match waited {
         Some(waited) => error
             .with("waited", serde_json::json!(seconds(waited)))

@@ -52,6 +52,8 @@ use backstage_core::{
     error::{Code, Error, Result},
     files::{LockFile, open_lock, probe_write},
     host::{HostSession, Key, Label},
+    process::State,
+    time::{ms, now_ms},
 };
 use std::{
     fs,
@@ -76,6 +78,9 @@ pub(crate) const RUNNING_COMMANDS_MAX: usize = 8;
 
 /// The most notes of commands read at once, each read a process lookup.
 pub const NOTES_READ: usize = 128;
+
+/// How long agents give way after the person last asked for control.
+const WANTED_FOR: Duration = Duration::from_secs(3);
 
 /// What an acquisition may go on beside.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,6 +206,11 @@ pub struct Controller {
     /// Present while the person holds control through a viewer, so whoever
     /// finds the controller busy is told to wait for them.
     person: PathBuf,
+    /// Written while the person asks for control an agent's command holds,
+    /// so agents in line let the person go first.
+    wanted: PathBuf,
+    /// Whether this controller asks for the person.
+    for_person: bool,
     /// Present while the person has stopped agents: kept on the person's
     /// side, so a Stop holds even while the helper's input service is down.
     stopped: PathBuf,
@@ -294,6 +304,8 @@ impl Controller {
             marker: directory.join(format!("{name}.uncertain.json")),
             marker_lock: directory.join(format!("{name}.state.lock")),
             person: directory.join(format!("{name}.person")),
+            wanted: directory.join(format!("{name}.wanted")),
+            for_person: false,
             stopped: directory.join(format!("{name}.stopped")),
             private: directory.join(format!("{name}.signing-in")),
             private_generation: directory.join(format!("{name}.private-gen")),
@@ -692,7 +704,7 @@ impl Controller {
     /// [`Beside::Nothing`], one still running refuses it. The person's note
     /// holds a new lease generation, which a private hold names.
     pub(crate) fn acquire_for_person(&self, beside: Beside) -> Result<Ownership> {
-        let mut ownership = self.acquire_for(Purpose::Change(beside))?;
+        let mut ownership = self.take_for_person(Purpose::Change(beside))?;
         // No earlier lease holds control now: a hold it left is cleared
         // before the new lease could be taken for its holder.
         self.clear_stale_private()?;
@@ -702,6 +714,40 @@ impl Controller {
         ownership.person = Some(self.person.clone());
         ownership.generation = Some(generation);
         Ok(ownership)
+    }
+
+    /// [`Controller::acquire_for`], noting meanwhile that the person wants
+    /// control, so no agent in line takes it first.
+    fn take_for_person(&self, purpose: Purpose) -> Result<Ownership> {
+        let person = Self {
+            for_person: true,
+            ..self.clone()
+        };
+        if self.make_directory().is_ok()
+            && let Some(note) = Note::now(None)
+        {
+            let _ = note.write(&self.wanted);
+        }
+        let taken = person.acquire_for(purpose);
+        if !matches!(&taken, Err(error) if error.code == Code::Busy) {
+            let _ = fs::remove_file(&self.wanted);
+        }
+        taken
+    }
+
+    /// Whether the person is asking for control right now. The viewer asks
+    /// again about once a second, so an older note is of one who gave up.
+    fn gives_way(&self) -> bool {
+        !self.for_person
+            && Note::read(&self.wanted)
+                .is_some_and(|note| now_ms().abs_diff(note.since) < ms(WANTED_FOR) && note.live())
+    }
+
+    /// The process of the command that holds control, while it is paused.
+    fn paused_holder(&self) -> Option<i32> {
+        self.holder_note()
+            .filter(|note| note.process.state() == State::Stopped)
+            .map(|note| note.process.pid)
     }
 
     /// Refuse while any change is pending, a command still running

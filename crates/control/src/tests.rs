@@ -624,7 +624,11 @@ fn waiting_gives_up_with_busy_after_its_wait_and_says_how_long() {
 /// what the command did first: it says as many seconds as its message.
 #[test]
 fn a_full_wait_says_the_seconds_its_message_does() {
-    let refused = busy_agent(Some(Duration::from_millis(29_600)), Duration::from_secs(30));
+    let refused = busy_agent(
+        Some(Duration::from_millis(29_600)),
+        Duration::from_secs(30),
+        None,
+    );
     assert_eq!(refused.details["waited"], 30);
     assert!(
         refused.error.contains("all of the 30 seconds"),
@@ -1001,4 +1005,179 @@ fn a_poll_is_about_a_tenth_of_a_second_and_never_past_the_wait() {
             "{slept:?}"
         );
     }
+}
+
+#[test]
+fn a_person_asking_for_control_goes_before_agents_already_in_line() {
+    if !backstage_core::test_support::isolated(
+        "tests::a_person_asking_for_control_goes_before_agents_already_in_line",
+    ) {
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(505, directory.path());
+    let held = controller.acquire(false).unwrap();
+    let (agent, events) = watched(&controller, Duration::from_secs(5));
+    let (took, taken) = std::sync::mpsc::channel();
+    let (go, gone) = std::sync::mpsc::channel::<()>();
+    let waiting = std::thread::spawn(move || {
+        let ownership = agent.acquire(false)?;
+        took.send(()).unwrap();
+        let _ = gone.recv_timeout(Duration::from_secs(5));
+        drop(ownership);
+        Ok::<_, Error>(())
+    });
+    assert_eq!(told(&events), WaitEvent::Began);
+
+    // Take Control, pressed while an agent holds and another waits: the app
+    // asks again a moment later, as the viewer's service answered busy.
+    let mut lease = Lease::new(Duration::from_secs(10));
+    assert_eq!(lease.acquire(&controller).unwrap_err().code, "busy");
+    drop(held);
+    let overtaken = taken.recv_timeout(Duration::from_millis(500)).is_ok();
+    let person = lease.acquire(&controller);
+    let _ = go.send(());
+    let _ = waiting.join().unwrap();
+    assert!(
+        person.is_ok(),
+        "an agent that waited took control first ({overtaken}): {person:?}"
+    );
+}
+
+/// How often the app's five tries, a second apart, all miss while `agents`
+/// each repeat a `hold` with a `gap` between their commands. A measurement,
+/// run by hand: cargo test -p backstage-control -- --ignored --nocapture.
+#[test]
+#[ignore = "a measurement that takes about a minute"]
+fn how_often_take_control_misses_behind_busy_agents() {
+    const TRIALS: usize = 60;
+    for (agents, hold, gap) in [
+        (1, 1500, 100),
+        (2, 1500, 100),
+        (3, 1500, 100),
+        (3, 300, 100),
+    ] {
+        let missed: usize = std::thread::scope(|scope| {
+            let trials: Vec<_> = (0..TRIALS)
+                .map(|trial| {
+                    scope.spawn(move || {
+                        let directory = tempfile::tempdir().unwrap();
+                        let controller = Controller::at(505, directory.path());
+                        let done = std::sync::atomic::AtomicBool::new(false);
+                        std::thread::scope(|scope| {
+                            for agent in 0..agents {
+                                let (controller, done) = (&controller, &done);
+                                scope.spawn(move || {
+                                    std::thread::sleep(Duration::from_millis(agent * 40));
+                                    while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                                        let one =
+                                            controller.clone().waiting(Duration::from_secs(30));
+                                        if let Ok(held) = one.acquire(false) {
+                                            std::thread::sleep(Duration::from_millis(hold));
+                                            drop(held);
+                                        }
+                                        std::thread::sleep(Duration::from_millis(gap));
+                                    }
+                                });
+                            }
+                            std::thread::sleep(Duration::from_millis(
+                                2000 + (trial as u64 * 37) % 1600,
+                            ));
+                            let mut lease = Lease::new(Duration::from_secs(10));
+                            let got = (0..5).any(|attempt| {
+                                if attempt > 0 {
+                                    std::thread::sleep(Duration::from_secs(1));
+                                }
+                                lease.acquire(&controller).is_ok()
+                            });
+                            done.store(true, std::sync::atomic::Ordering::Relaxed);
+                            drop(lease);
+                            usize::from(!got)
+                        })
+                    })
+                })
+                .collect();
+            trials.into_iter().map(|trial| trial.join().unwrap()).sum()
+        });
+        println!(
+            "{agents} agents, {hold} ms held, {gap} ms between: Take Control gave up {missed} of {TRIALS} times"
+        );
+    }
+}
+
+#[test]
+fn agents_give_way_only_while_the_person_still_asks() {
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(505, directory.path());
+    let held = controller.acquire(false).unwrap();
+    let mut lease = Lease::default();
+    assert_eq!(lease.acquire(&controller).unwrap_err().code, "busy");
+    drop(held);
+    let refused = controller.acquire(false).unwrap_err();
+    assert_eq!(refused.code, "busy");
+
+    let mut asked = Note::read(&controller.wanted).unwrap();
+    asked.since -= ms(WANTED_FOR);
+    asked.write(&controller.wanted).unwrap();
+    drop(controller.acquire(false).unwrap());
+
+    asked.since = now_ms() + 60_000;
+    asked.write(&controller.wanted).unwrap();
+    drop(controller.acquire(false).unwrap());
+
+    asked.since = now_ms();
+    asked.process.pid = i32::MAX;
+    asked.write(&controller.wanted).unwrap();
+    drop(controller.acquire(false).unwrap());
+}
+
+#[test]
+fn control_the_person_got_or_was_refused_for_good_leaves_no_wish_behind() {
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(505, directory.path());
+    let mut lease = Lease::default();
+    lease.acquire(&controller).unwrap();
+    assert!(!controller.wanted.exists());
+    lease.release();
+
+    let _ = controller.quarantine().unwrap();
+    assert_eq!(lease.acquire(&controller).unwrap_err().code, "uncertain");
+    assert!(!controller.wanted.exists());
+}
+
+#[test]
+fn a_paused_command_that_holds_control_is_named() {
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(505, directory.path());
+    let _held = controller.acquire(false).unwrap();
+    let mut child = std::process::Command::new("/bin/sleep")
+        .arg("30")
+        .spawn()
+        .unwrap();
+    let pid = i32::try_from(child.id()).unwrap();
+    let mut note = Note::now(None).unwrap();
+    note.process = backstage_core::process::info(pid)
+        .unwrap()
+        .unwrap()
+        .instance;
+    note.write(&controller.holder).unwrap();
+    assert!(
+        controller
+            .acquire(false)
+            .unwrap_err()
+            .details
+            .get("pausedProcess")
+            .is_none()
+    );
+
+    nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::SIGSTOP).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while note.process.state() != State::Stopped && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let refused = controller.acquire(false).unwrap_err();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(refused.details["pausedProcess"], pid);
+    assert!(refused.error.contains("is paused"), "{refused:?}");
 }

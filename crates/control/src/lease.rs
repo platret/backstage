@@ -13,29 +13,71 @@ use std::{
 };
 use tokio::sync::Mutex;
 
-/// The person's control of one helper through a viewer. A token names the
-/// viewer that holds it and lasts its time to live from when it was taken
-/// or last renewed. The controller lock is kept from the acquire until no
-/// token is live, no input is in flight and no release is under way, so
-/// control never ends while an input or its cleanup can still reach the
-/// helper.
+/// Where the person's control of the helper stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Control {
+    Free,
+    /// The person asked while an agent's command held the helper.
+    Wanted,
+    Held {
+        token: String,
+        expires: Instant,
+    },
+    /// The token ran out; its release has not begun.
+    Expired {
+        token: String,
+    },
+    Releasing,
+    /// Released, with the last input still on its way to the helper.
+    Draining,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum ControlEvent {
+    Refused,
+    Granted { token: String, expires: Instant },
+    RanOut,
+    ReleaseBegan,
+    ReleaseEnded,
+    InputSettled,
+}
+
+impl Control {
+    pub(super) fn after(self, event: ControlEvent) -> Self {
+        use ControlEvent::{Granted, InputSettled, RanOut, Refused, ReleaseBegan, ReleaseEnded};
+        match (self, event) {
+            (Self::Free | Self::Wanted, Refused) => Self::Wanted,
+            (Self::Free | Self::Wanted, Granted { token, expires }) => {
+                Self::Held { token, expires }
+            }
+            (Self::Held { token, .. }, RanOut) => Self::Expired { token },
+            (Self::Held { .. } | Self::Expired { .. }, ReleaseBegan) => Self::Releasing,
+            (Self::Releasing, ReleaseEnded) => Self::Draining,
+            (Self::Draining, InputSettled) => Self::Free,
+            (state, _) => state,
+        }
+    }
+
+    fn token(&self) -> Option<&str> {
+        match self {
+            Self::Held { token, .. } | Self::Expired { token } => Some(token),
+            _ => None,
+        }
+    }
+}
+
+/// The person's control of one helper through a viewer. The controller lock
+/// is kept from the acquire until the release has ended and no input is on
+/// its way, so control never ends while an input or its cleanup can still
+/// reach the helper.
 pub struct Lease {
-    /// The token of the viewer holding control, until it is released or
-    /// runs out. Only a caller presenting it may act or renew.
-    pub(super) owner: Option<String>,
-    /// The token of a lease that ran out, kept until its release begins, so
-    /// that release can name it and control ends only once it cleaned up.
-    pub(super) retired: Option<String>,
-    /// The controller lock, held while there is a token, an input in flight
-    /// or a release under way, and only then. Shared only with work the
-    /// live token began under it, which keeps the lock until it ends.
+    pub(super) state: Control,
+    /// The controller lock, held in every state but [`Control::Free`] and
+    /// [`Control::Wanted`]. Shared only with work the live token began under
+    /// it, which keeps the lock until it ends.
     descriptor: Option<Arc<Ownership>>,
-    /// When the owner's token runs out unless renewed.
-    pub(super) expires: Instant,
     /// Whether an [`ActionPermit`] is out: never more than one at a time.
     pub(super) inflight: bool,
-    /// Whether a release, or a token running out, has begun and not ended.
-    cleaning: bool,
     /// How long a token lasts from when it was taken or renewed.
     ttl: Duration,
 }
@@ -50,14 +92,16 @@ impl Lease {
     /// No control yet, with tokens that last `ttl`.
     pub fn new(ttl: Duration) -> Self {
         Self {
-            owner: None,
-            retired: None,
+            state: Control::Free,
             descriptor: None,
-            expires: Instant::now(),
             inflight: false,
-            cleaning: false,
             ttl,
         }
+    }
+
+    fn on(&mut self, event: ControlEvent) {
+        let state = std::mem::replace(&mut self.state, Control::Free);
+        self.state = state.after(event);
     }
 
     /// Retire the owner's token once it ran out, beginning its release, and
@@ -68,12 +112,13 @@ impl Lease {
     }
 
     fn expire_at(&mut self, now: Instant) {
-        if self.owner.is_some() && now >= self.expires {
-            self.retired = self.owner.take();
-            self.cleaning = true;
+        if matches!(self.state, Control::Held { expires, .. } if now >= expires) {
+            self.on(ControlEvent::RanOut);
         }
-
-        if self.owner.is_none() && !self.inflight && !self.cleaning {
+        if !self.inflight {
+            self.on(ControlEvent::InputSettled);
+        }
+        if matches!(self.state, Control::Free | Control::Wanted) {
             self.descriptor = None;
         }
     }
@@ -116,10 +161,13 @@ impl Lease {
             return Err(Error::new(Code::Busy, "Another viewer has control"));
         }
 
+        self.on(ControlEvent::Refused);
         self.descriptor = Some(Arc::new(controller.acquire_for_person(beside)?));
         let token = token();
-        self.owner = Some(token.clone());
-        self.expires = completed() + self.ttl;
+        self.on(ControlEvent::Granted {
+            token: token.clone(),
+            expires: completed() + self.ttl,
+        });
 
         Ok(token)
     }
@@ -139,14 +187,13 @@ impl Lease {
         self.expire_at(now);
 
         // Tokens are fixed-length random strings; compare without an early byte exit.
-        let matches = self.owner.as_ref().is_some_and(|owner| {
-            owner.len() == token.len()
+        let matches = matches!(&self.state, Control::Held { token: owner, .. }
+            if owner.len() == token.len()
                 && owner
                     .bytes()
                     .zip(token.bytes())
                     .fold(0u8, |v, (a, b)| v | (a ^ b))
-                    == 0
-        });
+                    == 0);
         if !matches {
             return Err(Error::new(
                 Code::LeaseLost,
@@ -173,7 +220,9 @@ impl Lease {
         completed: impl FnOnce() -> Instant,
     ) -> Result<()> {
         self.require_at(token, now)?;
-        self.expires = completed() + self.ttl;
+        if let Control::Held { expires, .. } = &mut self.state {
+            *expires = completed() + self.ttl;
+        }
         Ok(())
     }
 
@@ -185,9 +234,8 @@ impl Lease {
     }
 
     fn release_at(&mut self, now: Instant) {
-        self.owner = None;
-        self.retired = None;
-        self.cleaning = false;
+        self.on(ControlEvent::ReleaseBegan);
+        self.on(ControlEvent::ReleaseEnded);
         self.expire_at(now);
     }
 
@@ -210,29 +258,21 @@ impl Lease {
         now: Instant,
     ) -> Result<Option<String>> {
         self.expire_at(now);
-        let current = self.owner.as_ref().or(self.retired.as_ref());
-
         // Releasing a lease that already ended is a no-op; a token can
         // never end a different controller's lease.
-        if requested.is_some() && current.is_none() {
+        let Some(current) = self.state.token().map(str::to_owned) else {
             return Ok(None);
-        }
+        };
 
-        if requested.is_some() && requested != current.map(String::as_str) {
+        if requested.is_some_and(|requested| requested != current) {
             return Err(Error::new(
                 Code::LeaseLost,
                 "This token cannot release another controller",
             ));
         }
 
-        // Both the live and any retired token end here.
-        let retired = self.retired.take();
-        let previous = self.owner.take().or(retired);
-        if previous.is_some() {
-            self.cleaning = true;
-        }
-
-        Ok(previous)
+        self.on(ControlEvent::ReleaseBegan);
+        Ok(Some(current))
     }
 
     /// The release [`Lease::begin_release`] began has cleaned up: the lock
@@ -242,7 +282,7 @@ impl Lease {
     }
 
     fn end_release_at(&mut self, now: Instant) {
-        self.cleaning = false;
+        self.on(ControlEvent::ReleaseEnded);
         self.expire_at(now);
     }
 
@@ -296,12 +336,14 @@ impl Lease {
 
     /// Whether a token ran out and its release has not begun yet.
     pub fn expired(&self) -> bool {
-        self.retired.is_some()
+        matches!(self.state, Control::Expired { .. })
     }
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn expire_for_test(&mut self) {
-        self.expire_at(self.expires);
+        if let Control::Held { expires, .. } = self.state {
+            self.expire_at(expires);
+        }
     }
 }
 
