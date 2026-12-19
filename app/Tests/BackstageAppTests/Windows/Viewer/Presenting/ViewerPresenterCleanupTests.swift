@@ -157,6 +157,34 @@ struct ViewerPresenterCleanupTests {
     #expect(message.hasSuffix("\n\nThis session may still be working."))
   }
 
+  @Test("a browser window reads as closed, or why it stays open")
+  func aBrowserWindowReadsAsClosedOrWhyItStaysOpen() {
+    let window = { (state: CleanupStepState?, reason: CleanupStep.Reason?) in
+      CleanupStep(number: 1, kind: .closeWindow, app: "Google Chrome", state: state, reason: reason)
+    }
+    let preview = { (count: Int) in
+      CleanupReply(preview: true, steps: Array(repeating: window(nil, nil), count: count))
+    }
+    #expect(ViewerPresenter.cleanupSteps(preview(1)) == ["Closes the browser window it opened"])
+    #expect(ViewerPresenter.cleanupSteps(preview(2)) == ["Closes the 2 browser windows it opened"])
+    let applied = CleanupReply(
+      ok: true,
+      steps: [
+        window(.done, nil), window(.kept, .personUsed), window(.kept, .sessionUsed), window(.kept, .useUnknown),
+        window(.kept, .hidden), window(.kept, .stillOpen),
+      ]
+    )
+    let facts = ViewerPresenter.cleanupReceipt(applied)
+    #expect(facts.allSatisfy { $0.name == "Close the Google Chrome window it opened" })
+    #expect(
+      facts.map(\.value) == [
+        "Done", "Kept: you took control of the helper since", "Kept: another session may have used it since",
+        "Kept: Backstage can't tell who used it since", "Kept: it is minimised or hidden",
+        "Kept: it didn't close, perhaps because a page asks first",
+      ]
+    )
+  }
+
   @Test("kept and failed steps read apart in the receipt")
   func keptAndFailedStepsReadApartInTheReceipt() throws {
     let applied = CleanupReply(

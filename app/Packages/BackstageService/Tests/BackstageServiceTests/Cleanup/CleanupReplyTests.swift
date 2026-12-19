@@ -53,6 +53,17 @@ struct CleanupReplyTests {
     #expect(preview.left == ["TextEdit"])
   }
 
+  @Test("a browser window left open reads with its reason")
+  func aBrowserWindowLeftOpenReadsWithItsReason() throws {
+    let reasons = ["person-used", "session-used", "use-unknown", "hidden", "still-open"]
+    let steps = reasons.map {
+      #"{"n": 1, "do": "close-window", "app": "Google Chrome", "window": 3, "state": "kept", "reason": "\#($0)"}"#
+    }
+    let applied = try decoded(#"{"ok": true, "steps": [\#(steps.joined(separator: ","))]}"#)
+    #expect(applied.steps.allSatisfy { $0.kind == .closeWindow && $0.app == "Google Chrome" && $0.state == .kept })
+    #expect(applied.steps.map(\.reason) == [.personUsed, .sessionUsed, .useUnknown, .hidden, .stillOpen])
+  }
+
   @Test("an apply's steps read how far each got, and why")
   func anApplysStepsReadHowFarEachGot() throws {
     let applied = try decoded(

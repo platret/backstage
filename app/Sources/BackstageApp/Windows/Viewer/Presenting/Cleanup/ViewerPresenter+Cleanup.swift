@@ -74,6 +74,8 @@ extension ViewerPresenter {
     }
     let copies = kinds(.removeCopy).count
     if copies > 0 { lines.append(ViewerWords.removesCopies(copies)) }
+    let windows = kinds(.closeWindow).count
+    if windows > 0 { lines.append(ViewerWords.closesWindows(windows)) }
     let others = kinds(.unknown).count
     if others > 0 { lines.append(ViewerWords.moreSteps(others)) }
     return lines
@@ -119,6 +121,7 @@ extension ViewerPresenter {
     case .undoPlan: ViewerWords.undoChange
     case .removeInstall: ViewerWords.removeInstall(step.app)
     case .removeCopy: ViewerWords.removeCopy(step.app)
+    case .closeWindow: ViewerWords.closeWindow(step.app)
     case .unknown: ViewerWords.otherStep
     }
   }

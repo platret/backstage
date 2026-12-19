@@ -13,6 +13,7 @@ public enum CleanupStepKind: String, Equatable, Sendable {
   case removeInstall = "remove-install"
   /// Removes a copy of a file Backstage made for the session.
   case removeCopy = "remove-copy"
+  case closeWindow = "close-window"
   /// A kind this app does not know.
   case unknown
 

@@ -138,6 +138,14 @@ extension ViewerWords {
     app.map { "Remove the copy of \($0)" } ?? "Remove a copy"
   }
 
+  static func closesWindows(_ count: Int) -> String {
+    count == 1 ? "Closes the browser window it opened" : "Closes the \(count) browser windows it opened"
+  }
+
+  static func closeWindow(_ app: String?) -> String {
+    "Close the \(app ?? "browser") window it opened"
+  }
+
   /// What a check of the collected files did, in the receipt.
   static let checkOutputs = "Check the collected files"
 
@@ -245,6 +253,11 @@ extension ViewerWords {
     case .otherAccount: "part of the job runs as another account"
     case .daemon: "Backstage couldn't reach the helper"
     case .leaderGone: "the job's first process is gone"
+    case .personUsed: "you took control of the helper since"
+    case .sessionUsed: "another session may have used it since"
+    case .useUnknown: "Backstage can't tell who used it since"
+    case .hidden: "it is minimised or hidden"
+    case .stillOpen: "it didn't close, perhaps because a page asks first"
     case .uncertain, .unknown, nil: nil
     }
   }

@@ -42,6 +42,11 @@ extension CleanupStep {
     case leaderGone = "leader-gone"
     /// An earlier action's outcome is unknown, so the step waits for recovery.
     case uncertain
+    case personUsed = "person-used"
+    case sessionUsed = "session-used"
+    case useUnknown = "use-unknown"
+    case hidden
+    case stillOpen = "still-open"
     /// A reason this app does not know.
     case unknown
 
