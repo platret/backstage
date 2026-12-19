@@ -55,14 +55,16 @@ the version, runs the checks, builds and notarizes with `cargo xtask dist`, tags
 
 ## Where things live
 
-| Path       | What it holds                                                                  |
-| ---------- | ------------------------------------------------------------------------------ |
-| `crates/`  | the Rust workspace, one crate per layer ([crates/AGENTS.md](crates/AGENTS.md)) |
-| `app/`     | Backstage.app in Swift 6: BackstageApp and its `Packages/`                     |
-| `agents/`  | bundled skills, MCP registration and supported host integrations               |
-| `scripts/` | repository checks and live checks against a real helper                        |
-| `tests/`   | Node tests, shared fixtures and the native test fixture                        |
-| `xtask/`   | release builds (`cargo xtask dist`)                                            |
+| Path        | What it holds                                                                  |
+| ----------- | ------------------------------------------------------------------------------ |
+| `crates/`   | the Rust workspace, one crate per layer ([crates/AGENTS.md](crates/AGENTS.md)) |
+| `app/`      | Backstage.app in Swift 6: BackstageApp and its `Packages/`                     |
+| `agents/`   | bundled skills, MCP registration and supported host integrations               |
+| `scripts/`  | repository checks and live checks against a real helper                        |
+| `tests/`    | Node tests, shared fixtures and the native test fixture                        |
+| `xtask/`    | release builds (`cargo xtask dist`)                                            |
+| `website/`  | the download page ([website/README.md](website/README.md))                     |
+| `examples/` | sample settings, manifest and profile                                          |
 
 See [Architecture](docs/architecture.md) for the process model, Rust responsibilities
 and Swift package dependencies. Public user guides live in [docs/](docs/README.md).
@@ -78,6 +80,10 @@ Install the pinned dependency checker once with
 cargo machete --skip-target-dir .
 scripts/check.sh   # Rust formatting, lints and tests, Node checks, swift test and swift format lint
 ```
+
+CI also runs `swift build -c release --package-path app`, compiles
+`tests/live/DesktopFixture.swift` and runs
+`cargo +1.88.0 check --workspace --all-targets --locked`.
 
 Passing tests are not enough for anything that changes input, windows,
 screenshots or setup. Check it on a real helper too:
@@ -149,8 +155,8 @@ repository should read it first.
 ## Pull requests
 
 - Keep each pull request to one change, with tests where they make sense.
-- Write commit subjects as one scoped line in the present tense, for example
-  `fix(viewer): release held keys when control ends`. No body is needed.
+- Write commit subjects as one plain line in the present tense, for example
+  `Release held keys when control ends`. No body is needed.
 - Keep public documentation in `docs/`. Keep `internal/`, `runs/` and local
   config (`backstage.local.toml`) out of the commit.
 - Update the affected public guide when user-facing behavior changes. Keep

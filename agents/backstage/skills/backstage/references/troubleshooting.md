@@ -21,7 +21,7 @@ follow the guide. Read `error` to the person when you stop.
 
 | Code | Means | Do |
 | --- | --- | --- |
-| `agents` | Connecting Claude Code or Codex failed. | Show `error`; `backstage agents` lists what is installed. |
+| `agents` | Connecting an agent failed. | Show `error`; `backstage agents` lists what is installed. |
 | `apps` | The helper's running apps could not be listed. | Retry once; then run `backstage doctor`. |
 | `bad-request` | The helper daemon rejected a malformed request. | Check the command's arguments against `backstage agent-guide --commands`. |
 | `blocked` | This shell may not connect to the helper or write Backstage's own files, usually because an agent sandbox blocks local sockets or writes outside its folder. The helper may be fine. | Run Backstage commands outside the sandbox (ask for that permission), or have the sandbox allow the helper socket and the folders Backstage writes: `~/Library/Application Support/Backstage` and `/Users/Shared/Backstage`. Do not run `backstage init` for this. |

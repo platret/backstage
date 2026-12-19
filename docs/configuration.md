@@ -72,7 +72,7 @@ In this table, `~` means your own account unless the helper is named explicitly.
 | `<helper-home>/Library/LaunchAgents`              | The managed helper background-job definition.                                                                           |
 | `<helper-home>/.config/backstage`                 | Selected environment values and file-provisioning records in the helper.                                                |
 
-Viewer and Settings preferences use macOS user defaults separately from the TOML file. These include picture rate, Details visibility, the mini-screen corner, the last Settings page and notification preference.
+Viewer and Settings preferences use macOS user defaults separately from the TOML file. These include picture rate, whether the sidebar is hidden, the mini-screen corner, whether the main window was open, the menu bar icon, the last Settings page and notification preference.
 
 Do not clear control locks or pending-action records to get past a failure. They keep another process from acting before Backstage knows what happened. Use [recovery](troubleshooting.md), and check [maintenance](maintenance.md) before deleting installation data.
 
@@ -80,13 +80,17 @@ Do not clear control locks or pending-action records to get past a failure. They
 
 These options affect the command or installer in your account. They do not automatically become variables in helper apps. To select helper variables, use an [environment profile](environment.md#profiles-and-selected-variables).
 
-| Variable                  | Effect                                                                                                                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BACKSTAGE_CONFIG`        | Selects the settings file unless `--config` is given.                                                                                                                                                |
-| `BACKSTAGE_JSON`          | `1`, `true` or `yes` selects JSON; `0`, `false` or `no` selects text. `--json` takes precedence.                                                                                                     |
-| `NO_COLOR`                | A nonempty value disables terminal colors. Colors are also disabled for `TERM=dumb` and nonterminal output.                                                                                          |
-| `BACKSTAGE_DOWNLOAD_BASE` | Selects a release directory containing the archive and `SHA256SUMS`, for the installer and updater. HTTPS, a local `file://` directory and loopback HTTP are accepted; signature checks still apply. |
-| `BACKSTAGE_VERSION`       | Selects a release tag for `install.sh`. The CLI updater uses `--version TAG` instead.                                                                                                                |
-| `BACKSTAGE_NO_OPEN`       | A nonempty value prevents `install.sh` from opening Backstage after installation.                                                                                                                    |
+| Variable                      | Effect                                                                                                                                                                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BACKSTAGE_CONFIG`            | Selects the settings file unless `--config` is given.                                                                                                                                                |
+| `BACKSTAGE_JSON`              | `1`, `true` or `yes` selects JSON; `0`, `false` or `no` selects text. `--json` takes precedence.                                                                                                     |
+| `NO_COLOR`                    | A nonempty value disables terminal colors. Colors are also disabled for `TERM=dumb` and nonterminal output.                                                                                          |
+| `BACKSTAGE_DOWNLOAD_BASE`     | Selects a release directory containing the archive and `SHA256SUMS`, for the installer and updater. HTTPS, a local `file://` directory and loopback HTTP are accepted; signature checks still apply. |
+| `BACKSTAGE_VERSION`           | Selects a release tag for `install.sh`. The CLI updater uses `--version TAG` instead.                                                                                                                |
+| `BACKSTAGE_NO_OPEN`           | A nonempty value prevents `install.sh` from opening Backstage after installation.                                                                                                                    |
+| `BACKSTAGE_ALLOW_UNNOTARIZED` | `1` lets `install.sh` accept a signed build that is not notarized.                                                                                                                                   |
+| `BACKSTAGE_WAIT`              | Seconds a command waits its turn; 0 answers at once. `--wait` takes precedence.                                                                                                                      |
+| `BACKSTAGE_SESSION`           | Names the work of a command that has no host session.                                                                                                                                                |
+| `BACKSTAGE_TASK`              | Keeps one part of a session's work apart.                                                                                                                                                            |
 
 Changing download options does not create a release or make an unsigned development app a supported helper installation.

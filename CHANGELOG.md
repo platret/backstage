@@ -8,7 +8,7 @@ The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/a
 
 ### Stopping and taking control
 
-- **Stop always reaches the helper**, also when the disk is full, when connections hang or after a restart. Agents and their background jobs stay stopped until you press Resume, and new agent commands are refused until then.
+- **Stop holds**, also when the disk is full, when connections hang or after a restart. Agents stay stopped until you press Resume, and new agent commands are refused until then. If a background job could not be stopped, Backstage says so.
 - **You come first.** Taking control goes ahead of agents waiting in line, and only you can take control, resume agents or answer a question meant for you.
 - **Every browser asks before sending** from an account you set to ask, including browsers Backstage doesn't know.
 
@@ -20,7 +20,7 @@ The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/a
 
 ### Files and secrets
 
-- **Secrets are never copied into the helper.** The setting that allowed it is gone. Backstage recognizes many more kinds: backups of sign-in files, database side files, keys under another name and secrets inside folders.
+- **Recognized sign-ins and secrets are never copied into the helper.** The setting that allowed it is gone. Backstage recognizes many more kinds: backups of sign-in files, database side files, keys under another name and secrets inside folders.
 - **Copies are undone reliably**, also for a session that ended without cleaning up. One file that can't be restored no longer holds up the rest.
 - **Cleanup closes the browser windows a task opened** and leaves yours open.
 

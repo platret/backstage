@@ -121,8 +121,9 @@ pub(super) enum Command {
     StartInput,
     /// Watch and control the helper in Backstage's viewer or a terminal pane.
     ///
-    /// The native viewer starts the menu bar when needed. --terminal uses
-    /// its own uncached viewer and requires a terminal with Kitty graphics.
+    /// The native viewer starts the menu bar when needed. --terminal shares
+    /// the menu bar's pictures when it runs for the same helper, and otherwise
+    /// uses its own viewer. It requires a terminal with Kitty graphics.
     /// Terminal mode uses installed settings by default, including from a
     /// checkout; --config or BACKSTAGE_CONFIG selects another helper explicitly.
     Monitor {
@@ -453,7 +454,7 @@ pub(super) enum Command {
     ///
     /// The helper is logged out first. Its account and files stay unless you pass --remove-helper; the app goes to the Trash.
     Uninstall(Uninstall),
-    /// Connect Claude Code and Codex, or show which are connected.
+    /// Connect your coding agents, or show which are connected.
     ///
     /// Adds a plugin that teaches the agent to use Backstage and guides setup.
     Agents {

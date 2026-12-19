@@ -69,8 +69,8 @@ Accessibility), then switch back.
 
 ## 5. Done
 
-Setup connects Claude Code and Codex (`backstage agents install` connects them
-later), and while Backstage is ready the plugin reminds every session to check
+Setup offers to connect the supported agents it finds (`backstage agents
+install` connects them later), and while Backstage is ready the plugin reminds every session to check
 on-screen changes in the helper. Codex asks the person to trust the plugin's
 hooks once; say so if they use Codex. From then on the person never has to run anything else: you open
 builds, copy what apps need and clean up yourself. If the person also uses

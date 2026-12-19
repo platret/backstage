@@ -21,8 +21,8 @@ We especially want to hear about anything that lets:
   helper, or reach the helper while it is on screen;
 - another user, or an app running in the helper, use Backstage's sockets or the
   viewer's local address;
-- Backstage change privacy settings, read or store passwords, or copy files back
-  from the helper;
+- Backstage change privacy settings, read or store passwords, or bring back
+  files from the helper that nobody named to `backstage collect`;
 - an update or install run code that isn't Backstage's signed release.
 
 ## Supported versions

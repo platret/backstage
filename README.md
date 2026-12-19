@@ -49,7 +49,7 @@ Backstage opens and walks you through the rest: creating the second account, all
 
 ## Works with your agent
 
-Claude Code, Claude Desktop, Codex, opencode and Pi. Connect them during setup, in **Settings > Integrations**, or with:
+Claude Code, Claude Desktop, Codex, Cursor, opencode and Pi. Connect them during setup, in **Settings > Integrations**, or with:
 
 ```sh
 backstage agents install
@@ -75,8 +75,8 @@ Any other agent that can run a command can use `backstage` too. See [Agent conne
 ## Your files stay yours
 
 - **The second account starts empty.** It has none of your files, sign-ins or settings.
-- **Secrets are never copied in.** Backstage refuses keychains, browser profiles, SSH keys and `.env` files.
-- **Only what the task needs.** Your agent copies in single files, and `backstage cleanup --apply` undoes the copies.
+- **Known secrets are refused.** Backstage won’t copy in keychains, browser profiles, SSH keys or `.env` files. It can’t recognize a password in an ordinary text file.
+- **Only what the task needs.** Your agent copies in the files and apps a task needs, and `backstage cleanup --apply` undoes the copies.
 - **Never on your screen.** If the hidden desktop isn’t available, the agent waits. It doesn’t switch to yours.
 
 Backstage prevents accidents. It is not a sandbox against an agent that breaks the rules on purpose: an agent with a shell in your account can do what you can do. macOS also lets every account read some places, such as `/Users/Shared` and most external drives. [Your files](docs/using-backstage.md#your-files) explains what to check.

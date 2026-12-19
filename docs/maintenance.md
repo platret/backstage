@@ -72,7 +72,7 @@ For an interrupted setup or a managed-layout repair, `backstage setup` inspects 
 
 ## Records Backstage keeps
 
-Backstage keeps an activity log in its output directory, and records of every action whose outcome is not known yet in your account's cache; the helper keeps its background-job records and output, a record of each command while it runs, how the last 256 changes ended (without command output), and its held-input journal, beside its sockets ([Where data lives](configuration.md#where-data-lives)). The activity log names what was done, never typed text, window titles or command output. It keeps the last 30 days of steps, in 64 MB at most; the oldest go first. Pending actions, the held-input journal and unresolved job records are recovery evidence: never delete them to free space or to get past an error.
+Backstage keeps an activity log in its output directory, and records of every action whose outcome is not known yet in `~/Library/Application Support/Backstage/control`; the helper keeps its background-job records and output, a record of each command while it runs, how the last 256 changes ended (without command output), and its held-input journal, beside its sockets ([Where data lives](configuration.md#where-data-lives)). The activity log names what was done, never typed text, window titles or command output. It keeps the last 30 days of steps, in 64 MB at most; the oldest go first. Pending actions, the held-input journal and unresolved job records are recovery evidence: never delete them to free space or to get past an error.
 
 ## Uninstall
 
@@ -108,6 +108,6 @@ Uninstall is not a complete reset of every related state:
 - macOS privacy approvals and Backstage's user-default preferences are not cleared. Picture rate, mini-screen position and other UI choices can survive reinstalling.
 - Project instructions added with `backstage agents project` remain in the project. Use `backstage agents forget DIR` before uninstalling if you want to remove Backstage's sections.
 - Unrelated plugin entries and host configuration are preserved. A host that could not disconnect is reported in warnings and can retain its Backstage entry.
-- Control locks and evidence of unknown outcomes can remain in the cache. They protect unfinished work and must not be deleted as a reset shortcut.
+- While an action's outcome is unknown, its record and lock stay in `~/Library/Application Support/Backstage/control`. They protect unfinished work and must not be deleted as a reset shortcut.
 
 Read the final `removed`, `kept` and `warnings` fields when using JSON output. A successful overall result can still report items left in place.

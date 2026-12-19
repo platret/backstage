@@ -159,7 +159,7 @@ waiting, interruption and task attribution.
 
 Add the CLI decisions above and its read operation. Reuse verified, bounded,
 certain read paths. Deliberately choose whether the result establishes remembered
-window evidence through `client/windows.rs`. Add a view and renderer only when
+window evidence through `client/src/client/windows.rs`. Add a view and renderer only when
 needed. Check availability during Stop and other control, malformed responses,
 and the actual helper observation. A look must not become mutation authority.
 
