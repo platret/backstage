@@ -365,6 +365,30 @@ fn a_killed_service_leaves_a_known_state_at_every_step() {
 }
 
 #[test]
+fn what_a_command_started_ends_after_both_the_service_and_the_command_died() {
+    let mut desk = Desk::new();
+    let folder = desk.folder.path().to_owned();
+    let script = format!(
+        "cd '{}'; sh -c 'echo $$ > pid.new; mv pid.new pid; exec sleep 60' >/dev/null 2>&1 & while echo x; do sleep 0.05; done",
+        folder.display()
+    );
+    let client = desk.next.clone();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let running = runtime.spawn(async move {
+        let ownership = client.controller.acquire_beside_commands().unwrap();
+        let run = run_of(&["/bin/sh", "-c", &script], 60_000);
+        client.mutate(run, None, None, Some(ownership)).await
+    });
+    let left = desk.running();
+    std::thread::sleep(Duration::from_secs(2));
+    desk.service.kill();
+    assert!(runtime.block_on(running).unwrap().unwrap_err().uncertain);
+    std::thread::sleep(Duration::from_millis(500));
+    desk.restart_service();
+    until("what it started ended", || left.ended());
+}
+
+#[test]
 fn a_full_disk_refuses_a_command_before_it_starts() {
     for full in ["state", "commands"] {
         let folder = tempfile::Builder::new().tempdir_in("/tmp").unwrap();

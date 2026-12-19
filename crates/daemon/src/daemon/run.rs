@@ -46,6 +46,8 @@ const MAX_OUTPUT: usize = 16 * 1024 * 1024;
 
 /// How long a timed-out group has between SIGTERM and SIGKILL.
 const GRACE: Duration = Duration::from_secs(2);
+const FIRST_LOOK: Duration = Duration::from_millis(100);
+const LOOK: Duration = Duration::from_secs(1);
 
 /// How long output is still collected after the command itself exits, when
 /// something it left running keeps the pipe open.
@@ -645,6 +647,8 @@ async fn run_at(
 
     let mut buffer = vec![0; FLUSH];
     let mut exited = false;
+    let mut look = tokio::time::interval_at(tokio::time::Instant::now() + FIRST_LOOK, LOOK);
+    look.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
     while !exited || !watch.closed {
         if watch.cause.abandoned() && !watch.stopping && !exited {
@@ -655,6 +659,7 @@ async fn run_at(
             read = spawned.pipe.read(&mut buffer), if !watch.closed => {
                 watch.read(read, &buffer, &events);
             }
+            _ = look.tick(), if !exited => commands.watched(&mut spawned.noted).await,
             () = sleep_until(watch.output.due),
                 if watch.output.due.is_some() && !watch.cause.abandoned() => watch.flush(&events),
             observed = child_exited(&spawned.child), if !exited => {

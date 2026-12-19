@@ -1,4 +1,5 @@
 use super::{
+    observe::{Kernel, Live, observe},
     record::{Record, Stopping, VERSION},
     store::{Found, Store},
 };
@@ -97,6 +98,29 @@ impl Commands {
         record.state = JobState::Running;
         *noted = self.write(record).await?;
         Ok(())
+    }
+
+    pub(in crate::daemon) async fn watched(self: &Arc<Self>, noted: &mut Noted) {
+        let Some(mut record) = noted.0.clone() else {
+            return;
+        };
+        let commands = self.clone();
+        let looked = tokio::task::spawn_blocking(move || {
+            let kept = commands.0.as_ref()?;
+            let leader = record.identity()?;
+            let processes = Live.of_user(kept.uid).ok()?;
+            let before = record.seen.clone();
+            observe(&mut record.seen, &leader, &processes, |pid| {
+                Live.session(pid)
+            });
+            if record.seen != before {
+                kept.store().write(&record).ok()?;
+            }
+            Some(record)
+        });
+        if let Ok(Some(record)) = looked.await {
+            noted.0 = Some(record);
+        }
     }
 
     pub(in crate::daemon) async fn settled(self: &Arc<Self>, noted: Noted) {
