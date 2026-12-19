@@ -90,6 +90,29 @@ fn a_copy_gets_its_own_folder_and_nobody_else_may_write_it() {
 }
 
 #[test]
+fn a_folder_is_searched_for_secrets_again_right_before_it_is_copied() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("root");
+    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+    let project = dir.path().join("project");
+    fs::create_dir_all(project.join("server")).unwrap();
+    fs::write(project.join("notes.txt"), "plain").unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&project, &link).unwrap();
+    for path in [&project, &link] {
+        copy(path, &root, &Token::new()).unwrap();
+    }
+
+    fs::write(project.join("server/.env"), "SECRET=1").unwrap();
+    for path in [&project, &link] {
+        let token = Token::new();
+        let refused = copy(path, &root, &token).unwrap_err();
+        assert_eq!(refused.code, Code::Credentials, "{refused:?}");
+        assert!(!root.join(token.as_str()).exists());
+    }
+}
+
+#[test]
 fn the_grant_is_recognised_once_set() {
     let dir = tempfile::tempdir().unwrap();
     let me = nix::unistd::User::from_uid(nix::unistd::getuid())
