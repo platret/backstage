@@ -237,3 +237,43 @@ fn what_undoing_a_plan_still_takes_follows_from_both_sides() {
         assert_eq!(phase.undoing(), need, "{phase:?}");
     }
 }
+
+#[tokio::test]
+async fn a_cleanup_preview_survives_another_sessions_bad_record() {
+    let beside_a_bad_record = || {
+        let applied = Applied::new();
+        let store = state::Store::open(&applied.home, Lock::Exclusive).unwrap();
+        let other = store.folder(&backstage_core::files::token());
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("transaction.json"), b"{\"version\": 1}").unwrap();
+        applied
+    };
+
+    let said = beside_a_bad_record().states(|_| ()).await;
+    assert_eq!(
+        said.map_err(|error| error.error),
+        Ok(vec![PlanState {
+            phase: PlanPhase::Applied,
+            targets: vec![".config/probe/settings.toml".into()],
+        }])
+    );
+
+    let earlier_build = beside_a_bad_record()
+        .states(|listed| drop(listed.as_object_mut().unwrap().remove("askedUnreadable")))
+        .await;
+    assert!(earlier_build.is_err(), "{earlier_build:?}");
+}
+
+#[test]
+fn a_damaged_record_is_named_in_its_refusal() {
+    use std::os::unix::fs::PermissionsExt as _;
+    for name in ["active.json", "files.json"] {
+        let applied = Applied::new();
+        let damaged = applied.home.join(STATE).join(name);
+        fs::write(&damaged, b"{").unwrap();
+        fs::set_permissions(&damaged, fs::Permissions::from_mode(0o600)).unwrap();
+        let error =
+            worker::rollback(&applied.home, &applied.plan.id, true, &|| Ok(())).unwrap_err();
+        assert!(error.error.contains(name), "{name}: {error}");
+    }
+}

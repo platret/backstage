@@ -110,8 +110,7 @@ pub(crate) fn transactions(
             retained_directories: transaction.retained_directories.len(),
         })
     };
-    let (mut listed, mut hidden, mut unreadable, mut more) =
-        (Vec::new(), 0, recorded.unreadable, 0);
+    let (mut listed, mut hidden, mut unread, mut more) = (Vec::new(), 0, recorded.unread, 0);
     for (id, updated) in &recorded.found {
         let full = listed.len() >= LISTED;
         if full && !asked(id) {
@@ -125,7 +124,7 @@ pub(crate) fn transactions(
                 hidden += 1;
             }
             Ok(Some(transaction)) => listed.push(summary(id, *updated, transaction)),
-            Ok(None) | Err(_) => unreadable += 1,
+            Ok(None) | Err(_) => unread.push(id.clone()),
         }
     }
 
@@ -139,16 +138,18 @@ pub(crate) fn transactions(
                 listed.push(summary(id, updated.unwrap_or(0), transaction));
             }
             Ok(None) => {}
-            Err(_) => unreadable += 1,
+            Err(_) => unread.push(id.clone()),
         }
     }
 
+    let unreadable = unread.len() as u64 + recorded.unlisted;
     Ok(serde_json::to_value(Transactions {
         ok: true,
         transactions: listed,
         hidden,
         more,
         unreadable,
+        asked_unreadable: (unreadable > 0).then(|| unread.into_iter().filter(asked).collect()),
     })?)
 }
 
@@ -160,8 +161,9 @@ struct Recorded {
     found: Vec<(String, u64)>,
     /// The IDs listed, whether their record could be looked at or not.
     seen: Vec<String>,
-    /// How many entries could not be looked at.
-    unreadable: u64,
+    /// The IDs whose record could not be looked at.
+    unread: Vec<String>,
+    unlisted: u64,
 }
 
 /// The transactions in the store at `path`. A store not made yet holds
@@ -172,7 +174,8 @@ fn recorded_transactions(path: &Path) -> Result<Recorded> {
     let mut recorded = Recorded {
         found: Vec::new(),
         seen: Vec::new(),
-        unreadable: 0,
+        unread: Vec::new(),
+        unlisted: 0,
     };
     let entries = match fs::read_dir(path) {
         Ok(entries) => entries,
@@ -182,7 +185,7 @@ fn recorded_transactions(path: &Path) -> Result<Recorded> {
 
     for entry in entries {
         let Ok(entry) = entry else {
-            recorded.unreadable += 1;
+            recorded.unlisted += 1;
             continue;
         };
         let name = entry.file_name();
@@ -196,7 +199,7 @@ fn recorded_transactions(path: &Path) -> Result<Recorded> {
         recorded.seen.push(id.to_owned());
         let folder = fs::symlink_metadata(entry.path());
         if !folder.is_ok_and(|folder| folder.is_dir()) {
-            recorded.unreadable += 1;
+            recorded.unread.push(id.to_owned());
             continue;
         }
         match fs::symlink_metadata(entry.path().join("transaction.json")) {
@@ -204,7 +207,7 @@ fn recorded_transactions(path: &Path) -> Result<Recorded> {
                 .found
                 .push((id.to_owned(), changed_ms_of(&record).unwrap_or(0))),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => recorded.unreadable += 1,
+            Err(_) => recorded.unread.push(id.to_owned()),
         }
     }
     Ok(recorded)

@@ -366,10 +366,10 @@ pub(crate) async fn plan_states_in(
     for batch in ids.chunks(ASKED) {
         let asked: Vec<String> = batch.iter().map(|id| id.as_str().to_owned()).collect();
         let there: Transactions = ask(client, &helper, true, asked).await?;
-        if !there.all_read() {
+        if !there.all_asked_read() {
             return Err(problem(
-                "Backstage could not read every record of the helper's copies, so it cannot tell \
-                 what undoing one would remove",
+                "Backstage could not read the helper's record of one of these copies, so it \
+                 cannot tell what undoing it would remove",
             ));
         }
         transactions.extend(there.known().cloned());

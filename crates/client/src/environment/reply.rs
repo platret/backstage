@@ -114,6 +114,7 @@ pub(crate) struct TransactionSummary {
 /// hidden for being rolled back, left unread past the limit, or could not
 /// be read.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Transactions {
     pub(crate) ok: bool,
     /// Each as the helper sent it; one this build cannot read is kept as
@@ -126,6 +127,8 @@ pub(crate) struct Transactions {
     pub(crate) more: u64,
     #[serde(default)]
     pub(crate) unreadable: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) asked_unreadable: Option<Vec<String>>,
 }
 
 impl Transactions {
@@ -139,10 +142,14 @@ impl Transactions {
             })
     }
 
-    /// Whether the helper and this build read every transaction the helper
-    /// looked at.
-    pub(crate) fn all_read(&self) -> bool {
-        self.unreadable == 0 && self.known().count() == self.transactions.len()
+    /// Whether the helper and this build read whatever record there is of
+    /// every plan asked about.
+    pub(crate) fn all_asked_read(&self) -> bool {
+        let helper_read = match &self.asked_unreadable {
+            Some(unread) => unread.is_empty(),
+            None => self.unreadable == 0,
+        };
+        helper_read && self.known().count() == self.transactions.len()
     }
 }
 

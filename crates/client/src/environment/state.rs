@@ -217,12 +217,21 @@ impl Store {
     }
 
     fn read<T: serde::de::DeserializeOwned>(&self, path: &Path) -> Result<Option<T>> {
-        let Some(file) = open_regular(path, false)? else {
-            return Ok(None);
+        let read = || {
+            let Some(file) = open_regular(path, false)? else {
+                return Ok(None);
+            };
+            validate_private(&file, false)?;
+            Ok(Some(decode(&read_file(file, MAX_RECORD)?)?))
         };
-
-        validate_private(&file, false)?;
-        Ok(Some(decode(&read_file(file, MAX_RECORD)?)?))
+        read().map_err(|error: Error| {
+            let record = path.strip_prefix(&self.path).unwrap_or(path).display();
+            problem(format!(
+                "The helper's record {record} could not be read: {}",
+                error.error
+            ))
+            .with_source(error)
+        })
     }
 
     fn write<T: Serialize>(&self, path: &Path, value: &T) -> Result<()> {
