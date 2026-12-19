@@ -2,16 +2,17 @@
 //! the helper's window list, accessibility elements, app launching and
 //! waiting for windows. Every action is an ordinary validated batch with the
 //! usual ownership and epoch checks; nothing here bypasses them.
+mod browser_window;
 mod elements;
 mod expect;
 mod input;
 mod launch;
-mod new_window;
 mod quit;
 mod target;
 mod windows;
 
 pub use crate::app_selection::Closing;
+pub(crate) use browser_window::{Standing, close_window, window_stands};
 pub use elements::{Asked, Form, click_element, click_reference, element, elements, screenshot};
 pub use expect::{Expected, act};
 pub use input::{click, drag, keys, move_to, scroll, type_text};

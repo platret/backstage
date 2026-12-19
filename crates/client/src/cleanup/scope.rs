@@ -14,7 +14,7 @@ use crate::{
         store::{Read as SessionRead, Store as Sessions},
     },
     task::{
-        self, Owned, State, Task,
+        self, BrowserWindow, Owned, State, Task,
         record::{CleanupState, Record as TaskRecord},
         store::Store as Tasks,
     },
@@ -255,15 +255,37 @@ impl Loaded {
         apps
     }
 
+    pub(super) fn windows_left(&self) -> impl Iterator<Item = &BrowserWindow> {
+        self.work.iter().filter_map(|work| match &work.owned {
+            Owned::Window(window) if work.state == State::Kept => Some(window),
+            _ => None,
+        })
+    }
+
     /// The apps the scope's tasks opened by name that still run, by the
-    /// helper's app list `running`: listed, never quit. With no list, each
-    /// is listed, as it may still run.
+    /// helper's app list `running`: listed, never quit. The browser windows
+    /// an earlier cleanup left open follow, while their browser runs. With
+    /// no list, each is listed, as it may still run.
     pub(super) fn left(&self, running: Option<&AppList>) -> Vec<Value> {
         let runs = |app: &str| running.is_none_or(|listed| listed.named(app).next().is_some());
         self.opened_by_name()
             .into_iter()
             .filter(|app| runs(app))
             .map(|app| json!({"app": app, "why": "opened by name"}))
+            .chain(
+                self.windows_left()
+                    .filter(|window| {
+                        running.is_none_or(|listed| {
+                            listed.starts().map_or(true, |starts| {
+                                starts.get(&window.pid) == Some(&window.start)
+                            })
+                        })
+                    })
+                    .map(|window| {
+                        json!({"app": window.app, "window": window.number,
+                            "why": "a browser window an earlier cleanup left open"})
+                    }),
+            )
             .collect()
     }
 

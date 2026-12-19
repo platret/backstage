@@ -354,12 +354,13 @@ pub(super) enum Command {
     /// See what this task left in the helper, and clean it up with --apply.
     ///
     /// Lists the copies into the helper this task applied, the apps it
-    /// installed, the copies it opened and the apps running from them. With
-    /// --apply it quits those apps, rolls the copies into the helper back
-    /// newest first, moves the installs aside in the helper (held, and removed
-    /// after 7 days), removes the copies, and reports what it kept and why.
-    /// Run it again to finish what is left. Apps opened by name that still run
-    /// are listed, not quit.
+    /// installed, the copies it opened and the apps running from them, and the
+    /// browser windows it opened. With --apply it quits those apps, rolls the
+    /// copies into the helper back newest first, moves the installs aside in
+    /// the helper (held, and removed after 7 days), removes the copies, closes
+    /// those windows unless someone else may have used them, and reports what
+    /// it kept and why. Run it again to finish what is left. Apps opened by
+    /// name that still run are listed, not quit.
     Cleanup(Cleanup),
     /// Wait for a window to appear (or, with --gone, to close).
     Wait(Wait),
@@ -473,7 +474,7 @@ pub(super) enum Command {
         #[arg(long)]
         ended: u64,
     },
-    /// Undo the copies that ended sessions left in the helper, in a process of its own.
+    /// Undo the copies and close the browser windows that ended sessions left in the helper, in a process of its own.
     #[command(hide = true)]
     UndoEnded,
     /// The steps the Backstage window's onboarding drives (JSON only).

@@ -10,7 +10,7 @@ use crate::{
     task::{Claims, store::Store as Tasks},
 };
 use backstage_core::error::{Code, Error};
-use run::{Hands, Quitted};
+use run::{Hands, Quitted, WindowEnd};
 use scope::Adopter;
 use std::{
     cell::{Cell, RefCell},
@@ -29,6 +29,7 @@ mod order;
 mod quit;
 mod sessions;
 mod settlement;
+mod windows;
 
 /// A stand-in for the helper that logs every call. It has no way to list a
 /// folder: a cleanup is given none.
@@ -69,6 +70,7 @@ struct Fake {
     /// Whether an earlier outcome is unknown.
     unknown: Cell<bool>,
     stopped: Cell<bool>,
+    windows: RefCell<BTreeMap<i64, Result<WindowEnd>>>,
     log: RefCell<Vec<String>>,
 }
 
@@ -108,7 +110,13 @@ impl Hands for Fake {
                 json!({"pid": pid, "name": name, "executable": executable})
             })
             .collect();
-        AppList::decode(json!({"ok": true, "apps": apps}))
+        let starts: BTreeMap<u64, Value> = self
+            .apps
+            .borrow()
+            .iter()
+            .map(|(pid, ..)| (*pid, json!([5, 6])))
+            .collect();
+        AppList::decode(json!({"ok": true, "apps": apps, "starts": starts}))
     }
 
     async fn plan_states(&self, ids: &[Token]) -> Result<Vec<PlanState>> {
@@ -231,6 +239,21 @@ impl Hands for Fake {
             .remove(id.as_str())
             .unwrap_or_else(|| Ok(json!({"ok": true, "id": id, "state": "ended", "left": []})))
             .map(|reply| run::JobEnd::read(&reply))
+    }
+
+    async fn close_window(
+        &self,
+        window: &crate::task::BrowserWindow,
+        _: u64,
+        _: &Key,
+    ) -> Result<WindowEnd> {
+        self.log
+            .borrow_mut()
+            .push(format!("close window {}", window.number));
+        self.windows
+            .borrow_mut()
+            .remove(&window.number)
+            .unwrap_or(Ok(WindowEnd::Closed))
     }
 
     fn stopped(&self) -> bool {

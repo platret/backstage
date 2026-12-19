@@ -280,6 +280,11 @@ pub(super) enum Reason {
     OtherVolume,
     /// Kept: Backstage cannot read its own record of it.
     Unreadable,
+    PersonUsed,
+    SessionUsed,
+    UseUnknown,
+    Hidden,
+    StillOpen,
     /// Failed: what it waited for did not end in time.
     Timeout,
     /// Failed: something still runs from it.
@@ -331,7 +336,12 @@ impl Reason {
             | Self::Stopped
             | Self::Identity
             | Self::OtherAccount
-            | Self::Daemon => false,
+            | Self::Daemon
+            | Self::PersonUsed
+            | Self::SessionUsed
+            | Self::UseUnknown
+            | Self::Hidden
+            | Self::StillOpen => false,
         }
     }
 }

@@ -16,6 +16,7 @@ use crate::{
     environment::{InstallState, KeptReason, Outcome as Removed, PlanState, RemovalReply, Undone},
     handoff::{Copies, CopyRemoval},
     host_session::Key,
+    task::BrowserWindow,
 };
 use backstage_core::{
     error::{Code, Error, Result},
@@ -30,6 +31,13 @@ pub(super) enum Quitted {
     Gone,
     /// Some were still running when the wait ran out, as said.
     TimedOut(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum WindowEnd {
+    Closed,
+    AlreadyGone,
+    Left(Reason),
 }
 
 /// How stopping a job came out.
@@ -105,6 +113,12 @@ pub(super) trait Hands {
     /// Stop job `id` of `task` by its identity, under the control the
     /// cleanup holds, and wait for it to end: the helper's word on it then.
     async fn stop_job(&self, task: &Key, id: &JobId) -> Result<JobEnd>;
+    async fn close_window(
+        &self,
+        window: &BrowserWindow,
+        opened: u64,
+        session: &Key,
+    ) -> Result<WindowEnd>;
     /// Whether the person has stopped agents.
     fn stopped(&self) -> bool;
     /// Whether an earlier action's outcome is unknown: only steps that
@@ -301,7 +315,8 @@ async fn removes_any(hands: &impl Hands, step: &Step, not_kept: &[NotKept]) -> b
         | Step::Quit { .. }
         | Step::StopJob { .. }
         | Step::FindJobs
-        | Step::RemoveCopy { .. } => false,
+        | Step::RemoveCopy { .. }
+        | Step::CloseWindow { .. } => false,
     }
 }
 
@@ -346,6 +361,14 @@ async fn act(hands: &impl Hands, step: &Step, receipt: &Receipt, session: &Key) 
         Step::RemoveCopy { copy } => remove_copy(hands, copy, session)
             .await
             .unwrap_or_else(helper_erred),
+        Step::CloseWindow { window, opened } => {
+            match hands.close_window(window, *opened, session).await {
+                Ok(WindowEnd::Closed) => Outcome::done(),
+                Ok(WindowEnd::AlreadyGone) => Outcome::gone(),
+                Ok(WindowEnd::Left(reason)) => Outcome::kept(reason),
+                Err(error) => helper_erred(error),
+            }
+        }
     }
 }
 

@@ -4,7 +4,8 @@
 //! looked at: every removal checks the thing itself, its label, that
 //! nothing runs from it, and that it is still what Backstage made, and moves
 //! it aside and checks it again there before it deletes it. Apps opened by
-//! name are listed, never quit.
+//! name are listed, never quit; a browser window one opened is closed, by its
+//! own close button, only while nobody else has used it.
 mod ended;
 mod live;
 mod plan;
@@ -15,6 +16,7 @@ mod scope;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod used;
 
 use crate::{
     client::{Actor, AppList, Client},
@@ -35,6 +37,7 @@ use scope::{Adopter, Loaded, Scope, may_adopt, require_ended};
 use serde_json::{Value, json};
 use std::path::Path;
 use targets::{install_in, targets};
+pub use used::note_person_control;
 
 /// Whether a cleanup only says what it would do or does it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,7 +167,10 @@ async fn observe(hands: &impl Hands, steps: &[Entry]) -> Result<Preview> {
             Step::RemoveCopy { .. } => looks_at_apps = true,
             Step::UndoPlan { plan } => plans.push(plan.clone()),
             Step::RemoveInstall { install, .. } => bundles.push(Bundle::Install(install.clone())),
-            Step::CheckOutputs { .. } | Step::StopJob { .. } | Step::FindJobs => {}
+            Step::CheckOutputs { .. }
+            | Step::StopJob { .. }
+            | Step::FindJobs
+            | Step::CloseWindow { .. } => {}
         }
     }
     let apps = if looks_at_apps {
@@ -257,7 +263,7 @@ impl Preview {
                     value["jobState"] = state.clone();
                 }
             }
-            Step::FindJobs => {}
+            Step::FindJobs | Step::CloseWindow { .. } => {}
         }
         (value, Vec::new())
     }
@@ -393,7 +399,8 @@ async fn nothing_left(
 }
 
 /// The helper's app list, read only when the scope's tasks opened an app by
-/// name, so only those still running are left to the agent: `listed` when
+/// name or an earlier cleanup left a browser window open, so only those still
+/// running are left to the agent: `listed` when
 /// one was just read, else a fresh one. None when there is none to read or
 /// it cannot be read, and each such app is then left, as it may still run.
 async fn running_named(
@@ -401,7 +408,7 @@ async fn running_named(
     loaded: &Loaded,
     listed: Option<&AppList>,
 ) -> Option<AppList> {
-    if loaded.opened_by_name().is_empty() {
+    if loaded.opened_by_name().is_empty() && loaded.windows_left().next().is_none() {
         return None;
     }
     match listed {

@@ -4,8 +4,8 @@
 use super::{Rendered, beside_failure, items, printable_strings, style, text};
 use serde_json::Value;
 
-/// A cleanup's preview or run: one line per step, then the apps opened by
-/// name it leaves to the agent. A run that did not finish says why on
+/// A cleanup's preview or run: one line per step, then the browser windows
+/// and the apps opened by name it leaves to the agent. A run that did not finish says why on
 /// standard error, its steps still on standard output.
 pub(super) fn cleanup(value: &Value) -> Rendered {
     let steps = value["steps"].as_array().map_or(&[][..], Vec::as_slice);
@@ -30,7 +30,17 @@ pub(super) fn cleanup(value: &Value) -> Rendered {
         lines.push(style::dim(text::printable(said)));
     }
 
-    let left: Vec<String> = items(&value["left"])
+    let (windows, apps): (Vec<&Value>, Vec<&Value>) =
+        items(&value["left"]).partition(|left| left["window"].is_u64());
+    lines.extend(windows.into_iter().map(|left| {
+        style::dim(format!(
+            "Still open since an earlier cleanup: {} window {}. Close it if it is not needed.",
+            text::printable(left["app"].as_str().unwrap_or("a browser")),
+            left["window"]
+        ))
+    }));
+    let left: Vec<String> = apps
+        .into_iter()
         .filter_map(|left| left["app"].as_str())
         .map(|app| text::printable(app).into_owned())
         .collect();
@@ -118,6 +128,11 @@ fn step(step: &Value) -> String {
                 None => format!("Remove the copy at {path}"),
             }
         }
+        Some("close-window") => format!(
+            "Close the {} window this task opened (window {})",
+            text::printable(step["app"].as_str().unwrap_or("browser")),
+            step["window"]
+        ),
         other => other.unwrap_or("step").to_owned(),
     };
 
@@ -185,6 +200,11 @@ fn reason(reason: &str) -> &str {
         "identity" => "the job is no longer the process Backstage started",
         "other-account" => "part of the job runs as another account",
         "daemon" => "the helper could not be reached",
+        "person-used" => "the person took control of the helper since",
+        "session-used" => "another session may have used it since",
+        "use-unknown" => "Backstage cannot tell who used it since",
+        "hidden" => "it is minimised or hidden",
+        "still-open" => "it did not close, perhaps because a page asks first",
         other => other,
     }
 }

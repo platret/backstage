@@ -1270,7 +1270,7 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
             {"n": 1, "do": "quit", "apps": [{"app": "Probe", "pid": 812}]},
             {"n": 2, "do": "undo-plan", "planId": "3c1f", "targets": [".config/probe/settings.toml"]}],
             "left": [{"app": "TextEdit", "why": "opened by name"}],
-            "byItself": "Backstage is waiting to undo its copies: Agents are stopped"}),
+            "byItself": "Backstage is waiting to clean up after it: Agents are stopped"}),
     );
     assert!(
         preview.out.contains("Agents are stopped"),
@@ -1325,6 +1325,46 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
         json!({"ok": true, "preview": false, "steps": [], "left": []}),
     );
     assert_eq!(nothing.out, "✓ Nothing to clean up in the helper");
+}
+
+#[test]
+fn a_cleanup_names_the_browser_windows_it_closes_and_those_it_leaves_open() {
+    let steps: Vec<Value> = [
+        "person-used",
+        "session-used",
+        "use-unknown",
+        "hidden",
+        "still-open",
+    ]
+    .iter()
+    .map(|reason| {
+        json!({"n": 2, "do": "close-window", "app": "Google Chrome", "window": 4,
+            "state": "kept", "reason": reason})
+    })
+    .chain([
+        json!({"n": 1, "do": "close-window", "app": "Google Chrome", "window": 3,
+            "state": "done"}),
+    ])
+    .collect();
+    let run = show(
+        View::Cleanup,
+        json!({"ok": true, "preview": false, "state": "complete", "steps": steps,
+            "left": [{"app": "TextEdit", "why": "opened by name"},
+                {"app": "Google Chrome", "window": 9,
+                    "why": "a browser window an earlier cleanup left open"}]}),
+    );
+    for words in [
+        "1. Close the Google Chrome window this task opened (window 3)",
+        "kept: the person took control of the helper since",
+        "kept: another session may have used it since",
+        "kept: Backstage cannot tell who used it since",
+        "kept: it is minimised or hidden",
+        "kept: it did not close, perhaps because a page asks first",
+        "Still open since an earlier cleanup: Google Chrome window 9",
+        "not quit: TextEdit. Close",
+    ] {
+        assert!(run.out.contains(words), "{words}: {}", run.out);
+    }
 }
 
 #[test]

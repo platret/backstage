@@ -3,9 +3,15 @@
 //! quit what runs from the task's own installs and copies; stop its
 //! background jobs; undo its copies into the helper, newest first; remove
 //! its installs, which a copy into the helper may have written into;
-//! remove its copy folders. Each step names the steps it waits for.
+//! remove its copy folders; close the browser windows it opened. Each step
+//! names the steps it waits for.
 use super::receipt::{Entry, StepState};
-use crate::{collect::ReceiptId, handoff::Copies, host_session::Key, task::Owned};
+use crate::{
+    collect::ReceiptId,
+    handoff::Copies,
+    host_session::Key,
+    task::{BrowserWindow, Owned},
+};
 use backstage_core::{files::Token, protocol::JobId};
 use serde::{Deserialize, Serialize};
 
@@ -16,13 +22,21 @@ pub(super) enum Step {
     /// Check that every copy these collections kept still has its size and
     /// digest. It is checked again whenever the cleanup runs, and a step
     /// that would remove the source of a copy that is not kept is blocked.
-    CheckOutputs { outputs: Vec<Collection> },
+    CheckOutputs {
+        outputs: Vec<Collection>,
+    },
     /// Quit every process running from these bundles, chosen by where it
     /// runs from, never by its name.
-    Quit { bundles: Vec<Bundle> },
+    Quit {
+        bundles: Vec<Bundle>,
+    },
     /// Stop one background job of a task by its identity; its name is for
     /// replies only.
-    StopJob { job: JobId, task: Key, name: String },
+    StopJob {
+        job: JobId,
+        task: Key,
+        name: String,
+    },
     /// List the helper's own jobs of the tasks again, after a listing
     /// failed: done once the list is read and a step stops each job on it.
     /// Until then, every step that removes something waits for it, since a
@@ -41,7 +55,13 @@ pub(super) enum Step {
         app: String,
     },
     /// Remove one copy folder, by its token.
-    RemoveCopy { copy: Token },
+    RemoveCopy {
+        copy: Token,
+    },
+    CloseWindow {
+        window: BrowserWindow,
+        opened: u64,
+    },
 }
 
 impl Step {
@@ -54,6 +74,7 @@ impl Step {
             Self::UndoPlan { .. } => PLANS,
             Self::RemoveInstall { .. } => 4,
             Self::RemoveCopy { .. } => 5,
+            Self::CloseWindow { .. } => 6,
         }
     }
 
@@ -65,7 +86,8 @@ impl Step {
             Self::Quit { .. }
             | Self::UndoPlan { .. }
             | Self::RemoveInstall { .. }
-            | Self::RemoveCopy { .. } => false,
+            | Self::RemoveCopy { .. }
+            | Self::CloseWindow { .. } => false,
         }
     }
 
@@ -78,7 +100,8 @@ impl Step {
             | Self::StopJob { .. }
             | Self::FindJobs
             | Self::UndoPlan { .. }
-            | Self::RemoveInstall { .. } => None,
+            | Self::RemoveInstall { .. }
+            | Self::CloseWindow { .. } => None,
         }
     }
 
@@ -95,6 +118,7 @@ impl Step {
                 app: app.clone(),
             }),
             Self::RemoveCopy { copy } => Some(Owned::Copy { id: copy.clone() }),
+            Self::CloseWindow { window, .. } => Some(Owned::Window(window.clone())),
         }
     }
 }
@@ -171,8 +195,8 @@ pub(super) fn merge_with(steps: &mut Vec<Entry>, work: &[Undoable], others: &Oth
 }
 
 /// Make every step not yet done or kept wait for every step it must: a
-/// check of outputs and a quit for nothing, a job's stop for every quit, a
-/// plan and a copy for every quit and every job's stop, an install for all
+/// check of outputs, a quit and a window's closing for nothing, a job's stop
+/// for every quit, a plan and a copy for every quit and every job's stop, an install for all
 /// of those and every plan. Steps done or kept keep what they waited for,
 /// and every step keeps its number.
 fn rewire(steps: &mut [Entry]) {
@@ -182,12 +206,15 @@ fn rewire(steps: &mut [Entry]) {
             Step::Quit { .. } => quits.push(entry.n),
             Step::StopJob { .. } | Step::FindJobs => jobs.push(entry.n),
             Step::UndoPlan { .. } => plans.push(entry.n),
-            Step::CheckOutputs { .. } | Step::RemoveInstall { .. } | Step::RemoveCopy { .. } => {}
+            Step::CheckOutputs { .. }
+            | Step::RemoveInstall { .. }
+            | Step::RemoveCopy { .. }
+            | Step::CloseWindow { .. } => {}
         }
     }
     for entry in steps.iter_mut().filter(|entry| !entry.state.finished()) {
         entry.after = match entry.step {
-            Step::CheckOutputs { .. } | Step::Quit { .. } => Vec::new(),
+            Step::CheckOutputs { .. } | Step::Quit { .. } | Step::CloseWindow { .. } => Vec::new(),
             Step::StopJob { .. } => quits.clone(),
             Step::FindJobs => Vec::new(),
             Step::UndoPlan { .. } | Step::RemoveCopy { .. } => {
@@ -281,7 +308,11 @@ fn add(steps: &mut Vec<Entry>, work: &[Undoable]) {
                 app: app.clone(),
             },
             Owned::Copy { id } => Step::RemoveCopy { copy: id.clone() },
-            Owned::Launch { .. } | Owned::Window(_) => continue,
+            Owned::Window(window) => Step::CloseWindow {
+                window: window.clone(),
+                opened: undoable.claimed,
+            },
+            Owned::Launch { .. } => continue,
         };
         if !new
             .iter()

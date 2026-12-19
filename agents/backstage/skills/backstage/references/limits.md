@@ -284,6 +284,11 @@ running beside them.
   app, save and close only your own window:
   `backstage key --app A --window N cmd+s`, then
   `backstage key --app A --window N cmd+w`.
+- `backstage cleanup --apply` closes a browser window your `open` added, but
+  only when the browser was already running and showed exactly one new window.
+  It leaves the window, and says why under its step, when the person took
+  control since, when another session may have used it, when it is minimised,
+  or when a page asks before closing. Close that one yourself, if it is still yours alone.
 - Pass `--app NAME` to `type`, `key`, `scroll`, `drag` and `click X Y`.
   Each command brings its named target forward during its turn, then checks
   it before input. A blocked or unreadable target still refuses. Separate
@@ -366,7 +371,8 @@ the commands that make something are refused with `usage`: `open`, `run`,
 `environment` previews, `apply`, `rollback`, `profile` and `run`. Other
 commands, `environment discover` and `list` included, go on without a
 task. Backstage then records what that task made (its copies, the plans it
-previewed or applied and the apps it opened by name) on its own, and
+previewed or applied, the apps it opened by name and the browser windows it
+opened) on its own, and
 `backstage activity` lists each task you named under `tasks` with the copies
 and plans it left. Without `BACKSTAGE_TASK`, a command belongs to the
 session's own task. A plain `backstage cleanup` covers the whole session, every

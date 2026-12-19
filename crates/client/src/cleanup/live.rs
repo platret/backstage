@@ -3,23 +3,28 @@
 //! the cleanup holds.
 use super::{
     plan::{Collection, Job},
-    run::{Hands, JobEnd, Quitted},
+    receipt::Reason,
+    run::{Hands, JobEnd, Quitted, WindowEnd},
     targets::{still_in_installs, still_running},
+    used::{person_controlled, used},
 };
 use crate::{
-    agent::{self, Quitting},
+    activity_log,
+    agent::{self, Quitting, Standing},
     app_selection::Process,
     client::{Actor, AppList, Client},
     collect::{self, Intact},
     environment::{self, InstallState, PlanState, RemovalReply, Undone},
     handoff::Copies,
     host_session::Key,
+    task::BrowserWindow,
 };
 use backstage_control::Ownership;
 use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
     protocol::{JobId, Shown},
+    time::now_ms,
 };
 use std::time::{Duration, Instant};
 
@@ -32,6 +37,7 @@ pub(super) struct Live<'a> {
     /// Whether an earlier outcome was unknown when control was taken.
     unknown: bool,
     by_itself: bool,
+    began: u64,
 }
 
 pub(super) fn others_wait(client: &Client) -> bool {
@@ -47,6 +53,7 @@ impl<'a> Live<'a> {
             copies: Copies::of(&client.desktop()),
             unknown: false,
             by_itself: false,
+            began: now_ms(),
         }
     }
 
@@ -196,6 +203,41 @@ impl Hands for Live<'_> {
         }
         let reply = crate::jobs::stop_for_cleanup(self.client, task, id).await?;
         Ok(JobEnd::read(&reply))
+    }
+
+    async fn close_window(
+        &self,
+        window: &BrowserWindow,
+        opened: u64,
+        session: &Key,
+    ) -> Result<WindowEnd> {
+        let ownership = self.held()?;
+        match agent::window_stands(self.client, window).await? {
+            Standing::Gone => return Ok(WindowEnd::AlreadyGone),
+            Standing::Hidden => return Ok(WindowEnd::Left(Reason::Hidden)),
+            Standing::Shown => {}
+        }
+        let output = self.client.output_dir()?;
+        let (Some(controlled), Some(mut rows)) = (
+            person_controlled(output, opened),
+            activity_log::checked_since(output, opened),
+        ) else {
+            return Ok(WindowEnd::Left(Reason::UseUnknown));
+        };
+        if controlled {
+            return Ok(WindowEnd::Left(Reason::PersonUsed));
+        }
+        rows.retain(|row| row.at_ms().is_some_and(|at| at < self.began));
+        if let Some(reason) = used(&rows, window, session) {
+            return Ok(WindowEnd::Left(reason));
+        }
+        Ok(
+            if agent::close_window(self.client, ownership, window).await? {
+                WindowEnd::Closed
+            } else {
+                WindowEnd::Left(Reason::StillOpen)
+            },
+        )
     }
 
     fn unknown(&self) -> bool {

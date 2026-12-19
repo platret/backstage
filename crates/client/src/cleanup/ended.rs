@@ -27,7 +27,7 @@ use std::{path::Path, time::Duration};
 const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
 const LAST_RETRY: Duration = Duration::from_secs(60 * 60);
 const LATELY: Duration = Duration::from_secs(10 * 60);
-const OVERDUE: &str = "An ended session's copies are still in the helper. Backstage undoes them once the menu bar runs and the disk has room";
+const OVERDUE: &str = "An ended session's copies or browser windows are still in the helper. Backstage takes them away once the menu bar runs and the disk has room";
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 static TRIES: Records = Records {
@@ -85,9 +85,9 @@ impl Standing {
 
     pub(super) fn sentence(&self) -> String {
         match self {
-            Self::Waiting { why } => format!("Backstage is waiting to undo its copies: {why}"),
+            Self::Waiting { why } => format!("Backstage is waiting to clean up after it: {why}"),
             Self::Failed { times, why, .. } => format!(
-                "Backstage tried to undo its copies {} and tries again by itself: {why}",
+                "Backstage tried to clean up after it {} and tries again by itself: {why}",
                 backstage_core::name::count(*times as usize, "time")
             ),
         }
@@ -169,7 +169,7 @@ pub async fn undo_ended(client: &Client) -> Result<()> {
     };
     tries.folder.write_json(&Tries::ran(), &now_ms())?;
 
-    let sessions = ended_with_copies(output);
+    let sessions = ended_with_work(output);
     tries.forget_all_but(&sessions);
     if client.stop_marked() {
         return Ok(());
@@ -219,7 +219,7 @@ async fn expire_held(client: &Client, tries: &Tries) -> Result<()> {
 pub fn overdue(output: &Path) -> bool {
     let tries = Tries::at(output);
     !tries.within(LATELY, &Tries::ran())
-        && (!tries.within(DAY, &Tries::expired()) || !ended_with_copies(output).is_empty())
+        && (!tries.within(DAY, &Tries::expired()) || !ended_with_work(output).is_empty())
 }
 
 pub fn standing_sentences(output: &Path) -> Vec<String> {
@@ -253,14 +253,14 @@ fn unasked(client: &Client) -> Client {
     client
 }
 
-fn ended_with_copies(output: &Path) -> Vec<Key> {
+fn ended_with_work(output: &Path) -> Vec<Key> {
     let mut sessions: Vec<Key> = Vec::new();
     for work in task::everyone(output) {
-        if work.state.live() && copied(&work.owned) && !sessions.contains(&work.session) {
+        if work.state.live() && undone_alone(&work.owned) && !sessions.contains(&work.session) {
             sessions.push(work.session);
         }
     }
-    sessions.retain(|session| ended(output, session).is_some_and(|loaded| holds_copies(&loaded)));
+    sessions.retain(|session| ended(output, session).is_some_and(|loaded| holds_work(&loaded)));
     sessions
 }
 
@@ -270,15 +270,18 @@ fn ended(output: &Path, session: &Key) -> Option<Loaded> {
     Some(loaded)
 }
 
-fn copied(owned: &Owned) -> bool {
+fn undone_alone(owned: &Owned) -> bool {
     match owned {
-        Owned::Plan { .. } | Owned::Copy { .. } => true,
-        Owned::Install { .. } | Owned::Launch { .. } | Owned::Window(_) => false,
+        Owned::Plan { .. } | Owned::Copy { .. } | Owned::Window(_) => true,
+        Owned::Install { .. } | Owned::Launch { .. } => false,
     }
 }
 
-fn holds_copies(loaded: &Loaded) -> bool {
-    loaded.undoable().iter().any(|work| copied(&work.owned))
+fn holds_work(loaded: &Loaded) -> bool {
+    loaded
+        .undoable()
+        .iter()
+        .any(|work| undone_alone(&work.owned))
 }
 
 async fn ready(client: &Client, output: &Path, tries: &Tries) -> Result<()> {
@@ -351,7 +354,7 @@ fn refused(error: &Error) -> CameTo {
 }
 
 fn came_to(loaded: &Loaded, scope: &Scope) -> CameTo {
-    if !holds_copies(loaded) {
+    if !holds_work(loaded) {
         return CameTo::Undone;
     }
     let receipt = loaded.unfinished(scope);

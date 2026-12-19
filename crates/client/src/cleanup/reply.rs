@@ -48,6 +48,11 @@ pub(super) fn described(copies: &Copies, entry: &Entry, copied_app: Option<Strin
             value["path"] = json!(copies.location(copy));
             value["app"] = json!(copied_app);
         }
+        Step::CloseWindow { window, .. } => {
+            value["do"] = json!("close-window");
+            value["app"] = json!(window.app);
+            value["window"] = json!(window.number);
+        }
     }
     value
 }
@@ -106,7 +111,10 @@ pub(super) fn left(
 
 pub(super) fn add_untraced<'a>(left: &mut Vec<Value>, apps: impl IntoIterator<Item = &'a String>) {
     for app in apps {
-        if !left.iter().any(|known| known["app"] == app.as_str()) {
+        if !left
+            .iter()
+            .any(|known| known["app"] == app.as_str() && known["window"].is_null())
+        {
             left.push(json!({"app": app, "why": "runs from a copy macOS moved it to"}));
         }
     }

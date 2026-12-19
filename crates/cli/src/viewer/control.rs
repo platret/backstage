@@ -190,6 +190,11 @@ impl Viewer {
         let _acquiring = ActionPermit::begin(self.lease.clone(), &token).await?;
         let acquired = client.acquire_input(&token, epoch).await;
         let unknown = acquired.as_ref().is_err_and(|error| error.uncertain);
+        if acquired.is_ok()
+            && let Ok(output) = client.output_dir()
+        {
+            let _ = backstage_client::cleanup::note_person_control(output);
+        }
         let mut lease = self.lease.lock().await;
 
         let error = match acquired {

@@ -1466,6 +1466,70 @@ async fn an_ended_sessions_copies_are_rolled_back_without_being_asked() {
 }
 
 #[tokio::test]
+async fn an_ended_sessions_browser_window_is_closed_without_being_asked_or_quitting_the_browser() {
+    use crate::task::{BrowserWindow, Owned, State, Task, store::Store as Tasks};
+    use backstage_core::session::{ELEMENT_ACTIONS, FOCUS_APP, FOCUS_DOCK, FOCUS_WINDOW, LOOKS};
+    let mut ended = EndedSession::new();
+    let output = ended.client.output_dir().unwrap().to_owned();
+    let long_ago = backstage_core::time::now_ms() - EndedSession::LONG_AGO;
+    let window = BrowserWindow {
+        app: "Google Chrome".into(),
+        bundle_id: "com.google.Chrome".into(),
+        pid: 812,
+        start: [5, 6],
+        security_session_id: 42,
+        number: 3,
+    };
+    Tasks::at(&output)
+        .update(
+            &Task::of(ended.session.key(), None).unwrap(),
+            long_ago,
+            |task| task.claim(&Owned::Window(window), State::Made, long_ago),
+        )
+        .unwrap();
+    ended.helper = ended.helper.serving_input(
+        &ended.client,
+        &[LOOKS, ELEMENT_ACTIONS, FOCUS_APP, FOCUS_DOCK, FOCUS_WINDOW],
+    );
+    let frame = json!({"x": 0, "y": 0, "width": 500, "height": 400});
+    let mut pressed = 0;
+    let mut work = working(&ended.sandbox.home);
+    let undone = ended
+        .undo(|request| match request["op"].as_str().unwrap() {
+            "all-windows" | "windows" => {
+                let windows = if pressed == 0 {
+                    json!([{"number": 3, "pid": 812, "owner": "Google Chrome", "title": null,
+                        "layer": 0, "alpha": 1.0, "bounds": frame}])
+                } else {
+                    json!([])
+                };
+                Some(json!({"ok": true, "windows": windows, "starts": {"812": [5, 6]}}))
+            }
+            "elements" => Some(json!({"ok": true, "look": "8123abc", "truncated": false,
+                "elements": [{"index": 7, "depth": 1, "role": "AXButton",
+                    "subrole": "AXCloseButton", "window": frame}]})),
+            "acquire" | "release" => Some(json!({"ok": true})),
+            "input" => {
+                pressed += 1;
+                assert_eq!(
+                    request["actions"],
+                    json!([{"type": "press", "ref": "8123abc.7"}])
+                );
+                Some(
+                    json!({"ok": true, "performed": 1, "mechanism": "accessibility",
+                    "verification": "not-checked", "expect": request["expect"]}),
+                )
+            }
+            _ => work(request),
+        })
+        .await;
+    assert!(undone);
+    assert_eq!(pressed, 1);
+    assert_eq!(ended.said(), Vec::<String>::new());
+    assert!(!crate::cleanup::overdue(&output));
+}
+
+#[tokio::test]
 async fn held_installs_expire_once_a_day() {
     let ended = EndedSession::new();
     let mut expired = 0;
@@ -1572,7 +1636,7 @@ async fn an_ended_sessions_copies_wait_for_whoever_has_the_helper() {
     let held = ended.client.controller.acquire(false).unwrap();
     assert!(!ended.undo(working(&ended.sandbox.home)).await);
     assert!(
-        ended.said()[0].contains("is waiting to undo"),
+        ended.said()[0].contains("is waiting to clean up"),
         "{:?}",
         ended.said()
     );

@@ -2,7 +2,7 @@
 //! handed over, `open` launches it, the task's own install before any other
 //! app of that name, and a launch is tried again when launchd still holds a
 //! finished job for the app. Nothing cleanup moved aside is opened.
-use super::new_window::Awaited;
+use super::browser_window::Awaited;
 use crate::{
     client::{AppList, AppRow, Client, Finished, Verified, WINDOW_LOOKUP},
     environment::installs::is_held,

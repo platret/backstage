@@ -119,9 +119,10 @@ adopts only a session that has ended. Run
 `backstage cleanup --session KEY --apply` only for a session you know was your
 own; for any other, only with the person's agreement.
 
-About 10 minutes after a session ends, Backstage undoes the copies it left by
-itself, and nothing else: apps, background jobs and installed apps stay. Do not
-count on it for your own work; still run `backstage cleanup --apply` at the end.
+About 10 minutes after a session ends, Backstage undoes the copies it left and
+closes the browser windows it opened by itself, and nothing else: apps,
+background jobs and installed apps stay. Do not count on it for your own work;
+still run `backstage cleanup --apply` at the end.
 
 ## Pi connection
 

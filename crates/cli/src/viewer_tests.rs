@@ -1094,7 +1094,13 @@ async fn expiry_while_release_awaits_keeps_a_successor_excluded() {
             None,
         ));
         let client = viewer.client();
+        let controlled = client.output_dir().unwrap().join("person-control.json");
+        assert!(!controlled.exists());
         let owner = viewer.take_control(&client, &epoch()).await.unwrap();
+        assert!(
+            controlled.exists(),
+            "cleanup reads when the person had control"
+        );
         assert_eq!(asked.recv().await.as_deref(), Some("acquire"));
         let mut releasing = tokio::spawn({
             let viewer = viewer.clone();
