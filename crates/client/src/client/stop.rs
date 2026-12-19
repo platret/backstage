@@ -4,7 +4,7 @@
 //! under way hears of it from either side's saved marker.
 use super::{Actor, Client};
 use crate::jobs;
-use backstage_control::{Stop, StopEvent};
+use backstage_control::{Stop, StopEvent, Telling};
 use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
@@ -14,7 +14,10 @@ use backstage_core::{
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+const TELLING: Duration = Duration::from_secs(10);
+const TELLING_LOOK: Duration = Duration::from_millis(50);
 
 struct Untold {
     why: String,
@@ -58,9 +61,9 @@ impl Client {
     }
 
     pub async fn settle_stop(&self) -> bool {
-        let _retelling = self.retelling.lock().await;
+        let telling = self.controller.telling_stop();
         let unsettled = self.controller.stop_state() == Stop::Stopping;
-        if unsettled {
+        if unsettled && !matches!(telling, Telling::Busy) {
             let _ = self.tell_stop(Ok(())).await;
         }
         unsettled
@@ -138,7 +141,8 @@ impl Client {
             ));
         }
 
-        let _retelling = self.retelling.lock().await;
+        let _telling = self.tell_alone().await?;
+        let pressed = self.controller.stop_pressed();
         let noted = match self.controller.advance_stop(StopEvent::Resume) {
             Err(error) if error.code == Code::Busy => return Err(error),
             noted => noted,
@@ -154,17 +158,33 @@ impl Client {
                 return Err(error);
             }
         };
-        if noted.is_err() {
-            self.controller.forget_stop()?;
-        } else if self
-            .controller
-            .advance_stop(StopEvent::HelperResumed)?
-            .holds()
-        {
+        let after = if noted.is_err() {
+            self.controller.forget_stop(pressed)?
+        } else {
+            self.controller.advance_stop(StopEvent::HelperResumed)?
+        };
+        if after.holds() {
             let _ = self.tell_stop(Ok(())).await;
             return Err(Error::stopped());
         }
         Ok(reply)
+    }
+
+    async fn tell_alone(&self) -> Result<Telling> {
+        let started = Instant::now();
+        loop {
+            let telling = self.controller.telling_stop();
+            if !matches!(telling, Telling::Busy) {
+                return Ok(telling);
+            }
+            if started.elapsed() >= TELLING {
+                return Err(Error::new(
+                    Code::Busy,
+                    "Another Stop or Resume is still being passed to the helper. Try again.",
+                ));
+            }
+            tokio::time::sleep(TELLING_LOOK).await;
+        }
     }
 
     async fn release_stop(&self) -> Result<Value> {

@@ -413,15 +413,43 @@ async fn telling_a_stop_again_never_outlasts_a_resume() {
     let mut again = Box::pin(async { Ok::<_, Error>(again.settle_stop().await) });
     let mut hello = dispatched(&mut again, &input, "hello").await;
 
-    let resuming = tokio::spawn(async move { person.hold(false).await });
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    answer(&mut hello, json!({"ok": true, "capabilities": ["hold"]})).await;
     let heard = answering(input, |request| match request["op"].as_str() {
         Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
         _ => json!({"ok": true, "held": request["on"], "kept": true}),
     });
+    let mut resuming = tokio::spawn(async move { person.hold(false).await });
+    let early = tokio::time::timeout(Duration::from_millis(500), &mut resuming).await;
+    assert!(early.is_err(), "the Stop was still being told: {early:?}");
+    answer(&mut hello, json!({"ok": true, "capabilities": ["hold"]})).await;
     assert!(again.await.unwrap());
     assert_eq!(resuming.await.unwrap().unwrap()["held"], false);
     let last = heard.lock().unwrap().last().cloned().unwrap();
     assert_eq!((&last["op"], &last["on"]), (&json!("hold"), &json!(false)));
+}
+
+#[tokio::test]
+async fn a_stop_pressed_during_a_resume_on_a_full_disk_holds() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("no-daemon.sock");
+    person.controller.note_stop(true).unwrap();
+    fs::set_permissions(
+        person.controller.stop_path(),
+        fs::Permissions::from_mode(0o400),
+    )
+    .unwrap();
+    let controller = person.controller.clone();
+    let heard = answering(input, move |request| {
+        if request["on"] == false {
+            controller.advance_stop(StopEvent::Stop).unwrap();
+        }
+        match request["op"].as_str() {
+            Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+            _ => json!({"ok": true, "held": request["on"], "kept": true}),
+        }
+    });
+    assert_eq!(person.hold(false).await.unwrap_err().code, Code::Stopped);
+    assert!(person.controller.stop_noted());
+    assert_eq!(heard.lock().unwrap().last().unwrap()["on"], true);
 }

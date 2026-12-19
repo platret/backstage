@@ -35,7 +35,7 @@ pub use lease::{ActionPermit, SharedLease};
 pub use notes::Note;
 pub use privacy::{HoldKind, PrivateHold, Visible};
 pub use remembered::Remembered;
-pub use stop::{Stop, StopEvent};
+pub use stop::{Stop, StopEvent, Telling};
 #[cfg(any(test, feature = "test-support"))]
 pub use wait::WaitEvent;
 #[cfg(any(test, feature = "test-support"))]
@@ -704,7 +704,7 @@ impl Controller {
             self.advance_stop(StopEvent::Stop)?;
             self.advance_stop(StopEvent::HelperStopped).map(drop)
         } else {
-            self.forget_stop()
+            self.forget_stop(self.stop_pressed()).map(drop)
         }
     }
 

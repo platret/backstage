@@ -3,7 +3,11 @@ use backstage_core::{
     error::{Code, Error, Result},
     files::{Durability, Lock, LockFile, lock_within, open_lock, read_own, write_private_with},
 };
-use std::{fs, io::ErrorKind, time::Duration};
+use std::{
+    fs,
+    io::ErrorKind,
+    time::{Duration, SystemTime},
+};
 
 const LIMIT: u64 = 64;
 const PATIENCE: Duration = Duration::from_millis(500);
@@ -23,6 +27,13 @@ pub enum StopEvent {
     Resume,
     HelperResumed,
     ResumeFailed,
+}
+
+#[derive(Debug)]
+pub enum Telling {
+    Alone(LockFile),
+    Busy,
+    Unlocked,
 }
 
 impl Stop {
@@ -83,7 +94,31 @@ impl Controller {
         if after != before {
             self.save_stop(after)?;
         }
+        if event == StopEvent::Stop {
+            self.mark_stop_pressed();
+        }
         Ok(after)
+    }
+
+    fn mark_stop_pressed(&self) {
+        let _ = fs::File::open(&self.stopped).and_then(|note| note.set_modified(SystemTime::now()));
+    }
+
+    #[must_use]
+    pub fn stop_pressed(&self) -> Option<SystemTime> {
+        fs::symlink_metadata(&self.stopped)
+            .and_then(|note| note.modified())
+            .ok()
+    }
+
+    pub fn telling_stop(&self) -> Telling {
+        let Ok(lock) = open_lock(&self.stopped.with_extension("telling.lock")) else {
+            return Telling::Unlocked;
+        };
+        match lock_within(&lock, Lock::Exclusive, Duration::ZERO) {
+            Ok(()) => Telling::Alone(lock),
+            Err(_) => Telling::Busy,
+        }
     }
 
     fn lock_stop(&self) -> Result<LockFile> {
@@ -115,10 +150,14 @@ impl Controller {
     /// # Errors
     ///
     /// Returns the failure to remove the Stop's file.
-    pub fn forget_stop(&self) -> Result<()> {
+    pub fn forget_stop(&self, pressed: Option<SystemTime>) -> Result<Stop> {
         self.refuse_linked_directory()?;
         let _lock = self.lock_stop()?;
-        self.remove_stop()
+        if self.stop_pressed() != pressed {
+            return Ok(self.stop_state());
+        }
+        self.remove_stop()?;
+        Ok(Stop::Running)
     }
 
     fn remove_stop(&self) -> Result<()> {
