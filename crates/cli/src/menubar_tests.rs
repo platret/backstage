@@ -1362,6 +1362,30 @@ fn an_update_with_a_stale_record_finds_the_running_menu_bar() {
 }
 
 #[test]
+fn an_unreadable_record_keeps_neither_a_stop_nor_an_update_from_going_on() {
+    let output = tempfile::tempdir().unwrap();
+    let record = output.path().join(crate::viewer::MENUBAR_RECORD);
+    for torn in ["", r#"{"url":"#, r#"{"url":"http://elsewhere/"}"#] {
+        fs::write(&record, torn).unwrap();
+
+        let (outcome, interrupted) = stopping_a_stand_in(output.path());
+        assert_eq!(outcome.unwrap(), Some(Stopped { port: Some(8123) }));
+        assert!(interrupted);
+
+        LISTED.with(|listing| *listing.borrow_mut() = Some(Vec::new()));
+        let none = stop(output.path());
+        let serving = alone(output.path()).unwrap().unwrap();
+        let unseen = stop(output.path());
+        LISTED.with(|listing| listing.borrow_mut().take());
+        drop(serving);
+        assert_eq!(none.unwrap(), None, "no menu bar runs");
+        let unseen = unseen.unwrap_err();
+        assert_eq!(unseen.code, Code::Menubar, "one serves that is not listed");
+        assert!(unseen.error.contains("can't be read"), "{}", unseen.error);
+    }
+}
+
+#[test]
 fn rendering_selects_the_appearance() {
     assert_eq!(render_args("/tmp/a.png", false), ["--render", "/tmp/a.png"]);
     assert_eq!(

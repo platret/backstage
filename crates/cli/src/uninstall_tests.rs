@@ -283,11 +283,20 @@ fn uninstall_retains_the_app_and_settings_while_menu_bar_shutdown_is_unconfirmed
     assert!(outcome.is_ok());
     assert_eq!(reached, EVERY_EFFECT, "with no menu bar, everything goes");
 
-    // The menu bar's record can't be read, so whether it runs is unknown.
     let dir = tempfile::tempdir().unwrap();
     let found = removable(dir.path(), true);
     fs::write(dir.path().join("runs/menubar.json"), "{").unwrap();
+    let (outcome, reached, _) = rest_of(dir.path(), &found);
+    assert!(outcome.is_ok(), "a torn record alone is no menu bar");
+    assert_eq!(reached, EVERY_EFFECT);
+
+    let dir = tempfile::tempdir().unwrap();
+    let found = removable(dir.path(), true);
+    fs::write(dir.path().join("runs/menubar.json"), "{").unwrap();
+    let serving = crate::menubar::alone(&dir.path().join("runs")).unwrap();
+    assert!(serving.is_some());
     let (outcome, reached, removed) = rest_of(dir.path(), &found);
+    drop(serving);
     let error = outcome.unwrap_err();
     assert!(
         error.error.ends_with(

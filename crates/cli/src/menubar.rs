@@ -464,13 +464,14 @@ pub struct Stopped {
 /// can be started again as it was. The one its record names is signalled
 /// only while the very process that wrote it runs. Any other process of
 /// this account that runs `backstage menubar` to serve it is a menu bar too,
-/// one whose record was lost or replaced. None only when no menu bar runs.
+/// one whose record was lost, replaced or can't be read. None only when no menu bar runs.
 ///
 /// # Errors
 ///
-/// Returns a menu bar error when its record, this account's processes or a
-/// command line can't be read, one can't be signalled, or one has not been
-/// seen to exit by the deadline. It may still run then, and its record stays.
+/// Returns a menu bar error when this account's processes or a command line
+/// can't be read, one can't be signalled, one has not been seen to exit by the
+/// deadline, or the record can't be read while a menu bar still holds its
+/// place. It may still run then, and its record stays.
 pub fn stop(output: &Path) -> Result<Option<Stopped>> {
     // A start under way finishes first, so the menu bar it starts is found,
     // and no other starts while they are found and stopped.
@@ -482,10 +483,10 @@ pub fn stop(output: &Path) -> Result<Option<Stopped>> {
     )
     .map_err(|held| start_refused().with_source(held.0))?;
 
-    let recorded = match crate::viewer::menu_bar(output) {
-        Presence::Alive(bar) if !bar.process.is_this_one() => Some(bar.process),
-        Presence::Alive(_) | Presence::Absent => None,
-        Presence::Unknown(error) => return Err(error),
+    let (recorded, unreadable) = match crate::viewer::menu_bar(output) {
+        Presence::Alive(bar) if !bar.process.is_this_one() => (Some(bar.process), None),
+        Presence::Alive(_) | Presence::Absent => (None, None),
+        Presence::Unknown(error) => (None, Some(error)),
     };
     let exe = std::env::current_exe()?;
     let me = i32::try_from(std::process::id()).unwrap_or(-1);
@@ -526,7 +527,10 @@ pub fn stop(output: &Path) -> Result<Option<Stopped>> {
         )?;
         ran = ran.or(stopped);
     }
-    Ok(ran)
+    match unreadable {
+        Some(error) if alone(output)?.is_none() => Err(error),
+        _ => Ok(ran),
+    }
 }
 
 /// [`stop`] the menu bar whose records `output` holds. When where they are
