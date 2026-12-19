@@ -82,6 +82,16 @@ pub const NOTES_READ: usize = 128;
 /// How long agents give way after the person last asked for control.
 const WANTED_FOR: Duration = Duration::from_secs(3);
 
+/// Where control, the Stop and the records of unknown outcomes are kept:
+/// never among the caches, which anything may empty at any time.
+///
+/// # Errors
+///
+/// Returns an error when this account's home is unavailable.
+pub fn directory() -> Result<PathBuf> {
+    Ok(home()?.join("Library/Application Support/Backstage/control"))
+}
+
 /// What an acquisition may go on beside.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Beside {
@@ -132,8 +142,7 @@ impl Pending {
 
     /// Whether the claim path still names the file this claim locked.
     fn names_own_file(&self) -> bool {
-        let (named, held) = (fs::symlink_metadata(&self.live), self.lock.0.metadata());
-        matches!((named, held), (Ok(a), Ok(b)) if (a.dev(), a.ino()) == (b.dev(), b.ino()))
+        still_at(&self.live, &self.lock)
     }
 }
 
@@ -146,6 +155,12 @@ impl Drop for Pending {
             remove_claim(&self.live);
         }
     }
+}
+
+/// Whether `path` still names the file `lock` is on.
+fn still_at(path: &Path, lock: &LockFile) -> bool {
+    let (named, held) = (fs::symlink_metadata(path), lock.0.metadata());
+    matches!((named, held), (Ok(a), Ok(b)) if (a.dev(), a.ino()) == (b.dev(), b.ino()))
 }
 
 fn remove_claim(live: &Path) {
@@ -278,10 +293,7 @@ impl Controller {
     ///
     /// Returns an error when this account's home is unavailable.
     pub fn new(desktop: &Desktop) -> Result<Self> {
-        Ok(Self::in_directory(
-            desktop,
-            &home()?.join("Library/Caches/Backstage"),
-        ))
+        Ok(Self::in_directory(desktop, &directory()?))
     }
 
     /// The controller of the hidden login `uid`, with its state in
@@ -529,8 +541,14 @@ impl Controller {
         self.interrupt.check()?;
         self.make_directory()?;
 
-        let lock = open_lock(&self.lock)?;
-        self.take(&lock)?;
+        // A lock file replaced while it was waited for excludes nobody.
+        let lock = loop {
+            let lock = open_lock(&self.lock)?;
+            self.take(&lock)?;
+            if still_at(&self.lock, &lock) {
+                break lock;
+            }
+        };
 
         // Nobody held it, so a note left by a viewer that ended is stale.
         let _ = fs::remove_file(&self.person);

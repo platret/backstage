@@ -92,14 +92,14 @@ enum Step {
     LogOut,
     /// Retire the helper's background job, once it is seen logged out.
     Retire,
-    /// Everything else but the caches: the menu bar, the plugins, the app,
-    /// the settings.
+    /// Everything else but the caches and control: the menu bar, the
+    /// plugins, the app, the settings.
     Rest,
     /// Delete the helper account, once it is seen logged out.
     RemoveHelper,
     /// Say how to delete the helper account, once it is seen logged out.
     Hint,
-    /// The caches, where control of the helper is kept: last of all.
+    /// The caches, then what keeps control of the helper: last of all.
     Caches,
 }
 
@@ -427,29 +427,31 @@ impl Teardown for Live<'_> {
     }
 
     fn caches(&mut self) {
-        // Caches hold the record of an action of unknown outcome, and the
-        // lock that keeps control of the helper: both stay, and the rest
-        // goes last, while control is still held. All of it stays while the
-        // helper job they describe stays.
+        // All of it stays while the helper job it describes stays.
         if self.keep_config || self.found.unloaded.is_some() {
             return;
         }
-        let Ok(caches) = backstage_client::update::caches() else {
+        let (Ok(caches), Ok(control)) = (
+            backstage_client::update::caches(),
+            backstage_control::directory(),
+        ) else {
             return;
         };
 
-        match remove_caches(&caches, &mut self.removed, self.progress) {
-            Ok(false) => {}
+        if let Err(error) = remove_caches(&caches, &mut self.removed, self.progress) {
+            self.warnings.push(not_removed(&caches, &error));
+        }
+        // Control goes last, while it is still held.
+        match remove_control(&control) {
+            Ok(false) => {
+                let _ = fs::remove_dir(&self.found.data);
+            }
             Ok(true) => self.warnings.push(format!(
                 "The last action's outcome is unknown, so its record stays in {} until Backstage \
                  recovers it",
-                config::tilde(&caches)
+                config::tilde(&control)
             )),
-            Err(error) => self.warnings.push(format!(
-                "{} was not removed: {}",
-                config::tilde(&caches),
-                error.error
-            )),
+            Err(error) => self.warnings.push(not_removed(&control, &error)),
         }
     }
 
@@ -645,7 +647,7 @@ impl Live<'_> {
 
         let data = &self.found.data;
         if data.exists() {
-            fs::remove_dir_all(data)?;
+            remove_records(data)?;
             self.removed.push(json!(data));
             (self.progress)(Progress::Done("Logs and records", "removed"));
         }
@@ -897,25 +899,41 @@ pub(crate) fn remove_own_empty_folder(folder: &Path) -> bool {
     finder.iter().all(|file| fs::remove_file(file).is_ok()) && fs::remove_dir(folder).is_ok()
 }
 
-/// Whether a file in Backstage's caches keeps control of a helper: a lock,
-/// whose path must stay the same file while anyone may hold it (a lock made
-/// anew in its place would let a second controller in), or the record of an
-/// action whose outcome is unknown, with its claims, kept until recovery
-/// settles it.
-fn keeps_control(name: &str) -> bool {
-    name.ends_with(".lock") || name.ends_with(".uncertain.json") || name.ends_with(".live")
+fn not_removed(folder: &Path, error: &Error) -> String {
+    format!("{} was not removed: {}", config::tilde(folder), error.error)
 }
 
-/// Backstage's caches, but what keeps control of a helper ([`keeps_control`]):
-/// update's scratch and the like. A linked folder is refused before cleanup.
-/// Whether the record of an action whose outcome is unknown stays.
+/// Remove `entry`, a folder with all it holds.
+fn remove_entry(entry: &fs::DirEntry) -> Result<()> {
+    if entry.file_type()?.is_dir() {
+        fs::remove_dir_all(entry.path())?;
+    } else {
+        fs::remove_file(entry.path())?;
+    }
+    Ok(())
+}
+
+/// Everything in `data` but what keeps control of the helper, which
+/// [`remove_control`] removes once nothing needs it any more.
+fn remove_records(data: &Path) -> Result<()> {
+    let control = backstage_control::directory()?;
+    for entry in fs::read_dir(data)? {
+        let entry = entry?;
+        if entry.file_name() != control.file_name().unwrap_or_default() {
+            remove_entry(&entry)?;
+        }
+    }
+    Ok(())
+}
+
+/// Backstage's caches. A linked folder is refused before cleanup.
 fn remove_caches(
     caches: &Path,
     removed: &mut Vec<Value>,
     progress: &dyn Fn(Progress<'_>),
-) -> Result<bool> {
+) -> Result<()> {
     let Ok(metadata) = fs::symlink_metadata(caches) else {
-        return Ok(false);
+        return Ok(());
     };
 
     if metadata.file_type().is_symlink() {
@@ -924,40 +942,40 @@ fn remove_caches(
         ));
     }
 
-    if !metadata.is_dir() {
-        fs::remove_file(caches)?;
-        removed.push(json!(caches));
-        progress(Progress::Done("Caches", "removed"));
-        return Ok(false);
-    }
-
-    let (mut kept, mut unknown) = (false, false);
-    for entry in fs::read_dir(caches)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        let plain = entry.file_type().is_ok_and(|kind| kind.is_file());
-        if plain && keeps_control(&name) {
-            kept = true;
-            unknown |= !name.ends_with(".lock");
-            continue;
-        }
-
-        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-            fs::remove_dir_all(entry.path())?;
-        } else {
-            fs::remove_file(entry.path())?;
-        }
-    }
-
-    if kept {
-        progress(Progress::Done("Caches", "removed; Backstage's locks stay"));
+    if metadata.is_dir() {
+        fs::remove_dir_all(caches)?;
     } else {
-        fs::remove_dir(caches)?;
-        progress(Progress::Done("Caches", "removed"));
+        fs::remove_file(caches)?;
     }
     removed.push(json!(caches));
+    progress(Progress::Done("Caches", "removed"));
+    Ok(())
+}
 
+/// What keeps control of the helper, gone whole unless an action's outcome
+/// is unknown: its record, its claims and the locks then stay until recovery
+/// settles it. Whether they stay.
+fn remove_control(control: &Path) -> Result<bool> {
+    let entries = match fs::read_dir(control) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        entries => entries?.collect::<std::io::Result<Vec<_>>>()?,
+    };
+    let ends = |entry: &fs::DirEntry, endings: &[&str]| {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        endings.iter().any(|ending| name.ends_with(ending))
+    };
+    let unknown = entries
+        .iter()
+        .any(|entry| ends(entry, &[".uncertain.json", ".live"]));
+    for entry in &entries {
+        if !unknown || !ends(entry, &[".uncertain.json", ".live", ".lock"]) {
+            remove_entry(entry)?;
+        }
+    }
+    if !unknown {
+        fs::remove_dir(control)?;
+    }
     Ok(unknown)
 }
 

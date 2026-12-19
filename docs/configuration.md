@@ -60,16 +60,17 @@ JSON configuration is no longer read. Confirm the TOML values and stop any old p
 
 In this table, `~` means your own account unless the helper is named explicitly.
 
-| Location                                       | Contents                                                                                                                |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `~/.config/backstage.toml`                     | Installed settings.                                                                                                     |
-| `~/Library/Application Support/Backstage/runs` | Default captures, viewer records, activity data and agent session records. A custom `output_dir` changes this location. |
-| `~/Library/Application Support/Backstage`      | Setup records, recorded helper identity, native-dialog observations, project list and update handover record.           |
-| `~/Library/Caches/Backstage`                   | Control locks, pending-action evidence and update scratch files.                                                        |
-| `/Users/Shared/Backstage`                      | The shared executable, staged app copies and retained environment plans or requests.                                    |
-| `<helper-home>/.backstage`                     | Managed helper sockets, logs and service-related files.                                                                 |
-| `<helper-home>/Library/LaunchAgents`           | The managed helper background-job definition.                                                                           |
-| `<helper-home>/.config/backstage`              | Selected environment values and file-provisioning records in the helper.                                                |
+| Location                                          | Contents                                                                                                                |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `~/.config/backstage.toml`                        | Installed settings.                                                                                                     |
+| `~/Library/Application Support/Backstage/runs`    | Default captures, viewer records, activity data and agent session records. A custom `output_dir` changes this location. |
+| `~/Library/Application Support/Backstage`         | Setup records, recorded helper identity, native-dialog observations, project list and update handover record.           |
+| `~/Library/Application Support/Backstage/control` | Control locks, the saved Stop, questions to you and pending-action evidence.                                            |
+| `~/Library/Caches/Backstage`                      | Update scratch files and app icons.                                                                                     |
+| `/Users/Shared/Backstage`                         | The shared executable, staged app copies and retained environment plans or requests.                                    |
+| `<helper-home>/.backstage`                        | Managed helper sockets, logs and service-related files.                                                                 |
+| `<helper-home>/Library/LaunchAgents`              | The managed helper background-job definition.                                                                           |
+| `<helper-home>/.config/backstage`                 | Selected environment values and file-provisioning records in the helper.                                                |
 
 Viewer and Settings preferences use macOS user defaults separately from the TOML file. These include picture rate, Details visibility, the mini-screen corner, the last Settings page and notification preference.
 

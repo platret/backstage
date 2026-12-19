@@ -1,6 +1,6 @@
 import Foundation
 
-/// The watch on the asks folders: one dispatch source on `~/Library/Caches/Backstage`, which hears an asks folder come or
+/// The watch on the asks folders: one dispatch source on `~/Library/Application Support/Backstage/control`, which hears an asks folder come or
 /// go and the grants file beside it replaced, and one on each asks folder, which hears a question written, answered or
 /// taken down. A change in an asks folder calls `changed`; one in the folder above only looks again for asks folders
 /// and at when each grants file last changed, and calls `changed` when either differs, so the locks and markers every

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the questions Backstage asks the person are kept, beside the Stop in `~/Library/Caches/Backstage`, one
+/// Where the questions Backstage asks the person are kept, beside the Stop in `~/Library/Application Support/Backstage/control`, one
 /// `<helper>.asks` folder for each helper, and how the app hears a change there: a seam, so tests script the changes
 /// and the pictures and never touch the person's folders.
 struct AskFolder {
@@ -13,7 +13,7 @@ struct AskFolder {
   /// One that hears nothing and holds no pictures, for renders and tests.
   static let none = AskFolder(watch: { _ in nil }, picture: { _ in nil })
 
-  /// The person's own: the asks folders under `home`'s `Library/Caches/Backstage`, watched with one dispatch source on
+  /// The person's own: the asks folders under `home`'s `Library/Application Support/Backstage/control`, watched with one dispatch source on
   /// that folder and one on each asks folder, so a question posts its notification at once, with no spawn and no
   /// poll.
   ///
@@ -22,7 +22,7 @@ struct AskFolder {
   static func live(home: URL) -> AskFolder {
     let root =
       home
-      .appendingPathComponent("Library/Caches/Backstage", isDirectory: true)
+      .appendingPathComponent("Library/Application Support/Backstage/control", isDirectory: true)
     return AskFolder(
       watch: { changed in AskFolderWatch(root: root, changed: changed) },
       picture: { name in await read(name, under: root) }

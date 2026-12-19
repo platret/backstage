@@ -459,7 +459,7 @@ fn caches_go_and_a_link_there_is_not_followed() {
 
     fs::create_dir_all(caches.join("update")).unwrap();
     fs::write(caches.join("scratch"), b"").unwrap();
-    assert!(!remove_caches(&caches, &mut removed, &silent).unwrap());
+    remove_caches(&caches, &mut removed, &silent).unwrap();
     assert!(!caches.exists());
     assert_eq!(removed, vec![json!(caches)]);
 
@@ -472,43 +472,41 @@ fn caches_go_and_a_link_there_is_not_followed() {
 }
 
 #[test]
-fn a_helper_held_while_its_caches_go_stays_held() {
-    if !backstage_core::test_support::isolated(
-        "uninstall::tests::a_helper_held_while_its_caches_go_stays_held",
-    ) {
-        return;
-    }
+fn records_go_while_what_keeps_control_stays_until_last() {
     let dir = tempfile::tempdir().unwrap();
-    let caches = dir.path().join("Caches/Backstage");
-    let controller = backstage_control::Controller::at(60001, &caches);
+    let control = dir.path().join("control");
+    let controller = backstage_control::Controller::at(60001, &control);
     let held = controller.acquire(true).unwrap();
-    fs::create_dir_all(caches.join("update/staging")).unwrap();
-    fs::write(caches.join("update/staging/Backstage.zip"), b"").unwrap();
+    fs::create_dir(dir.path().join("runs")).unwrap();
+    fs::write(dir.path().join("runs/log"), b"").unwrap();
+    fs::write(dir.path().join("update.json"), b"{}").unwrap();
 
-    assert!(!remove_caches(&caches, &mut Vec::new(), &silent).unwrap());
-    assert!(!caches.join("update").exists(), "the scratch goes");
-    let other = backstage_control::Controller::at(60001, &caches);
-    assert_eq!(
-        other.acquire(true).unwrap_err().code,
-        "busy",
-        "another controller finds the same lock, still held"
-    );
+    remove_records(dir.path()).unwrap();
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    let other = backstage_control::Controller::at(60001, &control);
+    assert_eq!(other.acquire(true).unwrap_err().code, "busy");
+
+    assert!(!remove_control(&control).unwrap());
+    assert!(!control.exists());
     drop(held);
-    assert!(other.acquire(true).is_ok());
+    assert!(!control.exists(), "letting go makes nothing anew");
+    assert!(!remove_control(&control).unwrap(), "nothing there");
 }
 
 #[test]
 fn an_action_of_unknown_outcome_keeps_its_record_through_uninstall() {
     let dir = tempfile::tempdir().unwrap();
-    let caches = dir.path().join("Caches/Backstage");
-    let controller = backstage_control::Controller::at(60001, &caches);
+    let control = dir.path().join("control");
+    let controller = backstage_control::Controller::at(60001, &control);
     // One cut short, and one still being carried out.
     let lost = controller.quarantine().unwrap();
     let generation = lost.generation().to_owned();
     drop(lost);
     let running = controller.quarantine().unwrap();
+    controller.note_stop(true).unwrap();
 
-    assert!(remove_caches(&caches, &mut Vec::new(), &silent).unwrap());
+    assert!(remove_control(&control).unwrap());
+    assert!(!controller.stop_noted());
     let pending = controller.pending().unwrap();
     assert!(pending.contains(&generation), "{pending:?}");
     assert!(pending.contains(&running.generation().to_owned()));
@@ -776,7 +774,7 @@ impl Teardown for Script {
 
     fn caches(&mut self) {
         self.note("caches");
-        remove_caches(&self.state, &mut Vec::new(), &silent).unwrap();
+        remove_control(&self.state).unwrap();
     }
 
     fn release(&mut self) {

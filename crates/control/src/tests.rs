@@ -1150,10 +1150,8 @@ fn a_paused_command_that_holds_control_is_named() {
     let directory = tempfile::tempdir().unwrap();
     let controller = Controller::at(505, directory.path());
     let _held = controller.acquire(false).unwrap();
-    let mut child = std::process::Command::new("/bin/sleep")
-        .arg("30")
-        .spawn()
-        .unwrap();
+    let mut child =
+        backstage_core::spawn::spawn(std::process::Command::new("/bin/sleep").arg("30")).unwrap();
     let pid = i32::try_from(child.id()).unwrap();
     let mut note = Note::now(None).unwrap();
     note.process = backstage_core::process::info(pid)
@@ -1199,4 +1197,69 @@ fn a_marker_that_is_not_text_is_one_unknown_change_recovery_settles() {
         );
         assert!(controller.acquire(false).is_ok());
     }
+}
+
+#[test]
+fn a_lock_file_replaced_while_waited_for_is_taken_again_at_its_path() {
+    if !backstage_core::test_support::isolated(
+        "tests::a_lock_file_replaced_while_waited_for_is_taken_again_at_its_path",
+    ) {
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let controller = Controller::at(505, directory.path());
+    let held = controller.acquire(false).unwrap();
+    let (waiter, events) = watched(&controller, Duration::from_secs(5));
+    let waiting = std::thread::spawn(move || waiter.acquire(false));
+    assert_eq!(told(&events), WaitEvent::Began);
+
+    // A cleaning tool removes the lock file the waiter already opened.
+    fs::remove_file(&controller.lock).unwrap();
+    drop(held);
+    let second = waiting.join().unwrap().unwrap();
+    let third = controller.acquire(false);
+    assert!(
+        third.is_err(),
+        "two controllers hold the helper at once: {second:?} and {third:?}"
+    );
+}
+
+/// Where the controller keeps its state for real, under a home that a
+/// cleaning tool empties the caches of.
+#[test]
+fn clearing_the_accounts_caches_loses_no_control_state() {
+    let desktop = Desktop::from(backstage_core::user::User { uid: 505 });
+    // Only the path is read: nothing is made or opened there.
+    let real = Controller::new(&desktop).unwrap().directory;
+    let home = tempfile::tempdir().unwrap();
+    let kept = real.strip_prefix(super::home().unwrap()).unwrap();
+    let controller = Controller::in_directory(&desktop, &home.path().join(kept));
+    let person = controller.acquire_for_person(Beside::Commands).unwrap();
+    let hold = PrivateHold {
+        site: "example.com".into(),
+        kind: HoldKind::SignIn,
+    };
+    controller
+        .begin_private(person.generation.as_deref().unwrap(), &hold)
+        .unwrap();
+    drop(controller.quarantine().unwrap());
+    controller.note_stop(true).unwrap();
+    assert!(controller.screen_visible().is_err());
+
+    let caches = home.path().join("Library/Caches");
+    if caches.exists() {
+        fs::remove_dir_all(&caches).unwrap();
+    }
+
+    let next = controller.take_lock();
+    assert_eq!(
+        (
+            next.is_err(),
+            controller.pending().unwrap().len(),
+            controller.stop_noted(),
+            controller.screen_visible().is_err(),
+        ),
+        (true, 1, true, true),
+        "(a second controller is refused, unknown changes kept, Stop kept, sign-in hidden)"
+    );
 }
