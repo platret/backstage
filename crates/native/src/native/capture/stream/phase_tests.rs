@@ -19,10 +19,22 @@ fn every_event_moves_every_phase_as_listed() {
     let stopping = Phase::Stopping {
         generation: 3,
         reopen: false,
+        until: None,
     };
     let replacing = Phase::Stopping {
         generation: 3,
         reopen: true,
+        until: None,
+    };
+    let asked = Phase::Stopping {
+        generation: 3,
+        reopen: false,
+        until: Some(until),
+    };
+    let asked_replacing = Phase::Stopping {
+        generation: 3,
+        reopen: true,
+        until: Some(until),
     };
     let ended = Phase::Ended { reopen: false };
     let reopening = Phase::Ended { reopen: true };
@@ -39,6 +51,8 @@ fn every_event_moves_every_phase_as_listed() {
         running,
         stopping,
         replacing,
+        asked,
+        asked_replacing,
         ended,
         reopening,
         quarantined,
@@ -56,6 +70,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 stopping,
                 replacing,
+                asked,
+                asked_replacing,
                 ended,
                 next,
                 quarantined,
@@ -70,6 +86,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 stopping,
                 replacing,
+                asked,
+                asked_replacing,
                 ended,
                 reopening,
                 quarantined,
@@ -84,6 +102,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 stopping,
                 replacing,
+                asked,
+                asked_replacing,
                 ended,
                 reopening,
                 quarantined,
@@ -99,6 +119,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 stopping,
                 replacing,
+                quarantined,
+                quarantined,
                 ended,
                 reopening,
                 quarantined,
@@ -113,8 +135,41 @@ fn every_event_moves_every_phase_as_listed() {
                 stopping,
                 stopping,
                 stopping,
+                asked,
+                asked,
                 ended,
                 ended,
+                quarantined,
+            ],
+        ),
+        (
+            Event::StopAgain,
+            [
+                ended, abandoned, abandoned, stopping, stopping, stopping, asked, asked, ended,
+                ended, stopping,
+            ],
+        ),
+        (
+            Event::Asked { until: later },
+            [
+                idle,
+                preparing,
+                abandoned,
+                running,
+                Phase::Stopping {
+                    generation: 3,
+                    reopen: false,
+                    until: Some(later),
+                },
+                Phase::Stopping {
+                    generation: 3,
+                    reopen: true,
+                    until: Some(later),
+                },
+                asked,
+                asked_replacing,
+                ended,
+                reopening,
                 quarantined,
             ],
         ),
@@ -127,6 +182,8 @@ fn every_event_moves_every_phase_as_listed() {
                 replacing,
                 stopping,
                 replacing,
+                asked,
+                asked_replacing,
                 ended,
                 reopening,
                 quarantined,
@@ -135,15 +192,8 @@ fn every_event_moves_every_phase_as_listed() {
         (
             Event::StopConfirmed { generation: 3 },
             [
-                idle,
-                preparing,
-                abandoned,
-                running,
-                ended,
-                reopening,
-                ended,
-                reopening,
-                quarantined,
+                idle, preparing, abandoned, running, ended, reopening, ended, reopening, ended,
+                reopening, ended,
             ],
         ),
         (
@@ -155,6 +205,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 quarantined,
                 quarantined,
+                quarantined,
+                quarantined,
                 ended,
                 reopening,
                 quarantined,
@@ -163,7 +215,8 @@ fn every_event_moves_every_phase_as_listed() {
         (
             Event::EndedByMacos { generation: 3 },
             [
-                idle, ended, ended, ended, ended, reopening, ended, reopening, ended,
+                idle, ended, ended, ended, ended, reopening, ended, reopening, ended, reopening,
+                ended,
             ],
         ),
         (
@@ -175,6 +228,8 @@ fn every_event_moves_every_phase_as_listed() {
                 running,
                 stopping,
                 replacing,
+                asked,
+                asked_replacing,
                 idle,
                 reopening,
                 quarantined,
@@ -210,6 +265,8 @@ fn every_event_moves_every_phase_as_listed() {
         (running, (false, false)),
         (stopping, (true, false)),
         (replacing, (false, true)),
+        (asked, (true, false)),
+        (asked_replacing, (false, true)),
         (ended, (true, false)),
         (reopening, (false, true)),
         (quarantined, (true, false)),

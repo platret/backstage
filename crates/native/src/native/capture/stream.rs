@@ -42,8 +42,8 @@ use objc2_core_video::{
 use objc2_foundation::{NSArray, NSError};
 use objc2_screen_capture_kit::{
     SCCaptureDynamicRange, SCContentFilter, SCDisplay, SCFrameStatus, SCShareableContent, SCStream,
-    SCStreamConfiguration, SCStreamDelegate, SCStreamFrameInfoDisplayTime, SCStreamFrameInfoStatus,
-    SCStreamOutput, SCStreamOutputType, SCWindow,
+    SCStreamConfiguration, SCStreamDelegate, SCStreamErrorCode, SCStreamFrameInfoDisplayTime,
+    SCStreamFrameInfoStatus, SCStreamOutput, SCStreamOutputType, SCWindow,
 };
 use serde_json::{Value, json};
 use std::{
@@ -113,6 +113,7 @@ const SILENT_RENEW: Duration = Duration::from_secs(60);
 /// 170–200 ms here. A stop not confirmed in time leaves the source stopping,
 /// and the owner's frames are refused until its own stop settles it.
 const STOP_WAIT: Duration = Duration::from_millis(500);
+const STOP_ANSWER: Duration = Duration::from_secs(5);
 const PREPARE_WAIT: Duration = Duration::from_secs(5);
 /// The longest side of a display the stream reads, in pixels.
 const MOST_PIXELS: usize = 16_384;
@@ -192,6 +193,13 @@ impl Diagnostics {
             _ => stage,
         };
         *self.last_error.lock().unwrap_or_else(|p| p.into_inner()) = Some((reason, error.code));
+    }
+    fn stop_unconfirmed(&self) {
+        self.stop_errors.fetch_add(1, Ordering::Relaxed);
+        self.error(
+            "stop-error",
+            &capture_error("ScreenCaptureKit did not confirm stopping"),
+        );
     }
     /// A request answered by a CoreGraphics capture instead, and why.
     fn fell_back(&self, reason: &'static str) {
@@ -383,14 +391,20 @@ impl Slot {
         self.phase().stopping()
     }
     fn expire(&self, now: Instant) {
-        let waited = self.phase().preparing();
-        if self.advance(Event::Tick(now)) == Phase::Idle && waited {
-            self.diagnostics
-                .setup_errors
-                .fetch_add(1, Ordering::Relaxed);
-            let error = capture_error("ScreenCaptureKit did not answer in time")
-                .with("nativeReason", "shareable-content".into());
-            self.diagnostics.error("start-error", &error);
+        let before = self.phase();
+        match self.advance(Event::Tick(now)) {
+            Phase::Idle if before.preparing() => {
+                self.diagnostics
+                    .setup_errors
+                    .fetch_add(1, Ordering::Relaxed);
+                let error = capture_error("ScreenCaptureKit did not answer in time")
+                    .with("nativeReason", "shareable-content".into());
+                self.diagnostics.error("start-error", &error);
+            }
+            Phase::Quarantined { .. } if matches!(before, Phase::Stopping { .. }) => {
+                self.diagnostics.stop_unconfirmed();
+            }
+            _ => {}
         }
     }
     fn quiescent(&self) -> bool {
@@ -1007,7 +1021,8 @@ pub fn recorder_restarted() {
 }
 
 /// Invalidate delivery before waiting for the native stop and callback queue.
-/// A timed-out stop leaves the one native source quarantined, never reopened.
+/// An unconfirmed stop leaves the one native source quarantined, with no other
+/// opened; the next call asks macOS to stop it again.
 ///
 /// # Errors
 ///
@@ -1154,7 +1169,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
         }
         match receive(&incoming, &slot) {
             Ok(Message::Stop(reply)) => {
-                let _ = reply.try_send(stop_native(&slot, Event::Stop, STOP_WAIT));
+                let _ = reply.try_send(stop_native(&slot, Event::StopAgain, STOP_WAIT));
             }
             Ok(Message::Open(key, wanted)) => {
                 // A stream for one-shot pictures; a running or opening one of
@@ -1266,6 +1281,7 @@ struct Callback {
     slot: Arc<Slot>,
     generation: u64,
     active: AtomicBool,
+    started: AtomicBool,
     /// Only samples of this stream reach it, in the order they were made, so
     /// a new stream starts with none.
     newest: Mutex<Option<Newest>>,
@@ -1291,6 +1307,7 @@ impl Callback {
             slot,
             generation,
             active: AtomicBool::new(true),
+            started: AtomicBool::new(false),
             newest: Mutex::new(None),
             heard: AtomicU64::new(checkpoint()),
             stamped: AtomicU64::new(checkpoint()),
@@ -1676,7 +1693,6 @@ struct Running {
     _color_space: CFRetained<CFString>,
     queue: DispatchRetained<DispatchQueue>,
     state: Arc<Callback>,
-    stop_asked: bool,
 }
 impl Running {
     /// Ask the stream for a sample by giving it its own filter again. On a
@@ -1782,6 +1798,7 @@ impl Running {
                         .slot
                         .fail_from(started_state.generation, error);
                 } else if error.is_null() {
+                    started_state.started.store(true, Ordering::Release);
                     started_state
                         .slot
                         .diagnostics
@@ -1806,7 +1823,6 @@ impl Running {
             _color_space: color_space,
             queue,
             state,
-            stop_asked: false,
         })
     }
 }
@@ -1900,13 +1916,18 @@ fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) -> bool {
 }
 
 fn stop_native(slot: &Arc<Slot>, why: Event, within: Duration) -> Result<()> {
-    if let Phase::Stopping { generation, .. } = slot.advance(why) {
-        RUNNING.with_borrow_mut(|running| {
+    if let Phase::Stopping {
+        generation,
+        until: None,
+        ..
+    } = slot.advance(why)
+    {
+        let until = Instant::now() + STOP_ANSWER;
+        slot.advance(Event::Asked { until });
+        RUNNING.with_borrow(|running| {
             if let Some(source) = running {
                 source.state.active.store(false, Ordering::Release);
-                if !std::mem::replace(&mut source.stop_asked, true) {
-                    ask_to_stop(&source.stream, slot.clone(), generation);
-                }
+                ask_to_stop(source, slot.clone(), generation);
             }
         });
     }
@@ -1933,22 +1954,28 @@ fn stop_native(slot: &Arc<Slot>, why: Event, within: Duration) -> Result<()> {
     }
 }
 
-fn ask_to_stop(stream: &SCStream, slot: Arc<Slot>, generation: u64) {
-    let completion = RcBlock::new(move |error: *mut NSError| {
-        if error.is_null() {
-            slot.advance(Event::StopConfirmed { generation });
-        } else if let Phase::Quarantined { .. } = slot.advance(Event::StopFailed { generation }) {
-            slot.diagnostics.stop_errors.fetch_add(1, Ordering::Relaxed);
-            slot.diagnostics.error(
-                "stop-error",
-                &capture_error("ScreenCaptureKit did not confirm stopping"),
-            );
-        }
-    });
-    // SAFETY: a live stream; completion contains only owned Rust state.
+fn ask_to_stop(source: &Running, slot: Arc<Slot>, generation: u64) {
+    let started = source.state.started.load(Ordering::Acquire);
+    // SAFETY: a live stream; completion contains only owned Rust state, and
+    // an error it is given is live while it runs.
     unsafe {
-        stream.stopCaptureWithCompletionHandler(Some(&completion));
+        let completion = RcBlock::new(move |error: *mut NSError| {
+            let refused = error.as_ref().map(|error| SCStreamErrorCode(error.code()));
+            if confirms_stop(refused, started) {
+                slot.advance(Event::StopConfirmed { generation });
+            } else if let Phase::Quarantined { .. } = slot.advance(Event::StopFailed { generation })
+            {
+                slot.diagnostics.stop_unconfirmed();
+            }
+        });
+        source
+            .stream
+            .stopCaptureWithCompletionHandler(Some(&completion));
     }
+}
+
+fn confirms_stop(refused: Option<SCStreamErrorCode>, started: bool) -> bool {
+    refused.is_none_or(|code| started && code == SCStreamErrorCode::AttemptToStopStreamState)
 }
 
 #[derive(Debug, PartialEq)]

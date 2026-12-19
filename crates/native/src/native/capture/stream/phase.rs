@@ -18,6 +18,7 @@ pub(super) enum Phase {
     Stopping {
         generation: u64,
         reopen: bool,
+        until: Option<Instant>,
     },
     Ended {
         reopen: bool,
@@ -34,6 +35,8 @@ pub(super) enum Event {
     Unopened { generation: u64 },
     Tick(Instant),
     Stop,
+    StopAgain,
+    Asked { until: Instant },
     Replace,
     StopConfirmed { generation: u64 },
     StopFailed { generation: u64 },
@@ -58,6 +61,7 @@ impl Phase {
                 Self::Stopping {
                     generation,
                     reopen: false,
+                    until: None,
                 }
             }
             (
@@ -69,23 +73,59 @@ impl Phase {
             {
                 Self::Idle
             }
-            (Self::Idle | Self::Ended { .. }, Event::Stop) => Self::Ended { reopen: false },
+            (Self::Idle | Self::Ended { .. }, Event::Stop | Event::StopAgain) => {
+                Self::Ended { reopen: false }
+            }
             (Self::Idle, Event::Replace) => Self::Ended { reopen: true },
-            (Self::Preparing { generation, until }, Event::Stop | Event::Replace) => {
-                Self::Abandoned { generation, until }
-            }
-            (Self::Running { generation } | Self::Stopping { generation, .. }, Event::Stop) => {
+            (
+                Self::Preparing { generation, until },
+                Event::Stop | Event::StopAgain | Event::Replace,
+            ) => Self::Abandoned { generation, until },
+            (Self::Running { generation }, Event::Stop | Event::StopAgain)
+            | (Self::Quarantined { generation }, Event::StopAgain) => Self::Stopping {
+                generation,
+                reopen: false,
+                until: None,
+            },
+            (
                 Self::Stopping {
-                    generation,
-                    reopen: false,
-                }
-            }
+                    generation, until, ..
+                },
+                Event::Stop | Event::StopAgain,
+            ) => Self::Stopping {
+                generation,
+                reopen: false,
+                until,
+            },
             (Self::Running { generation }, Event::Replace) => Self::Stopping {
                 generation,
                 reopen: true,
+                until: None,
             },
             (
-                Self::Stopping { generation, reopen },
+                Self::Stopping {
+                    generation,
+                    reopen,
+                    until: None,
+                },
+                Event::Asked { until },
+            ) => Self::Stopping {
+                generation,
+                reopen,
+                until: Some(until),
+            },
+            (
+                Self::Stopping {
+                    generation,
+                    until: Some(until),
+                    ..
+                },
+                Event::Tick(now),
+            ) if now >= until => Self::Quarantined { generation },
+            (
+                Self::Stopping {
+                    generation, reopen, ..
+                },
                 Event::StopConfirmed { generation: of } | Event::EndedByMacos { generation: of },
             ) if of == generation => Self::Ended { reopen },
             (Self::Stopping { generation, .. }, Event::StopFailed { generation: of })
@@ -99,7 +139,12 @@ impl Phase {
                 | Self::Running { generation }
                 | Self::Quarantined { generation },
                 Event::EndedByMacos { generation: of },
-            ) if of == generation => Self::Ended { reopen: false },
+            )
+            | (Self::Quarantined { generation }, Event::StopConfirmed { generation: of })
+                if of == generation =>
+            {
+                Self::Ended { reopen: false }
+            }
             (Self::Ended { reopen: false }, Event::Drained) => Self::Idle,
             (phase, _) => phase,
         }

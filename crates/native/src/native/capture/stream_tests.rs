@@ -495,11 +495,79 @@ fn failed_or_missing_stop_acknowledgements_never_confirm_a_native_source_is_stop
     let stop = || stop_native(&slot, Event::Stop, Duration::ZERO);
     assert!(stop().is_err(), "macOS has not answered");
     slot.advance(Event::StopFailed { generation });
-    assert!(stop().is_err());
-    slot.advance(Event::StopConfirmed { generation });
     assert!(stop().is_err(), "a failed source remains quarantined");
+    assert_eq!(slot.phase(), Phase::Quarantined { generation });
     assert!(!replace_allowed(&slot));
     assert!(slot.stopping());
+}
+
+#[test]
+fn a_recording_that_failed_to_stop_is_asked_again_by_the_next_stop() {
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    slot.advance(Event::Opened { generation });
+    slot.stop();
+    slot.advance(Event::StopFailed { generation });
+
+    let (messages, incoming) = mpsc::sync_channel(2);
+    let shared = slot.clone();
+    let worker = std::thread::spawn(move || run(incoming, shared));
+    let asked = slot.clone();
+    let macos = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while matches!(asked.phase(), Phase::Quarantined { .. }) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        asked.advance(Event::StopConfirmed { generation })
+    });
+    let (send, receive) = mpsc::sync_channel(1);
+    messages.send(Message::Stop(send)).unwrap();
+    receive
+        .recv_timeout(Duration::from_secs(20))
+        .unwrap()
+        .expect("macOS confirmed the second ask");
+    assert_eq!(macos.join().unwrap(), Phase::Ended { reopen: false });
+    assert_eq!(slot.phase(), Phase::Idle);
+    drop(messages);
+    worker.join().unwrap();
+}
+
+#[test]
+fn a_stop_macos_never_answers_is_given_up_and_asked_again_but_opens_nothing() {
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    slot.advance(Event::Opened { generation });
+    let stop = |why| stop_native(&slot, why, Duration::ZERO);
+    for asked in 1..=2 {
+        assert!(stop(Event::StopAgain).is_err());
+        slot.expire(Instant::now());
+        assert!(matches!(slot.phase(), Phase::Stopping { .. }));
+        slot.expire(Instant::now() + STOP_ANSWER);
+        assert_eq!(slot.phase(), Phase::Quarantined { generation });
+        assert_eq!(slot.diagnostics.snapshot()["stopErrors"], asked);
+        assert!(!replace_allowed(&slot));
+    }
+    slot.advance(Event::StopConfirmed { generation });
+    stop(Event::Stop).expect("a late answer still counts");
+    assert!(slot.quiescent());
+}
+
+#[test]
+fn only_a_recording_that_had_started_is_taken_as_stopped_when_macos_knows_none() {
+    let gone = Some(SCStreamErrorCode::AttemptToStopStreamState);
+    for (refused, started, stopped) in [
+        (None, true, true),
+        (None, false, true),
+        (gone, true, true),
+        (gone, false, false),
+        (Some(SCStreamErrorCode::InternalError), true, false),
+    ] {
+        assert_eq!(
+            confirms_stop(refused, started),
+            stopped,
+            "{refused:?} {started}"
+        );
+    }
 }
 
 fn replace_allowed(slot: &Arc<Slot>) -> bool {
