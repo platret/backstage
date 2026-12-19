@@ -530,9 +530,9 @@ pub struct Snapshot {
 
 /// Pending generations in a marker; an unreadable one stays pending as unknown.
 pub(super) fn pending(marker: &Path) -> Result<Vec<String>> {
-    match fs::read_to_string(marker) {
-        Ok(text) => {
-            Ok(serde_json::from_str(&text).unwrap_or_else(|_| vec!["legacy-unknown".into()]))
+    match fs::read(marker) {
+        Ok(bytes) => {
+            Ok(serde_json::from_slice(&bytes).unwrap_or_else(|_| vec!["legacy-unknown".into()]))
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(context("Read pending marker", marker)(error)),

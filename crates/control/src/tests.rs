@@ -1181,3 +1181,22 @@ fn a_paused_command_that_holds_control_is_named() {
     assert_eq!(refused.details["pausedProcess"], pid);
     assert!(refused.error.contains("is paused"), "{refused:?}");
 }
+
+#[test]
+fn a_marker_that_is_not_text_is_one_unknown_change_recovery_settles() {
+    for bytes in [&b"not json"[..], &[0xff, 0xfe][..]] {
+        let directory = tempfile::tempdir().unwrap();
+        let controller = Controller::at(505, directory.path());
+        fs::write(&controller.marker, bytes).unwrap();
+        assert_eq!(controller.acquire(false).unwrap_err().code, "uncertain");
+        let pending = controller.pending().map(|pending| pending.len());
+        let recovered = controller
+            .acquire(true)
+            .and_then(|_ownership| controller.clear());
+        assert!(
+            matches!(pending, Ok(1)) && recovered.is_ok(),
+            "{bytes:?}: pending {pending:?}, recovery {recovered:?}"
+        );
+        assert!(controller.acquire(false).is_ok());
+    }
+}
