@@ -62,8 +62,6 @@
         next.privacy = settingsFilesPrivate
       case .askOpenHome:
         next.privacy = settingsFilesOpen
-      case .setSignInCopies(let on):
-        next.privacy?.signInCopies = on
       case .askRemoveAccount:
         next.alert = settingsRemoveAccount.alert
       case .setAccountLevel(let id, let level):

@@ -1,7 +1,7 @@
 import BackstageCommands
 
-/// The Privacy page's words: whether the home folder is private from the helper, and the alerts that ask
-/// before opening it again or letting agents copy sign-ins in.
+/// The Privacy page's words: whether the home folder is private from the helper, and the alert that asks
+/// before opening it again.
 extension SettingsWords {
   /// The home folder is private.
   static let homePrivate = "Your home folder is private from the helper"
@@ -21,15 +21,6 @@ extension SettingsWords {
   static let letItOpen = "Let It Open"
   /// Undo's default: nothing changes.
   static let keepPrivate = "Keep Private"
-  /// The sign-ins switch's alert.
-  static let allowSignInsTitle = "Let agents copy your sign-ins into the helper?"
-  /// What turning it on lets agents do.
-  static let allowSignInsMessage =
-    "An agent could sign the helper in to your accounts without you, by copying a browser's cookies."
-  /// The sign-ins alert's button that goes ahead.
-  static let allow = "Allow"
-  /// The sign-ins alert's default: nothing changes.
-  static let dontAllow = "Don't Allow"
 
   /// What the open row says: how many folders the helper can open, or that the home folder isn't private when it
   /// can open none now.

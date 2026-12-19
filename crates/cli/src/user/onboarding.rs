@@ -1067,7 +1067,7 @@ pub enum HomeChange {
 }
 
 /// Change how the home folder stands for the configured helper, or report
-/// it, with whether it was offered and whether agents may copy sign-ins in.
+/// it, with whether it was offered.
 ///
 /// # Errors
 ///
@@ -1088,7 +1088,6 @@ pub fn files(config_path: &Path, change: Option<HomeChange>, by_person: bool) ->
     let mut reply = json!(files);
     reply["ok"] = json!(true);
     reply["offered"] = json!(backstage_client::user::home_privacy::offered_now(uid));
-    reply["signInCopies"] = json!(backstage_client::sign_in_copies::allowed());
     Ok(reply)
 }
 

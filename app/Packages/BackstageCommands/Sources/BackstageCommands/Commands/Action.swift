@@ -66,8 +66,6 @@ public enum Action: Sendable, Equatable {
   case openHome
   /// Remember that keeping the home folder private was offered, changing nothing.
   case homeOffered
-  /// Let agents copy sign-ins and secrets into the helper, or stop them; the person confirmed turning it on.
-  case copySignIns(Bool)
   /// Read Backstage's settings with how many pictures of agent actions this Mac keeps, and their size.
   case picturesSummary
   /// Keep pictures of the helper's screen around each agent action, or stop keeping them.
@@ -134,7 +132,6 @@ public enum Action: Sendable, Equatable {
     // The person confirmed in Settings.
     case .openHome: ["onboarding", "files", "open"]
     case .homeOffered: ["onboarding", "files", "offered"]
-    case .copySignIns(let allow): ["onboarding", "sign-ins", allow ? "allow" : "refuse"]
     case .picturesSummary: ["config", "--pictures-summary"]
     // The person turned the switch in Settings.
     case .keepPictures(let on): ["config", "--pictures-before-actions", on ? "on" : "off"]

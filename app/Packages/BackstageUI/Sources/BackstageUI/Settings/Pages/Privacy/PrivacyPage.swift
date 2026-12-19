@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// The Privacy page: "Your Files", the home folder private from the helper with Undo… or open to it with Make Private,
-/// and what this setting doesn't cover; then "Sign-Ins", whether agents may copy sign-ins in, and what that lets them
-/// do. Private and open cross-fade in place, the row keeping its height and the button its width; while a change runs,
+/// and what this setting doesn't cover. Private and open cross-fade in place, the row keeping its height and the button its width; while a change runs,
 /// a spinner takes the button's title's place. A change that failed fades its line in under "Your Files" on
 /// ``Motion/fade`` while what it moves goes on ``Motion/state``; under Reduce Motion that layout changes at once.
 struct PrivacyPage: View {
@@ -12,7 +11,7 @@ struct PrivacyPage: View {
   let send: @MainActor (SettingsEvent) -> Void
   @Environment(\.motionReduced) private var reduceMotion
 
-  /// The two sections, or a line while Backstage looks.
+  /// The section, or a line while Backstage looks.
   var body: some View {
     if let state {
       VStack(alignment: .leading, spacing: SettingsLayout.sectionGap) {
@@ -28,19 +27,6 @@ struct PrivacyPage: View {
             GroupedSectionNotes(notes: [status.sectionNote])
           }
           .transition(Self.noteTransition)
-        }
-        if let isOn = state.signInCopies {
-          GroupedSection(
-            [PrivacySignIns(isOn: isOn)],
-            title: "Sign-Ins",
-            notes: [
-              .text(
-                "When on, an agent could sign the helper in to your accounts without you, by copying a browser's cookies."
-              )
-            ]
-          ) { signIns in
-            signInsRow(signIns.isOn, canChange: state.canChangeSignIns)
-          }
         }
       }
       .animation(Self.layoutAnimation(reduceMotion: reduceMotion), value: Self.layout(state))
@@ -67,9 +53,9 @@ struct PrivacyPage: View {
   /// What changes the page's layout: which rows and which line show.
   ///
   /// - Parameter state: The page.
-  /// - Returns: Whether the home row, the sign-ins row and a failure's line show.
+  /// - Returns: Whether the home row and a failure's line show.
   static func layout(_ state: SettingsFilesState) -> [Bool] {
-    [state.home != nil, state.signInCopies != nil, state.status != nil]
+    [state.home != nil, state.status != nil]
   }
 
   /// The lines under "Your Files": what the last change said, then what the setting doesn't cover.
@@ -106,24 +92,6 @@ struct PrivacyPage: View {
       .layoutFrame("files home button")
     }
     .layoutFrame("files home row")
-  }
-
-  /// Whether agents may copy sign-ins into the helper, with its switch.
-  ///
-  /// - Parameters:
-  ///   - isOn: Whether they may.
-  ///   - canChange: Whether the switch takes changes now.
-  /// - Returns: The row.
-  private func signInsRow(_ isOn: Bool, canChange: Bool) -> some View {
-    let title = "Copy sign-ins into the helper"
-    return PrivacyFilesRow(
-      title: title,
-      detail: "Off keeps browser profiles, keychains, .env and .npmrc out",
-      swap: isOn
-    ) {
-      ListRowTrailing(trailing: .toggle(isOn: isOn), label: title, size: .compact) { send(.setSignInCopies(!isOn)) }
-    }
-    .disabled(!canChange)
   }
 }
 

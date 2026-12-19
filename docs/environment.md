@@ -16,7 +16,7 @@ Backstage refuses, with the `credentials` code, to copy a file or folder that ho
 - any other file of up to 256 KB that holds a private key, a SQLite database with a table of cookies or logins, and a `.key` file that is not a Keynote presentation;
 - a folder that holds any of the folders above, such as `~/Library` or your home folder.
 
-Names are compared ignoring case, as macOS does. An app copied whole is searched for these names first; a sign-in or secret inside refuses the copy and the message names the file. So does an app with more than 500,000 files, or one with a part that can't be read, as Backstage can't tell what is inside. Keys an app ships under other names don't count. Backstage looks only at the start of a file and never logs what it holds. A secret under another name, such as a password in a text file, is not recognized, and a profile's named `environment` variables are copied as you name them. The person can let agents copy these anyway with **Copy sign-ins into the helper** in Settings › Privacy; only the person turns it on.
+Names are compared ignoring case, as macOS does. An app copied whole is searched for these names first; a sign-in or secret inside refuses the copy and the message names the file. So does an app with more than 500,000 files, or one with a part that can't be read, as Backstage can't tell what is inside. Keys an app ships under other names don't count. Backstage looks only at the start of a file and never logs what it holds. A secret under another name, such as a password in a text file, is not recognized, and a profile's named `environment` variables are copied as you name them. Nothing turns this off.
 
 ## Check what the task needs
 

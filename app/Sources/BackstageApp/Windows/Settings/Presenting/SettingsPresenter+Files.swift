@@ -2,13 +2,13 @@ import BackstageUI
 
 extension SettingsPresenter {
   /// The Privacy page: the home folder's row once read, private with Undo… or open with Make
-  /// Private, its button holding the longer title's width and showing a spinner while its change runs, the sign-ins
-  /// switch once known, and what failed; nil until Backstage has said anything.
+  /// Private, its button holding the longer title's width and showing a spinner while its change runs,
+  /// and what failed; nil until Backstage has said anything.
   ///
   /// - Parameter files: What the controller knows of the person's files.
   /// - Returns: The section, or nil for none yet.
   static func files(_ files: SettingsFiles) -> SettingsFilesState? {
-    guard files.home != nil || files.signInCopies != nil || files.problem != nil else { return nil }
+    guard files.home != nil || files.problem != nil else { return nil }
     let home = files.home.map { home in
       SettingsFilesRow(
         isPrivate: home.private,
@@ -17,15 +17,10 @@ extension SettingsPresenter {
         button: home.private ? SettingsWords.undo : SettingsWords.makePrivate,
         heldButton: SettingsWords.makePrivate,
         canRun: !files.changing,
-        isWorking: files.changingHome
+        isWorking: files.changing
       )
     }
     let status = files.problem.map { SettingsNote(text: $0, kind: .problem) }
-    return SettingsFilesState(
-      home: home,
-      signInCopies: files.signInCopies,
-      canChangeSignIns: !files.changing,
-      status: status
-    )
+    return SettingsFilesState(home: home, status: status)
   }
 }

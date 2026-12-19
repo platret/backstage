@@ -21,8 +21,6 @@ public enum SettingsEvent: Equatable, Sendable {
   case makeHomePrivate
   /// Asks to let the helper open the home folder again.
   case askOpenHome
-  /// Lets agents copy sign-ins into the helper, asking first, or stops them at once.
-  case setSignInCopies(Bool)
   /// Asks to add an app to the accounts, choosing it in a panel.
   case addApp
   /// Asks to take the account with this id off the list.

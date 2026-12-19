@@ -49,8 +49,6 @@ struct ActionTests {
       (.makeHomePrivate, ["onboarding", "files", "private"]),
       (.openHome, ["onboarding", "files", "open"]),
       (.homeOffered, ["onboarding", "files", "offered"]),
-      (.copySignIns(true), ["onboarding", "sign-ins", "allow"]),
-      (.copySignIns(false), ["onboarding", "sign-ins", "refuse"]),
       (.picturesSummary, ["config", "--pictures-summary"]),
       (.keepPictures(true), ["config", "--pictures-before-actions", "on"]),
       (.keepPictures(false), ["config", "--pictures-before-actions", "off"]),

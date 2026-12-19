@@ -10,10 +10,10 @@ import Testing
 struct SettingsFilesTests {
   /// The home folder open to the helper, with six folders it can open.
   static let open =
-    #"{"ok": true, "private": false, "readable": 6, "examples": ["dev", ".config"], "offered": false, "signInCopies": false}"#
+    #"{"ok": true, "private": false, "readable": 6, "examples": ["dev", ".config"], "offered": false}"#
   /// The home folder private from the helper.
   static let privateHome =
-    #"{"ok": true, "private": true, "readable": 0, "examples": [], "offered": true, "signInCopies": false}"#
+    #"{"ok": true, "private": true, "readable": 0, "examples": [], "offered": true}"#
 
   @Test("the section says how many folders the helper can open and offers Make Private, then Undo… once private")
   func wordsFollowTheHomeFolder() async {
@@ -26,7 +26,6 @@ struct SettingsFilesTests {
     #expect(open?.title == "The helper can open 6 of your folders")
     #expect(open?.detail == "Such as dev and .config")
     #expect(open?.button == "Make Private")
-    #expect(controller.state.privacy?.signInCopies == false)
 
     commands.answer("onboarding files", Self.privateHome)
     await controller.changeHome(makePrivate: true)
@@ -117,7 +116,7 @@ struct SettingsFilesTests {
     #expect(controller.state.privacy?.home?.isPrivate == false, "the older reading said private")
   }
 
-  @Test("a reading that failed leaves the home folder and the switch unknown, saying why under the section")
+  @Test("a reading that failed leaves the home folder unknown, saying why under the section")
   func aFailedReadingIsUnknown() async {
     let commands = ScriptedCommands(["onboarding files": Self.privateHome])
     let controller = SettingsController.scripted(commands: commands)
@@ -128,7 +127,6 @@ struct SettingsFilesTests {
     await controller.readFiles()
     let files = controller.state.privacy
     #expect(files?.home == nil)
-    #expect(files?.signInCopies == nil)
     #expect(files?.status == SettingsNote(text: "The helper account was not found.", kind: .problem))
   }
 
@@ -151,32 +149,10 @@ struct SettingsFilesTests {
     #expect(controller.state.privacy?.home?.isPrivate == false)
   }
 
-  @Test("letting agents copy sign-ins in asks first with Don't Allow as the default; stopping them doesn't ask")
-  func signInCopiesAskOnlyToTurnOn() async throws {
-    let commands = ScriptedCommands([
-      "onboarding files": Self.privateHome, "onboarding sign-ins": #"{"ok": true, "signInCopies": true}"#,
-    ])
-    let controller = SettingsController.scripted(commands: commands)
-    await controller.readFiles()
-    controller.send(.setSignInCopies(true))
-    let alert = try #require(controller.state.alert)
-    #expect(alert.buttons.first { $0.role == .safeCancel }?.title == "Don't Allow")
-    #expect(!commands.ran.contains(Action.copySignIns(true).arguments))
-    await controller.confirmAlert()
-    #expect(commands.ran.contains(Action.copySignIns(true).arguments))
-    #expect(controller.state.privacy?.signInCopies == true)
-
-    commands.answer("onboarding sign-ins", #"{"ok": true, "signInCopies": false}"#)
-    controller.send(.setSignInCopies(false))
-    try await settle("turning copies off never ran") { commands.ran.contains(Action.copySignIns(false).arguments) }
-    #expect(controller.state.alert == nil)
-    try await settle("the switch never turned off") { controller.state.privacy?.signInCopies == false }
-  }
-
   @Test("the one-time offer asks only while the home folder is open and was never offered")
   func theOfferAsksOnce() {
     let files = { (isPrivate: Bool, offered: Bool) in
-      HomeFiles(isPrivate: isPrivate, readable: 6, examples: ["dev"], offered: offered, signInCopies: false)
+      HomeFiles(isPrivate: isPrivate, readable: 6, examples: ["dev"], offered: offered)
     }
     #expect(HomeOffer.offers(files(false, false)))
     #expect(!HomeOffer.offers(files(true, false)))
@@ -250,8 +226,7 @@ struct SettingsFilesTests {
       isPrivate: false,
       readable: 6,
       examples: ["dev", ".config"],
-      offered: false,
-      signInCopies: false
+      offered: false
     )
     let said = "The helper can open 6 of your folders, such as dev and .config."
     let builds = "Agents still open your builds: Backstage copies them in first."

@@ -116,7 +116,6 @@ final class SettingsController {
     case .closeHelper: Task { await closeLogin(.closeHelper) }
     case .makeHomePrivate: Task { await changeHome(makePrivate: true) }
     case .askOpenHome: ask(.openHome)
-    case .setSignInCopies(let allow): askSignInCopies(allow)
     case .connect(let id): Task { await connect(id) }
     case .disconnect(let id): Task { await disconnect(id) }
     case .askForget(let path): askForget(path)

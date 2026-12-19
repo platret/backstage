@@ -118,8 +118,8 @@
         .map(\.value)
       #expect(Set(states.map(\.route.page)) == Set(SettingsPage.allCases))
       #expect(
-        Set(states.compactMap { $0.alert?.title }).count == 9,
-        "Recover, Switch, Log Out, Log Out Anyway, Forget, Install, home folder Undo, sign-in copies, remove an account"
+        Set(states.compactMap { $0.alert?.title }).count == 8,
+        "Recover, Switch, Log Out, Log Out Anyway, Forget, Install, home folder Undo, remove an account"
       )
       #expect(states.contains { $0.accounts.rows == [] }, "no accounts")
       #expect(states.contains { $0.accounts.rows == nil }, "a list Backstage can't read")

@@ -40,18 +40,6 @@ extension SettingsPresenter {
           doneMessage: SettingsWords.openHomeMessage
         )
       )
-    case .allowSignIns:
-      HelperAlert.destructive(
-        SettingsWords.allowSignInsTitle,
-        SettingsWords.allowSignInsMessage,
-        SettingsWords.allow,
-        cancel: SettingsWords.dontAllow,
-        phase: progress.phase(
-          running: SettingsWords.changingFiles,
-          done: SettingsWords.allow,
-          doneMessage: SettingsWords.allowSignInsMessage
-        )
-      )
     case .deletePictures:
       HelperAlert.destructive(
         SettingsWords.deletePicturesTitle,

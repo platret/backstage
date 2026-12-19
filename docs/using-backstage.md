@@ -180,8 +180,6 @@ An account's **Forget…** and **Reset…** work the same way. Forget opens the 
 
 Backstage also looks at the start of a file for a private key or a database of cookies or logins, whatever the file is called, and searches an app it copies whole for files with the names above. It doesn't recognize every secret: a password in a text file passes. The [full list](environment.md) is in Helper files and environment.
 
-If you want agents to copy such files in anyway, turn on **Copy sign-ins into the helper** in **Settings › Privacy › Sign-Ins**. It is off unless you turn it on, it asks first, and only you can turn it on; anyone can turn it off. Like Stop, it holds against agents using Backstage's commands, not against a shell that edits Backstage's files itself.
-
 ## Settings and practical limits
 
 Open **Settings** from the menu bar, or click the helper's line at the foot of the main window's sidebar to open it on **Helper**. Its pages are:
@@ -190,7 +188,7 @@ Open **Settings** from the menu bar, or click the helper's line at the foot of t
 - **General**: opening Backstage at login, the menu bar's icon, how often the helper's screen updates, muting the helper, and notifications.
 - **Activity**: keeping pictures of agent actions, how long, how much typed text beside them, and the pictures stored on this Mac with **Delete All…**.
 - **Accounts**: the accounts agents act in, each with its own page for how freely they act there and its sign-in actions. An app shows its own icon; a site shows its icon, which Backstage reads from the site itself, without your cookies or sign-in, and keeps for 30 days.
-- **Privacy**: keeping your home folder private from the helper, and whether agents may copy sign-ins in.
+- **Privacy**: keeping your home folder private from the helper.
 - **Integrations**: connecting coding agents, and the projects whose `AGENTS.md` has Backstage's section.
 - **About**: the version, software updates and **Getting Started**.
 

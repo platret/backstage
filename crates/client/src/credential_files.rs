@@ -5,8 +5,6 @@
 //! it holds when its first bytes show a private key or a database of cookies
 //! or logins. A folder copied whole is searched for both, an app only for the
 //! names, as apps ship keys of their own. Nothing read is kept or logged.
-//! Nothing is refused while the person lets agents copy sign-ins in
-//! ([`crate::sign_in_copies`]).
 use backstage_core::error::{Code, Error, Result};
 use contents::Contents;
 use std::{
@@ -253,21 +251,7 @@ const ENV_EXAMPLES: &[&str] = &[
 /// Returns a `credentials` refusal naming the store and the selection's file
 /// name, never its full path.
 pub(crate) fn refuse<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Result<()> {
-    let home = backstage_core::config::home().ok();
-    // Tests prove the refusals whatever the person chose on the Mac running them; the choice has a test of its own.
-    if cfg!(test) {
-        return refuse_in(paths, home.as_deref());
-    }
-    refuse_at(paths, home.as_deref())
-}
-
-/// [`refuse`] for the person whose home folder is `home`: nothing is refused
-/// while they let agents copy sign-ins in.
-fn refuse_at<'a>(paths: impl IntoIterator<Item = &'a Path>, home: Option<&Path>) -> Result<()> {
-    if home.is_some_and(crate::sign_in_copies::allowed_in) {
-        return Ok(());
-    }
-    refuse_in(paths, home)
+    refuse_in(paths, backstage_core::config::home().ok().as_deref())
 }
 
 /// [`refuse`] with `home` as the home folder; with none, only the store

@@ -2,7 +2,7 @@
 use super::{
     cli::{
         self, AgentPicks, AgentsCommand, Command, CursorHookEvent, EnvironmentCommand, HomeFiles,
-        JobCommand, OnOff, OnboardingCommand, SignInCopies, WindowState,
+        JobCommand, OnOff, OnboardingCommand, WindowState,
     },
     doctor, help,
     output::{self, print},
@@ -741,10 +741,6 @@ async fn onboarding(config: &Path, step: OnboardingCommand) -> Result<Value> {
             .await
             .map_err(|error| Error::new(Code::Io, error.to_string()))?
         }
-        OnboardingCommand::SignIns { choice } => onboarding::sign_ins(
-            choice.map(|choice| choice == SignInCopies::Allow),
-            actor() == Actor::Viewer,
-        ),
     }
 }
 

@@ -261,7 +261,7 @@ struct OnboardingControllerFinishingTests {
 
   /// The reply of a home folder made private.
   static let privateHome =
-    #"{"ok": true, "private": true, "readable": 0, "examples": [], "offered": true, "signInCopies": false}"#
+    #"{"ok": true, "private": true, "readable": 0, "examples": [], "offered": true}"#
 
   @Test("Open at Login keeps its saved choice while Done waits for Backstage to open", arguments: [true, false])
   func theLoginChoiceWaitsForDone(started: Bool) async throws {

@@ -1,9 +1,9 @@
-//! The onboarding steps that are the person's own preferences, whatever
-//! desktop Backstage uses: opening the menu bar at login, and whether agents
-//! may copy sign-ins in. Setting up the desktop itself is its kind's.
+//! The onboarding step that is the person's own preference, whatever
+//! desktop Backstage uses: opening the menu bar at login. Setting up the
+//! desktop itself is its kind's.
 use backstage_client::setup::executor::problem;
 use backstage_core::{config, error::Result};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::Path;
 
 /// Open the menu bar at login, or not, as the person chose. As with `backstage
@@ -31,19 +31,4 @@ pub fn login(config_path: &Path, on: bool) -> Result<Value> {
     } else {
         crate::menubar::Login::Off
     })
-}
-
-/// Let agents copy sign-ins and secrets into the helper (`Some(true)`, the
-/// person only), stop them (`Some(false)`), or say which it is.
-///
-/// # Errors
-///
-/// Returns `stopped` when an agent asks to allow copies, and file errors
-/// when the choice can't be written.
-pub fn sign_ins(allow: Option<bool>, by_person: bool) -> Result<Value> {
-    let allowed = match allow {
-        Some(allow) => backstage_client::sign_in_copies::set(allow, by_person)?,
-        None => backstage_client::sign_in_copies::allowed(),
-    };
-    Ok(json!({"ok": true, "signInCopies": allowed}))
 }

@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// Your files: the home folder is private from the helper, and sign-in copies stay out.
+    /// Your files: the home folder is private from the helper.
     static let settingsFilesPrivate = SettingsFilesState(
       home: SettingsFilesRow(
         isPrivate: true,
@@ -9,9 +9,7 @@
         button: "Undo…",
         heldButton: "Make Private",
         canRun: true
-      ),
-      signInCopies: false,
-      canChangeSignIns: true
+      )
     )
 
     /// Your files: the helper can open six of the person's folders, and Make Private is offered.
@@ -22,9 +20,7 @@
         detail: "Such as dev and .config",
         button: "Make Private",
         canRun: true
-      ),
-      signInCopies: false,
-      canChangeSignIns: true
+      )
     )
 
     /// Your files: Make Private runs, a spinner in its button's place.
@@ -32,15 +28,12 @@
       var state = settingsFilesOpen
       state.home?.canRun = false
       state.home?.isWorking = true
-      state.canChangeSignIns = false
       return state
     }()
 
-    /// Your files: Backstage couldn't read how the home folder stands, so neither row shows, only why.
+    /// Your files: Backstage couldn't read how the home folder stands, so its row doesn't show, only why.
     static let settingsFilesUnread = SettingsFilesState(
       home: nil,
-      signInCopies: nil,
-      canChangeSignIns: true,
       status: SettingsNote(text: "Backstage couldn't read your home folder's permissions.", kind: .problem)
     )
 
@@ -55,13 +48,6 @@
       return state
     }()
 
-    /// Your files: the person let agents copy sign-ins into the helper.
-    static let settingsFilesCopiesAllowed: SettingsFilesState = {
-      var state = settingsFilesPrivate
-      state.signInCopies = true
-      return state
-    }()
-
     /// The Privacy page with the home folder open to the helper.
     @MainActor static let settingsHelperHomeOpen: SettingsState = {
       var state = selecting(.privacy)
@@ -73,13 +59,6 @@
     @MainActor static let settingsHelperHomeFailed: SettingsState = {
       var state = selecting(.privacy)
       state.privacy = settingsFilesFailed
-      return state
-    }()
-
-    /// The Privacy page with sign-in copies allowed.
-    @MainActor static let settingsHelperCopiesAllowed: SettingsState = {
-      var state = selecting(.privacy)
-      state.privacy = settingsFilesCopiesAllowed
       return state
     }()
 
@@ -99,20 +78,6 @@
         buttons: [
           AlertCardButton(id: .cancel, title: "Keep Private", role: .safeCancel),
           AlertCardButton(id: .confirm, title: "Let It Open", role: .destructive),
-        ]
-      )
-      return state
-    }()
-
-    /// Copying sign-ins asked: Don't Allow is the default.
-    @MainActor static let settingsAllowSignIns: SettingsState = {
-      var state = selecting(.privacy)
-      state.alert = AlertCardState(
-        title: "Let agents copy your sign-ins into the helper?",
-        message: "An agent could sign the helper in to your accounts without you, by copying a browser's cookies.",
-        buttons: [
-          AlertCardButton(id: .cancel, title: "Don't Allow", role: .safeCancel),
-          AlertCardButton(id: .confirm, title: "Allow", role: .destructive),
         ]
       )
       return state
