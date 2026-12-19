@@ -421,29 +421,57 @@ async fn a_failed_run_event_writer_still_reaps_the_command() {
 }
 
 #[tokio::test]
-async fn the_persons_stop_ends_a_running_command() {
-    let daemon = daemon(false);
-    let (mut client, server) = UnixStream::pair().unwrap();
-    let phase = watch::channel(ConnectionPhase::Refusal).0;
-    tokio::spawn(handle(server, daemon.clone(), true, phase));
-    client
-        .write_all(b"{\"op\":\"run\",\"argv\":[\"/bin/sleep\",\"30\"],\"timeoutMs\":60000}\n")
-        .await
-        .unwrap();
-    let mut lines = BufReader::new(client).lines();
-    let started: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+async fn the_persons_stop_ends_and_refuses_agents_commands_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let uid = nix::unistd::getuid().as_raw();
+    let jobs = Jobs::open(folder.path(), "/nonexistent".into(), uid).unwrap();
+    let mut daemon = daemon(false);
+    Arc::get_mut(&mut daemon).unwrap().jobs = Some(Arc::new(jobs));
     let mut processes = Processes::default();
-    processes.started(&started);
-
+    let mut run = async |agent: bool| {
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let phase = watch::channel(ConnectionPhase::Refusal).0;
+        tokio::spawn(handle(server, daemon.clone(), true, phase));
+        let request =
+            json!({"op": "run", "argv": ["/bin/sleep", "30"], "timeoutMs": 60_000, "agent": agent});
+        let request = format!("{request}\n");
+        client.write_all(request.as_bytes()).await.unwrap();
+        let mut lines = BufReader::new(client).lines();
+        let first = lines.next_line().await.unwrap().unwrap();
+        let first: Value = serde_json::from_str(&first).unwrap();
+        if first["event"] == "started" {
+            processes.started(&first);
+        }
+        (first, lines)
+    };
+    let tell = async |action: Value| exchange(daemon.clone(), &action.to_string()).await;
     let stop = |reason: &str| json!({"op": "job", "action": "stop-all", "reason": reason});
-    exchange(daemon.clone(), &stop("on-console").to_string()).await;
-    let reply = tokio::time::timeout(Duration::from_millis(100), lines.next_line()).await;
+    let resume = json!({"op": "job", "action": "resume"});
+    let moment = Duration::from_millis(100);
+
+    let (_, mut agents) = run(true).await;
+    let (_, mut own) = run(false).await;
+    tell(stop("on-console")).await;
+    tell(resume.clone()).await;
+    let reply = tokio::time::timeout(moment, agents.next_line()).await;
     assert!(reply.is_err(), "only the person's Stop ends it");
-    exchange(daemon, &stop("person").to_string()).await;
-    let reply = lines.next_line().await.unwrap().unwrap();
+
+    tell(stop("person")).await;
+    let reply = agents.next_line().await.unwrap().unwrap();
     let reply: Value = serde_json::from_str(&reply).unwrap();
-    assert_eq!(reply["code"], "stopped");
-    assert_eq!(reply["uncertain"], true);
+    assert_eq!(
+        (&reply["code"], &reply["uncertain"]),
+        (&json!("stopped"), &json!(true))
+    );
+    let reply = tokio::time::timeout(moment, own.next_line()).await;
+    assert!(reply.is_err(), "Backstage's own command goes on");
+
+    let refused = run(true).await.0;
+    assert_eq!(refused["code"], "stopped");
+    assert_eq!(refused["uncertain"], false);
+    assert_eq!(run(false).await.0["event"], "started");
+    tell(resume).await;
+    assert_eq!(run(true).await.0["event"], "started");
 }
 
 #[tokio::test]

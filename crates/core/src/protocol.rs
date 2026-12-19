@@ -318,7 +318,9 @@ requests! { request =>
         argv: Vec<String>,
         timeout: Duration,
         pin: Option<SessionPin>,
+        agent: bool,
     } = Ok(Request::Run {
+        agent: boolean(request, "agent")?,
         argv: argv(request, "run")?,
         timeout: millis(
             request,

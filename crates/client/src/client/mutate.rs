@@ -330,6 +330,9 @@ impl Client {
         .unwrap_or_default();
         let mut request = mutation.request();
         request["change"] = json!(change);
+        if self.actor == Actor::Agent && matches!(mutation, Mutation::Run { .. }) {
+            request["agent"] = json!(true);
+        }
         let sent = self.send(connection, &request, claim.as_ref()).await?;
 
         drop(authorization);

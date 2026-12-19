@@ -235,6 +235,10 @@ impl Jobs {
         Ok(self.state()?.store.directory().to_owned())
     }
 
+    pub(super) fn person_stop(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.person.heard()
+    }
+
     pub(super) fn commands(&self) -> Arc<Commands> {
         self.commands.clone()
     }

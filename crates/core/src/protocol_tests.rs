@@ -110,7 +110,8 @@ fn requests_parse_into_operations() {
         Ok(Request::Run {
             argv: vec!["/bin/echo".into(), "hi".into()],
             timeout: Duration::from_millis(3000),
-            pin: None
+            pin: None,
+            agent: false
         })
     );
 

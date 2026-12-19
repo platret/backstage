@@ -15,8 +15,8 @@ use backstage_core::{
     error::{Code, Error, Result},
     outcomes::{Outcomes, Remembering},
     protocol::{
-        self, Asked, ConnectionPhase, JobRequest, MAX_REQUEST, Policy, ReadRequest, Request,
-        StopReason, failure, interrupted, refused,
+        self, Asked, ConnectionPhase, MAX_REQUEST, Policy, ReadRequest, Request, failure,
+        interrupted, refused,
     },
     session::validate_target_uid,
 };
@@ -183,7 +183,6 @@ pub struct Daemon {
     restarting: Notify,
     /// Set when the daemon stops, so running commands are ended first.
     stopping: watch::Sender<bool>,
-    person_stops: watch::Sender<()>,
     /// The background jobs it supervises; none when their folder could not
     /// be opened, and then it offers none.
     jobs: Option<Arc<Jobs>>,
@@ -240,7 +239,6 @@ impl Daemon {
             },
             restarting: Notify::new(),
             stopping: watch::Sender::new(false),
-            person_stops: watch::Sender::new(()),
             jobs: None,
             commands: Some(Arc::new(Commands::detached())),
             runs: Mutex::new(JoinSet::new()),
@@ -904,9 +902,19 @@ pub(crate) async fn handle(
             )
             .await
         }
-        Request::Run { argv, timeout, .. } => {
+        Request::Run {
+            argv,
+            timeout,
+            agent,
+            ..
+        } => {
             let connection = (reader, writer, remembering);
-            return serve_run(daemon, argv, timeout, policy, connection, phase).await;
+            let command = Asking {
+                argv,
+                timeout,
+                agent,
+            };
+            return serve_run(daemon, command, policy, connection, phase).await;
         }
         Request::Restart => {
             return acknowledge(&mut writer, "restart", remembering, || {
@@ -919,23 +927,13 @@ pub(crate) async fn handle(
             return acknowledge(&mut writer, "logout", remembering, force_log_out).await;
         }
         Request::Logout { force: false } => ask_to_log_out().await,
-        Request::Job(request) => {
-            if matches!(
-                &request,
-                JobRequest::StopAll {
-                    reason: StopReason::Person
-                }
-            ) {
-                daemon.person_stops.send_replace(());
-            }
-            match &daemon.jobs {
-                Some(jobs) => jobs.serve(request).await,
-                None => failure(
-                    Code::Daemon,
-                    "This helper daemon cannot keep background jobs; run backstage restart",
-                ),
-            }
-        }
+        Request::Job(request) => match &daemon.jobs {
+            Some(jobs) => jobs.serve(request).await,
+            None => failure(
+                Code::Daemon,
+                "This helper daemon cannot keep background jobs; run backstage restart",
+            ),
+        },
         Request::Read(request) => return serve_read(&daemon, request, policy, writer).await,
         // Setting it waits briefly for the mute to follow; reading it only
         // says what the mute last reported.
@@ -1097,12 +1095,17 @@ async fn serve_windows(daemon: Arc<Daemon>, dock: bool, policy: Policy) -> Value
     .unwrap_or_else(|_| failure(Code::Windows, "The helper window list is unavailable"))
 }
 
+struct Asking {
+    argv: Vec<String>,
+    timeout: Duration,
+    agent: bool,
+}
+
 /// Register a streamed command before permitting execution, retaining its writer
 /// and child cleanup independently of the socket handler's lifetime.
 async fn serve_run(
     daemon: Arc<Daemon>,
-    argv: Vec<String>,
-    timeout: Duration,
+    command: Asking,
     policy: Policy,
     connection: (OwnedReadHalf, OwnedWriteHalf, Option<Remembering>),
     phase: watch::Sender<ConnectionPhase>,
@@ -1131,8 +1134,7 @@ async fn serve_run(
         let (mut reader, writer, remembering) = connection;
         let result = run_registered(
             &runner,
-            &argv,
-            timeout,
+            &command,
             policy,
             (&mut reader, writer, remembering),
             &phase,
@@ -1162,14 +1164,21 @@ async fn serve_run(
 /// reply is written.
 async fn run_registered(
     daemon: &Daemon,
-    argv: &[String],
-    timeout: Duration,
+    command: &Asking,
     policy: Policy,
     (reader, mut writer, remembering): (&mut OwnedReadHalf, OwnedWriteHalf, Option<Remembering>),
     phase: &watch::Sender<ConnectionPhase>,
     handler: &mut oneshot::Sender<Result<()>>,
 ) -> Result<()> {
-    let refusal = policy.check(daemon.screen.on_console, daemon.screen.session);
+    let mut person_stop = daemon
+        .jobs
+        .as_ref()
+        .filter(|_| command.agent)
+        .map(|jobs| jobs.person_stop());
+    let held = person_stop.as_ref().is_some_and(|held| *held.borrow());
+    let refusal = policy
+        .check(daemon.screen.on_console, daemon.screen.session)
+        .or_else(|| held.then(|| json!(Error::stopped())));
     let commands = match (refusal, &daemon.commands) {
         (None, Some(commands)) => commands,
         (refusal, _) => {
@@ -1190,18 +1199,17 @@ async fn run_registered(
     let mut delivery = tokio::spawn(deliver(queue, writer, || Ok(())));
     // The client never sends after its request. Losing either
     // the client or its handler cancels the owned command.
-    let mut stops = daemon.person_stops.subscribe();
     let cancel = async {
         let mut byte = [0; 1];
         tokio::select! {
             _ = reader.read(&mut byte) => run::Cancel::Left,
             () = handler.closed() => run::Cancel::Left,
             () = daemon.stopped() => run::Cancel::Stopping,
-            _ = stops.changed() => run::Cancel::Stopped,
+            () = person_stopped(&mut person_stop) => run::Cancel::Stopped,
             () = daemon.on_screen() => run::Cancel::OnConsole,
         }
     };
-    let finished = run::run(commands, argv, timeout, events, cancel).await;
+    let finished = run::run(commands, &command.argv, command.timeout, events, cancel).await;
     remember(remembering, &finished.remembered()).await;
     let reply = finished.reply;
     let delivered = tokio::select! {
@@ -1218,6 +1226,16 @@ async fn run_registered(
     tokio::select! {
         written = write(&mut writer, &reply) => written,
         () = handler.closed() => Err(handler_left()),
+    }
+}
+
+async fn person_stopped(stop: &mut Option<watch::Receiver<bool>>) {
+    let heard = match stop {
+        Some(stop) => stop.changed().await.is_ok(),
+        None => false,
+    };
+    if !heard {
+        std::future::pending::<()>().await;
     }
 }
 
