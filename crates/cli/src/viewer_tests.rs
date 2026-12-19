@@ -209,6 +209,23 @@ async fn the_cleanup_routes_preview_and_apply_as_the_person() {
 }
 
 #[tokio::test]
+async fn only_the_apps_own_not_ready_status_ends_control() {
+    let dir = tempfile::tempdir().unwrap();
+    let viewer = unreachable(dir.path()).await;
+    let controller = viewer.client().controller.clone();
+    viewer.lease.lock().await.acquire(&controller).unwrap();
+
+    let other = viewer.status_for(false).await;
+    assert_eq!(other["ready"], false);
+    assert_eq!(other["controlActive"], true);
+    assert!(viewer.lease.lock().await.active());
+
+    let app = viewer.status_for(true).await;
+    assert_eq!(app["ready"], false);
+    assert!(!viewer.lease.lock().await.active());
+}
+
+#[tokio::test]
 async fn cleanup_and_recover_are_the_apps_alone() {
     let dir = tempfile::tempdir().unwrap();
     let viewer = unreachable(dir.path()).await;

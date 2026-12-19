@@ -115,7 +115,7 @@ impl Viewer {
 
         // Ending control waits on the helper too: it finishes by itself
         // when that takes longer than a moment.
-        if !doctor.diagnosis.ready {
+        if person && !doctor.diagnosis.ready {
             self.release_shortly().await;
         }
 
