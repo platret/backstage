@@ -831,3 +831,24 @@ fn a_folder_copied_whole_is_searched_for_stores_its_own_name_is_part_of() {
         assert!(said.is_err(), "{} was let through", folder.display());
     }
 }
+
+#[test]
+fn a_backup_of_settings_or_of_a_database_side_file_hides_no_secret() {
+    let key = "-----BEGIN PRIVATE KEY-----\nMIIBVAIBADANBgkqhkiG9w0BAQEFAASCAT4wggE6AgEAAkEA\n-----END PRIVATE KEY-----\n";
+    for (name, text) in [
+        (".npmrc.bak", format!("registry=https://r/\n{key}")),
+        (".npmrc copy", key.to_owned()),
+        ("state.vscdb.backup-wal", "x".to_owned()),
+        ("state.vscdb.backup-journal", "x".to_owned()),
+        ("state.vscdb-wal.bak", "x".to_owned()),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join(name);
+        fs::write(&file, text).unwrap();
+        assert!(refuse_whole(folder.path()).is_err(), "{name} in a folder");
+        assert!(refuse([file.as_path()]).is_err(), "{name} alone");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join(".npmrc.bak"), "registry=https://r/\n").unwrap();
+    refuse_whole(folder.path()).unwrap();
+}

@@ -392,11 +392,13 @@ fn inside_whole(at: &Path, kind: fs::FileType, in_app: bool) -> std::io::Result<
         let settings = backstage_core::files::read_up_to(fs::File::open(at)?, contents::SMALL)?;
         let settings = String::from_utf8_lossy(&settings).to_ascii_lowercase();
         let signs_in = marks.iter().any(|mark| settings.contains(mark));
-        return Ok(signs_in.then(|| secrets(&name)));
+        if signs_in {
+            return Ok(Some(secrets(&name)));
+        }
     }
     let shipped = in_app
         && (copied.ends_with(".env") && !copied.starts_with('.') || ends_in(&copied, KEY_STORES));
-    let named = by_name(&name).filter(|_| !shipped);
+    let named = by_name(&name).filter(|_| !shipped && package.is_none());
     if let Some(found) = named.or_else(|| anywhere(&parts(at))) {
         return Ok(Some(found));
     }
@@ -760,6 +762,10 @@ fn holding(path: &Path, home: &Path) -> Option<&'static str> {
 fn original(name: &str) -> String {
     let mut name = name.to_ascii_lowercase();
     loop {
+        if let Some(main) = STORE_SIDES.iter().find_map(|side| name.strip_suffix(side)) {
+            name = main.to_owned();
+            continue;
+        }
         let (stem, ending) = name.split_at(name.rfind('.').unwrap_or(name.len()));
         let Some(before) = before_copy(&name)
             .map(str::to_owned)
@@ -801,13 +807,9 @@ fn by_name(name: &str) -> Option<Store> {
 }
 
 fn known(name: &str, lower: &str) -> Option<Store> {
-    let main = STORE_SIDES
-        .iter()
-        .find_map(|side| lower.strip_suffix(side))
-        .unwrap_or(lower);
     if let Some((_, whose)) = STORE_FILES
         .iter()
-        .find(|(file, _)| file.eq_ignore_ascii_case(main))
+        .find(|(file, _)| file.eq_ignore_ascii_case(lower))
     {
         return Some(Store {
             what: format!("{whose} {name}"),
