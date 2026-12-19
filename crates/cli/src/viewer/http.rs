@@ -33,8 +33,6 @@ pub(super) const CONCURRENT_REQUESTS: usize = 32;
 const URGENT_REQUESTS: usize = 8;
 /// How many connections are open at once; more wait to be accepted.
 pub(super) const CONNECTIONS: usize = 64;
-/// How many connections may be open that have not yet asked for something at
-/// the viewer's private address; one more closes the oldest.
 const SILENT_CONNECTIONS: usize = 16;
 /// How long a connection may take to send a request's headers. An idle
 /// connection closes after as long.

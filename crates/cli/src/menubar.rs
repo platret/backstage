@@ -43,11 +43,6 @@ pub(crate) fn alone(output: &Path) -> Result<Option<backstage_core::files::LockF
     }
 }
 
-/// [`launch`], saying only whether it ran already and its process.
-///
-/// # Errors
-///
-/// Returns what [`launch`] returns.
 pub async fn start(config: &Path, port: Option<u16>, output: &Path) -> Result<(bool, i32)> {
     let (already, bar) = launch(config, port, output).await?;
     Ok((already, bar.process.pid))
