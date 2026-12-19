@@ -43,8 +43,14 @@ fn read_window(entry: &cf::Record) -> Option<Window> {
 ///
 /// Returns an error when the window list is unavailable.
 pub fn windows() -> Result<Vec<Window>> {
-    let options =
-        CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements;
+    listed(CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements)
+}
+
+pub fn all_windows() -> Result<Vec<Window>> {
+    listed(CGWindowListOption::OptionAll | CGWindowListOption::ExcludeDesktopElements)
+}
+
+fn listed(options: CGWindowListOption) -> Result<Vec<Window>> {
     let list = cf::windows(options)
         .ok_or_else(|| Error::new(Code::Windows, "The window list is unavailable"))?;
 

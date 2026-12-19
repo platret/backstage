@@ -103,6 +103,11 @@ fn the_current_session_lists_windows() {
     assert!(windows.iter().all(|w| w.bounds.width >= 0.0 && w.pid > 0));
 }
 
+#[test]
+fn the_list_of_all_windows_is_no_shorter_than_the_one_on_screen() {
+    assert!(all_windows().unwrap().len() >= windows().unwrap().len());
+}
+
 fn process(pid: i32, uid: u32, start: u64) -> Info {
     Info {
         instance: backstage_core::process::Instance::new(pid, [start, 0]),

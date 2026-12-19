@@ -138,6 +138,10 @@ fn a_read_may_name_the_session_it_is_for() {
         parse(br#"{"op":"windows","dock":true,"session":{"securitySessionId":42,"displayId":7}}"#),
         Ok(Request::Windows { dock: true, pin })
     );
+    assert_eq!(
+        parse(br#"{"op":"all-windows","session":{"securitySessionId":42,"displayId":7}}"#),
+        Ok(Request::AllWindows { pin })
+    );
     let Ok(Request::Run { pin: run, .. }) =
         parse(br#"{"op":"run","argv":["true"],"session":{"securitySessionId":42,"displayId":7}}"#)
     else {
@@ -151,7 +155,7 @@ fn a_read_may_name_the_session_it_is_for() {
         r#"{"securitySessionId":42,"displayId":7,"uid":501}"#,
         r#"42"#,
     ] {
-        for op in ["apps", "windows"] {
+        for op in ["apps", "windows", "all-windows"] {
             let line = format!(r#"{{"op":"{op}","session":{session}}}"#);
             assert_eq!(refused(&line)["code"], "bad-request", "{session}");
         }
@@ -239,6 +243,13 @@ fn every_request_deliberately_selects_admission_and_lost_reply_handling() {
         (json!({"op": "hello"}), false, false, false, "hello"),
         (json!({"op": "apps"}), false, true, false, "apps"),
         (json!({"op": "windows"}), true, true, false, "windows"),
+        (
+            json!({"op": "all-windows"}),
+            true,
+            true,
+            false,
+            "all-windows",
+        ),
         (
             json!({"op": "screenshot"}),
             true,

@@ -296,6 +296,8 @@ requests! { request =>
         dock: boolean(request, "dock")?,
         pin: pin(request)?,
     }),
+    "all-windows" AllWindows { pin: Option<SessionPin> } =
+        Ok(Request::AllWindows { pin: pin(request)? }),
     "restart" Restart = Ok(Request::Restart),
     /// Log this helper out; `force` ends its session without asking its apps.
     "logout" Logout { force: bool } = Ok(Request::Logout {
@@ -394,6 +396,7 @@ impl Request {
             Self::StreamDrainStatus { .. } => (Any, None, Read("stream-drain-status")),
             Self::Apps { pin } => (Any, *pin, Read("apps")),
             Self::Windows { pin, .. } => (Hidden, *pin, Read("windows")),
+            Self::AllWindows { pin } => (Hidden, *pin, Read("all-windows")),
             Self::Screenshot { .. } => (Hidden, None, Read("screenshot")),
             Self::Read(ReadRequest { pin, .. }) => (Hidden, *pin, Read("read")),
             Self::Run { pin, .. } => (Hidden, *pin, Mutation("run")),

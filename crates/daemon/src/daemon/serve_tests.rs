@@ -745,6 +745,7 @@ fn daemon(on_console: bool) -> Arc<Daemon> {
         session,
     );
     daemon.screen.windows = fake_windows;
+    daemon.screen.all_windows = fake_windows;
     daemon.screen.bundle_id = fake_bundle_id;
     daemon.screen.dock = |_| Dock::Icons(Vec::new());
     Arc::new(daemon)
@@ -802,6 +803,7 @@ async fn the_helpers_own_processes_may_only_say_hello() {
     for request in [
         r#"{"op":"run","argv":["/bin/echo","hi"]}"#,
         r#"{"op":"windows"}"#,
+        r#"{"op":"all-windows"}"#,
         r#"{"op":"session-proof","challenge":"fresh"}"#,
         r#"{"op":"screenshot"}"#,
         r#"{"op":"apps"}"#,
@@ -826,6 +828,7 @@ async fn a_read_pinned_to_another_session_is_refused_before_it_runs() {
         [
             format!(r#"{{"op":"apps","session":{session}}}"#),
             format!(r#"{{"op":"windows","session":{session}}}"#),
+            format!(r#"{{"op":"all-windows","session":{session}}}"#),
             format!(r#"{{"op":"run","argv":["/bin/echo","hi"],"session":{session}}}"#),
         ]
     };
@@ -900,6 +903,24 @@ async fn a_window_list_is_read_in_the_daemon_without_running_a_process() {
 }
 
 #[tokio::test]
+async fn a_list_of_all_windows_holds_those_not_on_screen() {
+    fn minimised_too() -> Result<Vec<Window>> {
+        let mut windows = fake_windows()?;
+        windows.push(window(400, "Safari", 0, [0.0, 0.0, 50.0, 30.0]));
+        Ok(windows)
+    }
+    let mut daemon = daemon(false);
+    Arc::get_mut(&mut daemon).unwrap().screen.all_windows = minimised_too;
+
+    let shown = exchange(daemon.clone(), r#"{"op":"windows"}"#).await;
+    let all = exchange(daemon, r#"{"op":"all-windows"}"#).await;
+
+    assert_eq!(shown[0]["windows"], json!(fake_windows().unwrap()));
+    assert_eq!(all[0]["windows"], json!(minimised_too().unwrap()));
+    assert!(all[0]["starts"].is_object());
+}
+
+#[tokio::test]
 async fn requests_are_answered_on_the_wire() {
     let hello = exchange(daemon(false), r#"{"op":"hello"}"#).await;
     assert_eq!(hello[0]["op"], "hello");
@@ -937,6 +958,7 @@ async fn nothing_acts_while_the_helper_is_on_screen() {
     for request in [
         r#"{"op":"run","argv":["/bin/echo","hi"]}"#,
         r#"{"op":"windows"}"#,
+        r#"{"op":"all-windows"}"#,
         r#"{"op":"session-proof","challenge":"fresh"}"#,
         r#"{"op":"screenshot"}"#,
         r#"{"op":"screenshot","pid":200}"#,

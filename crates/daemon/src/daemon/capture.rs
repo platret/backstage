@@ -22,6 +22,7 @@ pub(super) struct Screen {
     pub(super) capture: Capture,
     pub(super) raw_capture: RawCapture,
     pub(super) windows: fn() -> Result<Vec<Window>>,
+    pub(super) all_windows: fn() -> Result<Vec<Window>>,
     pub(super) bundle_id: fn(i64) -> Option<String>,
     pub(super) dock: fn(&[Window]) -> Dock,
     pub(super) on_console: fn() -> bool,
