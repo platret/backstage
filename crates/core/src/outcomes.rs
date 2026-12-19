@@ -97,9 +97,6 @@ struct Changes {
 }
 
 impl Outcomes {
-    /// The changes remembered in `service`'s folder as well as in memory.
-    /// One the last service had begun and not ended has an unknown outcome.
-    ///
     /// # Errors
     ///
     /// Returns the failure to make the folder or to read it completely.

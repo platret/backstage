@@ -426,8 +426,6 @@ impl<K: RecordName> RecordFolder<K> {
         let _ = fs::remove_file(self.path(key));
     }
 
-    /// Remove unfinished writes, and every other file whose name is `stale`,
-    /// while nothing writes to the folder.
     pub fn sweep(&self, stale: impl Fn(&str) -> bool) {
         let entries = fs::read_dir(&self.directory)
             .into_iter()

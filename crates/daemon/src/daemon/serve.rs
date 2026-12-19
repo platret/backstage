@@ -956,9 +956,6 @@ async fn remember(remembering: Option<Remembering>, reply: &Value) {
     }
 }
 
-/// `reply` without what may hold a secret: a command's output is never in
-/// it, which it says, and the reason a program did not start names the
-/// program as it was typed.
 fn without_secrets(reply: &Value) -> Value {
     let mut kept = reply.clone();
     if reply.get("exitCode").is_some() {
