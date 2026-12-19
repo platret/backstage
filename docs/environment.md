@@ -26,7 +26,7 @@ Start with `backstage doctor --json` and proceed only when `ready` is true. Chec
 backstage readiness --tool git --app Preview
 ```
 
-Readiness finds tools and executes a `--version` probe. For apps, it checks the bundle and helper state; it does not launch the app or confirm a sign-in. `signIn: unknown` means you still need to inspect the app.
+Readiness finds tools and executes a `--version` probe. For apps, it checks the bundle and helper state; it does not launch the app or confirm a sign-in. `signIn: unknown` means you still need to inspect the app. A warning says when your home folder is not closed to the helper: the rules above cover copying a file, not a command in the helper that reads it where it is.
 
 For discovery without launching the selected tools or apps, use:
 

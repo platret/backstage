@@ -628,6 +628,7 @@ pub(super) fn readiness(value: &Value) -> String {
             unchecked.join(", ")
         )));
     }
+    lines.extend(warnings(value));
 
     lines.join("\n")
 }

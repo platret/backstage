@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::{Helper, completed, exited};
+use crate::user::home_privacy::OPEN;
 use backstage_core::test_support::UID;
 
 #[test]
@@ -239,7 +240,7 @@ async fn readiness_for_apps_alone_needs_no_control() {
         json!({
             "ok": true,
             "ready": true,
-            "notVerified": ["application launch", "application sign-in"],
+            "notVerified": ["application launch", "application sign-in"], "warnings": [OPEN],
             "items": [{
                 "kind": "application", "name": "Finder", "status": "installed",
                 "bundle": "/Applications/Finder.app", "bundleIdentifier": "com.apple.finder",
@@ -273,7 +274,7 @@ async fn a_present_tool_with_a_failed_probe_is_not_ready() {
     assert_eq!(
         report,
         json!({
-            "ok": true, "ready": false, "notVerified": [],
+            "ok": true, "ready": false, "notVerified": [], "warnings": [OPEN],
             "items": [{
                 "kind": "tool", "name": "broken", "status": "failing",
                 "detail": "It could not run: env: broken: No such file",
@@ -329,7 +330,7 @@ async fn tool_reports_preserve_version_usage_and_malformed_output_results() {
         assert_eq!(
             report,
             json!({
-                "ok": true, "ready": ready, "notVerified": [],
+                "ok": true, "ready": ready, "notVerified": [], "warnings": [OPEN],
                 "items": [{
                     "kind": "tool", "name": "tool", "status": status,
                     "detail": detail, "context": "environment", "exitCode": exit,
@@ -362,7 +363,7 @@ async fn missing_selections_keep_their_order_without_execution() {
         report,
         json!({
             "ok": true, "ready": false,
-            "notVerified": ["application launch", "application sign-in"],
+            "notVerified": ["application launch", "application sign-in"], "warnings": [OPEN],
             "items": [
                 {"kind": "tool", "name": "absent", "status": "missing",
                  "detail": "Not found where the helper looks; copy it in with backstage environment, or install it for every account"},
@@ -424,7 +425,7 @@ async fn an_unknown_bundle_observation_stays_unknown() {
             report,
             json!({
                 "ok": true, "ready": false,
-                "notVerified": ["application launch", "application sign-in"],
+                "notVerified": ["application launch", "application sign-in"], "warnings": [OPEN],
                 "items": [{
                     "kind": "application", "name": "Finder", "status": "unknown",
                     "bundle": "/Applications/Finder.app",
@@ -467,7 +468,7 @@ async fn an_unknown_app_does_not_hide_another_apps_account_facts() {
         report,
         json!({
             "ok": true, "ready": false,
-            "notVerified": ["application launch", "application sign-in"],
+            "notVerified": ["application launch", "application sign-in"], "warnings": [OPEN],
             "items": [
                 {"kind": "application", "name": "Broken", "status": "unknown",
                  "bundle": "/Applications/Broken.app",
@@ -490,4 +491,23 @@ fn helper_path_prefers_helper_local_tools() {
     let path = helper_path("/Users/h");
     assert!(path.starts_with("/Users/h/.local/bin:/Users/h/.cargo/bin:"));
     assert!(path.ends_with("/usr/sbin:/sbin"));
+}
+
+#[tokio::test]
+async fn readiness_says_when_the_helper_may_read_the_persons_home_folder() {
+    let directory = tempfile::tempdir().unwrap();
+    let (client, helper) = helped(directory.path());
+    let helper_uid = client.config.helper_uid;
+    assert!(
+        !crate::user::home_privacy::status(helper_uid)
+            .unwrap()
+            .private
+    );
+
+    let report = helper
+        .serve(readiness(&client, &[], &["Finder".into()]), found)
+        .await
+        .unwrap();
+    assert_eq!(report["ready"], true);
+    assert_eq!(report["warnings"], json!([OPEN]));
 }

@@ -309,9 +309,16 @@ pub async fn readiness(client: &Client, tools: &[String], apps: &[String]) -> Re
         reports.push(report);
     }
 
+    let helper = client.config.helper_uid;
+    let open = tokio::task::spawn_blocking(move || crate::user::home_privacy::warning(helper))
+        .await
+        .ok()
+        .flatten();
+
     Ok(json!({
         "ok": true,
         "ready": ready,
+        "warnings": open.into_iter().collect::<Vec<_>>(),
         "notVerified": if apps.is_empty() { &[][..] } else { &NOT_VERIFIED[..] },
         "items": reports,
     }))

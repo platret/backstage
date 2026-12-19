@@ -6,13 +6,17 @@
 //!
 //! Every look runs `ls` under a time limit, so it happens only when the
 //! person asks (setup's last screen, Settings › Privacy, `backstage doctor` in a
-//! terminal) and never on a status read or a poll.
+//! terminal) or someone checks readiness by name, and never on a status read
+//! or a poll.
 use backstage_core::error::{Code, Error, Result};
 use serde::Serialize;
 use std::{fs, path::Path, process::Command};
 
 /// The rights the entry denies: listing the home folder, and going into it.
 const DENIED: &str = "deny list,search";
+
+pub(crate) const OPEN: &str = "Commands in the helper may be able to read files in your home folder, secrets \
+     included. Make it private in Backstage › Settings › Privacy.";
 
 /// Where the one-time offer is remembered, under the person's home folder.
 const OFFERED: &str = "Library/Application Support/Backstage/home-privacy";
@@ -59,6 +63,13 @@ pub fn status(helper_uid: u32) -> Result<Files> {
         readable,
         examples,
     })
+}
+
+#[must_use]
+pub fn warning(helper_uid: u32) -> Option<&'static str> {
+    status(helper_uid)
+        .is_ok_and(|files| !files.private)
+        .then_some(OPEN)
 }
 
 /// Make the home folder private from the helper `helper_uid`, then look
