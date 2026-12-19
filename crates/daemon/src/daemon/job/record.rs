@@ -114,8 +114,9 @@ pub(super) struct Record {
     /// Found again by a daemon that did not start it.
     #[serde(default)]
     pub(super) adopted: bool,
-    /// Its descendants seen while it ran, by PID and start time: only to
-    /// say which left its group, never to decide a signal.
+    /// Its descendants seen while it ran, by PID and start time: they say
+    /// which left its group, and, once its leader is gone, that a group one
+    /// of them still runs in is the job's.
     #[serde(default)]
     pub(super) seen: Vec<Instance>,
     #[serde(default)]

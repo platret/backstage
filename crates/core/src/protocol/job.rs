@@ -163,9 +163,9 @@ pub enum How {
     Gone,
     /// It started in another boot.
     Restarted,
-    /// Its leader is gone while processes of its group remain: they are
-    /// listed in `left` and never signalled, since without its leader
-    /// nothing proves the group is still the job's.
+    /// Its leader is gone while processes of its group remain, none of them
+    /// seen while it ran: they are listed in `left` and never signalled,
+    /// since nothing proves the group is still the job's.
     LeaderGone,
 }
 
@@ -179,8 +179,8 @@ impl From<StopReason> for How {
     }
 }
 
-/// A process that left a job's group, or that was in it when its leader
-/// went, and still runs: reported, never signalled.
+/// A process that left a job's group, or that nothing proved to be the job's
+/// once its leader went, and still runs: reported, never signalled.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Left {

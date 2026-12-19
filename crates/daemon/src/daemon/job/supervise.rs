@@ -180,9 +180,9 @@ impl Jobs {
                 if !self.settle(state, record, &verdict, How::Exited, processes)
                     && verdict.signals()
                 {
-                    let before = record.seen.len();
+                    let before = record.seen.clone();
                     self.note_seen(record, processes);
-                    if record.seen.len() != before {
+                    if record.seen != before {
                         state.store.put(record);
                     }
                 }
@@ -341,8 +341,9 @@ impl Jobs {
     }
 
     /// End `record` when `verdict` says nothing of it can be signalled any
-    /// more: ended (`how`), its leader gone (its remaining processes are
-    /// listed, never signalled), its PID used again, or another boot.
+    /// more: ended (`how`), its leader gone with none of its recorded
+    /// processes left in its group (those that remain are listed, never
+    /// signalled), its PID used again, or another boot.
     /// Whether it was a verdict that ends the job.
     pub(super) fn settle(
         &self,
@@ -415,8 +416,8 @@ impl Jobs {
     }
 
     /// Find again, when the daemon starts, every job its records say may
-    /// still run: one whose leader is still the job's is supervised again,
-    /// one that ended or whose leader is gone is ended, and one whose
+    /// still run: one whose leader or a recorded member of its group is still
+    /// the job's is supervised again, one that ended is ended, and one whose
     /// record cannot be read, or whose processes do not match it or cannot
     /// be read, is shown as it is and never signalled.
     pub(super) fn adopt(&self) -> Result<()> {
@@ -445,8 +446,7 @@ impl Jobs {
         outcome
     }
 
-    /// Note `record`'s descendants among `processes`, to report later which
-    /// left its group.
+    /// Note `record`'s descendants among `processes`.
     fn note_seen(&self, record: &mut Record, processes: Option<&[Info]>) {
         let (Some(processes), Some(leader)) = (processes, record.identity()) else {
             return;

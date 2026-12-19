@@ -443,6 +443,27 @@ async fn the_leaders_status_is_kept_until_its_group_ends() {
 }
 
 #[tokio::test]
+async fn the_rest_of_a_job_is_still_stopped_after_its_first_process_and_its_supervisor_ended() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut child = Child::new(JOBS);
+    let jobs = jobs_in(folder.path());
+    let job = ready(&jobs, &mut child, "group").await;
+    let descendant = child.message("descendant").await;
+    jobs.watch_once(None).unwrap();
+    drop(jobs);
+    child.permit("exit");
+    assert!(eventually(|| !alive(pid_of(&job))));
+
+    let jobs = jobs_in(folder.path());
+    let shown = show_job(&jobs, &id_of(&job));
+    assert_eq!(shown["state"], "running", "{shown}");
+    assert_eq!(jobs.stop_all(StopReason::Person)["stopping"], 1);
+    let shown = ended(&jobs, &id_of(&job), Duration::from_secs(8));
+    assert_eq!(shown["how"], "person", "{shown}");
+    assert!(!alive(descendant.pid));
+}
+
+#[tokio::test]
 async fn a_job_that_ends_at_once_is_reported_ended_with_its_exit() {
     let folder = tempfile::tempdir().unwrap();
     let jobs = jobs_in(folder.path());

@@ -1,6 +1,6 @@
 //! What the daemon reads of processes, through the kernel, and what it
-//! notes of a job's descendants to say which left its group. Nothing noted
-//! here ever decides a signal.
+//! notes of a job's descendants: which left its group, and, once its leader
+//! is gone, whether the group is still the job's.
 use backstage_core::{
     error::Result,
     process::{self, Info, Instance},
@@ -56,9 +56,8 @@ impl Kernel for Live {
 /// account's): every live member of its group, every process whose parent
 /// is one of those or already seen and still the same process, and every
 /// process in the job's session. Each started no earlier than the job. At
-/// most [`SEEN_MAX`] are kept. Best effort, and only ever used to report
-/// what left the group: a process whose parent exited between two looks is
-/// missed.
+/// most [`SEEN_MAX`] are kept; once full, those that ended make room. Best
+/// effort: a process whose parent exited between two looks is missed.
 pub(super) fn observe(
     seen: &mut Vec<Instance>,
     job: &Instance,
@@ -69,6 +68,14 @@ pub(super) fn observe(
         .iter()
         .map(|process| (process.instance.pid, process))
         .collect();
+    let runs = |instance: &Instance| {
+        alive
+            .get(&instance.pid)
+            .is_some_and(|process| process.instance == *instance)
+    };
+    if seen.len() >= SEEN_MAX {
+        seen.retain(runs);
+    }
     let add = |seen: &mut Vec<Instance>, instance: Instance| {
         if seen.len() < SEEN_MAX && !seen.contains(&instance) && instance.start >= job.start {
             seen.push(instance);
@@ -91,11 +98,7 @@ pub(super) fn observe(
     loop {
         let parents: HashSet<i32> = seen
             .iter()
-            .filter(|instance| {
-                alive
-                    .get(&instance.pid)
-                    .is_some_and(|process| process.instance.start == instance.start)
-            })
+            .filter(|instance| runs(instance))
             .map(|instance| instance.pid)
             .collect();
         let mut grew = false;

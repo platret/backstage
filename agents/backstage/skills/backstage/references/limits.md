@@ -314,9 +314,10 @@ shows this task's jobs, `backstage job log ID` the end of a job's output, and
 every job you started before you finish. `left` lists processes that
 left the job's group and still run; Backstage does not stop them, so say so in
 your report. Backstage also ends jobs when the person stops agents or the
-helper comes on screen. A job whose first process is gone ends
-`how: leader-gone`: Backstage signals nothing of it, and `left` lists what
-still runs. A job never sends keys or clicks itself; use Backstage's commands
+helper comes on screen. A job can end with
+`how: leader-gone`: its first process is gone and nothing proves what remains
+is the job's, so Backstage signals nothing of it, and `left` lists what still
+runs. A job never sends keys or clicks itself; use Backstage's commands
 for that. After a lost session, `backstage job list --all` shows every job,
 and `backstage job stop ID --task KEY` stops one of an earlier task
 (`backstage job log ID --task KEY` reads its output). `mismatch` on a job

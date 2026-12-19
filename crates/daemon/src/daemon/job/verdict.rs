@@ -22,14 +22,15 @@ pub(super) struct Observation {
 /// What may be done to a job's group now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Verdict {
-    /// Its leader is still the job's and its group is the helper's: this
-    /// group, and nothing else, may be signalled.
+    /// Its leader, or a process recorded while it ran, is still the job's and
+    /// its group is the helper's: this group, and nothing else, may be
+    /// signalled.
     Signal { pgid: i32 },
     /// Nothing of the job runs any more.
     Ended,
-    /// Its leader is gone while processes of its group remain. They are
-    /// never signalled: without the leader nothing proves the group is
-    /// still the job's.
+    /// Its leader is gone while processes of its group remain, none of them
+    /// recorded while it ran. They are never signalled: nothing proves the
+    /// group is still the job's.
     LeaderGone { remaining: Vec<Info> },
     /// The leader's PID is another process now: the job ended, and its PID
     /// was used again.
@@ -112,7 +113,7 @@ fn consistent(leader: Option<&Info>, members: &[Info], pid: i32) -> bool {
 /// side's copy, when there is one) and `seen` (one fresh look at its
 /// processes, or the error that look met) say, for the helper account
 /// `uid` in this boot. Checked in order: the record, the person's copy,
-/// the boot, the leader, every member.
+/// the boot, the leader, every member, and without a leader a recorded one.
 pub(super) fn verdict(
     record: &Record,
     expect: Option<&Expected>,
@@ -160,11 +161,17 @@ pub(super) fn verdict(
     if live.iter().any(|member| !member.owned_by(uid)) {
         return Verdict::OtherAccount;
     }
-    match (leader, live.is_empty()) {
-        (_, true) => Verdict::Ended,
-        (Some(_), false) => Verdict::Signal { pgid },
-        (None, false) => Verdict::LeaderGone {
+    let recorded = || {
+        live.iter()
+            .any(|member| record.seen.contains(&member.instance))
+    };
+    if live.is_empty() {
+        Verdict::Ended
+    } else if leader.is_some() || recorded() {
+        Verdict::Signal { pgid }
+    } else {
+        Verdict::LeaderGone {
             remaining: live.into_iter().cloned().collect(),
-        },
+        }
     }
 }

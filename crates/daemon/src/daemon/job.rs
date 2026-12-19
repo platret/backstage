@@ -5,10 +5,11 @@
 //! A job is known by the boot it started in, its leader's PID and exact
 //! start time, and its process group, which is the leader's PID: a session
 //! leader can never move to another group. Only that group is ever
-//! signalled, from one place, and only while its leader is still the job's
-//! and the group is the helper's, by a fresh look right before each signal.
-//! A job whose leader is gone is never signalled: what remains of its group
-//! is reported. Nothing is ever found or signalled by name.
+//! signalled, from one place, and only while its leader, or a process of it
+//! recorded by PID and start time, is still in that group and the group is
+//! the helper's, by a fresh look right before each signal. What remains of a
+//! group without either is reported. Nothing is ever found or signalled by
+//! name.
 //!
 //! The daemon's records live beside its socket, one file a job, written
 //! whole at every change of state, and the job's output goes to a log

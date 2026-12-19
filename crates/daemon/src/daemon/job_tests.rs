@@ -358,6 +358,10 @@ fn what_was_seen_stays_within_its_bound() {
     let mut noted = Vec::new();
     observe(&mut noted, &job, &processes, |_| None);
     assert_eq!(noted.len(), observe::SEEN_MAX);
+
+    let survivor = process(6000, later(2), 4312, 4312);
+    observe(&mut noted, &job, &[leader(), survivor.clone()], |_| None);
+    assert_eq!(noted, [leader().instance, survivor.instance]);
 }
 
 #[test]
@@ -1236,6 +1240,67 @@ fn an_adopted_group_without_its_leader_is_reported_never_signalled() {
     jobs.stop_all(StopReason::Person);
     jobs.watch_once(Some(How::OnConsole)).unwrap();
     assert!(table.signals().is_empty());
+}
+
+#[test]
+fn a_job_whose_first_process_ended_is_supervised_through_a_recorded_member() {
+    let member = process(4313, later(1), 4312, 1);
+    let newcomer = process(4314, later(2), 4312, 4313);
+    let mut kept = record();
+    kept.seen = vec![leader().instance, member.instance];
+    let mut due = kept.clone();
+    due.ends_at = 0;
+    for (record, forced, how) in [
+        (&due, None, "timeout"),
+        (&kept, Some(How::Person), "person"),
+        (&kept, Some(How::OnConsole), "on-console"),
+    ] {
+        let table = Table::with(vec![member.clone(), newcomer.clone()]);
+        let (_folder, jobs) = jobs_with(record, &table);
+        let job = shown(&jobs);
+        assert_eq!(
+            job["state"],
+            if how == "timeout" {
+                "stopping"
+            } else {
+                "running"
+            },
+            "{job}"
+        );
+        jobs.watch_once(forced).unwrap();
+        assert_eq!(shown(&jobs)["state"], "stopping");
+        assert_eq!(table.signals(), [(4312, Signal::SIGTERM)]);
+        table.processes.lock().unwrap().clear();
+        assert_eq!(shown(&jobs)["how"], how);
+    }
+}
+
+#[test]
+fn a_leaderless_group_needs_a_recorded_member_still_in_it() {
+    let member = process(4313, later(1), 4312, 1);
+    let mut record = record();
+    let judged = |record: &Record, members: &[Info]| {
+        verdict(record, None, BOOT, UID, Some(&seen(None, members)))
+    };
+    record.seen = vec![member.instance];
+    assert_eq!(
+        judged(&record, std::slice::from_ref(&member)),
+        Verdict::Signal { pgid: 4312 }
+    );
+    let mut exited = member.clone();
+    exited.zombie = true;
+    let unrecorded = process(4314, later(2), 4312, 4313);
+    let reused = process(4313, later(9), 4312, 1);
+    for members in [
+        vec![exited, unrecorded.clone()],
+        vec![unrecorded],
+        vec![reused],
+    ] {
+        assert!(
+            matches!(judged(&record, &members), Verdict::LeaderGone { .. }),
+            "{members:?}"
+        );
+    }
 }
 
 #[test]
