@@ -49,12 +49,15 @@ use serde_json::{Value, json};
 use std::{
     cell::RefCell,
     sync::{
-        Arc, Mutex, OnceLock,
+        Arc, Condvar, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         mpsc::{self, Receiver, SyncSender},
     },
     time::{Duration, Instant},
 };
+
+mod phase;
+use phase::{Event, Phase};
 
 /// How long a request waits for its answer. A new stream sends its first
 /// picture in about 120 ms, and the caller refuses a frame half a second old
@@ -110,6 +113,7 @@ const SILENT_RENEW: Duration = Duration::from_secs(60);
 /// 170–200 ms here. A stop not confirmed in time leaves the source stopping,
 /// and the owner's frames are refused until its own stop settles it.
 const STOP_WAIT: Duration = Duration::from_millis(500);
+const PREPARE_WAIT: Duration = Duration::from_secs(5);
 /// The longest side of a display the stream reads, in pixels.
 const MOST_PIXELS: usize = 16_384;
 /// The most samples a second the stream makes. Each one is a composite the
@@ -319,8 +323,8 @@ struct Pending {
 struct Slot {
     pending: Mutex<Option<Pending>>,
     generation: AtomicU64,
-    stopping: AtomicBool,
-    preparing: AtomicBool,
+    phase: Mutex<Phase>,
+    moved: Condvar,
     /// Whether the screen recorder was restarted, or the stream replaced for
     /// a picture, since the last request.
     restarted: AtomicBool,
@@ -338,9 +342,6 @@ struct Slot {
     renew: Mutex<Option<(Key, Arc<AtomicBool>)>>,
     /// When the stream was last replaced for a picture.
     renewed: Mutex<Option<Instant>>,
-    /// Whether the worker is replacing the stream: set before the old one is
-    /// ended, so a picture that finds none waits for the new one.
-    replacing: AtomicBool,
     /// Frame requests sent to the worker and not yet taken by it.
     queued: AtomicUsize,
     failure: Mutex<Option<(Code, String)>>,
@@ -359,10 +360,41 @@ impl Slot {
     fn take_restarted(&self) -> bool {
         self.restarted.swap(false, Ordering::SeqCst)
     }
-    fn quiescent(&self, running: bool) -> bool {
-        !running
-            && !self.preparing.load(Ordering::Acquire)
-            && !self.stopping.load(Ordering::Acquire)
+    fn phase(&self) -> Phase {
+        *self.phase.lock().unwrap_or_else(|p| p.into_inner())
+    }
+    fn advance(&self, event: Event) -> Phase {
+        let mut phase = self.phase.lock().unwrap_or_else(|p| p.into_inner());
+        *phase = phase.next(event);
+        self.moved.notify_all();
+        *phase
+    }
+    fn once_stopped(&self, within: Duration) -> Phase {
+        let phase = self.phase.lock().unwrap_or_else(|p| p.into_inner());
+        let (phase, _) = self
+            .moved
+            .wait_timeout_while(phase, within, |phase| {
+                matches!(phase, Phase::Stopping { .. })
+            })
+            .unwrap_or_else(|p| p.into_inner());
+        *phase
+    }
+    fn stopping(&self) -> bool {
+        self.phase().stopping()
+    }
+    fn expire(&self, now: Instant) {
+        let waited = self.phase().preparing();
+        if self.advance(Event::Tick(now)) == Phase::Idle && waited {
+            self.diagnostics
+                .setup_errors
+                .fetch_add(1, Ordering::Relaxed);
+            let error = capture_error("ScreenCaptureKit did not answer in time")
+                .with("nativeReason", "shareable-content".into());
+            self.diagnostics.error("start-error", &error);
+        }
+    }
+    fn quiescent(&self) -> bool {
+        self.phase() == Phase::Idle
             && self
                 .pending
                 .lock()
@@ -371,16 +403,16 @@ impl Slot {
     }
 
     fn stop(&self) {
-        self.stopping.store(true, Ordering::Release);
+        self.advance(Event::Stop);
         self.invalidate();
         self.cancel();
     }
     /// End the current stream's right to answer. The pending request's lock
     /// orders this against [`Slot::settle`]: a stream's answer lands either
     /// before its invalidation or not at all.
-    fn invalidate(&self) {
+    fn invalidate(&self) -> u64 {
         let _pending = self.pending.lock().unwrap_or_else(|p| p.into_inner());
-        self.generation.fetch_add(1, Ordering::AcqRel);
+        self.generation.fetch_add(1, Ordering::AcqRel) + 1
     }
     fn failure(&self) -> Option<Error> {
         self.failure
@@ -397,7 +429,7 @@ impl Slot {
     fn failed(&self, pending: &mut Option<Pending>, error: Error) {
         *self.failure.lock().unwrap_or_else(|p| p.into_inner()) =
             Some((error.code, error.error.clone()));
-        self.stopping.store(true, Ordering::Release);
+        self.advance(Event::Stop);
         self.generation.fetch_add(1, Ordering::AcqRel);
         if let Some(request) = pending.take() {
             request.alive.store(false, Ordering::Release);
@@ -459,7 +491,7 @@ impl Slot {
     /// Whether the stream is being replaced or started, so a picture that
     /// finds none current waits for the new one.
     fn restarting(&self) -> bool {
-        self.replacing.load(Ordering::SeqCst) || self.preparing.load(Ordering::SeqCst)
+        self.phase().restarting()
     }
     /// Whether the stream may be replaced for a picture: at most once every
     /// [`RENEW_EVERY`].
@@ -472,7 +504,7 @@ impl Slot {
     /// Whether an ask to open a stream for a picture still holds: the
     /// picture has not ended, and no stop is under way.
     fn opens_for(&self, wanted: &AtomicBool) -> bool {
-        wanted.load(Ordering::Acquire) && !self.stopping.load(Ordering::Acquire)
+        wanted.load(Ordering::Acquire) && !self.stopping()
     }
     /// Whether a request has waited `span` unanswered.
     fn waiting(&self, span: Duration) -> bool {
@@ -830,7 +862,7 @@ pub fn stream_display_rgb(
         .diagnostics
         .requests
         .fetch_add(1, Ordering::Relaxed);
-    if worker.slot.stopping.load(Ordering::Acquire) {
+    if worker.slot.stopping() {
         return Err(worker.slot.failure().unwrap_or_else(cancelled));
     }
     let alive = Arc::new(AtomicBool::new(true));
@@ -848,8 +880,8 @@ pub fn stream_display_rgb(
     };
     worker.slot.queued.fetch_add(1, Ordering::SeqCst);
     let restarted = worker.slot.take_restarted();
-    let sent = !worker.slot.stopping.load(Ordering::Acquire)
-        && worker.messages.try_send(Message::Capture(request)).is_ok();
+    let sent =
+        !worker.slot.stopping() && worker.messages.try_send(Message::Capture(request)).is_ok();
     if !sent {
         worker.slot.queued.fetch_sub(1, Ordering::SeqCst);
         if restarted {
@@ -861,7 +893,7 @@ pub fn stream_display_rgb(
     let mut outcome = sent
         .then(|| receive.recv_timeout(wait))
         .and_then(std::result::Result::ok);
-    if sent && outcome.is_none() && !worker.slot.stopping.load(Ordering::Acquire) {
+    if sent && outcome.is_none() && !worker.slot.stopping() {
         // A failed check earns no wait; the fallback's own check refuses.
         let check = || {
             let checking = Instant::now();
@@ -894,7 +926,7 @@ pub fn stream_display_rgb(
         }
         Some(Err(error)) if !fallback_allowed(&error) => Err(error),
         outcome => {
-            if worker.slot.stopping.load(Ordering::Acquire) {
+            if worker.slot.stopping() {
                 return Err(worker.slot.failure().unwrap_or_else(cancelled));
             }
             // A stream whose samples arrive late still has the screen as it
@@ -923,7 +955,7 @@ pub fn stream_display_rgb(
                 "queue-full"
             } else if outcome.is_some() {
                 "native-error"
-            } else if worker.slot.preparing.load(Ordering::Acquire) {
+            } else if worker.slot.phase().preparing() {
                 "starting"
             } else {
                 "timeout"
@@ -997,9 +1029,7 @@ pub fn stop_display_stream() -> Result<()> {
 struct Watchdog(Instant);
 impl Watchdog {
     fn poll(&mut self, now: Instant, slot: &Slot, check: impl FnOnce() -> Result<()>) {
-        if now.duration_since(self.0) < Duration::from_millis(20)
-            || slot.stopping.load(Ordering::Acquire)
-        {
+        if now.duration_since(self.0) < Duration::from_millis(20) || slot.stopping() {
             return;
         }
         self.0 = now;
@@ -1016,9 +1046,8 @@ impl Watchdog {
 fn receive(
     incoming: &Receiver<Message>,
     slot: &Slot,
-    running: bool,
 ) -> std::result::Result<Message, mpsc::RecvTimeoutError> {
-    if slot.quiescent(running) {
+    if slot.quiescent() {
         // No native source, preparation callback, stop, or request remains.
         // Capture, Stop, and sender departure all wake this blocking receive.
         incoming
@@ -1064,7 +1093,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
                 .map(|source| source.key.clone())
         });
         if let Some(key) = silent
-            && !slot.stopping.load(Ordering::Acquire)
+            && !slot.stopping()
         {
             slot.diagnostics.renewals.fetch_add(1, Ordering::Relaxed);
             if replace(&key, &slot, &run_loop) {
@@ -1076,7 +1105,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
         // request has its own answer, the stream's silence.
         if slot.nudge.swap(false, Ordering::AcqRel)
             && nudged.is_none_or(|at| at.elapsed() >= NUDGE_AFTER)
-            && !slot.stopping.load(Ordering::Acquire)
+            && !slot.stopping()
         {
             RUNNING.with(|running| {
                 if let Some(source) = running.borrow().as_ref()
@@ -1093,7 +1122,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
         // A still stream that brought no sample when asked is replaced: the
         // new stream's first sample proves the picture.
         if let Some(key) = slot.renewal()
-            && !slot.preparing.load(Ordering::Acquire)
+            && !slot.phase().preparing()
             && RUNNING.with(|running| {
                 running
                     .borrow()
@@ -1119,25 +1148,13 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
                 }
             });
         }
-        if slot.stopping.load(Ordering::Acquire) && stop_native(&slot, false).is_ok_and(|done| done)
-        {
-            slot.stopping.store(false, Ordering::Release);
-            preparing = None;
+        slot.expire(Instant::now());
+        if slot.stopping() {
+            let _ = stop_native(&slot, Event::Stop, Duration::ZERO);
         }
-        match receive(&incoming, &slot, RUNNING.with(|r| r.borrow().is_some())) {
+        match receive(&incoming, &slot) {
             Ok(Message::Stop(reply)) => {
-                let result = stop_native(&slot, true).and_then(|done| {
-                    if done {
-                        Ok(())
-                    } else {
-                        Err(capture_error("Native stream stop is still pending"))
-                    }
-                });
-                if result.is_ok() {
-                    slot.stopping.store(false, Ordering::Release);
-                    preparing = None;
-                }
-                let _ = reply.try_send(result);
+                let _ = reply.try_send(stop_native(&slot, Event::Stop, STOP_WAIT));
             }
             Ok(Message::Open(key, wanted)) => {
                 // A stream for one-shot pictures; a running or opening one of
@@ -1152,8 +1169,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
                         .as_ref()
                         .is_some_and(|source| source.key == key)
                 });
-                let opening =
-                    preparing.as_ref() == Some(&key) && slot.preparing.load(Ordering::Acquire);
+                let opening = preparing.as_ref() == Some(&key) && slot.phase().preparing();
                 if aqua
                     && !running
                     && !opening
@@ -1175,7 +1191,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
                     )));
                     continue;
                 }
-                if slot.stopping.load(Ordering::Acquire) {
+                if slot.stopping() {
                     let _ = request
                         .reply
                         .try_send(Err(capture_error("The previous native stream is draining")));
@@ -1196,8 +1212,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
                         .is_some_and(|source| source.key == request.key)
                 });
                 if !matches
-                    && (preparing.as_ref() != Some(&request.key)
-                        || !slot.preparing.load(Ordering::Acquire))
+                    && (preparing.as_ref() != Some(&request.key) || !slot.phase().preparing())
                 {
                     if !replace(&request.key, &slot, &run_loop) {
                         let _ = request
@@ -1215,7 +1230,7 @@ fn run(incoming: Receiver<Message>, slot: Arc<Slot>) {
             // session identity and consent while no frames are requested.
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                let _ = stop_native(&slot, true);
+                let _ = stop_native(&slot, Event::Stop, STOP_WAIT);
                 return;
             }
         }
@@ -1234,18 +1249,16 @@ unsafe impl Send for Newest {}
 /// Stop any stream and its callbacks, then start one for `key`. False while
 /// the old stream's stop is still unconfirmed; it then stays draining.
 fn replace(key: &Key, slot: &Arc<Slot>, run_loop: &CFRetained<CFRunLoop>) -> bool {
-    slot.replacing.store(true, Ordering::SeqCst);
     slot.invalidate();
-    let replaced = if stop_native(slot, true).is_ok_and(|done| done) {
-        *slot.failure.lock().unwrap_or_else(|p| p.into_inner()) = None;
-        prepare(key.clone(), slot.clone(), run_loop.clone());
-        true
-    } else {
-        slot.stopping.store(true, Ordering::Release);
-        false
-    };
-    slot.replacing.store(false, Ordering::SeqCst);
-    replaced
+    if stop_native(slot, Event::Replace, STOP_WAIT).is_err() {
+        slot.advance(Event::Stop);
+        return false;
+    }
+    if !prepare(key.clone(), slot.clone(), run_loop.clone()) {
+        return false;
+    }
+    *slot.failure.lock().unwrap_or_else(|p| p.into_inner()) = None;
+    true
 }
 
 struct Callback {
@@ -1372,6 +1385,13 @@ impl Callback {
     }
 
     fn stopped(&self, check: impl FnOnce() -> Result<()>) {
+        self.report_stop(check);
+        self.slot.advance(Event::EndedByMacos {
+            generation: self.generation,
+        });
+    }
+
+    fn report_stop(&self, check: impl FnOnce() -> Result<()>) {
         if !self.active.swap(false, Ordering::AcqRel)
             || self.slot.generation.load(Ordering::Acquire) != self.generation
         {
@@ -1656,8 +1676,7 @@ struct Running {
     _color_space: CFRetained<CFString>,
     queue: DispatchRetained<DispatchQueue>,
     state: Arc<Callback>,
-    stopped: Option<Receiver<Result<()>>>,
-    stop_error: Option<String>,
+    stop_asked: bool,
 }
 impl Running {
     /// Ask the stream for a sample by giving it its own filter again. On a
@@ -1769,6 +1788,11 @@ impl Running {
                         .setup_successes
                         .fetch_add(1, Ordering::Relaxed);
                 }
+                if !error.is_null() {
+                    started_state
+                        .slot
+                        .advance(Event::EndedByMacos { generation });
+                }
             });
             stream.startCaptureWithCompletionHandler(Some(&started));
             (stream, filter, configuration)
@@ -1782,24 +1806,27 @@ impl Running {
             _color_space: color_space,
             queue,
             state,
-            stopped: None,
-            stop_error: None,
+            stop_asked: false,
         })
     }
 }
 
-fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) {
-    if slot.preparing.swap(true, Ordering::AcqRel) {
-        return;
+fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) -> bool {
+    let generation = slot.invalidate();
+    let until = Instant::now() + PREPARE_WAIT;
+    if !slot
+        .advance(Event::Prepare { generation, until })
+        .prepares(generation)
+    {
+        return false;
     }
-    let generation = slot.generation.load(Ordering::Acquire);
     slot.diagnostics
         .setup_starts
         .fetch_add(1, Ordering::Relaxed);
     let block = RcBlock::new(
         move |content: *mut SCShareableContent, error: *mut NSError| {
-            if slot.generation.load(Ordering::Acquire) != generation {
-                slot.preparing.store(false, Ordering::Release);
+            if !slot.phase().prepares(generation) {
+                slot.advance(Event::Unopened { generation });
                 return;
             }
             // SAFETY: SCK's completion supplies a live content object or error;
@@ -1813,8 +1840,8 @@ fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) {
             let slot = slot.clone();
             let key = key.clone();
             let scheduled = RcBlock::new(move || {
-                if slot.generation.load(Ordering::Acquire) != generation {
-                    slot.preparing.store(false, Ordering::Release);
+                if !slot.phase().prepares(generation) {
+                    slot.advance(Event::Unopened { generation });
                     return;
                 }
                 let result = content
@@ -1831,6 +1858,9 @@ fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) {
                         *slot.serving.lock().unwrap_or_else(|p| p.into_inner()) =
                             Some(source.state.clone());
                         RUNNING.with(|running| *running.borrow_mut() = Some(source));
+                        // Marked until the new stream is published or failed, so a
+                        // picture that finds none meanwhile waits for it.
+                        slot.advance(Event::Opened { generation });
                     }
                     Err(error) => {
                         slot.diagnostics
@@ -1846,11 +1876,9 @@ fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) {
                         if let Some(id) = id {
                             slot.finish(id, Err(error));
                         }
+                        slot.advance(Event::Unopened { generation });
                     }
                 }
-                // Marked until the new stream is published or failed, so a
-                // picture that finds none meanwhile waits for it.
-                slot.preparing.store(false, Ordering::Release);
             });
             // SAFETY: CFRunLoop copies this block and runs it only on its owner.
             // The retained immutable SCK content is handed off once to that worker;
@@ -1868,86 +1896,58 @@ fn prepare(key: Key, slot: Arc<Slot>, run_loop: CFRetained<CFRunLoop>) {
     unsafe {
         SCShareableContent::getShareableContentWithCompletionHandler(&block);
     }
+    true
 }
 
-fn stop_native(slot: &Slot, wait: bool) -> Result<bool> {
-    let stopped = RUNNING.with(|running| -> Result<bool> {
-        let mut running = running.borrow_mut();
-        let Some(source) = running.as_mut() else {
-            return Ok(true);
-        };
-        source.state.active.store(false, Ordering::Release);
-        if source.stopped.is_none() {
-            let (send, receive) = mpsc::sync_channel(1);
-            let completion = RcBlock::new(move |error: *mut NSError| {
-                let result = if error.is_null() {
-                    Ok(())
-                } else {
-                    Err(capture_error(
-                        "ScreenCaptureKit did not confirm stopping; its source remains quarantined",
-                    ))
-                };
-                let _ = send.try_send(result);
-            });
-            // SAFETY: a live stream; completion contains only owned Rust state.
-            unsafe {
-                source
-                    .stream
-                    .stopCaptureWithCompletionHandler(Some(&completion));
+fn stop_native(slot: &Arc<Slot>, why: Event, within: Duration) -> Result<()> {
+    if let Phase::Stopping { generation, .. } = slot.advance(why) {
+        RUNNING.with_borrow_mut(|running| {
+            if let Some(source) = running {
+                source.state.active.store(false, Ordering::Release);
+                if !std::mem::replace(&mut source.stop_asked, true) {
+                    ask_to_stop(&source.stream, slot.clone(), generation);
+                }
             }
-            source.stopped = Some(receive);
-        }
-        let stopped = source.stopped.as_ref().expect("stop receiver");
-        let confirmed = confirmed_stop(stopped, &mut source.stop_error, wait);
-        if let Err(error) = &confirmed {
-            slot.diagnostics.stop_errors.fetch_add(1, Ordering::Relaxed);
-            slot.diagnostics.error("stop-error", error);
-        }
-        if !confirmed? {
-            return Ok(false);
-        }
-        // The delegate cannot access its Rust state after this drain. If a
-        // callback is slow, its one source stays quarantined on this worker.
-        source.queue.exec_sync(|| {});
-        *slot.serving.lock().unwrap_or_else(|p| p.into_inner()) = None;
-        *running = None;
-        Ok(true)
-    })?;
-    Ok(stopped && !slot.preparing.load(Ordering::Acquire))
-}
-
-fn confirmed_stop(
-    receiver: &Receiver<Result<()>>,
-    failed: &mut Option<String>,
-    wait: bool,
-) -> Result<bool> {
-    if let Some(error) = failed {
-        return Err(capture_error(error));
+        });
     }
-    let outcome = if wait {
-        match receiver.recv_timeout(STOP_WAIT) {
-            Ok(result) => Some(result),
-            Err(mpsc::RecvTimeoutError::Timeout) => None,
-            Err(mpsc::RecvTimeoutError::Disconnected) => {
-                Some(Err(capture_error("Native stop acknowledgement was lost")))
+    match slot.once_stopped(within) {
+        Phase::Idle => Ok(()),
+        Phase::Ended { .. } => {
+            if let Some(source) = RUNNING.take() {
+                source.state.active.store(false, Ordering::Release);
+                // The delegate cannot access its Rust state after this drain. If a
+                // callback is slow, its one source stays quarantined on this worker.
+                source.queue.exec_sync(|| {});
             }
+            *slot.serving.lock().unwrap_or_else(|p| p.into_inner()) = None;
+            slot.advance(Event::Drained);
+            Ok(())
         }
-    } else {
-        match receiver.try_recv() {
-            Ok(result) => Some(result),
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => {
-                Some(Err(capture_error("Native stop acknowledgement was lost")))
-            }
+        Phase::Quarantined { .. } => Err(capture_error(
+            "ScreenCaptureKit did not confirm stopping; its source remains quarantined",
+        )),
+        Phase::Preparing { .. }
+        | Phase::Abandoned { .. }
+        | Phase::Running { .. }
+        | Phase::Stopping { .. } => Err(capture_error("Native stream stop is still pending")),
+    }
+}
+
+fn ask_to_stop(stream: &SCStream, slot: Arc<Slot>, generation: u64) {
+    let completion = RcBlock::new(move |error: *mut NSError| {
+        if error.is_null() {
+            slot.advance(Event::StopConfirmed { generation });
+        } else if let Phase::Quarantined { .. } = slot.advance(Event::StopFailed { generation }) {
+            slot.diagnostics.stop_errors.fetch_add(1, Ordering::Relaxed);
+            slot.diagnostics.error(
+                "stop-error",
+                &capture_error("ScreenCaptureKit did not confirm stopping"),
+            );
         }
-    };
-    match outcome {
-        Some(Ok(())) => Ok(true),
-        Some(Err(error)) => {
-            *failed = Some(error.error.clone());
-            Err(error)
-        }
-        None => Ok(false),
+    });
+    // SAFETY: a live stream; completion contains only owned Rust state.
+    unsafe {
+        stream.stopCaptureWithCompletionHandler(Some(&completion));
     }
 }
 

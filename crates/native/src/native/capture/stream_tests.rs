@@ -51,28 +51,41 @@ fn idle_worker_resource_probe_never_requests_native_capture() {
     worker.join().unwrap();
 }
 
+const FOREVER: Duration = Duration::from_secs(3600);
+
+fn preparing(slot: &Slot, wait: Duration) -> u64 {
+    let generation = slot.invalidate();
+    let until = Instant::now() + wait;
+    slot.advance(Event::Replace);
+    assert!(
+        slot.advance(Event::Prepare { generation, until })
+            .prepares(generation)
+    );
+    generation
+}
+
 #[test]
 fn native_objects_preparation_drain_and_any_pending_request_prevent_quiescence() {
     let slot = Slot::default();
-    assert!(slot.quiescent(false));
-    assert!(!slot.quiescent(true));
-    slot.preparing.store(true, Ordering::Release);
-    assert!(!slot.quiescent(false));
-    slot.preparing.store(false, Ordering::Release);
-    slot.stopping.store(true, Ordering::Release);
-    assert!(!slot.quiescent(false));
-    slot.stopping.store(false, Ordering::Release);
+    assert!(slot.quiescent());
+    let generation = preparing(&slot, FOREVER);
+    assert!(!slot.quiescent());
+    slot.advance(Event::Opened { generation });
+    assert!(!slot.quiescent());
+    slot.advance(Event::Stop);
+    assert!(!slot.quiescent());
+    slot.advance(Event::StopConfirmed { generation });
+    assert!(!slot.quiescent());
+    slot.advance(Event::Drained);
+    assert!(slot.quiescent());
     let (pending, _reply) = request(1);
     let alive = pending.alive.clone();
     slot.begin(pending);
-    assert!(!slot.quiescent(false));
+    assert!(!slot.quiescent());
     alive.store(false, Ordering::Release);
-    assert!(
-        !slot.quiescent(false),
-        "pending cancellation must finish first"
-    );
+    assert!(!slot.quiescent(), "pending cancellation must finish first");
     slot.cancel();
-    assert!(slot.quiescent(false));
+    assert!(slot.quiescent());
 }
 
 #[test]
@@ -84,26 +97,28 @@ fn a_capture_wakes_the_quiescent_receiver_and_preparation_restores_timed_polling
     let worker_slot = slot.clone();
     let worker = std::thread::spawn(move || {
         started.send(()).unwrap();
-        let result = receive(&incoming, &worker_slot, false);
+        let result = receive(&incoming, &worker_slot);
         finished.send(()).unwrap();
         let Message::Capture(pending) = result.unwrap() else {
             panic!("expected Capture")
         };
-        worker_slot.preparing.store(true, Ordering::Release);
+        let generation = preparing(&worker_slot, FOREVER);
         worker_slot.begin(pending);
         assert!(matches!(
-            receive(&incoming, &worker_slot, false),
+            receive(&incoming, &worker_slot),
             Err(mpsc::RecvTimeoutError::Timeout)
         ));
-        worker_slot.preparing.store(false, Ordering::Release);
+        worker_slot.advance(Event::Opened { generation });
         // The source now owns a native stream even after its reply is sent.
         worker_slot.finish(1, Ok(shot(42)));
         assert!(matches!(
-            receive(&incoming, &worker_slot, true),
+            receive(&incoming, &worker_slot),
             Err(mpsc::RecvTimeoutError::Timeout)
         ));
+        worker_slot.advance(Event::EndedByMacos { generation });
+        worker_slot.advance(Event::Drained);
         assert!(
-            worker_slot.quiescent(false),
+            worker_slot.quiescent(),
             "confirmed drain permits quiescence"
         );
     });
@@ -132,7 +147,7 @@ fn explicit_stop_and_sender_departure_wake_a_quiescent_receiver() {
         let (finished, outcome) = mpsc::sync_channel(1);
         let worker = std::thread::spawn(move || {
             started.send(()).unwrap();
-            let result = receive(&incoming, &worker_slot, false);
+            let result = receive(&incoming, &worker_slot);
             finished
                 .send(matches!(result, Ok(Message::Stop(_))))
                 .unwrap();
@@ -340,7 +355,7 @@ fn guard_failure_invalidates_the_generation_and_retains_its_permission_error() {
     slot.begin(pending);
     let generation = slot.generation.load(Ordering::Acquire);
     slot.fail(Error::new(Code::Permission, "consent revoked"));
-    assert!(slot.stopping.load(Ordering::Acquire));
+    assert!(slot.stopping());
     assert!(slot.generation.load(Ordering::Acquire) > generation);
     assert_eq!(
         reply
@@ -371,14 +386,14 @@ fn a_live_owner_survives_request_gaps_but_explicit_close_cancels_delivery() {
             checks += 1;
             Ok(())
         });
-        assert!(!slot.stopping.load(Ordering::Acquire));
+        assert!(!slot.stopping());
         assert_eq!(slot.generation.load(Ordering::Acquire), 0);
         assert!(alive.load(Ordering::Acquire));
         assert!(matches!(reply.try_recv(), Err(mpsc::TryRecvError::Empty)));
     }
     assert_eq!(checks, 5);
     slot.stop();
-    assert!(slot.stopping.load(Ordering::Acquire));
+    assert!(slot.stopping());
     assert_eq!(slot.generation.load(Ordering::Acquire), 1);
     assert!(!alive.load(Ordering::Acquire));
     assert_eq!(reply.recv().unwrap().err().unwrap().code, Code::Cancelled);
@@ -403,7 +418,7 @@ fn security_watchdog_stops_an_idle_owner_and_preserves_the_original_refusal() {
         watchdog.poll(start + Duration::from_secs(2), &slot, || {
             Err(Error::new(code, "synthetic refusal"))
         });
-        assert!(slot.stopping.load(Ordering::Acquire));
+        assert!(slot.stopping());
         assert_eq!(slot.generation.load(Ordering::Acquire), 1);
         assert_eq!(reply.recv().unwrap().err().unwrap().code, code);
         assert_eq!(slot.failure().unwrap().code, code);
@@ -422,7 +437,7 @@ fn unexpected_native_stop_is_counted_without_exposing_native_error_text() {
     slot.begin(pending);
     let callback = Callback::new(key(), slot.clone(), 0);
     callback.stopped(|| Ok(()));
-    assert!(slot.stopping.load(Ordering::Acquire));
+    assert!(slot.stopping());
     assert_eq!(reply.recv().unwrap().err().unwrap().code, Code::Capture);
     let stats = slot.diagnostics.snapshot();
     assert_eq!(stats["delegateStopErrors"], 1);
@@ -443,18 +458,17 @@ fn native_stop_after_explicit_close_is_not_reported_as_a_source_failure() {
 
 #[test]
 fn preparing_or_stopping_a_source_prevents_reuse_until_native_drain_completes() {
-    let slot = Slot::default();
-    slot.preparing.store(true, Ordering::Release);
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
     assert!(
-        !stop_native(&slot, false).unwrap(),
+        stop_native(&slot, Event::Stop, Duration::ZERO).is_err(),
         "an outstanding native setup remains quarantined"
     );
-    slot.generation.fetch_add(1, Ordering::AcqRel);
-    slot.preparing.store(false, Ordering::Release);
-    assert!(
-        stop_native(&slot, false).unwrap(),
-        "no native objects remain after setup cancellation"
-    );
+    assert!(slot.stopping());
+    slot.advance(Event::Unopened { generation });
+    stop_native(&slot, Event::Stop, Duration::ZERO)
+        .expect("no native objects remain after setup cancellation");
+    assert!(slot.quiescent());
 }
 
 #[test]
@@ -475,27 +489,120 @@ fn only_capture_availability_errors_can_fall_back_to_the_guarded_source() {
 
 #[test]
 fn failed_or_missing_stop_acknowledgements_never_confirm_a_native_source_is_stopped() {
-    let (send, receive) = mpsc::sync_channel(2);
-    let mut failed = None;
-    assert!(!confirmed_stop(&receive, &mut failed, false).unwrap());
-    send.send(Err(capture_error("native stop failed"))).unwrap();
-    assert!(confirmed_stop(&receive, &mut failed, false).is_err());
-    assert!(failed.is_some());
-    send.send(Ok(())).unwrap();
-    assert!(
-        confirmed_stop(&receive, &mut failed, false).is_err(),
-        "a failed source remains quarantined"
-    );
-    let (send, receive) = mpsc::sync_channel(1);
-    drop(send);
-    assert!(confirmed_stop(&receive, &mut None, false).is_err());
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    slot.advance(Event::Opened { generation });
+    let stop = || stop_native(&slot, Event::Stop, Duration::ZERO);
+    assert!(stop().is_err(), "macOS has not answered");
+    slot.advance(Event::StopFailed { generation });
+    assert!(stop().is_err());
+    slot.advance(Event::StopConfirmed { generation });
+    assert!(stop().is_err(), "a failed source remains quarantined");
+    assert!(!replace_allowed(&slot));
+    assert!(slot.stopping());
+}
+
+fn replace_allowed(slot: &Arc<Slot>) -> bool {
+    stop_native(slot, Event::Replace, Duration::ZERO).is_ok()
 }
 
 #[test]
 fn only_an_explicit_successful_stop_acknowledgement_allows_callback_drain() {
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    slot.advance(Event::Opened { generation });
+    assert!(!replace_allowed(&slot));
+    slot.advance(Event::StopConfirmed { generation });
+    assert!(replace_allowed(&slot));
+}
+
+#[test]
+fn a_stream_macos_already_stopped_is_settled_by_its_own_stop_report() {
+    use super::super::source::Source;
+    use backstage_core::protocol::CaptureBackend;
+    use std::cell::RefCell;
+
+    thread_local! { static SLOT: RefCell<Arc<Slot>> = RefCell::default(); }
+    fn stop() -> Result<()> {
+        SLOT.with_borrow(|slot| stop_native(slot, Event::Stop, Duration::ZERO))
+    }
+
+    for reported in [false, true] {
+        for stop_failed_first in [false, true] {
+            let slot = Arc::new(Slot::default());
+            SLOT.set(slot.clone());
+            let source = Source::new(stop);
+            let owner = source.admit(CaptureBackend::ScreenCaptureKit).unwrap();
+            let generation = preparing(&slot, FOREVER);
+            slot.advance(Event::Opened { generation });
+            let stream = Callback::new(key(), slot.clone(), generation);
+            if stop_failed_first {
+                slot.stop();
+                slot.advance(Event::StopFailed { generation });
+            }
+            if reported {
+                stream.stopped(|| {
+                    assert!(!slot.stopping(), "the worker waits for the whole report");
+                    Ok(())
+                });
+            }
+            slot.advance(Event::Stop);
+            slot.advance(Event::StopFailed { generation });
+
+            let _ = source.stop(owner, None);
+            let later: Vec<_> = (0..3).map(|_| source.one_shot(|| ())).collect();
+            assert!(
+                later.iter().all(|later| later.is_ok() == reported),
+                "macOS said the stream ended: {reported}; captures after it: {later:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_preparation_that_never_answers_is_given_up_and_its_late_answer_changes_nothing() {
+    let slot = Arc::new(Slot::default());
+    let late = preparing(&slot, Duration::ZERO);
+    let (messages, incoming) = mpsc::sync_channel(2);
+    let shared = slot.clone();
+    let worker = std::thread::spawn(move || run(incoming, shared));
+    let given_up = Instant::now() + Duration::from_secs(10);
+    while !slot.quiescent() && Instant::now() < given_up {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(slot.quiescent(), "{:?}", slot.phase());
+    assert_eq!(slot.diagnostics.snapshot()["setupErrors"], 1);
+    slot.stop();
     let (send, receive) = mpsc::sync_channel(1);
-    send.send(Ok(())).unwrap();
-    assert!(confirmed_stop(&receive, &mut None, false).unwrap());
+    messages.send(Message::Stop(send)).unwrap();
+    receive
+        .recv_timeout(Duration::from_secs(2))
+        .unwrap()
+        .expect("nothing is left to stop");
+    drop(messages);
+    worker.join().unwrap();
+
+    slot.advance(Event::Unopened { generation: late });
+    assert_eq!(slot.phase(), Phase::Idle);
+    let newer = preparing(&slot, FOREVER);
+    slot.advance(Event::Unopened { generation: late });
+    assert!(!slot.phase().prepares(late));
+    assert!(slot.phase().prepares(newer));
+}
+
+#[test]
+fn a_stop_during_a_replacement_keeps_the_new_stream_from_opening() {
+    let slot = Arc::new(Slot::default());
+    assert!(replace_allowed(&slot));
+    slot.stop();
+    let generation = slot.invalidate();
+    let until = Instant::now() + FOREVER;
+    assert!(
+        !slot
+            .advance(Event::Prepare { generation, until })
+            .prepares(generation)
+    );
+    assert!(slot.stopping());
 }
 
 /// A CoreVideo allocation containing synthetic colors, never a screen image.
@@ -859,7 +966,7 @@ fn a_changed_session_refuses_the_kept_picture_and_ends_the_stream() {
     let refusal = reply.recv().unwrap().err().expect("no pixels");
     assert_eq!(refusal.code, Code::SessionChanged);
     assert!(!fallback_allowed(&refusal));
-    assert!(slot.stopping.load(Ordering::Acquire));
+    assert!(slot.stopping());
     assert!(!callback.active.load(Ordering::Acquire));
     assert_eq!(slot.diagnostics.snapshot()["reusedFrames"], 0);
 }
@@ -1004,7 +1111,7 @@ fn a_picture_copied_while_its_stream_is_replaced_is_dropped_and_the_request_wait
     heard_long_ago(&callback, SILENCE);
     callback.silent(1);
     assert!(unanswered(&reply), "the new stream answers it");
-    assert!(!slot.stopping.load(Ordering::Acquire));
+    assert!(!slot.stopping());
     assert!(slot.failure().is_none());
     assert_eq!(slot.diagnostics.snapshot()["reusedFrames"], 0);
 }
@@ -1019,7 +1126,7 @@ fn an_answer_settled_after_its_stream_was_invalidated_neither_lands_nor_fails_th
     callback.settle(Ok(Some((1, shot(7)))));
     callback.settle(Err(Error::new(Code::SessionChanged, "too late")));
     assert!(unanswered(&reply), "the new stream answers it");
-    assert!(!slot.stopping.load(Ordering::Acquire));
+    assert!(!slot.stopping());
     assert!(slot.failure().is_none());
     assert!(callback.active.load(Ordering::Acquire));
 }
@@ -1035,7 +1142,7 @@ fn a_replaced_streams_late_stop_report_never_fails_its_replacement() {
         Ok(())
     });
     assert!(unanswered(&reply), "the new stream answers it");
-    assert!(!slot.stopping.load(Ordering::Acquire));
+    assert!(!slot.stopping());
     assert!(slot.failure().is_none());
 }
 
@@ -1235,13 +1342,16 @@ fn a_sample_that_came_before_the_ask_proves_no_one_shot_picture_however_late_it_
 
 #[test]
 fn a_stop_screencapturekit_confirms_in_its_usual_time_is_confirmed() {
-    let (send, receive) = mpsc::sync_channel(1);
+    let slot = Arc::new(Slot::default());
+    let generation = preparing(&slot, FOREVER);
+    slot.advance(Event::Opened { generation });
+    let answering = slot.clone();
     // ScreenCaptureKit takes 170-200 ms, sometimes a little more.
     let confirming = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(250));
-        send.send(Ok(())).unwrap();
+        answering.advance(Event::StopConfirmed { generation });
     });
-    assert!(confirmed_stop(&receive, &mut None, true).unwrap());
+    stop_native(&slot, Event::Stop, STOP_WAIT).unwrap();
     confirming.join().unwrap();
 }
 
@@ -1388,7 +1498,7 @@ fn an_ask_to_open_a_stream_holds_only_while_its_picture_runs_and_no_stop_is_unde
     assert!(slot.opens_for(&wanted));
     slot.stop();
     assert!(!slot.opens_for(&wanted), "a stop is under way");
-    slot.stopping.store(false, Ordering::Release);
+    slot.advance(Event::Drained);
     assert!(slot.opens_for(&wanted));
     drop(Ended(wanted.clone()));
     assert!(
@@ -1439,9 +1549,11 @@ fn a_frame_request_already_sent_puts_a_replacement_off_and_one_sent_after_waits_
 fn a_stream_being_replaced_or_started_is_waited_for() {
     let slot = Slot::default();
     assert!(!slot.restarting());
-    slot.replacing.store(true, Ordering::SeqCst);
+    slot.advance(Event::Replace);
     assert!(slot.restarting());
-    slot.replacing.store(false, Ordering::SeqCst);
-    slot.preparing.store(true, Ordering::SeqCst);
+    slot.advance(Event::Stop);
+    assert!(!slot.restarting());
+    slot.advance(Event::Drained);
+    preparing(&slot, FOREVER);
     assert!(slot.restarting());
 }
