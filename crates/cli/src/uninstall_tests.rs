@@ -277,6 +277,7 @@ const EVERY_EFFECT: [&str; 5] = ["opener", "login", "agents", "trash", "settings
 
 #[test]
 fn uninstall_retains_the_app_and_settings_while_menu_bar_shutdown_is_unconfirmed() {
+    crate::menubar::LISTED.with(|listing| *listing.borrow_mut() = Some(Vec::new()));
     let dir = tempfile::tempdir().unwrap();
     let found = removable(dir.path(), true);
     let (outcome, reached, _) = rest_of(dir.path(), &found);
@@ -297,6 +298,7 @@ fn uninstall_retains_the_app_and_settings_while_menu_bar_shutdown_is_unconfirmed
     assert!(serving.is_some());
     let (outcome, reached, removed) = rest_of(dir.path(), &found);
     drop(serving);
+    crate::menubar::LISTED.with(|listing| listing.borrow_mut().take());
     let error = outcome.unwrap_err();
     assert!(
         error.error.ends_with(
