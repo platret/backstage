@@ -144,6 +144,7 @@ pub(super) struct Engine {
     pub(super) posted: u64,
     source: Source,
     held: Option<Button>,
+    perhaps_held: Vec<Button>,
     dock_down: Option<dock::Down>,
     pub(super) dock_pressed: bool,
     held_keys: Vec<u16>,
@@ -195,6 +196,7 @@ impl Engine {
             posted: 0,
             source,
             held: None,
+            perhaps_held: Vec::new(),
             dock_down: None,
             dock_pressed: false,
             held_keys: Vec::new(),
@@ -332,12 +334,8 @@ impl Engine {
             self.position = self.on_display(CGEvent::location(Some(&now)));
         }
         self.flags = MODIFIER_KEYS.iter().fold(0, |all, (_, mask)| all | mask);
-        let mut released = self.release();
-        for button in [Button::Middle, Button::Right, Button::Left] {
-            self.held = Some(button);
-            released = self.release();
-        }
-        if let Err(error) = released {
+        self.perhaps_held = vec![Button::Left, Button::Right, Button::Middle];
+        if let Err(error) = self.release() {
             eprintln!("Held input could not be let go yet: {}", error.error);
         }
     }
@@ -538,7 +536,11 @@ impl Engine {
 
     /// Let go of every button and key still held, and save that.
     fn release_held(&mut self) -> Result<()> {
-        if let Some(button) = self.held {
+        if !self.perhaps_held.is_empty() {
+            self.release_modifiers()?;
+        }
+        while let Some(button) = self.held.or_else(|| self.perhaps_held.pop()) {
+            self.held = Some(button);
             self.mouse(
                 Mouse::from(button).up,
                 self.position,
@@ -567,6 +569,7 @@ impl Engine {
 
     pub(super) fn held_input(&self) -> bool {
         self.held.is_some()
+            || !self.perhaps_held.is_empty()
             || self.dock_down.is_some()
             || !self.held_keys.is_empty()
             || self.flags != 0

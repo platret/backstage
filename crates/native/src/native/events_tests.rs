@@ -489,10 +489,11 @@ fn a_full_disk_puts_off_letting_go_of_everything_but_not_the_start() {
     let full = path.with_extension("pending");
     std::fs::create_dir(&full).unwrap();
 
-    let (outcome, mut engine, seen) = recovered(&path, own_epoch());
-    assert!(outcome.is_ok(), "{outcome:?}");
+    let (tap, seen) = tap::Tap::new();
+    let mut engine = Engine::tapped(own_epoch(), None, tap);
+    engine.recover(path).unwrap();
     assert!(
-        posts(&seen).is_empty(),
+        posts(&seen.lock().unwrap()).is_empty(),
         "nothing is posted before it is recorded"
     );
     assert!(engine.unsettled(), "it is tried again");
@@ -500,4 +501,22 @@ fn a_full_disk_puts_off_letting_go_of_everything_but_not_the_start() {
     std::fs::remove_dir(&full).unwrap();
     engine.release().unwrap();
     assert!(!engine.unsettled());
+    let released: Vec<_> = posts(&seen.lock().unwrap())
+        .iter()
+        .map(|posted| (posted.kind, posted.key))
+        .collect();
+    let modifier = CGEventType::FlagsChanged.0;
+    assert_eq!(
+        released,
+        [
+            (modifier, 55),
+            (modifier, 56),
+            (modifier, 58),
+            (modifier, 59),
+            (modifier, 63),
+            (CGEventType::OtherMouseUp.0, 0),
+            (CGEventType::RightMouseUp.0, 0),
+            (CGEventType::LeftMouseUp.0, 0),
+        ]
+    );
 }
