@@ -199,7 +199,8 @@ fn framed<'a>(
 /// The one listed window a window Accessibility describes is: of every
 /// window of process `pid` at its `frame` (see [`framed`]), those at a
 /// layer its `subrole` allows and whose title, when both are known, holds
-/// the other's (Chrome adds its own name to what Accessibility reports). A
+/// the other's (Chrome adds its own name to what Accessibility reports, and
+/// lists its sign-in window by that name alone, which tells nothing). A
 /// floating panel is never at the ordinary layer; any other window, a
 /// document, dialog or sheet, may be raised above it, so no layer is ruled
 /// out.
@@ -214,7 +215,9 @@ pub fn described(
     let mut matching = framed(windows, pid, frame).filter(|window| {
         !(floating && window.layer == 0)
             && match (window.title.as_deref(), title) {
-                (Some(listed), Some(title)) => title.contains(listed) || listed.contains(title),
+                (Some(listed), Some(title)) => {
+                    window.title == window.owner || title.contains(listed) || listed.contains(title)
+                }
                 _ => true,
             }
     });

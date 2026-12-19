@@ -1503,6 +1503,21 @@ fn a_window_is_known_only_by_a_unique_frame_match_in_the_same_process() {
         Listed::One(DOCUMENT),
         "a title the list does not show proves nothing either way"
     );
+    let only_the_app = Window {
+        title: document().owner,
+        ..document()
+    };
+    assert_eq!(
+        number(std::slice::from_ref(&only_the_app), APP, &window),
+        Listed::One(DOCUMENT),
+        "a title that is only the app's name proves nothing either way"
+    );
+    let beside = numbered(4121, APP, Some("Letter.txt"), (100.0, 100.0, 400.0, 300.0));
+    assert_eq!(
+        number(&[only_the_app, beside], APP, &window),
+        Listed::Several,
+        "nor does it rule out a window beside it"
+    );
 }
 
 #[test]
