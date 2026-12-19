@@ -83,6 +83,11 @@ impl Store {
     fn of(daemon: &Path, records: &'static Records) -> Result<Self> {
         let folder = RecordFolder::at(daemon, records);
         folder.make()?;
+        folder.sweep(|name| {
+            name.strip_suffix(".log")
+                .and_then(JobId::parse)
+                .is_some_and(|id| !folder.holds(&id))
+        });
         Ok(Self {
             folder,
             unwritten: HashMap::new(),

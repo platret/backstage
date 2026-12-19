@@ -96,3 +96,48 @@ fn a_failed_entry_or_metadata_read_leaves_the_listing_incomplete() {
     assert!(!listing.complete);
     assert_eq!(listing.keys.len(), 1, "the unreadable record stays known");
 }
+
+#[test]
+fn a_failed_record_write_leaves_no_partial_file() {
+    const TEST: &str = "record_folder::tests::a_failed_record_write_leaves_no_partial_file";
+    static RECORDS: Records = Records {
+        folder: "records",
+        noun: "test",
+        lock_wait: Duration::ZERO,
+        durability: Durability::Kernel,
+        bytes: 1 << 20,
+    };
+    if std::env::var_os("BACKSTAGE_LIMITED_TEST").is_none() {
+        let output = crate::spawn::output(
+            std::process::Command::new("/bin/sh")
+                .args([
+                    "-c",
+                    "trap '' XFSZ; ulimit -f 8; exec \"$0\" --exact \"$1\" --nocapture",
+                ])
+                .arg(std::env::current_exe().unwrap())
+                .arg(TEST)
+                .env("BACKSTAGE_LIMITED_TEST", "1"),
+        )
+        .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let parent = tempfile::tempdir().unwrap();
+    let folder = RecordFolder::<Key>::at(parent.path(), &RECORDS);
+    folder.make().unwrap();
+    let key = Key::of(crate::host::Host::Codex, "full");
+    folder.write(&key, b"{}").unwrap();
+    folder.remove(&key);
+    assert!(folder.write(&key, &vec![b' '; 64 * 1024]).is_err());
+
+    let left: Vec<_> = fs::read_dir(folder.directory())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert!(left.is_empty(), "left after a failed write: {left:?}");
+}

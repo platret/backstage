@@ -2723,3 +2723,26 @@ fn an_ended_job_is_not_kept_for_process_numbers_used_again() {
     unrelated.wait().unwrap();
     assert_eq!(kept, [false, false]);
 }
+
+#[test]
+fn opening_jobs_sweeps_logs_and_partials_without_a_record() {
+    let table = Table::with(vec![leader()]);
+    let (folder, jobs) = jobs_with(&record(), &table);
+    drop(jobs);
+    let jobs = folder.path().join("jobs");
+    let own = jobs.join(format!("{ID}.log"));
+    std::fs::write(&own, b"kept").unwrap();
+    let orphans = [
+        jobs.join("0123456789ab.json.partial"),
+        folder.path().join("commands/0123456789ab.json.partial"),
+        jobs.join("ba9876543210.log"),
+    ];
+    for orphan in &orphans {
+        std::fs::write(orphan, b"").unwrap();
+    }
+    let _jobs = opened(folder.path(), &table);
+
+    assert!(own.exists());
+    let left: Vec<_> = orphans.iter().filter(|path| path.exists()).collect();
+    assert!(left.is_empty(), "left for good: {left:?}");
+}

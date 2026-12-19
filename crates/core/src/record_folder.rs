@@ -406,9 +406,15 @@ impl<K: RecordName> RecordFolder<K> {
     pub fn write(&self, key: &K, bytes: &[u8]) -> Result<()> {
         let path = self.path(key);
         let partial = path.with_extension("json.partial");
-        write_private_with(&partial, bytes, self.records.durability)
-            .map_err(context("Write record", &path))?;
-        fs::rename(&partial, &path).map_err(|error| Error::writing(&path, error))?;
+        let placed = write_private_with(&partial, bytes, self.records.durability)
+            .map_err(context("Write record", &path))
+            .and_then(|()| {
+                fs::rename(&partial, &path).map_err(|error| Error::writing(&path, error))
+            });
+        if placed.is_err() {
+            let _ = fs::remove_file(&partial);
+        }
+        placed?;
         if self.records.durability == Durability::Disk {
             sync_folder("Sync record directory", &self.directory)?;
         }
@@ -418,6 +424,25 @@ impl<K: RecordName> RecordFolder<K> {
     /// Remove `key`'s record.
     pub fn remove(&self, key: &K) {
         let _ = fs::remove_file(self.path(key));
+    }
+
+    /// Remove unfinished writes, and every other file whose name is `stale`,
+    /// while nothing writes to the folder.
+    pub fn sweep(&self, stale: impl Fn(&str) -> bool) {
+        let entries = fs::read_dir(&self.directory)
+            .into_iter()
+            .flatten()
+            .flatten();
+        let swept: Vec<_> = entries
+            .filter(|entry| {
+                let name = entry.file_name();
+                name.to_str()
+                    .is_some_and(|name| name.ends_with(".json.partial") || stale(name))
+            })
+            .collect();
+        for entry in swept {
+            let _ = fs::remove_file(entry.path());
+        }
     }
 
     /// The folder's lock, held by writers and complete cleanup scans.
