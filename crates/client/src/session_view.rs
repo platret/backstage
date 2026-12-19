@@ -146,6 +146,34 @@ impl Shown {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Facts {
+    needs_you: bool,
+    acting: bool,
+    recovering: bool,
+    queued: bool,
+    recently: bool,
+    ended: bool,
+}
+
+impl Facts {
+    fn state(self) -> (SessionState, Option<WaitingFor>) {
+        if self.needs_you {
+            (SessionState::NeedsYou, None)
+        } else if self.acting {
+            (SessionState::Acting, None)
+        } else if self.recovering && (self.queued || (self.recently && !self.ended)) {
+            (SessionState::Waiting, Some(WaitingFor::Recovery))
+        } else if self.queued {
+            (SessionState::Waiting, Some(WaitingFor::Helper))
+        } else if self.ended {
+            (SessionState::Ended, None)
+        } else {
+            (SessionState::Idle, None)
+        }
+    }
+}
+
 impl Scene<'_> {
     /// Current work and recovery attention for `who`, without reviving an
     /// ended lifetime. Record-backed callers use the frozen projection.
@@ -167,19 +195,15 @@ impl Scene<'_> {
             .and_then(|row| row.age(self.now))
             .is_some_and(|age| age < RECOVERY_WAIT.as_nanos());
 
-        let (state, waiting_for) = if needs_you {
-            (SessionState::NeedsYou, None)
-        } else if holds || running {
-            (SessionState::Acting, None)
-        } else if self.pending && (note.is_some() || (recently && !ended)) {
-            (SessionState::Waiting, Some(WaitingFor::Recovery))
-        } else if note.is_some() {
-            (SessionState::Waiting, Some(WaitingFor::Helper))
-        } else if ended {
-            (SessionState::Ended, None)
-        } else {
-            (SessionState::Idle, None)
-        };
+        let (state, waiting_for) = Facts {
+            needs_you,
+            acting: holds || running,
+            recovering: self.pending,
+            queued: note.is_some(),
+            recently,
+            ended,
+        }
+        .state();
 
         let waiting_seconds = note
             .filter(|_| waiting_for == Some(WaitingFor::Helper))

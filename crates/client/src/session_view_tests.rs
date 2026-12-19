@@ -810,3 +810,46 @@ fn showing_a_session_samples_each_bounded_waiter_once_however_often_it_is_shown(
     assert_eq!(reads, BUDGET);
     drop(hold);
 }
+
+#[test]
+fn every_fact_about_a_session_leads_to_one_state() {
+    use SessionState::{Acting, Ended, Idle, NeedsYou, Waiting};
+    use WaitingFor::{Helper, Recovery};
+
+    let calm = [
+        ([false, false, false, false], (Idle, None)),
+        ([false, false, false, true], (Ended, None)),
+        ([false, false, true, false], (Idle, None)),
+        ([false, false, true, true], (Ended, None)),
+        ([false, true, false, false], (Waiting, Some(Helper))),
+        ([false, true, false, true], (Waiting, Some(Helper))),
+        ([false, true, true, false], (Waiting, Some(Helper))),
+        ([false, true, true, true], (Waiting, Some(Helper))),
+        ([true, false, false, false], (Idle, None)),
+        ([true, false, false, true], (Ended, None)),
+        ([true, false, true, false], (Waiting, Some(Recovery))),
+        ([true, false, true, true], (Ended, None)),
+        ([true, true, false, false], (Waiting, Some(Recovery))),
+        ([true, true, false, true], (Waiting, Some(Recovery))),
+        ([true, true, true, false], (Waiting, Some(Recovery))),
+        ([true, true, true, true], (Waiting, Some(Recovery))),
+    ];
+    for ([recovering, queued, recently, ended], expected) in calm {
+        for (needs_you, acting, expected) in [
+            (false, false, expected),
+            (false, true, (Acting, None)),
+            (true, false, (NeedsYou, None)),
+            (true, true, (NeedsYou, None)),
+        ] {
+            let facts = Facts {
+                needs_you,
+                acting,
+                recovering,
+                queued,
+                recently,
+                ended,
+            };
+            assert_eq!(facts.state(), expected, "{facts:?}");
+        }
+    }
+}
