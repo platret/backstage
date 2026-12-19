@@ -19,19 +19,43 @@ use std::{
 fn a_stage_keeps_requests_whose_outcome_is_unknown() {
     let sandbox = Sandbox::new();
     let stage = stage_in(&sandbox.root, &backstage_core::files::token());
-    assert!(!requests(&stage));
+    assert!(!may_run(&stage));
 
     fs::write(stage.join("controller.lock"), b"").unwrap();
-    assert!(!requests(&stage), "a lock is not a request");
+    assert!(!may_run(&stage), "a lock is not a request");
 
     fs::create_dir(stage.join("read-ab12")).unwrap();
     assert!(
-        !requests(&stage),
+        !may_run(&stage),
         "a read left behind has nothing to recover"
     );
 
     fs::create_dir(stage.join("request-ab12")).unwrap();
-    assert!(requests(&stage));
+    assert!(may_run(&stage));
+}
+
+#[test]
+fn a_request_no_helper_login_can_run_any_more_is_past() {
+    let sandbox = Sandbox::new();
+    let stage = stage_in(&sandbox.root, &backstage_core::files::token());
+    let request = stage.join("request-ab12");
+    fs::create_dir(&request).unwrap();
+    let packet = json!({"version": 1, "expected": {"uid": UID, "capturePid": 9,
+        "securitySessionId": 41, "displayId": 7, "width": 100.0, "height": 100.0},
+        "request": {"operation": "run", "argv": []}});
+    fs::write(request.join("packet.json"), packet.to_string()).unwrap();
+
+    assert_eq!(requests(&stage, None), Here::MayRun);
+    assert_eq!(requests(&stage, Some(41)), Here::MayRun);
+    assert_eq!(requests(&stage, Some(42)), Here::Idle);
+
+    fs::write(request.join("packet.json"), b"torn").unwrap();
+    assert_eq!(requests(&stage, Some(42)), Here::MayRun);
+    fs::File::open(&request)
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH + Duration::from_secs(60))
+        .unwrap();
+    assert_eq!(requests(&stage, None), Here::Idle, "made before this boot");
 }
 
 /// A stage that cannot be read may hold a plan or a request, so it counts
@@ -40,18 +64,18 @@ fn a_stage_keeps_requests_whose_outcome_is_unknown() {
 fn a_stage_that_cannot_be_read_counts_as_holding_a_plan_and_a_request() {
     let sandbox = Sandbox::new();
     let stage = stage_in(&sandbox.root, &backstage_core::files::token());
-    assert!(!planned(&stage) && !requests(&stage));
+    assert!(!planned(&stage) && !may_run(&stage));
     assert!(abandoned(&stage));
 
     fs::set_permissions(&stage, fs::Permissions::from_mode(0o000)).unwrap();
-    let (plan, request, cut_short) = (planned(&stage), requests(&stage), abandoned(&stage));
+    let (plan, request, cut_short) = (planned(&stage), may_run(&stage), abandoned(&stage));
     fs::set_permissions(&stage, fs::Permissions::from_mode(0o700)).unwrap();
     assert!(plan, "a plan that cannot be looked for may be there");
     assert!(request, "a request that cannot be looked for may be there");
     assert!(!cut_short);
 
     assert!(
-        requests(&sandbox.root.join("missing")),
+        may_run(&sandbox.root.join("missing")),
         "a folder that cannot be read"
     );
 }
@@ -201,15 +225,18 @@ fn only_old_readable_plans_without_unknown_requests_are_pruned() {
         "a command's folder is never a plan"
     );
     assert!(older(&sandbox.root, "environment-plan-", UNUSED).is_empty());
-    assert!(!prunable(&stage, &id, 501), "no plan to ask about");
+    assert!(
+        kept_plan(&stage, &id, 501).is_none(),
+        "no plan to ask about"
+    );
 
     write_plan(&stage, &id, 501);
-    assert!(prunable(&stage, &id, 501));
-    assert!(!prunable(&stage, &id, 502), "another helper's plan");
-    assert!(!prunable(&stage, &backstage_core::files::token(), 501));
-
-    fs::create_dir(stage.join("request-ab12")).unwrap();
-    assert!(!prunable(&stage, &id, 501));
+    assert!(kept_plan(&stage, &id, 501).is_some());
+    assert!(
+        kept_plan(&stage, &id, 502).is_none(),
+        "another helper's plan"
+    );
+    assert!(kept_plan(&stage, &backstage_core::files::token(), 501).is_none());
 }
 
 /// A command's folder, kept when the command was stopped or its reply was

@@ -5,6 +5,7 @@
 use super::{
     installs::InstallPhase,
     model::{Node, Operation, Phase},
+    undo::There,
 };
 use backstage_core::lenient::Lenient;
 use serde::{Deserialize, Serialize};
@@ -52,9 +53,13 @@ impl WorkerReply {
         self.ok == Some(true) && self.phase == Some(phase) && self.resume_required == Some(false)
     }
 
-    /// Whether the helper said it never started this plan.
-    pub(crate) fn never_started(&self) -> bool {
-        self.ok == Some(false) && self.error == super::worker::MISSING
+    pub(crate) fn there(&self) -> Option<There> {
+        match (self.ok, self.phase) {
+            (Some(false), _) if self.error == super::worker::MISSING => Some(There::NeverStarted),
+            (Some(true), Some(phase)) => Some(There::At(phase)),
+            (Some(true), None) => Some(There::Unreadable),
+            _ => None,
+        }
     }
 }
 

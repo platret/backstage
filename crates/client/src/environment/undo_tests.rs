@@ -205,3 +205,35 @@ fn reply_observations_preserve_explicit_proof_and_error_defaults() {
         assert_eq!(reply.error, worker::MISSING);
     }
 }
+
+#[test]
+fn what_undoing_a_plan_still_takes_follows_from_both_sides() {
+    use {Here::*, Need::*, Phase::*, PlanPhase as P, There::*};
+    let table = [
+        (NeverStarted, [P::Gone, P::Previewed, P::Unknown]),
+        (At(Applying), [P::Applying; 3]),
+        (At(Applied), [P::Applied; 3]),
+        (At(RollingBack), [P::RollingBack; 3]),
+        (At(RolledBack), [P::RolledBack; 3]),
+        (Unreadable, [P::Unknown; 3]),
+    ];
+    for (there, expected) in table {
+        for (here, phase) in [Here::Nothing, Idle, MayRun].into_iter().zip(expected) {
+            assert_eq!(P::of(there, here), phase, "{there:?} {here:?}");
+        }
+        assert_eq!(P::of(there, Running), P::Running, "{there:?}");
+    }
+
+    for (phase, need) in [
+        (P::Previewed, Need::Nothing),
+        (P::Applying, RollBack),
+        (P::Applied, RollBack),
+        (P::RollingBack, RollBack),
+        (P::RolledBack, Need::Nothing),
+        (P::Running, Need::Unknown),
+        (P::Unknown, Need::Unknown),
+        (P::Gone, Need::Nothing),
+    ] {
+        assert_eq!(phase.undoing(), need, "{phase:?}");
+    }
+}

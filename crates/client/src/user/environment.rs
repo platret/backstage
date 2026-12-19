@@ -18,7 +18,7 @@ use crate::{
         reply::{InstallState, ShownFile, TransactionSummary, Transactions, WorkerReply},
         runner::ENVIRONMENT_TARGET,
         stage::*,
-        undo::PlanPhase,
+        undo::{Here, Need, PlanPhase, There},
         *,
     },
     task::{self, Claims},
@@ -230,7 +230,7 @@ async fn send(
         crate::client::RUN_TIMEOUT
     };
     let result = dispatch_as(client, held, helper, &stage, request, timeout).await;
-    if !delivery_uncertain(&result) && !requests(&stage) {
+    if !delivery_uncertain(&result) && !may_run(&stage) {
         discard(&stage);
     }
     result
@@ -272,7 +272,7 @@ async fn list_as(
     helper: &str,
     all: bool,
 ) -> Result<(Vec<Frozen>, Transactions)> {
-    let here = frozen(shared_folder(client)?, login.uid);
+    let here = frozen_now(client, login.uid).await?;
     let there = transactions(client, helper, all, &here).await?;
     Ok((here, there))
 }
@@ -312,9 +312,18 @@ async fn ask(client: &Client, helper: &str, all: bool, ids: Vec<String>) -> Resu
         .map_err(|cause| Error::new(Code::Protocol, malformed).with_source(cause))
 }
 
+async fn frozen_now(client: &Client, uid: u32) -> Result<Vec<Frozen>> {
+    let shared = shared_folder(client)?;
+    let here = frozen(shared, uid, None);
+    if here.iter().all(|plan| plan.here != Here::MayRun) {
+        return Ok(here);
+    }
+    Ok(frozen(shared, uid, Some(session(client).await?)))
+}
+
 /// The plan folders beside the shared command in `shared` that hold a plan
 /// for helper `uid` or a request whose outcome is unknown.
-fn frozen(shared: &Path, uid: u32) -> Vec<Frozen> {
+fn frozen(shared: &Path, uid: u32, session: Option<u64>) -> Vec<Frozen> {
     leftovers(shared)
         .into_iter()
         .filter_map(|stage| {
@@ -322,15 +331,15 @@ fn frozen(shared: &Path, uid: u32) -> Vec<Frozen> {
             let id = name.strip_prefix("environment-plan-")?.to_owned();
             let files = kept_plan(&stage, &id, uid)
                 .map(|plan| file_report(&plan).iter().map(ShownFile::from).collect());
-            let request = requests(&stage);
-            if files.is_none() && !request {
+            let here = requests(&stage, session);
+            if files.is_none() && here != Here::MayRun {
                 return None;
             }
+            let here = if held(&stage) { Here::Running } else { here };
             Some(Frozen::new(
                 id,
                 files,
-                request,
-                held(&stage),
+                here,
                 changed_ms(&stage).unwrap_or(0),
             ))
         })
@@ -354,7 +363,7 @@ pub(crate) async fn plan_states_in(
     ids: &[Token],
 ) -> Result<Vec<PlanState>> {
     let helper = helper_name(login.uid)?;
-    let here = frozen(shared_folder(client)?, login.uid);
+    let here = frozen_now(client, login.uid).await?;
     let mut transactions: Vec<TransactionSummary> = Vec::new();
     for batch in ids.chunks(ASKED) {
         let asked: Vec<String> = batch.iter().map(|id| id.as_str().to_owned()).collect();
@@ -375,26 +384,21 @@ pub(crate) async fn plan_states_in(
             let started = transactions
                 .iter()
                 .find(|transaction| transaction.plan_id == id.as_str());
-            match (started, plan) {
-                (Some(transaction), _) => PlanState {
-                    phase: if plan.is_some_and(|plan| plan.running) {
-                        PlanPhase::Running
-                    } else {
-                        PlanPhase::started(&transaction.phase).unwrap_or(PlanPhase::Unknown)
-                    },
-                    targets: transaction
+            PlanState {
+                phase: PlanPhase::of(
+                    started.map_or(There::NeverStarted, |transaction| {
+                        There::from(&transaction.phase)
+                    }),
+                    plan.map_or(Here::Nothing, |plan| plan.here),
+                ),
+                targets: match (started, plan) {
+                    (Some(transaction), _) => transaction
                         .files
                         .iter()
                         .map(|file| file.target.to_string_lossy().into_owned())
                         .collect(),
-                },
-                (None, Some(plan)) => PlanState {
-                    phase: plan.state(),
-                    targets: plan.targets(),
-                },
-                (None, None) => PlanState {
-                    phase: PlanPhase::Gone,
-                    targets: Vec::new(),
+                    (None, Some(plan)) => plan.targets(),
+                    (None, None) => Vec::new(),
                 },
             }
         })
@@ -415,7 +419,7 @@ pub(crate) async fn undo_plan_in(
     let undone = undo_locked(client, ownership, &helper, &stage, id, created).await;
     // A folder made only to ask goes, unless it keeps a request whose
     // outcome is not known.
-    if created && fs::symlink_metadata(&stage).is_ok() && !requests(&stage) {
+    if created && fs::symlink_metadata(&stage).is_ok() && !may_run(&stage) {
         discard(&stage);
     }
     drop(lock);
@@ -445,28 +449,26 @@ async fn undo_locked(
     .await?;
     let preview = WorkerReply::read(&preview);
 
-    if preview.never_started() {
-        if requests(stage) {
+    let Some(there) = preview.there() else {
+        return Ok(Undone::Unfinished(preview.error));
+    };
+    let undone = match PlanPhase::of(there, requests_now(client, stage).await?).undoing() {
+        Need::Unknown => {
             return Ok(Undone::Unfinished(
-                "A step of this copy into the helper has an outcome Backstage does not know".into(),
+                if there == There::NeverStarted {
+                    "A step of this copy into the helper has an outcome Backstage does not know"
+                } else {
+                    "The helper reported an unknown transaction phase; no rollback was sent"
+                }
+                .into(),
             ));
         }
-        let frozen = !created && planned(stage);
-        if !discarded(stage) {
-            return Ok(Undone::Unfinished(UNREMOVED.into()));
+        Need::Nothing if there != There::NeverStarted => {
+            crate::environment::undo::rolled_back(preview)
         }
-        return Ok(if frozen {
-            Undone::Discarded
-        } else {
-            Undone::AlreadyGone
-        });
-    }
-    if preview.ok != Some(true) {
-        return Ok(Undone::Unfinished(preview.error));
-    }
-    let reply = match preview.phase {
-        Some(Phase::RolledBack) => preview,
-        Some(Phase::Applying | Phase::Applied | Phase::RollingBack) => {
+        Need::Nothing if !created && planned(stage) => Undone::Discarded,
+        Need::Nothing => Undone::AlreadyGone,
+        Need::RollBack => {
             let reply = dispatch_as(
                 client,
                 Some(ownership),
@@ -480,18 +482,13 @@ async fn undo_locked(
             if !reply.settled(Phase::RolledBack) {
                 return Ok(Undone::Unfinished(reply.error));
             }
-            reply
-        }
-        None => {
-            return Ok(Undone::Unfinished(
-                "The helper reported an unknown transaction phase; no rollback was sent".into(),
-            ));
+            crate::environment::undo::rolled_back(reply)
         }
     };
-    if !requests(stage) && !discarded(stage) {
+    if !discarded(stage) {
         return Ok(Undone::Unfinished(UNREMOVED.into()));
     }
-    Ok(crate::environment::undo::rolled_back(reply))
+    Ok(undone)
 }
 
 /// Why undoing a plan is not finished when what Backstage kept for it would

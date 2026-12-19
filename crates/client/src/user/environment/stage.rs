@@ -1,19 +1,45 @@
 use super::{reply::WorkerReply, *};
 use backstage_core::files::own_folder;
 
-/// Whether `stage` holds a retained request: a step whose outcome is not
-/// known yet, kept as evidence until it is. A folder or entry that cannot
-/// be read may hold one, so it counts as holding one.
-pub(super) fn requests(stage: &Path) -> bool {
+pub(super) fn requests(stage: &Path, session: Option<u64>) -> Here {
     let Ok(entries) = fs::read_dir(stage) else {
-        return true;
+        return Here::MayRun;
     };
 
-    entries.into_iter().any(|entry| {
+    let may_run = entries.into_iter().any(|entry| {
         entry.map_or(true, |entry| {
-            entry.file_name().to_string_lossy().starts_with(CHANGE)
+            entry.file_name().to_string_lossy().starts_with(CHANGE) && !past(&entry.path(), session)
         })
-    })
+    });
+    if may_run { Here::MayRun } else { Here::Idle }
+}
+
+fn past(request: &Path, session: Option<u64>) -> bool {
+    let before_boot = changed_ms(request)
+        .zip(crate::user::capability::boot_time())
+        .is_some_and(|(changed, boot)| changed / 1000 < boot);
+    let of_session = || {
+        let bytes = read_limited(&request.join("packet.json"), MAX_RECORD).ok()?;
+        let packet: Packet = decode(&bytes).ok()?;
+        Some(packet.expected.security_session_id)
+    };
+    before_boot
+        || session.is_some_and(|session| of_session().is_some_and(|expected| expected != session))
+}
+
+pub(super) async fn requests_now(client: &Client, stage: &Path) -> Result<Here> {
+    match requests(stage, None) {
+        Here::MayRun => Ok(requests(stage, Some(session(client).await?))),
+        here => Ok(here),
+    }
+}
+
+pub(super) async fn session(client: &Client) -> Result<u64> {
+    Ok(client.identity().await?.epoch.security_session_id)
+}
+
+pub(super) fn may_run(stage: &Path) -> bool {
+    requests(stage, None) == Here::MayRun
 }
 
 /// Backstage's own plan and request folders beside the shared command: named
@@ -141,7 +167,10 @@ pub(super) async fn prune(client: &Client, login: &backstage_core::user::User, h
             continue;
         };
 
-        if !prunable(&stage, &id, login.uid) {
+        if kept_plan(&stage, &id, login.uid).is_none() {
+            continue;
+        }
+        if !matches!(requests_now(client, &stage).await, Ok(Here::Idle)) {
             continue;
         }
 
@@ -156,10 +185,10 @@ pub(super) async fn prune(client: &Client, login: &backstage_core::user::User, h
             },
         )
         .await;
-        let never = answer
-            .as_ref()
-            .is_ok_and(|answer| WorkerReply::read(answer).never_started());
-        if never && !requests(&stage) {
+        let there = answer
+            .ok()
+            .and_then(|answer| WorkerReply::read(&answer).there());
+        if there.is_some_and(|there| there == There::NeverStarted) {
             discard(&stage);
             if fs::symlink_metadata(&stage).is_err()
                 && let Some(id) = backstage_core::files::Token::parse(&id)
@@ -206,13 +235,7 @@ fn older(shared: &Path, prefix: &str, age: Duration) -> Vec<(String, PathBuf)> {
 /// no plan, so nothing can apply it, and no request whose outcome is
 /// unknown, so the helper has nothing to recover from it.
 fn abandoned(stage: &Path) -> bool {
-    !planned(stage) && !requests(stage)
-}
-
-/// Whether the helper may be asked about the plan in `stage`: a readable
-/// plan for this ID and helper, with no request whose outcome is unknown.
-fn prunable(stage: &Path, id: &str, uid: u32) -> bool {
-    kept_plan(stage, id, uid).is_some() && !requests(stage)
+    !planned(stage) && !may_run(stage)
 }
 
 /// The plan frozen in `stage`, when one reads and it is for this ID and helper.
@@ -554,7 +577,7 @@ pub(super) fn rolled_back(
     created: bool,
     stage: &Path,
 ) -> bool {
-    (apply && settled(result, Phase::RolledBack)) || (created && !requests(stage))
+    (apply && settled(result, Phase::RolledBack)) || (created && !may_run(stage))
 }
 
 /// Name what `stage` still holds: a frozen plan, or only requests whose

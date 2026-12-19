@@ -25,16 +25,56 @@ pub(crate) enum PlanPhase {
     Gone,
 }
 
-impl PlanPhase {
-    /// How far a plan the helper started got, as its transaction's phase
-    /// says; none for a phase this build does not know.
-    pub(crate) fn started(phase: &Lenient<Phase>) -> Option<Self> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum There {
+    NeverStarted,
+    At(Phase),
+    Unreadable,
+}
+
+impl From<&Lenient<Phase>> for There {
+    fn from(phase: &Lenient<Phase>) -> Self {
         match phase {
-            Lenient::Known(Phase::Applying) => Some(Self::Applying),
-            Lenient::Known(Phase::Applied) => Some(Self::Applied),
-            Lenient::Known(Phase::RollingBack) => Some(Self::RollingBack),
-            Lenient::Known(Phase::RolledBack) => Some(Self::RolledBack),
-            Lenient::Later(_) => None,
+            Lenient::Known(phase) => Self::At(*phase),
+            Lenient::Later(_) => Self::Unreadable,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Here {
+    Nothing,
+    Idle,
+    MayRun,
+    Running,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Need {
+    Nothing,
+    RollBack,
+    Unknown,
+}
+
+impl PlanPhase {
+    pub(crate) fn of(there: There, here: Here) -> Self {
+        match (there, here) {
+            (_, Here::Running) => Self::Running,
+            (There::At(Phase::Applying), _) => Self::Applying,
+            (There::At(Phase::Applied), _) => Self::Applied,
+            (There::At(Phase::RollingBack), _) => Self::RollingBack,
+            (There::At(Phase::RolledBack), _) => Self::RolledBack,
+            (There::Unreadable, _) | (There::NeverStarted, Here::MayRun) => Self::Unknown,
+            (There::NeverStarted, Here::Idle) => Self::Previewed,
+            (There::NeverStarted, Here::Nothing) => Self::Gone,
+        }
+    }
+
+    pub(crate) fn undoing(self) -> Need {
+        match self {
+            Self::Previewed | Self::RolledBack | Self::Gone => Need::Nothing,
+            Self::Applying | Self::Applied | Self::RollingBack => Need::RollBack,
+            Self::Running | Self::Unknown => Need::Unknown,
         }
     }
 }

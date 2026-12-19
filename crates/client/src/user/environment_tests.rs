@@ -110,7 +110,7 @@ async fn a_worker_killed_after_replacing_a_file_stays_pending_until_recovery() {
     .await
     .unwrap();
     assert!(result.unwrap_err().uncertain);
-    assert!(requests(&stage));
+    assert!(may_run(&stage));
     assert_eq!(client.controller.pending().unwrap().len(), 1);
     assert_eq!(
         client.controller.acquire(false).unwrap_err().code,
@@ -363,7 +363,7 @@ async fn a_preview_works_while_another_controller_holds_the_lock_and_leaves_no_m
     assert_eq!(value["planId"], id);
     assert!(!sandbox.home.join("file").exists());
     assert!(client.controller.pending().unwrap().is_empty());
-    assert!(!requests(&stage));
+    assert!(!may_run(&stage));
     assert!(
         !client
             .config
@@ -391,7 +391,7 @@ async fn a_lost_preview_reply_leaves_no_marker() {
         .unwrap_err();
     assert!(!error.uncertain, "{error:?}");
     assert!(client.controller.pending().unwrap().is_empty());
-    assert!(!requests(&stage), "the request folder goes");
+    assert!(!may_run(&stage), "the request folder goes");
 }
 
 #[tokio::test]
@@ -735,7 +735,7 @@ async fn an_apply_still_takes_control_and_stays_pending_when_its_reply_is_lost()
         .await
         .unwrap_err();
     assert!(error.uncertain, "{error:?}");
-    assert!(requests(&stage), "its request is kept");
+    assert!(may_run(&stage), "its request is kept");
     assert!(!client.controller.pending().unwrap().is_empty());
     assert_eq!(
         client.controller.acquire(false).unwrap_err().code,
@@ -759,7 +759,7 @@ fn a_frozen_plan_the_helper_never_started_is_listed_as_previewed() {
     write_plan(&stage_in(&sandbox.root, &elsewhere), &elsewhere, uid + 1);
     stage_in(&sandbox.root, &backstage_core::files::token());
 
-    let here = frozen(&sandbox.root, uid);
+    let here = frozen(&sandbox.root, uid, None);
     let nothing = json!({"ok": true, "transactions": [], "more": 0, "unreadable": 0});
     let shown = listing(&here, &as_listed(&nothing), &unlabelled(), false);
 
@@ -794,7 +794,7 @@ fn a_plan_the_asker_holds_is_listed_whatever_its_phase_or_age() {
     let uid = nix::unistd::getuid().as_raw();
     write_plan(&stage_in(&sandbox.root, &plan.id), &plan.id, uid);
 
-    let here = frozen(&sandbox.root, uid);
+    let here = frozen(&sandbox.root, uid, None);
     let listed = sandbox.transactions_of(false, std::slice::from_ref(&plan.id));
     let shown = listing(&here, &as_listed(&listed), &unlabelled(), false);
 
@@ -1222,7 +1222,7 @@ async fn cancelling_after_staging_preserves_recovery_without_retaining_the_gener
     assert_eq!(plan.uid, helper_uid());
     let bytes = selected_environment(&load(&syncing.profile).unwrap()).unwrap();
     assert_eq!(fs::read(&plan.files[0].payload.source).unwrap(), bytes);
-    assert!(requests(&stages[0]), "the apply's request is kept");
+    assert!(may_run(&stages[0]), "the apply's request is kept");
 }
 
 #[tokio::test]
@@ -1288,4 +1288,85 @@ async fn a_generated_source_that_will_not_go_is_reported() {
         warning.contains(&sources[0].to_string_lossy().into_owned()),
         "{warning}"
     );
+}
+
+#[tokio::test]
+async fn cleanup_discards_a_rolled_back_stage_with_an_old_request() {
+    let sandbox = Sandbox::new();
+    let plan = sandbox.plan(vec![sandbox.payload("file", b"copied")]);
+    assert_eq!(sandbox.apply(&plan)["applied"], true);
+    let (client, helper) = Helper::client(&sandbox.root, UID);
+    let account = account();
+    let held = client.controller.acquire(false).unwrap();
+    let id = Token::parse(&plan.id).unwrap();
+    let stage = stage_in(&sandbox.root, &plan.id);
+    write_plan(&stage, &plan.id, UID);
+    fs::write(stage.join("payload-0"), b"copied").unwrap();
+    fs::create_dir(stage.join("request-ab12")).unwrap();
+    let _lock = lock_stage(&stage).unwrap();
+
+    let result = helper
+        .serve(
+            undo_locked(&client, &held, &account, &stage, &id, false),
+            |request| {
+                let apply = rollback_request(request, &id);
+                Some(worker_reply(0, &sandbox.rollback(&plan, apply)))
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(result, Undone::RolledBack);
+    assert!(!sandbox.home.join("file").exists());
+    assert!(
+        !stage.exists(),
+        "said to be rolled back, with {} kept",
+        stage.join("payload-0").display()
+    );
+}
+
+#[tokio::test]
+async fn cleanup_finishes_a_plan_whose_request_names_a_past_session() {
+    let sandbox = Sandbox::new();
+    let (client, helper) = Helper::client(&sandbox.root, UID);
+    let account = account();
+    let held = client.controller.acquire(false).unwrap();
+    let id = Token::new();
+    let stage = stage_in(&sandbox.root, id.as_str());
+    write_plan(&stage, id.as_str(), UID);
+    let request = stage.join("request-ab12");
+    fs::create_dir(&request).unwrap();
+    let _lock = lock_stage(&stage).unwrap();
+
+    let packet = Packet {
+        version: 1,
+        expected: serde_json::from_value(json!({"uid": UID, "capturePid": 9,
+            "securitySessionId": 41, "displayId": 7, "width": 100.0, "height": 100.0}))
+        .unwrap(),
+        request: Request::Rollback {
+            id: id.as_str().to_owned(),
+            apply: true,
+        },
+    };
+    fs::write(
+        request.join("packet.json"),
+        serde_json::to_vec(&packet).unwrap(),
+    )
+    .unwrap();
+
+    let result = helper
+        .serve(
+            undo_locked(&client, &held, &account, &stage, &id, false),
+            |_| {
+                Some(worker_reply(
+                    1,
+                    &json!({"ok": false, "error": worker::MISSING}),
+                ))
+            },
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(result, Undone::Discarded);
+    assert!(!stage.exists());
 }

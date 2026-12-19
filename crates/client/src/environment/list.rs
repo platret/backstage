@@ -4,7 +4,7 @@
 use super::{
     model::*,
     reply::{ShownFile, Transactions},
-    undo::PlanPhase,
+    undo::{Here, PlanPhase, There},
     *,
 };
 use backstage_core::lenient::Lenient;
@@ -45,43 +45,26 @@ pub(crate) struct Frozen {
     pub(crate) id: String,
     /// The plan's files, when it holds a plan for this helper.
     files: Option<Vec<ShownFile>>,
-    /// Whether it keeps a request whose outcome is not known.
-    request: bool,
-    /// Whether a command holds its lock right now.
-    pub(crate) running: bool,
+    pub(crate) here: Here,
     /// When the folder last changed, in milliseconds since 1970.
     pub(crate) updated: u64,
 }
 
 impl Frozen {
     /// A plan folder named `id`: its plan's files when it holds one for
-    /// this helper, whether it keeps a request whose outcome is not known,
-    /// whether a command holds its lock and when it last changed.
-    pub(crate) fn new(
-        id: String,
-        files: Option<Vec<ShownFile>>,
-        request: bool,
-        running: bool,
-        updated: u64,
-    ) -> Self {
+    /// this helper, what may still act on it and when it last changed.
+    pub(crate) fn new(id: String, files: Option<Vec<ShownFile>>, here: Here, updated: u64) -> Self {
         Self {
             id,
             files,
-            request,
-            running,
+            here,
             updated,
         }
     }
 
     /// How far it got, as one the helper never started.
     pub(crate) fn state(&self) -> PlanPhase {
-        if self.running {
-            PlanPhase::Running
-        } else if self.request {
-            PlanPhase::Unknown
-        } else {
-            PlanPhase::Previewed
-        }
+        PlanPhase::of(There::NeverStarted, self.here)
     }
 
     /// The targets its plan copies into the helper.
@@ -140,7 +123,11 @@ impl<'a> Labels<'a> {
 /// those the helper or this side could not read, so an empty list is
 /// never taken for proof that nothing was copied.
 pub(crate) fn listing(here: &[Frozen], there: &Transactions, labels: &Labels, all: bool) -> Value {
-    let running = |id: &str| here.iter().any(|plan| plan.id == id && plan.running);
+    let at = |id: &str| {
+        here.iter()
+            .find(|plan| plan.id == id)
+            .map_or(Here::Nothing, |plan| plan.here)
+    };
     let (mut hidden, mut unreadable) = (there.hidden, there.unreadable);
     let mut plans: Vec<(u64, Value)> = Vec::new();
     let mut started = Vec::new();
@@ -151,20 +138,17 @@ pub(crate) fn listing(here: &[Frozen], there: &Transactions, labels: &Labels, al
             continue;
         };
         let id = transaction.plan_id.as_str();
-        let (Ok(()), Some(phase)) = (validate_id(id), PlanPhase::started(&transaction.phase))
-        else {
+        let there = There::from(&transaction.phase);
+        if validate_id(id).is_err() || there == There::Unreadable {
             unreadable += 1;
             continue;
-        };
+        }
         started.push(id);
-        let state = match phase {
-            _ if running(id) => PlanPhase::Running,
-            PlanPhase::RolledBack if !all => {
-                hidden += 1;
-                continue;
-            }
-            phase => phase,
-        };
+        let state = PlanPhase::of(there, at(id));
+        if state == PlanPhase::RolledBack && !all {
+            hidden += 1;
+            continue;
+        }
         let files: Vec<ShownFile> = transaction.files.iter().map(ShownFile::from).collect();
         let entry = json!({"planId": id, "state": state, "updatedAt": transaction.updated_at,
             "files": files});

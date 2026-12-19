@@ -6,7 +6,7 @@ use super::{reply::FileReport, *};
 pub(crate) struct Identity {
     pub(super) uid: u32,
     pub(super) capture_pid: u32,
-    pub(super) security_session_id: u64,
+    pub(crate) security_session_id: u64,
     pub(super) display_id: u64,
     pub(super) width: f64,
     pub(super) height: f64,

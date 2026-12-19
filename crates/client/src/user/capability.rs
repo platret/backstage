@@ -123,7 +123,7 @@ fn now() -> u64 {
 
 /// Seconds since the epoch at which this machine booted.
 #[allow(unsafe_code, reason = "FFI: sysctl kern.boottime has no safe binding")]
-fn boot_time() -> Option<u64> {
+pub(super) fn boot_time() -> Option<u64> {
     let mut boot = libc::timeval {
         tv_sec: 0,
         tv_usec: 0,
