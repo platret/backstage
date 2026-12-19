@@ -689,3 +689,36 @@ fn an_app_is_searched_before_it_is_copied_whole() {
     fs::write(folder.path().join("notes.txt"), KEY).unwrap();
     assert!(refuse_whole(folder.path()).is_err(), "a plain folder");
 }
+
+#[test]
+fn only_a_real_app_in_what_is_copied_may_hold_keys_of_its_own() {
+    let folder = tempfile::tempdir().unwrap();
+    let write = |name: &str, text: &str| {
+        let file = folder.path().join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    };
+    write("cal.app/key/server-key.txt", KEY);
+    write("cal.app/env/prod.env", "TOKEN=invented");
+    write("work/Probe.app/Contents/Info.plist", "<plist/>");
+    write("work/Probe.app/Contents/Resources/test/server.key", KEY);
+    write(
+        "work/Probe.app/Contents/Resources/Studio.env",
+        "MODE=release",
+    );
+
+    for refused in [
+        "cal.app",
+        "cal.app/key",
+        "cal.app/env",
+        "",
+        "work/Probe.app/Contents/Resources/test",
+        "work/Probe.app/Contents/Resources",
+    ] {
+        let said = refuse_whole(&folder.path().join(refused));
+        assert!(said.is_err(), "{refused} was let through");
+    }
+    for passed in ["work/Probe.app", "work"] {
+        refuse_whole(&folder.path().join(passed)).unwrap();
+    }
+}

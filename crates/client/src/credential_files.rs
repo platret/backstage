@@ -333,9 +333,9 @@ fn refuse_whole_within(path: &Path, limit: usize) -> Result<()> {
             ),
         )
     };
-    let mut folders = vec![path.to_path_buf()];
+    let mut folders = vec![(path.to_path_buf(), real_app(path))];
     let mut searched = 0;
-    while let Some(folder) = folders.pop() {
+    while let Some((folder, in_app)) = folders.pop() {
         let unreadable = |cause| unsearched("part of it cannot be read").with_source(cause);
         for entry in fs::read_dir(&folder).map_err(unreadable)? {
             searched += 1;
@@ -346,7 +346,7 @@ fn refuse_whole_within(path: &Path, limit: usize) -> Result<()> {
             let kind = entry.file_type().map_err(unreadable)?;
             let at = entry.path();
             let inside = at.strip_prefix(path).unwrap_or(&at);
-            if let Some(found) = inside_whole(&at, inside, kind).map_err(unreadable)? {
+            if let Some(found) = inside_whole(&at, inside, kind, in_app).map_err(unreadable)? {
                 return Err(Error::new(
                     Code::Credentials,
                     format!(
@@ -357,14 +357,27 @@ fn refuse_whole_within(path: &Path, limit: usize) -> Result<()> {
                 ));
             }
             if kind.is_dir() {
-                folders.push(at);
+                let in_app = in_app || real_app(&at);
+                folders.push((at, in_app));
             }
         }
     }
     Ok(())
 }
 
-fn inside_whole(at: &Path, inside: &Path, kind: fs::FileType) -> std::io::Result<Option<Store>> {
+fn real_app(folder: &Path) -> bool {
+    folder
+        .extension()
+        .is_some_and(|ending| ending.eq_ignore_ascii_case("app"))
+        && folder.join("Contents/Info.plist").is_file()
+}
+
+fn inside_whole(
+    at: &Path,
+    inside: &Path,
+    kind: fs::FileType,
+    in_app: bool,
+) -> std::io::Result<Option<Store>> {
     if kind.is_symlink() {
         return Ok(None);
     }
@@ -379,11 +392,6 @@ fn inside_whole(at: &Path, inside: &Path, kind: fs::FileType) -> std::io::Result
         let signs_in = marks.iter().any(|mark| settings.contains(mark));
         return Ok(signs_in.then(|| secrets(&name)));
     }
-    let in_app = at.ancestors().any(|folder| {
-        folder
-            .extension()
-            .is_some_and(|ending| ending.eq_ignore_ascii_case("app"))
-    });
     let shipped = in_app && name.ends_with(".env") && !name.starts_with('.');
     let named = by_name(&name).filter(|_| !shipped);
     if let Some(found) = named.or_else(|| anywhere(&parts(inside))) {
