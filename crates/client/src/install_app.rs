@@ -3,10 +3,10 @@
 //! there, and record it so `backstage cleanup --apply` moves it aside once the
 //! task is done, unless it changed meanwhile. The install is claimed for
 //! the task before the helper is asked, so a crash on the way leaves it
-//! findable by its ID; and it is the task's own install that `open --app
-//! NAME` falls back to when LaunchServices does not know the name yet.
+//! findable by its ID; and `open --app NAME` opens the task's own install
+//! before any other app of that name.
 use crate::{
-    client::Client,
+    client::{Client, same_app},
     environment,
     handoff::{self, Target},
     task::{Claims, Owned, State, store::Store as Tasks},
@@ -14,7 +14,6 @@ use crate::{
 use backstage_core::{
     error::{Code, Error, Result},
     files::Token,
-    name::same_text,
 };
 use serde_json::Value;
 use std::{
@@ -153,9 +152,7 @@ fn install_named(
         .load(task)?
         .claims()
         .find_map(|(owned, state)| match owned {
-            Owned::Install { id, app: named } if same_text(&named, app) && wanted(state) => {
-                Some(id)
-            }
+            Owned::Install { id, app: named } if same_app(&named, app) && wanted(state) => Some(id),
             _ => None,
         })
 }

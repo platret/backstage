@@ -40,7 +40,8 @@ assuming you are signed in.
 To test installing an app, or an app that must run from Applications,
 `backstage install-app /path/App.app` copies it into the helper's
 `~/Applications`, never over an app already there, and prints its `path`;
-then `backstage open --app NAME`. `backstage cleanup --apply` moves it aside in
+then `backstage open --app NAME`, which opens your install before any other
+app of that name. `backstage cleanup --apply` moves it aside in
 the helper when you are done (`held` gives its path; it is removed 7 days
 later), unless it changed meanwhile (`kept`). Settings and data the app
 wrote in the helper stay. An app you put there any other way is not moved

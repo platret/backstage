@@ -1,9 +1,10 @@
 //! Opening apps, files and URLs in the helper: what this side holds is
-//! handed over, `open` launches it, and a launch is tried again when
-//! launchd still holds a finished job for the app or the app is known only
-//! by the task's own install.
+//! handed over, `open` launches it, the task's own install before any other
+//! app of that name, and a launch is tried again when launchd still holds a
+//! finished job for the app. Nothing cleanup moved aside is opened.
 use crate::{
     client::{AppList, AppRow, Client, Finished, Verified, WINDOW_LOOKUP},
+    environment::installs::is_held,
     handoff, task,
 };
 use backstage_control::{Ownership, SharedLease};
@@ -166,6 +167,7 @@ pub(super) async fn open_in(
     }
 
     let mut argv = open_argv(environment)?;
+    refuse_held(app.into_iter().chain(targets.iter().map(String::as_str)))?;
     let wanted = wanted(app, targets);
     // Before the helper is asked anything: the person's sign-ins and secrets never reach it, by the path given (a link
     // named like a store) or the one it leads to.
@@ -184,28 +186,31 @@ pub(super) async fn open_in(
 
     let handed = handoff::hand_over(client, &ownership, wanted, running).await?;
     let copied = handed.copied;
+    let mut given = handed.paths;
+    let install = match app.filter(|app| !app.contains('/')) {
+        Some(app) => crate::install_app::installed_path(client, app).await,
+        None => None,
+    };
+    if let Some(path) = &install {
+        given[0].clone_from(path);
+    }
     // Web pages for a browser already running get a window of their own:
     // the app as the helper opens it, by its name or the path handed over.
     let own_window = app.is_some()
         && !targets.is_empty()
         && targets.iter().all(|target| web_page(target))
-        && handed
-            .paths
+        && given
             .first()
             .and_then(|app| running_app(&listed, app))
             .and_then(AppRow::bundle_id)
             .is_some_and(|bundle| OWN_WINDOW_BROWSERS.contains(&bundle));
-    let mut given = handed.paths.into_iter();
+    let mut given = given.into_iter();
 
-    // Where the app's name or path is in `argv`, for a launch tried again
-    // from the task's own install.
-    let mut named_at = None;
     if own_window {
         argv.push("-n".to_owned());
     }
     if app.is_some() {
         argv.push("-a".to_owned());
-        named_at = Some(argv.len());
         argv.push(given.next().unwrap_or_default());
     }
 
@@ -217,14 +222,14 @@ pub(super) async fn open_in(
         argv.extend(given);
     }
 
-    let (finished, from_install) = launch(client, &ownership, app, argv, named_at).await?;
+    let finished = launch(client, &ownership, argv).await?;
 
     let opened = finished.succeeded;
     // An app opened by name is only listed for its task: which of its
     // processes the launch started, nothing can tell. One opened from the
     // task's own install is quit by its cleanup, as the install's.
     if let Some(app) =
-        app.filter(|app| opened && !from_install && copied.is_empty() && !app.contains('/'))
+        app.filter(|app| opened && install.is_none() && copied.is_empty() && !app.contains('/'))
     {
         let launch = task::Owned::Launch {
             app: backstage_core::name::bounded(app),
@@ -246,11 +251,25 @@ pub(super) async fn open_in(
         && let Ok(current) = client.verify().await
         && current.session().epoch == verified.session().epoch
         && let Ok(apps) = client.apps_in(&verified).await
-        && let Some(app) = super::target::named_app(&apps, name)
     {
-        client
-            .record_app_completion(app.name(), app.bundle_id(), started.elapsed())
-            .await;
+        if apps.named(name).any(runs_held) {
+            return Ok(json!(
+                Error::new(
+                    Code::SpawnFailed,
+                    format!(
+                        "macOS opened an old copy of {name} that cleanup had moved aside, not the \
+                         one you meant. Quit it with backstage close --app {name}, then install \
+                         the app again or open it by its path."
+                    ),
+                )
+                .with("opened", json!(false))
+            ));
+        }
+        if let Some(app) = super::target::named_app(&apps, name) {
+            client
+                .record_app_completion(app.name(), app.bundle_id(), started.elapsed())
+                .await;
+        }
     }
 
     let mut value = json!({ "ok": true, "opened": true });
@@ -259,6 +278,26 @@ pub(super) async fn open_in(
     }
 
     Ok(value)
+}
+
+fn refuse_held<'a>(given: impl Iterator<Item = &'a str>) -> Result<()> {
+    for given in given {
+        let path = handoff::local_file(given).unwrap_or_else(|| given.into());
+        let path = crate::credential_files::written(&path).unwrap_or(path);
+        if is_held(&path) {
+            return Err(Error::new(
+                Code::Input,
+                "Backstage does not open an app that cleanup moved aside; install it again with \
+                 backstage install-app",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn runs_held(app: &AppRow) -> bool {
+    app.executable()
+        .is_some_and(|executable| is_held(Path::new(executable)))
 }
 
 /// The start of `open`'s command line: each of `environment`, which must be
@@ -350,35 +389,15 @@ fn wanted(app: Option<&str>, targets: &[String]) -> Vec<handoff::Target> {
 }
 
 /// Run `open`'s `argv`, again once a finished job launchd still held for
-/// the app is removed, and from the task's own install when LaunchServices
-/// does not know the app named at `named_at`. How the last run ended, and
-/// whether that launch was from the install.
-async fn launch(
-    client: &Client,
-    ownership: &Ownership,
-    app: Option<&str>,
-    mut argv: Vec<String>,
-    named_at: Option<usize>,
-) -> Result<(Finished, bool)> {
+/// the app is removed. How the last run ended.
+async fn launch(client: &Client, ownership: &Ownership, argv: Vec<String>) -> Result<Finished> {
     let mut finished = client.run_finished(ownership, argv.clone(), OUTPUT).await?;
 
     if !finished.succeeded && cleared_stale_launch(client, ownership, None, &finished).await? {
-        finished = client.run_finished(ownership, argv.clone(), OUTPUT).await?;
+        finished = client.run_finished(ownership, argv, OUTPUT).await?;
     }
 
-    // An app this task installed that LaunchServices does not know by its
-    // name yet opens from where the install is.
-    if let (Some(app), Some(at)) = (app.filter(|app| !app.contains('/')), named_at)
-        && !finished.succeeded
-        && finished.said().contains("Unable to find application named")
-        && let Some(path) = crate::install_app::installed_path(client, app).await
-    {
-        argv[at] = path;
-        let finished = client.run_finished(ownership, argv, OUTPUT).await?;
-        return Ok((finished, true));
-    }
-
-    Ok((finished, false))
+    Ok(finished)
 }
 
 /// How `open`'s message ends for an app that runs in one account at a time

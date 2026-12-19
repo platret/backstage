@@ -457,7 +457,7 @@ fn shown_name(path: &Path) -> String {
 
 /// `path` made absolute with `.` dropped and each `..` taking away the name before it; None once a `..` would go
 /// back from a link, as where it leads is not where it is written.
-fn written(path: &Path) -> Option<PathBuf> {
+pub(crate) fn written(path: &Path) -> Option<PathBuf> {
     let mut kept = PathBuf::new();
     for part in std::path::absolute(path).ok()?.components() {
         match part {

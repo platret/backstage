@@ -62,7 +62,7 @@ impl Homes {
     }
 
     fn remove(&self, id: &str) -> Value {
-        remove(&self.home, id, &|| Ok(()), &looks(&|| Ok(Vec::new()))).unwrap()
+        self.remove_with(id, &move_between)
     }
 
     /// [`Homes::remove`], moving with `mover`.
@@ -80,6 +80,7 @@ impl Homes {
             &looks(&|| Ok(Vec::new())),
             mover,
             volume,
+            &|_, _| true,
         )
         .unwrap()
     }
@@ -109,7 +110,27 @@ impl Homes {
 
 /// [`install`], registering nothing with LaunchServices.
 fn install_unregistered(home: &Path, id: &str, source: &Path, name: &str) -> Result<Value> {
-    install_moving(home, id, source, name, &|| Ok(()), &move_between, &|_| true)
+    install_moving(
+        home,
+        id,
+        source,
+        name,
+        &|| Ok(()),
+        &move_between,
+        &|_, _| true,
+    )
+}
+
+fn remove_unregistered(home: &Path, id: &str, looks: &Looks) -> Result<Value> {
+    remove_moving(
+        home,
+        id,
+        &|| Ok(()),
+        looks,
+        &move_between,
+        &volume,
+        &|_, _| true,
+    )
 }
 
 /// What macOS would say, with `processes` as the helper's process list and
@@ -298,8 +319,8 @@ fn a_placed_install_is_registered_with_launch_services() {
     let homes = Homes::new();
     let source = homes.app("Probe.app");
     let asked = std::cell::RefCell::new(Vec::new());
-    let register = |path: &Path| {
-        asked.borrow_mut().push(path.to_owned());
+    let register = |_, paths: &[PathBuf]| {
+        asked.borrow_mut().extend_from_slice(paths);
         false
     };
 
@@ -602,7 +623,7 @@ fn an_install_held_seven_days_is_deleted_and_a_newer_one_kept() {
     homes.held_days_ago(&old, 7);
     homes.held_days_ago(&new, 6);
 
-    homes.store().prune(now_ms());
+    homes.store().prune(now_ms(), &|_, _| true);
     assert!(!homes.held(&old).exists());
     assert!(!homes.held(&old).parent().unwrap().exists());
     assert_eq!(homes.record(&old).phase, InstallPhase::Removed);
@@ -663,7 +684,7 @@ fn the_prune_deletes_only_what_a_record_names_as_held_and_only_its_own_folder() 
     fs::write(holding.join(&beside).join("note.txt"), "mine").unwrap();
     homes.held_days_ago(&beside, 30);
 
-    homes.store().prune(now_ms());
+    homes.store().prune(now_ms(), &|_, _| true);
     assert!(foreign.join("Contents/MacOS/Probe").exists(), "no record");
     assert!(homes.held(&replaced).join("Contents/MacOS/Probe").exists());
     assert!(holding.join(&replaced).join("Kept.app").exists());
@@ -689,7 +710,7 @@ fn a_holding_folder_others_may_open_is_never_pruned() {
     let holding = homes.home.join(INSTALLS).join(HELD);
     fs::set_permissions(&holding, fs::Permissions::from_mode(0o755)).unwrap();
 
-    homes.store().prune(now_ms());
+    homes.store().prune(now_ms(), &|_, _| true);
     assert!(homes.held(&id).join("Contents/MacOS/Probe").exists());
     assert_eq!(homes.record(&id).phase, InstallPhase::Held);
 }
@@ -710,7 +731,7 @@ fn a_placement_not_written_through_stays_placing() {
         "Probe.app",
         &|| Ok(()),
         &unsynced,
-        &|_| true,
+        &|_, _| true,
     )
     .unwrap();
     assert_eq!(reply["ok"], false, "{reply}");
@@ -755,7 +776,7 @@ fn a_bundle_a_process_runs_from_is_not_taken() {
     let running = executable.to_string_lossy().into_owned();
     let processes = move || Ok(vec![(812, running.clone())]);
 
-    let reply = remove(&homes.home, &id, &|| Ok(()), &looks(&processes)).unwrap();
+    let reply = remove_unregistered(&homes.home, &id, &looks(&processes)).unwrap();
     assert_eq!(reply["outcome"], "inUse");
     assert!(executable.exists());
     assert_eq!(homes.record(&id).phase, InstallPhase::Installed);
@@ -796,7 +817,7 @@ fn a_translocated_process_keeps_the_install_and_is_never_signalled() {
             bundle_id: &|_| None,
         },
     ] {
-        let reply = remove(&homes.home, &id, &|| Ok(()), &looks).unwrap();
+        let reply = remove_unregistered(&homes.home, &id, &looks).unwrap();
         assert_eq!(reply["outcome"], "inUse");
         let listed = states(&homes.home, std::slice::from_ref(&id), &|| Ok(()), &looks).unwrap();
         assert_eq!(
@@ -996,7 +1017,7 @@ fn the_install_replies_keep_their_wire_shape() {
     )
     .unwrap();
     said.push(shape(&read, &homes, &id, Some(&root)).replace(&missing, "MISSING"));
-    let in_use = remove(&homes.home, &id, &|| Ok(()), &seen).unwrap();
+    let in_use = remove_unregistered(&homes.home, &id, &seen).unwrap();
     said.push(shape(&in_use, &homes, &id, None));
     let preferences = homes
         .home
@@ -1060,7 +1081,7 @@ fn the_install_replies_keep_their_wire_shape() {
         "Probe.app",
         &|| Ok(()),
         &unsynced,
-        &|_| false,
+        &|_, _| false,
     )
     .unwrap();
     said.push(shape(&cut, &homes, &id, None));
@@ -1084,4 +1105,73 @@ fn the_install_replies_keep_their_wire_shape() {
             r#"{"error":"no sync","installId":"ID","ok":false,"phase":"placing"}"#,
         ]
     );
+}
+
+#[test]
+fn an_install_moved_aside_is_forgotten_by_launch_services_with_every_held_one() {
+    let homes = Homes::new();
+    let (earlier, id) = (id(), id());
+    homes.install(&earlier, "Probe.app").unwrap();
+    homes.remove(&earlier);
+    homes.install(&id, "Probe.app").unwrap();
+    let placed = homes.home.join(APPLICATIONS).join("Probe.app");
+    let told = std::cell::RefCell::new(Vec::new());
+    let remove = |mover: Mover| {
+        remove_moving(
+            &homes.home,
+            &id,
+            &|| Ok(()),
+            &looks(&|| Ok(Vec::new())),
+            mover,
+            &volume,
+            &|registration, paths| {
+                let mut paths = paths.to_vec();
+                paths.sort();
+                told.borrow_mut().push((registration, paths));
+                true
+            },
+        )
+        .unwrap()
+    };
+
+    remove(&|_, _, _, _| Err(std::io::ErrorKind::PermissionDenied.into()));
+    assert_eq!(
+        told.take(),
+        [
+            (Registration::Remove, vec![placed.clone()]),
+            (Registration::Add, vec![placed.clone()]),
+            (Registration::Remove, vec![homes.held(&earlier)]),
+        ],
+        "still in place, so still known"
+    );
+
+    assert_eq!(remove(&move_between)["outcome"], "held");
+    let mut held = vec![homes.held(&earlier), homes.held(&id)];
+    held.sort();
+    assert_eq!(
+        told.take(),
+        [
+            (Registration::Remove, vec![placed]),
+            (Registration::Remove, held),
+        ]
+    );
+}
+
+#[test]
+fn a_path_among_the_held_installs_is_told_apart() {
+    for (path, held) in [
+        (
+            "/Users/helper/.config/backstage/installs/held/01/Probe.app",
+            true,
+        ),
+        ("/users/helper/.Config/Backstage/Installs/HELD", true),
+        (
+            "/Users/helper/.config/backstage/installs/install-01/staging",
+            false,
+        ),
+        ("/Users/helper/Applications/Probe.app", false),
+        ("/Users/helper/held/Probe.app", false),
+    ] {
+        assert_eq!(is_held(Path::new(path)), held, "{path}");
+    }
 }

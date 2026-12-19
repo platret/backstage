@@ -50,13 +50,14 @@ pub const HELD_DAYS: u64 = 7;
 /// [`HELD_DAYS`], as a duration.
 const HELD_FOR: Duration = Duration::from_secs(HELD_DAYS * 24 * 60 * 60);
 /// LaunchServices' own tool, which registers an app for the account that
-/// runs it: the helper, here. No safe binding of `LSRegisterURL` exists.
+/// runs it, or forgets it: the helper, here. No safe binding of
+/// `LSRegisterURL` exists.
 const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/\
                           LaunchServices.framework/Support/lsregister";
 /// How long the store's lock that looks held is tried again, as
 /// [`lock_within`] says.
 const LOCK_PATIENCE: Duration = Duration::from_millis(250);
-/// How long registering one install with LaunchServices may take.
+/// How long LaunchServices may take to register or forget installs.
 const REGISTERING: Duration = Duration::from_secs(10);
 /// The most installs one read asks about.
 pub(crate) const ASKED: usize = 64;
@@ -239,13 +240,14 @@ impl Store {
         self.path.join(HELD).join(&record.id).join(&record.name)
     }
 
-    /// Delete each install this store's records say was held at least
+    /// Have LaunchServices forget every held install, so none opens by its
+    /// name, then delete each this store's records say was held at least
     /// [`HELD_FOR`] before `now` (milliseconds since 1970). Only an entry of
     /// the private holding folder that a record names as held is looked
     /// at, and it is deleted only while it is still the folder Backstage placed,
     /// by its recorded node; anything else there is left as it is. Best
     /// effort: what cannot be deleted now is tried again next time.
-    fn prune(&self, now: u64) {
+    fn prune(&self, now: u64, registrar: Registrar) {
         let held_for = backstage_core::time::ms(HELD_FOR);
         let private = directory(&self.path.join(HELD), false)
             .ok()
@@ -257,18 +259,25 @@ impl Store {
         let Ok(entries) = fs::read_dir(&self.path) else {
             return;
         };
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(id) = name.to_str().and_then(|name| name.strip_prefix("install-")) else {
-                continue;
-            };
-            let Found::Record(mut record) = self.load(id) else {
-                continue;
-            };
+        let held: Vec<Install> = entries
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name();
+                match self.load(name.to_str()?.strip_prefix("install-")?) {
+                    Found::Record(record) if record.phase == InstallPhase::Held => Some(*record),
+                    _ => None,
+                }
+            })
+            .collect();
+        let paths: Vec<PathBuf> = held.iter().map(|record| self.held_path(record)).collect();
+        if !paths.is_empty() {
+            registrar(Registration::Remove, &paths);
+        }
+        for mut record in held {
             let due = record
                 .held_at
                 .is_some_and(|held_at| now.saturating_sub(held_at) >= held_for);
-            if record.phase == InstallPhase::Held && due {
+            if due {
                 let _ = self.delete_held(&mut record);
             }
         }
@@ -304,13 +313,30 @@ impl Store {
     }
 }
 
-/// Register the app at `path` with LaunchServices for the account this
-/// runs as, so it opens by its name at once. Whether it was.
-fn register(path: &Path) -> bool {
+/// Tell LaunchServices, for the account this runs as, to know or forget the
+/// apps at `paths` at once. Whether it did.
+fn register(registration: Registration, paths: &[PathBuf]) -> bool {
     let mut command = Command::new(LSREGISTER);
-    command.arg("-f").arg(path);
+    command
+        .arg(match registration {
+            Registration::Add => "-f",
+            Registration::Remove => "-u",
+        })
+        .args(paths);
     backstage_core::bounded::output(&mut command, REGISTERING)
         .is_ok_and(|output| output.status.success())
+}
+
+pub(crate) fn is_held(path: &Path) -> bool {
+    let parts: Vec<_> = path.components().map(|part| part.as_os_str()).collect();
+    let holding = Path::new(INSTALLS).join(HELD);
+    let wanted: Vec<_> = holding.iter().collect();
+    parts.windows(wanted.len()).any(|found| {
+        found
+            .iter()
+            .zip(&wanted)
+            .all(|(found, wanted)| found.eq_ignore_ascii_case(wanted))
+    })
 }
 
 /// Whether `name` is a bundle's plain file name: `NAME.app`, not hidden.
@@ -358,9 +384,15 @@ pub(super) fn install(
     install_moving(home, id, source, name, guard, &move_between, &register)
 }
 
-/// What registers a placed app with LaunchServices, saying whether it
-/// did; tests stand in for it, so nothing they make is registered.
-type Registrar<'a> = &'a dyn Fn(&Path) -> bool;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Registration {
+    Add,
+    Remove,
+}
+
+/// What tells LaunchServices of apps, saying whether it took that; tests
+/// stand in for it, so nothing they make is registered.
+type Registrar<'a> = &'a dyn Fn(Registration, &[PathBuf]) -> bool;
 
 /// [`install`], moving with `mover` and registering with `registrar`.
 fn install_moving(
@@ -426,7 +458,7 @@ fn install_moving(
 
     let placed = place(home, &store, &mut record, source, guard, mover);
     if guard().is_ok() {
-        store.prune(now_ms());
+        store.prune(now_ms(), registrar);
     }
     match placed {
         // Registered so `open --app NAME` finds it; one LaunchServices did
@@ -436,7 +468,7 @@ fn install_moving(
             installed: true,
             install_id: id.to_owned(),
             app: record.name.trim_end_matches(".app").to_owned(),
-            registered: registrar(&destination),
+            registered: registrar(Registration::Add, std::slice::from_ref(&destination)),
             path: destination,
             bundle_id: record.bundle_id,
             version: record.version_string,
@@ -630,7 +662,7 @@ pub(super) fn remove(
     guard: &impl Fn() -> Result<()>,
     looks: &Looks,
 ) -> Result<Value> {
-    remove_moving(home, id, guard, looks, &move_between, &volume)
+    remove_moving(home, id, guard, looks, &move_between, &volume, &register)
 }
 
 /// What moves an entry between two folders; tests stand in for it to cut
@@ -646,7 +678,8 @@ fn volume(folder: &fs::File) -> std::io::Result<u64> {
     Ok(folder.metadata()?.dev())
 }
 
-/// [`remove`], moving with `mover` and telling volumes apart by `volume`.
+/// [`remove`], moving with `mover`, telling volumes apart by `volume` and
+/// telling LaunchServices through `registrar`.
 fn remove_moving(
     home: &Path,
     id: &str,
@@ -654,6 +687,7 @@ fn remove_moving(
     looks: &Looks,
     mover: Mover,
     volume: Volume,
+    registrar: Registrar,
 ) -> Result<Value> {
     validate_id(id)?;
     guard()?;
@@ -669,17 +703,18 @@ fn remove_moving(
         looks,
         mover,
         volume,
+        registrar,
     };
     let reply = removing.by_id(id);
     if guard().is_ok() {
-        store.prune(now_ms());
+        store.prune(now_ms(), registrar);
     }
     reply
 }
 
 /// One removal: where, through which store, under which guard, seeing the
-/// helper's processes through `looks`, moving with `mover` and telling
-/// volumes apart by `volume`.
+/// helper's processes through `looks`, moving with `mover`, telling
+/// volumes apart by `volume` and LaunchServices through `registrar`.
 struct Removing<'a, G> {
     home: &'a Path,
     store: &'a Store,
@@ -687,6 +722,7 @@ struct Removing<'a, G> {
     looks: &'a Looks<'a>,
     mover: Mover<'a>,
     volume: Volume<'a>,
+    registrar: Registrar<'a>,
 }
 
 impl<G: Fn() -> Result<()>> Removing<'_, G> {
@@ -787,6 +823,8 @@ impl<G: Fn() -> Result<()>> Removing<'_, G> {
         (self.guard)()?;
         let folder = self.store.hold_folder(&record.id)?;
         let name = file_name(&record.name)?;
+        let moving = std::slice::from_ref(&destination);
+        (self.registrar)(Registration::Remove, moving);
         match (self.mover)(&applications, &name, &folder, &name) {
             Ok(Moved::Synced) => self.held(record),
             // Moved, but not written through: the record says holding, so
@@ -794,6 +832,7 @@ impl<G: Fn() -> Result<()>> Removing<'_, G> {
             Ok(Moved::Unsynced(error)) => Err(error.into()),
             Err(error) => {
                 // Nothing moved: the bundle is where it was.
+                (self.registrar)(Registration::Add, moving);
                 record.phase = InstallPhase::Installed;
                 self.store.save(record)?;
                 if error.raw_os_error() == Some(libc::EXDEV) {

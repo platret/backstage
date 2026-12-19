@@ -273,7 +273,7 @@ async fn an_app_launch_services_cannot_find_opens_from_the_tasks_own_install() {
     use crate::{
         host_session::{Host, HostSession},
         task::{Claims, Owned, State, Task, store::Store},
-        test_support::{Helper, completed, exited},
+        test_support::{Helper, completed},
     };
     use backstage_core::files::Token;
 
@@ -321,11 +321,7 @@ async fn an_app_launch_services_cannot_find_opens_from_the_tasks_own_install() {
                 }
                 if request["argv"][0] == "/usr/bin/open" {
                     launched.push(request["argv"].clone());
-                    return Some(if request["argv"][2] == "Probe" {
-                        exited(1, "Unable to find application named 'Probe'\n")
-                    } else {
-                        completed("")
-                    });
+                    return Some(completed(""));
                 }
                 Some(completed(""))
             },
@@ -336,10 +332,8 @@ async fn an_app_launch_services_cannot_find_opens_from_the_tasks_own_install() {
     assert_eq!(opened["opened"], true, "{opened}");
     assert_eq!(
         launched,
-        [
-            json!(["/usr/bin/open", "-a", "Probe"]),
-            json!(["/usr/bin/open", "-a", path])
-        ]
+        [json!(["/usr/bin/open", "-a", path])],
+        "never by its name, which another copy may have"
     );
     let claims: Vec<_> = Store::at(&output)
         .load(task.key())
@@ -815,4 +809,133 @@ async fn a_web_page_opens_for_the_person_in_a_new_window_at_once() {
     );
     drop(ownership);
     lease.lock().await.release();
+}
+
+#[tokio::test]
+async fn an_app_this_task_installed_never_opens_as_a_held_copy_unsaid() {
+    use crate::{
+        host_session::{Host, HostSession},
+        task::{Claims, Owned, State, Task, store::Store},
+        test_support::{Helper, completed},
+    };
+    use backstage_core::files::Token;
+
+    let directory = tempfile::tempdir().unwrap();
+    let nobody = nix::unistd::User::from_name("nobody").unwrap().unwrap();
+    let (mut client, helper) = Helper::staging(directory.path(), nobody.uid.as_raw());
+    let session = HostSession::new(Host::Codex, "installed").unwrap();
+    let task = Task::of(session.key(), Some("probe")).unwrap();
+    client.host_session = Some(session);
+    client.task = Some(task.clone());
+    let install = Token::new();
+    Claims::in_store(Store::at(client.output_dir().unwrap()), task)
+        .claim(
+            &Owned::Install {
+                id: install.clone(),
+                app: "Probe".into(),
+            },
+            State::Made,
+        )
+        .unwrap();
+    let copies = directory.path().join("copies");
+    std::fs::create_dir(&copies).unwrap();
+    let path = "/Users/helper/Applications/Probe.app";
+    let held = "/Users/helper/.config/backstage/installs/held/0123/Probe.app";
+    let mut running: Option<String> = None;
+
+    let opened = helper
+        .serve(
+            open_in(
+                &client,
+                Some("Probe"),
+                &[],
+                &[],
+                &Copies::in_folder(&copies),
+            ),
+            |request| {
+                if request["op"] == "apps" {
+                    let apps: Vec<Value> = running
+                        .iter()
+                        .map(|bundle| {
+                            json!({"pid": 812, "name": "Probe", "policy": "regular",
+                                "executable": format!("{bundle}/Contents/MacOS/Probe")})
+                        })
+                        .collect();
+                    return Some(json!({"ok": true, "apps": apps}));
+                }
+                if request["argv"][1] == "environment-worker" {
+                    let listed = json!({"ok": true, "installs": [{"installId": install,
+                        "phase": "installed", "verified": true, "path": path,
+                        "root": {"device": 1, "inode": 2}}]});
+                    return Some(completed(&listed.to_string()));
+                }
+                if request["argv"][0] == "/usr/bin/open" {
+                    let named = request["argv"][2].as_str().unwrap();
+                    running = Some(if named.contains('/') { named } else { held }.to_owned());
+                }
+                Some(completed(""))
+            },
+        )
+        .await
+        .unwrap();
+
+    let running = running.unwrap();
+    assert!(
+        running == path || opened.to_string().contains(held),
+        "opened {running}, and said {opened}"
+    );
+}
+
+#[tokio::test]
+async fn nothing_cleanup_moved_aside_is_opened() {
+    use crate::{
+        doing::Doing,
+        test_support::{Helper, completed},
+    };
+    use backstage_core::test_support::UID;
+
+    let directory = tempfile::tempdir().unwrap();
+    let (client, helper) = Helper::client(directory.path(), UID);
+    let copies = Copies::in_folder(&directory.path().join("copies"));
+    let held = "/Users/helper/.config/backstage/installs/held/0123/Probe.app";
+    for (app, targets) in [
+        (Some(held.to_owned()), vec![]),
+        (
+            Some(held.replace("held/", "install-01/../held/")),
+            vec!["https://example.com".to_owned()],
+        ),
+        (None, vec![held.to_owned()]),
+        (None, vec![format!("file://{held}")]),
+    ] {
+        let refused = open_in(&client, app.as_deref(), &targets, &[], &copies)
+            .await
+            .unwrap_err();
+        assert_eq!(refused.code, Code::Input, "{app:?} {targets:?}");
+    }
+
+    let client = client.doing(Doing::open(Some("Probe"), &[]));
+    let mut launched = false;
+    let reply = helper
+        .serve(
+            open_in(&client, Some("Probe"), &[], &[], &copies),
+            |request| {
+                if request["op"] != "apps" {
+                    launched = true;
+                    return Some(completed(""));
+                }
+                let mut apps = json!([]);
+                if launched {
+                    apps = json!([{"pid": 812, "name": "Probe",
+                        "executable": format!("{held}/Contents/MacOS/Probe")}]);
+                }
+                Some(json!({"ok": true, "apps": apps}))
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (&reply["opened"], &reply["code"]),
+        (&json!(false), &json!("spawn-failed")),
+        "{reply}"
+    );
 }
