@@ -283,6 +283,13 @@ fn every_request_deliberately_selects_admission_and_lost_reply_handling() {
             "job-stop",
         ),
         (
+            json!({"op": "job", "action": "resume"}),
+            false,
+            false,
+            true,
+            "job-resume",
+        ),
+        (
             json!({"op": "job", "action": "show"}),
             false,
             false,

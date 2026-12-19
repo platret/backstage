@@ -401,6 +401,7 @@ impl Request {
             Self::Job(JobRequest::Stop { .. } | JobRequest::StopAll { .. }) => {
                 (Any, None, Mutation("job-stop"))
             }
+            Self::Job(JobRequest::Resume) => (Any, None, Mutation("job-resume")),
             Self::Job(JobRequest::Show { .. } | JobRequest::Log { .. }) => (Any, None, Read("job")),
             Self::Sound { muted: None } => (Any, None, Read("sound")),
             Self::Sound { muted: Some(_) } => (Any, None, Mutation("sound")),
@@ -683,6 +684,7 @@ fn job(request: &Value) -> Result<JobRequest, Value> {
             reason: StopReason::deserialize(&request["reason"])
                 .map_err(|_| bad("\"reason\" must be person, on-console or stopped"))?,
         }),
+        "resume" => Ok(JobRequest::Resume),
         "show" => Ok(JobRequest::Show {
             id: optional(&request["id"], |_| job_id(request))?,
         }),

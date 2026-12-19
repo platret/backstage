@@ -297,6 +297,9 @@ async fn a_stop_by_the_person_ends_every_job() {
         assert_eq!(shown["how"], "person", "{shown}");
     }
 
+    let refused = jobs.start(start(&["/bin/sleep", "62"])).await;
+    assert_eq!(refused["code"], "stopped", "{refused}");
+    assert_eq!(jobs.resume()["ok"], true);
     let third = started(&jobs, &["/bin/sleep", "62"]).await;
     let shown = {
         jobs.watch_once(Some(How::Person)).unwrap();
@@ -574,4 +577,62 @@ async fn a_set_user_id_style_member_of_the_helpers_own_is_still_stopped() {
     jobs.stop(&id_of(&job), &expected_of(&job), Duration::from_secs(1));
     let shown = ended(&jobs, &id_of(&job), Duration::from_secs(8));
     assert_eq!(shown["how"], "stopped");
+}
+
+fn watched(jobs: &Jobs, marker: &std::path::Path) {
+    jobs.watch_once(marker.exists().then_some(How::Person))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_stop_while_both_helper_services_are_down_ends_adopted_jobs_or_says_it_may_not() {
+    let folder = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let mut person = backstage_client::test_support::client(folder.path());
+    person.actor = backstage_client::client::Actor::Viewer;
+    person.config.helper_uid = uid();
+    let daemon = person.transport.path.parent().unwrap().to_owned();
+    std::fs::create_dir(&daemon).unwrap();
+
+    let jobs = jobs_in(&daemon);
+    let job = started(&jobs, &["/bin/sleep", "60"]).await;
+    drop(jobs);
+    let reply = person.hold(true).await.unwrap();
+    assert!(person.controller.stop_noted());
+    let warned = reply["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|warning| warning.as_str().unwrap().contains("job"));
+
+    let jobs = jobs_in(&daemon);
+    let marker = person.config.input_socket.with_extension("stopped");
+    for _ in 0..3 {
+        watched(&jobs, &marker);
+    }
+    let shown = show_job(&jobs, &id_of(&job));
+    assert!(
+        warned || shown["state"] != "running",
+        "agents are stopped, yet the job is {} and the person was told only {reply}",
+        shown["state"]
+    );
+}
+
+#[tokio::test]
+async fn a_job_started_after_the_persons_stop_is_refused_by_the_daemon() {
+    let folder = tempfile::tempdir().unwrap();
+    let jobs = jobs_in(folder.path());
+    let marker = folder.path().join("input.stopped");
+    assert_eq!(jobs.stop_all(StopReason::Person)["ok"], true);
+
+    std::thread::sleep(Duration::from_millis(5));
+    let reply = jobs.start(start(&["/bin/sleep", "60"])).await;
+    if reply["ok"] != true {
+        return;
+    }
+    let job = Started::new(reply["job"].clone());
+    for _ in 0..3 {
+        watched(&jobs, &marker);
+    }
+    let shown = show_job(&jobs, &id_of(&job));
+    assert_ne!(shown["state"], "running", "{shown}");
 }

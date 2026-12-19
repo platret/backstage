@@ -21,6 +21,7 @@ mod observe;
 mod record;
 mod reply;
 mod signal;
+mod stop;
 mod store;
 mod supervise;
 mod verdict;
@@ -57,6 +58,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
+use stop::PersonStop;
 use store::{Found, Scan, Store};
 use tokio::process::Child;
 use verdict::Verdict;
@@ -135,6 +137,7 @@ pub struct Jobs {
     uid: u32,
     boot: String,
     commands: Arc<Commands>,
+    person: PersonStop,
     log_limit: u64,
     kernel: Box<dyn Kernel>,
     /// Independent of poison; only a fresh supervisor can trust ownership again.
@@ -197,6 +200,7 @@ impl Jobs {
             uid,
             boot,
             commands: Arc::new(commands),
+            person: PersonStop::open(daemon),
             log_limit,
             kernel,
             unavailable: AtomicBool::new(false),
@@ -264,6 +268,7 @@ impl Jobs {
             launching: state.launching.len(),
             unresolved: state.unresolved,
             incomplete: !state.complete,
+            stopped: self.person.held(),
         })
     }
 
@@ -285,6 +290,7 @@ impl Jobs {
                 Box::new(move |jobs| jobs.stop(&id, &expect, grace))
             }
             JobRequest::StopAll { reason } => Box::new(move |jobs| jobs.stop_all(reason)),
+            JobRequest::Resume => Box::new(Jobs::resume),
             JobRequest::Show { id } => Box::new(move |jobs| jobs.show(id.as_ref())),
             JobRequest::Log { id, bytes } => Box::new(move |jobs| jobs.log(&id, bytes)),
         };
@@ -403,6 +409,7 @@ impl Jobs {
     /// could not be read. When the records cannot all be read, the jobs
     /// known are still stopped, and the reply says the outcome is not known.
     pub fn stop_all(&self, reason: StopReason) -> Value {
+        let unsaved = reason == StopReason::Person && !self.person.hold();
         let mut state = match self.state() {
             Ok(state) => state,
             Err(error) => return json!(error),
@@ -471,8 +478,16 @@ impl Jobs {
             refused,
             unknown: unobserved,
             unresolved,
+            unsaved,
         })
         .into_value()
+    }
+
+    pub fn resume(&self) -> Value {
+        match self.person.clear() {
+            Ok(()) => JobReply::Resume.into_value(),
+            Err(error) => json!(error),
+        }
     }
 
     /// One job, or every one, as it stands now.

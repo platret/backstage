@@ -121,6 +121,9 @@ impl Jobs {
         };
 
         let mut state = self.state().map_err(|error| json!(error))?;
+        if self.person.held() {
+            return Err(json!(Error::stopped()));
+        }
         let scan = state.inventory();
         within_limits(&state, &scan, start.task.as_ref())?;
         if scan.found.len() > RECORDS_MAX {

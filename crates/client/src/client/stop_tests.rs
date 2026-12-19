@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    client::tests::{answer, answering, dispatched, native_client},
+    client::tests::{answer, answering, dispatched, native_client, received},
     test_support::client_in,
 };
 use std::fs;
@@ -142,8 +142,18 @@ async fn resume_keeps_the_local_stop_until_the_helpers_stop_can_be_cleared() {
 }
 
 #[tokio::test]
-async fn resume_clears_the_local_stop_only_after_native_acknowledgment() {
-    for acknowledged in [false, true] {
+async fn resume_clears_the_local_stop_only_after_both_services_acknowledge() {
+    let refused = json!({"ok": false, "code": "native", "error": "refused", "held": false});
+    let held = json!({"ok": true, "held": false});
+    let still_stopped = json!({"ok": false, "code": "stopped", "error": "refused"});
+    let uncertain = json!({"ok": true, "action": "resume", "uncertain": true});
+    let resumed = json!({"ok": true, "op": "job", "action": "resume"});
+    for (native, daemon, goes_on) in [
+        (refused, None, false),
+        (held.clone(), Some(still_stopped), false),
+        (held.clone(), Some(uncertain), false),
+        (held, Some(resumed), true),
+    ] {
         let (_dir, client, listener, _session) = native_client();
         let mut person = client;
         person.actor = Actor::Viewer;
@@ -154,13 +164,15 @@ async fn resume_clears_the_local_stop_only_after_native_acknowledgment() {
         answer(&mut hello, json!({"ok": true, "capabilities": ["hold"]})).await;
         let mut hold = dispatched(&mut resuming, &listener, "hold").await;
         assert!(person.controller.stop_noted());
-        answer(
-            &mut hold,
-            json!({"ok": acknowledged, "code": "native", "error": "refused", "held": false}),
-        )
-        .await;
-        assert_eq!(resuming.await.is_ok(), acknowledged);
-        assert_eq!(person.controller.stop_noted(), !acknowledged);
+        answer(&mut hold, native).await;
+        if let Some(reply) = daemon {
+            let (mut jobs, request) = received(&mut resuming, &listener, "job").await;
+            assert_eq!(request, json!({"op": "job", "action": "resume"}));
+            assert!(person.controller.stop_noted());
+            answer(&mut jobs, reply).await;
+        }
+        assert_eq!(resuming.await.is_ok(), goes_on);
+        assert_eq!(person.controller.stop_noted(), !goes_on);
     }
 }
 
@@ -259,6 +271,30 @@ async fn a_stop_the_input_service_could_not_save_is_told_again() {
 }
 
 #[tokio::test]
+async fn a_stop_the_helper_could_not_save_for_its_jobs_is_told_again() {
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("daemon.sock");
+    let daemon = tokio::net::UnixListener::bind(&person.transport.path).unwrap();
+    answering(
+        daemon,
+        |_| json!({"ok": true, "op": "job", "action": "stop-all", "unsaved": true}),
+    );
+    answering(input, |request| match request["op"].as_str() {
+        Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+        _ => json!({"ok": true, "held": true, "kept": true}),
+    });
+    let reply = person.hold(true).await.unwrap();
+    assert!(
+        reply["warnings"][0]
+            .as_str()
+            .unwrap()
+            .contains("could not save")
+    );
+    assert_eq!(stop_state(&person), Stop::Stopping);
+}
+
+#[tokio::test]
 async fn a_stop_nobody_could_keep_or_hear_is_an_error() {
     use std::os::unix::fs::PermissionsExt;
     let (dir, mut person, input, _session) = native_client();
@@ -309,4 +345,21 @@ async fn a_failed_resume_leaves_agents_stopped_and_the_helper_told_again() {
     });
     assert!(person.hold(false).await.is_err());
     assert_eq!(stop_state(&person), Stop::Stopping);
+}
+
+#[tokio::test]
+async fn resume_waits_for_a_stop_the_absent_daemon_still_keeps() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut person = client_in(dir.path());
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("daemon.sock");
+    person.controller.note_stop(true).unwrap();
+    let marker = dir.path().join(JOBS_STOPPED);
+    fs::write(&marker, b"").unwrap();
+    assert_eq!(person.hold(false).await.unwrap_err().code, Code::Stopped);
+    assert!(person.controller.stop_noted());
+
+    fs::remove_file(&marker).unwrap();
+    assert_eq!(person.hold(false).await.unwrap()["held"], false);
+    assert!(!person.controller.stop_noted());
 }

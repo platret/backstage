@@ -50,6 +50,7 @@ impl Jobs {
     /// Returns unavailable or poisoned supervision-state errors. Individual job observations
     /// and cleanup failures remain represented in job records.
     pub fn watch_once(&self, forced: Option<How>) -> Result<()> {
+        let forced = forced.or_else(|| self.person.held().then_some(How::Person));
         let mut state = self.state()?;
         let now = now_ms();
         self.reap_presession(&mut state, now);

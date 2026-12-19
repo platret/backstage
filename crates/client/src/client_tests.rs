@@ -1340,8 +1340,7 @@ async fn a_local_stop_cancels_a_running_command_and_refuses_its_next_dispatch() 
     let helper = UnixListener::bind(&client.transport.path).unwrap();
     let mut person = client.clone();
     person.actor = Actor::Viewer;
-    // The person's Stop finds no daemon keeping jobs to end.
-    person.transport.path = person.config.socket_path.clone();
+    person.transport.path = dir.path().join("never-set-up/daemon.sock");
     let acting = client.doing(Doing::new("run"));
     let run = || run_of(&["true"], 1000);
     let ownership = acting.controller.acquire(false).unwrap();
@@ -1584,8 +1583,7 @@ async fn a_local_stop_succeeds_and_cancels_a_running_command_when_native_hold_fa
     let helper = UnixListener::bind(&client.transport.path).unwrap();
     let mut person = client.clone();
     person.actor = Actor::Viewer;
-    // The person's Stop finds no daemon keeping jobs to end.
-    person.transport.path = person.config.socket_path.clone();
+    person.transport.path = dir.path().join("never-set-up/daemon.sock");
     let acting = client.doing(Doing::new("run"));
     let ownership = acting.controller.acquire(false).unwrap();
     let mut caller = Box::pin(acting.mutate(run_of(&["true"], 1000), None, None, None));

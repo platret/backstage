@@ -8,7 +8,7 @@ use backstage_control::{Stop, StopEvent};
 use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
-    protocol::JobReply,
+    protocol::{JOBS_STOPPED, JobReply},
     session::{HOLD, has_capability},
     transport::Transport,
 };
@@ -32,7 +32,7 @@ impl Untold {
 #[derive(Default)]
 struct JobsTold {
     jobs: Option<Value>,
-    warning: Option<String>,
+    warnings: Vec<String>,
     confirmed: bool,
 }
 
@@ -126,7 +126,7 @@ impl Client {
         if let Some(jobs) = jobs.jobs {
             reply["jobs"] = jobs;
         }
-        warnings.extend(jobs.warning);
+        warnings.extend(jobs.warnings);
         if !warnings.is_empty() {
             reply["warnings"] = json!(warnings);
         }
@@ -142,7 +142,11 @@ impl Client {
         }
 
         let noted = self.controller.advance_stop(StopEvent::Resume);
-        let reply = match self.release_stop().await {
+        let released = match self.release_stop().await {
+            Ok(reply) => self.let_jobs_start().await.map(|()| reply),
+            Err(error) => Err(error),
+        };
+        let reply = match released {
             Ok(reply) => reply,
             Err(error) => {
                 let _ = self.controller.advance_stop(StopEvent::ResumeFailed);
@@ -185,6 +189,39 @@ impl Client {
         }))
     }
 
+    async fn let_jobs_start(&self) -> Result<()> {
+        let told = self
+            .daemon_soon()
+            .call(&json!({"op": "job", "action": "resume"}))
+            .await;
+        let kept = self
+            .transport
+            .path
+            .with_file_name(JOBS_STOPPED)
+            .try_exists();
+        let resumed = match told {
+            Ok(reply) => {
+                reply["uncertain"] != true
+                    && (reply["ok"] == true || reply["code"] == "bad-request")
+            }
+            Err(error) => error.code == Code::Io && !error.uncertain && matches!(kept, Ok(false)),
+        };
+        if resumed {
+            return Ok(());
+        }
+        Err(Error::new(
+            Code::Stopped,
+            "The helper still keeps background jobs stopped, so agents stay stopped. Run backstage restart, then resume again.",
+        ))
+    }
+
+    fn daemon_soon(&self) -> Transport {
+        Transport {
+            timeout: Duration::from_secs(2),
+            ..self.transport.clone()
+        }
+    }
+
     async fn tell_input(&self, on: bool) -> std::result::Result<Value, Untold> {
         let untold = |why: &str| Untold {
             why: why.to_owned(),
@@ -216,13 +253,10 @@ impl Client {
     /// Stop, within two seconds and never under control, so the person is
     /// never queued.
     async fn end_jobs_for_stop(&self) -> JobsTold {
-        let daemon = Transport {
-            timeout: Duration::from_secs(2),
-            ..self.transport.clone()
-        };
+        let daemon = self.daemon_soon();
         let request = json!({"op": "job", "action": "stop-all", "reason": "person"});
         let unconfirmed = |warning: &str| JobsTold {
-            warning: Some(warning.to_owned()),
+            warnings: vec![warning.to_owned()],
             ..JobsTold::default()
         };
         const DOUBTFUL: &str = "Backstage could not confirm that every background job was stopped";
@@ -241,10 +275,14 @@ impl Client {
                         "The helper did not stop {left} background job{plural}, as it could not tell they are still Backstage's; backstage job list --all shows {them}"
                     )
                 });
+                let unsaved = jobs.unsaved.then(|| {
+                    "The helper could not save this, so background jobs can start again once its service restarts"
+                        .to_owned()
+                });
                 JobsTold {
+                    confirmed: !jobs.unsaved,
                     jobs: Some(json!(jobs)),
-                    warning,
-                    confirmed: true,
+                    warnings: warning.into_iter().chain(unsaved).collect(),
                 }
             }
             // A daemon that keeps no jobs has none to end.

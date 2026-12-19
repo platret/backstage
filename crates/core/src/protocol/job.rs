@@ -62,6 +62,8 @@ pub struct Expected {
     pub pgid: i32,
 }
 
+pub const JOBS_STOPPED: &str = "stopped";
+
 /// Why every job is being stopped at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -102,11 +104,19 @@ pub enum JobRequest {
         grace: Duration,
     },
     /// Stop every job, by the daemon's own records alone.
-    StopAll { reason: StopReason },
+    StopAll {
+        reason: StopReason,
+    },
+    Resume,
     /// One job, or every one.
-    Show { id: Option<JobId> },
+    Show {
+        id: Option<JobId>,
+    },
     /// The last `bytes` of a job's output.
-    Log { id: JobId, bytes: usize },
+    Log {
+        id: JobId,
+        bytes: usize,
+    },
 }
 
 /// How far a job got.
@@ -461,6 +471,7 @@ pub enum JobReply {
     Start { job: JobView },
     Stop(Stopped),
     StopAll(StoppedAll),
+    Resume,
     Show(Showing),
     Log(Logged),
 }
@@ -515,6 +526,8 @@ pub struct StoppedAll {
     pub unknown: Vec<NamedJob>,
     /// Those whose records could not be read.
     pub unresolved: Vec<NamedJob>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unsaved: bool,
 }
 
 /// A job nothing could be sent to, and why.
@@ -566,6 +579,8 @@ pub struct Census {
     /// those that could, and more jobs may still run.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub incomplete: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stopped: bool,
 }
 
 /// The daemon's refusal of a job request: why, and which job, with the

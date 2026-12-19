@@ -45,6 +45,16 @@ fn record() -> Record {
     }
 }
 
+fn quick() -> JobStart {
+    JobStart {
+        argv: vec!["/usr/bin/true".into()],
+        lifetime: Duration::from_secs(60),
+        name: None,
+        task: None,
+        session: None,
+    }
+}
+
 fn process(pid: i32, start: Start, pgid: i32, ppid: i32) -> Info {
     Info {
         instance: Instance { pid, start },
@@ -1704,14 +1714,7 @@ async fn a_failed_supervisor_never_reports_a_settled_job() {
         jobs.log(&record().id, 10),
         jobs.stop(&record().id, &record().expected().unwrap(), Duration::ZERO),
         jobs.stop_all(StopReason::Person),
-        jobs.start(JobStart {
-            argv: vec!["/usr/bin/true".into()],
-            lifetime: Duration::from_secs(60),
-            name: None,
-            task: None,
-            session: None,
-        })
-        .await,
+        jobs.start(quick()).await,
     ] {
         assert_eq!(reply["ok"], false, "{reply}");
         assert_eq!(reply["code"], "job", "{reply}");
@@ -1863,13 +1866,7 @@ async fn failed_observation_preserves_records_and_child_identity() {
         std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o700)).unwrap();
         jobs.launcher = launcher;
         let jobs = Arc::new(jobs);
-        let start = JobStart {
-            argv: vec!["/usr/bin/true".into()],
-            lifetime: Duration::from_secs(60),
-            name: None,
-            task: None,
-            session: None,
-        };
+        let start = quick();
         let prepared = jobs.prepare(&start).unwrap();
         let id = prepared.record.id.clone();
         let path = folder.path().join(format!("jobs/{id}.json"));
@@ -1922,13 +1919,7 @@ async fn an_unwritable_launch_record_does_not_disable_supervision() {
     std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o700)).unwrap();
     jobs.launcher = launcher;
     let jobs = Arc::new(jobs);
-    let start = JobStart {
-        argv: vec!["/usr/bin/true".into()],
-        lifetime: Duration::from_secs(60),
-        name: None,
-        task: None,
-        session: None,
-    };
+    let start = quick();
     let prepared = jobs.prepare(&start).unwrap();
     let id = prepared.record.id.clone();
     let path = folder.path().join(format!("jobs/{id}.json"));
@@ -1962,13 +1953,7 @@ fn launching(script: &str) -> (tempfile::TempDir, Arc<Jobs>, Arc<Table>, JobStar
     std::fs::write(&launcher, script).unwrap();
     std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o700)).unwrap();
     jobs.launcher = launcher;
-    let start = JobStart {
-        argv: vec!["/usr/bin/true".into()],
-        lifetime: Duration::from_secs(60),
-        name: None,
-        task: None,
-        session: None,
-    };
+    let start = quick();
     (folder, Arc::new(jobs), table, start)
 }
 
@@ -2115,13 +2100,7 @@ async fn a_panicked_launch_confirmation_retains_the_launched_child() {
     std::fs::set_permissions(&launcher, std::fs::Permissions::from_mode(0o700)).unwrap();
     jobs.launcher = launcher;
     let jobs = Arc::new(jobs);
-    let start = JobStart {
-        argv: vec!["/usr/bin/true".into()],
-        lifetime: Duration::from_secs(60),
-        name: None,
-        task: None,
-        session: None,
-    };
+    let start = quick();
     let prepared = jobs.prepare(&start).unwrap();
     let id = prepared.record.id.clone();
     table.panic_on_read.store(true, Ordering::SeqCst);
@@ -2570,4 +2549,44 @@ async fn a_command_that_cannot_be_recorded_never_starts() {
     assert_eq!(reply["uncertain"], false);
     assert!(!touched.exists());
     std::fs::set_permissions(&kept, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[tokio::test]
+async fn the_persons_stop_is_kept_until_they_resume_even_by_the_next_daemon() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || Arc::new(Jobs::open(folder.path(), "/usr/bin/false".into(), UID).unwrap());
+
+    let jobs = open();
+    for reason in [StopReason::OnConsole, StopReason::Stopped] {
+        assert_eq!(jobs.stop_all(reason)["ok"], true);
+        assert!(!jobs.census().unwrap().stopped, "{reason:?}");
+    }
+    assert_eq!(jobs.stop_all(StopReason::Person)["unsaved"], Value::Null);
+    assert!(jobs.census().unwrap().stopped);
+    assert_eq!(jobs.start(quick()).await["code"], "stopped");
+
+    let next = open();
+    assert!(next.census().unwrap().stopped);
+    assert_eq!(next.start(quick()).await["code"], "stopped");
+    assert_eq!(
+        next.resume(),
+        json!({"ok": true, "op": "job", "action": "resume"})
+    );
+    assert_ne!(next.start(quick()).await["code"], "stopped");
+    assert!(!open().census().unwrap().stopped);
+}
+
+#[test]
+fn a_stop_that_cannot_be_saved_still_holds_and_says_so() {
+    let folder = tempfile::tempdir().unwrap();
+    let jobs = Jobs::open(folder.path(), "/usr/bin/false".into(), UID).unwrap();
+    let marker = folder.path().join(backstage_core::protocol::JOBS_STOPPED);
+    std::os::unix::fs::symlink(folder.path().join("elsewhere"), &marker).unwrap();
+    assert_eq!(jobs.stop_all(StopReason::Person)["unsaved"], true);
+    assert!(jobs.census().unwrap().stopped);
+
+    std::fs::remove_file(&marker).unwrap();
+    std::fs::create_dir(&marker).unwrap();
+    assert_eq!(jobs.resume()["code"], "stopped");
+    assert!(jobs.census().unwrap().stopped);
 }
