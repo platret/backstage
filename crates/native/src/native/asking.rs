@@ -209,7 +209,7 @@ pub(crate) enum Site {
     None,
     /// A page, by its host.
     Host(String),
-    /// A browser page whose address can't be read.
+    /// A page whose address can't be read, or a target that can't be.
     Unread,
 }
 
@@ -701,8 +701,8 @@ fn target(action: &Action, look: &mut impl Look) -> Target {
 }
 
 /// The listed account `target` is in, by name, and its level; none when it
-/// is in none. A site counts before its browser app. A browser page whose
-/// address can't be read takes the strictest level of the sites listed for
+/// is in none. A site counts before its browser app. A target whose page
+/// can't be read takes the strictest level of the sites listed for
 /// that browser, so Look Only is never weakened to asking, and which of
 /// them it is stays unknown.
 fn account(target: &Target, asking: &Asking) -> Option<Found> {

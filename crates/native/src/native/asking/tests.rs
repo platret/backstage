@@ -527,6 +527,41 @@ fn a_request_naming_an_app_not_yet_in_front_is_judged_as_that_app() {
     ));
 }
 
+#[test]
+fn an_unread_page_in_any_browser_with_a_listed_site_is_never_free() {
+    const CHROME_BETA: &str = "com.google.Chrome.beta";
+    let looks = crate::native::ax::Looks::default();
+    let epoch = epoch();
+    let unread = |app: &str| {
+        live::OnScreen {
+            looks: &looks,
+            epoch: &epoch,
+            deadline: std::time::Instant::now(),
+            intended: Some(app.to_owned()),
+            held: None,
+            scripted: None,
+        }
+        .as_intended(Target::default())
+    };
+    let send = actions(json!([{"type": "key", "key": "return"}]));
+    for level in [Level::LookOnly, Level::Ask] {
+        let mut asking = listing(Kind::Site, "github.com", level);
+        asking.accounts[0].browser = Some(CHROME_BETA.to_owned());
+        for (app, free) in [(CHROME_BETA, false), ("com.apple.TextEdit", true)] {
+            let mut look = scripted(Target::default(), unread(app));
+            assert_eq!(
+                decide(&send, &asking, &mut look) == Decision::Free,
+                free,
+                "{app} at {level:?}"
+            );
+        }
+    }
+    assert_eq!(
+        live::target(i64::from(std::process::id()), None).site,
+        Site::Unread
+    );
+}
+
 /// A look whose points differ: `from` everywhere but at x = 9, where `to` lies.
 struct TwoPlaces {
     from: Target,

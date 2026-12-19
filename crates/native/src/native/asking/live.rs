@@ -13,21 +13,6 @@ use backstage_core::{
 };
 use std::time::{Duration, Instant};
 
-/// The browsers whose pages are accounts: a page in one that can't be read
-/// takes the strictest level its listed sites have.
-const BROWSERS: [&str; 10] = [
-    "com.google.Chrome",
-    "com.google.Chrome.canary",
-    "org.chromium.Chromium",
-    "com.brave.Browser",
-    "com.microsoft.edgemac",
-    "company.thebrowser.Browser",
-    "com.vivaldi.Vivaldi",
-    "com.operasoftware.Opera",
-    "org.mozilla.firefox",
-    "com.apple.Safari",
-];
-
 /// The roles of fields that take typed text.
 const TEXT_ROLES: [&str; 4] = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"];
 
@@ -72,11 +57,7 @@ impl<'a> OnScreen<'a> {
     pub(super) fn as_intended(&self, read: Target) -> Target {
         match &self.intended {
             Some(intended) if read.app.as_ref() != Some(intended) => Target {
-                site: if BROWSERS.contains(&intended.as_str()) {
-                    Site::Unread
-                } else {
-                    Site::None
-                },
+                site: Site::Unread,
                 app: Some(intended.clone()),
                 ..Target::default()
             },
@@ -222,14 +203,11 @@ fn window_number(pid: i64, window: &Element) -> Option<i64> {
 }
 
 /// The target in app `pid` that `aimed` reads, if anything did.
-fn target(pid: i64, aimed: Option<Aimed>) -> Target {
+pub(super) fn target(pid: i64, aimed: Option<Aimed>) -> Target {
     let app = crate::native::apps::bundle_id(pid);
-    let browser = app.as_deref().is_some_and(|app| BROWSERS.contains(&app));
     let Some(aimed) = aimed else {
-        // A read that failed or ran out of time in a browser: its page
-        // can't be told.
         return Target {
-            site: if browser { Site::Unread } else { Site::None },
+            site: Site::Unread,
             app,
             ..Target::default()
         };
