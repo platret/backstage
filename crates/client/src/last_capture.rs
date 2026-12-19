@@ -250,7 +250,10 @@ pub(crate) fn keep(
 fn save(output: &Path, frame: &Frame) -> Result<(PathBuf, String)> {
     let file = format!("{}-capture.png", timestamp());
     let path = output.join(&file);
-    write_private(&path, &frame.png)?;
+    if let Err(error) = write_private(&path, &frame.png) {
+        let _ = fs::remove_file(&path);
+        return Err(error);
+    }
 
     Ok((path, file))
 }

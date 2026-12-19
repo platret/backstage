@@ -532,3 +532,46 @@ fn two_agents_keeping_captures_at_once_leave_a_valid_record() {
         assert!(dir.path().join(file).is_file(), "{key}");
     }
 }
+
+/// Run by [`a_screenshot_that_cannot_be_written_whole_leaves_no_file`] in a
+/// process that may write no file past 1024 bytes: macOS writes that much and
+/// refuses the rest, as it does when a disk fills.
+#[test]
+fn a_screenshot_that_cannot_be_written_whole_leaves_no_file() {
+    const TEST: &str =
+        "last_capture::tests::a_screenshot_that_cannot_be_written_whole_leaves_no_file";
+    let Some(output) = std::env::var_os("BACKSTAGE_TEST_SHORT_OF_DISK") else {
+        let dir = tempfile::tempdir().unwrap();
+        let mut limited = std::process::Command::new("/bin/sh");
+        limited
+            .args(["-c", "trap '' XFSZ; ulimit -f 1; exec \"$@\"", "sh"])
+            .arg(std::env::current_exe().unwrap())
+            .args(["--exact", TEST, "--nocapture"])
+            .env("BACKSTAGE_TEST_SHORT_OF_DISK", dir.path());
+        let ran = backstage_core::spawn::output(&mut limited).unwrap();
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert!(ran.status.success(), "{said}");
+        assert!(said.contains("the screenshot was refused"), "{said}");
+        let left: Vec<(String, u64)> = files(dir.path())
+            .into_iter()
+            .map(|name| {
+                let size = fs::metadata(dir.path().join(&name)).unwrap().len();
+                (name, size)
+            })
+            .collect();
+        assert!(
+            left.is_empty(),
+            "a cut-short screenshot is listed as a real one: {left:?}"
+        );
+        return;
+    };
+    let picture = frame(sample_png(1456, 816));
+    let whole = picture.png.len();
+    assert!(whole > 1024, "{whole} bytes fit under the limit");
+    keep(Path::new(&output), "screen 1456", &picture, None, false).unwrap_err();
+    println!("the screenshot was refused");
+}
