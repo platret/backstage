@@ -8,7 +8,7 @@ use super::{
         CONCURRENT_REQUESTS, CONNECTIONS, FIRST_REQUEST, accept, bind, header, json_response,
         respond,
     },
-    local::{answering, exchange, post_local_as_app, reply_status},
+    local::{exchange, post_local_as_app, reply_status},
     reads::{ACTIVITY_ROWS, activity_row},
     *,
 };
@@ -241,12 +241,19 @@ async fn cleanup_and_recover_are_the_apps_alone() {
     }
 }
 
-/// [`answering`] off the runtime.
-async fn answering_off(url: &str) -> Option<u32> {
+async fn answering(url: &str) -> Option<u32> {
     let url = url.to_owned();
-    tokio::task::spawn_blocking(move || answering(&url))
-        .await
-        .unwrap()
+    let body = tokio::task::spawn_blocking(move || {
+        local::fetch(&url, "", Duration::from_secs(1), 1 << 16)
+    })
+    .await
+    .unwrap()
+    .ok()?;
+    let said: Value = serde_json::from_slice(&body).ok()?;
+    (said["service"] == SERVICE)
+        .then(|| said["pid"].as_u64())
+        .flatten()
+        .and_then(|pid| u32::try_from(pid).ok())
 }
 
 #[tokio::test]
@@ -433,7 +440,7 @@ async fn post_local_reads_the_viewers_answer_in_its_own_words() {
     .unwrap();
     assert_eq!(opened["viewer"], "open");
     assert_eq!(received.recv().await, Some(Line::Viewer));
-    assert_eq!(answering_off(&url).await, Some(std::process::id()));
+    assert_eq!(answering(&url).await, Some(std::process::id()));
 
     server.abort();
 }
@@ -612,7 +619,7 @@ async fn silent_connections_do_not_keep_a_stop_out() {
     let dir = tempfile::tempdir().unwrap();
     let (viewer, server) = served(dir.path(), CONNECTIONS).await;
     let asked = async || {
-        let found = answering_off(&viewer.url).await;
+        let found = answering(&viewer.url).await;
         let (url, secret) = (viewer.url.clone(), viewer.app_secret.clone());
         let stopping = std::time::Instant::now();
         tokio::task::spawn_blocking(move || {
@@ -677,7 +684,7 @@ async fn finding_the_viewer_and_ending_control_never_wait_for_a_slot() {
     .unwrap();
     assert_eq!(status.status, 503, "reads wait for a slot");
 
-    assert_eq!(answering_off(&url).await, Some(std::process::id()));
+    assert_eq!(answering(&url).await, Some(std::process::id()));
 
     let secret = viewer.app_secret.clone();
     let ended = tokio::task::spawn_blocking(move || {
@@ -730,10 +737,10 @@ async fn connections_past_the_limit_wait_their_turn() {
     .await
     .expect("all four connections were admitted before probing capacity");
 
-    assert_eq!(answering_off(&viewer.url).await, None, "all are taken");
+    assert_eq!(answering(&viewer.url).await, None, "all are taken");
 
     drop(held);
-    assert_eq!(answering_off(&viewer.url).await, Some(std::process::id()));
+    assert_eq!(answering(&viewer.url).await, Some(std::process::id()));
 
     server.abort();
 }

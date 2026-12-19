@@ -7,19 +7,6 @@ use std::time::Duration;
 /// The most bytes a reply may take, unless its caller says.
 const REPLY_LIMIT: usize = 1 << 16;
 
-/// The process serving the viewer that answers at `url` (its private
-/// address) right now; `None` when no viewer answers there.
-#[cfg(test)]
-pub(crate) fn answering(url: &str) -> Option<u32> {
-    exchange(url, "GET", "", None, Duration::from_secs(1), REPLY_LIMIT)
-        .ok()
-        .filter(|reply| reply.status == 200)
-        .and_then(|reply| serde_json::from_slice::<Value>(&reply.body).ok())
-        .filter(|reply| reply["service"] == super::SERVICE)
-        .and_then(|reply| reply["pid"].as_u64())
-        .and_then(|pid| u32::try_from(pid).ok())
-}
-
 /// What the local viewer at `url` serves at `route`, read within `deadline`
 /// and at most `limit` bytes.
 pub(crate) fn fetch(url: &str, route: &str, deadline: Duration, limit: usize) -> Result<Vec<u8>> {
