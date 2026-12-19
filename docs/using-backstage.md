@@ -182,7 +182,7 @@ When an agent asks before sending, Backstage's menu bar icon says Waiting for yo
 
 An account's **Forget…** and **Reset…** work the same way. Forget opens the browser's settings for that site's data, and Reset its page for clearing all of its data. Delete it there and choose **Done**. Backstage can't see what you deleted, so it then asks whether to remove the account from the list too.
 
-Backstage also looks at the start of a file for a private key or a database of cookies or logins, whatever the file is called, and searches an app it copies whole for files with the names above. It doesn't recognize every secret: a password in a text file passes. The [full list](environment.md) is in Helper files and environment.
+Backstage also looks at the start of a file for a private key, a keychain, or a database of passwords, cookies or logins, whatever the file is called, and searches an app it copies whole for files with the names above. It doesn't recognize every secret: a password in a text file passes. The [full list](environment.md) is in Helper files and environment.
 
 ## Settings and practical limits
 

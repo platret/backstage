@@ -6,6 +6,9 @@ use std::{
 
 pub(super) const SMALL: u64 = 256 * 1024;
 const SQLITE: &[u8] = b"SQLite format 3\0";
+const KEYCHAIN: &[u8] = b"kych";
+const KEEPASS: &[u8] = b"\x03\xd9\xa2\x9a";
+const KEEPASS_KIND: &[u8] = b"\xfb\x4b\xb5";
 const ZIP: &[u8] = b"PK\x03\x04";
 const BEGIN: &str = "-----BEGIN ";
 
@@ -13,6 +16,8 @@ const BEGIN: &str = "-----BEGIN ";
 pub(super) enum Contents {
     PrivateKey,
     SignInDatabase,
+    Keychain,
+    Passwords,
     Keynote,
     Nothing,
     TooLarge,
@@ -39,6 +44,12 @@ pub(super) fn judge(bytes: &[u8], size: u64) -> Contents {
         } else {
             Contents::Nothing
         };
+    }
+    if head.starts_with(KEYCHAIN) {
+        return Contents::Keychain;
+    }
+    if head.starts_with(KEEPASS) && head.get(5..8) == Some(KEEPASS_KIND) {
+        return Contents::Passwords;
     }
     if head.starts_with(ZIP) {
         return Contents::Keynote;

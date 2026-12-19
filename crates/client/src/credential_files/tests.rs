@@ -64,7 +64,6 @@ fn names_that_only_look_like_a_store_pass() {
         "/Users/person/dev/app/.env.example",
         "/Users/person/dev/app/.env.sample",
         "/Users/person/dev/app/.env.template",
-        "/Users/person/dev/app/.npmrc.bak",
         "/Users/person/dev/app/environment.json",
         "/Users/person/.ssh/known_hosts",
         "/Users/person/.ssh/known_hosts.old",
@@ -612,6 +611,7 @@ fn a_file_is_refused_by_what_it_holds_whatever_its_name() {
     let account = format!("{{\"private_key\": \"{}\"}}", KEY.replace('\n', "\\n"));
     let certificate = "-----BEGIN CERTIFICATE-----\nMIIDdzCCAl+gAwIBAgIEbGVkZ2Vy\n";
     let large = [KEY.as_bytes(), &vec![b'a'; contents::SMALL as usize]].concat();
+    let large_keychain = [b"kych".as_slice(), &vec![0; contents::SMALL as usize]].concat();
     for (name, bytes, refused) in [
         ("notes.txt", KEY.as_bytes(), true),
         ("account.json", account.as_bytes(), true),
@@ -626,6 +626,12 @@ fn a_file_is_refused_by_what_it_holds_whatever_its_name() {
         ("authorities.pem", certificate.as_bytes(), false),
         ("slides.key", b"PK\x03\x04 a presentation", false),
         ("server.key", KEY.as_bytes(), true),
+        ("notes.txt", b"kych\x00\x01\x00\x00", true),
+        ("notes.txt", b"\x03\xd9\xa2\x9a\x67\xfb\x4b\xb5\x01", true),
+        ("notes.txt", b"\x03\xd9\xa2\x9a\x65\xfb\x4b\xb5\x01", true),
+        ("notes.txt", b"\x03\xd9\xa2\x9a other", false),
+        ("notes.txt", b"kyc rules", false),
+        ("large.bin", &large_keychain, true),
         ("server.key", b"\x30\x82\x04\xa4 binary", true),
     ] {
         let folder = tempfile::tempdir().unwrap();
@@ -633,7 +639,7 @@ fn a_file_is_refused_by_what_it_holds_whatever_its_name() {
         fs::write(&path, bytes).unwrap();
         let said = refuse_in([path.as_path()], None);
         assert_eq!(said.is_err(), refused, "{name}: {said:?}");
-        if refused && !name.starts_with("large") && !name.ends_with(".key") {
+        if refused && name != "large.pem" && !name.ends_with(".key") {
             assert!(refuse_bytes(&path, bytes).is_err(), "{name} as read");
         }
     }
@@ -664,6 +670,7 @@ fn an_app_is_searched_before_it_is_copied_whole() {
         ("Contents/Resources/.env.example", b"TOKEN="),
         ("Contents/Resources/Studio.env", b"MODE=release"),
         ("Contents/Resources/test/server.key", KEY.as_bytes()),
+        ("Contents/Resources/test/client.p12", b"\x30\x82 invented"),
     ]);
     refuse_whole(&path).unwrap();
     let full = refuse_whole_within(&path, 3).unwrap_err();
@@ -720,5 +727,91 @@ fn only_a_real_app_in_what_is_copied_may_hold_keys_of_its_own() {
     }
     for passed in ["work/Probe.app", "work"] {
         refuse_whole(&folder.path().join(passed)).unwrap();
+    }
+}
+
+#[test]
+fn copies_and_backups_of_sign_in_files_are_refused_like_the_originals() {
+    for path in [
+        "Desktop/login.keychain-db.bak",
+        "Desktop/login.keychain-db copy",
+        "Desktop/Passwords.kdbx.bak",
+        "Desktop/Passwords.kdbx.old",
+        "dev/app/.env copy",
+        "dev/app/.env copy 2",
+        "dev/app/.env 2",
+        "dev/app/.env~",
+        "dev/app/prod.env.bak",
+        "dev/app/prod.env.bak.1",
+        "dev/app/.npmrc copy",
+        "dev/app/.npmrc.bak",
+        ".netrc.bak",
+        ".netrc.orig",
+        ".git-credentials~",
+        ".claude.json.backup",
+        ".aws/credentials.bak",
+        ".aws copy/credentials",
+        ".kube/config.bak",
+        ".docker/config.json.bak",
+        ".docker/config copy 2.json",
+        ".claude/.credentials.json.bak",
+        ".codex/auth copy.json",
+        ".codex/auth.old.json.bak",
+        ".ssh copy/deploy",
+        "Desktop/id_ed25519 copy",
+        "Desktop/id_rsa.bak",
+        "Desktop/client.p12",
+        "Desktop/client copy.pfx",
+        "Desktop/client.P12.bak",
+        "Desktop/cookies copy.sqlite",
+        "Desktop/cookies.sqlite-wal.bak",
+        "Desktop/Login Data copy",
+        "Desktop/logins-backup.json",
+        "Desktop/logins-backup 2.json",
+        "Desktop/state.vscdb.backup",
+    ] {
+        let path = format!("{HOME}/{path}");
+        assert!(found(&path).is_some(), "{path} was not refused");
+    }
+    for path in [
+        "Desktop/report copy 2.pdf",
+        "Desktop/Cookies 2024",
+        "Desktop/Cookies recipe copy.txt",
+        "Desktop/Passwords copy.txt",
+        "Desktop/Passwords.txt.bak",
+        "Desktop/auth copy.json",
+        "Desktop/config.bak",
+        "Desktop/credentials copy.txt",
+        "Desktop/settings copy.xml",
+        "Desktop/keychain copy.swift",
+        "Desktop/p12",
+        "Desktop/key4 notes.txt",
+        "Desktop/photo copy",
+        "Desktop/ copy",
+        "Desktop/.bak",
+        "Desktop/~",
+        "dev/app/environment 2.json",
+        "dev/app/env copy",
+        "dev/app/main.rs.orig",
+        "dev/app/notes.env.md",
+        "dev/app/package copy.json",
+        "dev/app/.env.example",
+        "dev/app/id_rsa.pub.bak",
+        ".aws/config.bak",
+        ".docker/daemon.json.bak",
+        ".ssh/known_hosts.old",
+        "Library/Application Support/Firefox/Crash Reports copy",
+    ] {
+        let path = format!("{HOME}/{path}");
+        assert_eq!(found(&path), None, "{path} was refused");
+    }
+}
+
+#[test]
+fn a_copied_package_setting_is_searched_for_a_sign_in_like_the_original() {
+    for (settings, refused) in [("loglevel=error", false), ("//host/:_authToken=x", true)] {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join(".npmrc copy"), settings).unwrap();
+        assert_eq!(refuse_whole(folder.path()).is_err(), refused, "{settings}");
     }
 }

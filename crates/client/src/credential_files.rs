@@ -2,9 +2,11 @@
 //! secrets. A selection is refused by where it is: its path, with symlinks
 //! resolved, names a store by its folder or by its file name, and a folder
 //! that holds such a folder is refused too. A file is also refused by what
-//! it holds when its first bytes show a private key or a database of cookies
-//! or logins. A folder copied whole is searched for both, an app only for the
-//! names, as apps ship keys of their own. Nothing read is kept or logged.
+//! it holds when its first bytes show a private key, a keychain, a password
+//! database or a database of cookies or logins. A copy or backup of a store is
+//! refused like the store. A folder copied whole is searched for both, an app
+//! only for the names, as apps ship keys of their own. Nothing read is kept or
+//! logged.
 use backstage_core::error::{Code, Error, Result};
 use contents::Contents;
 use std::{
@@ -191,15 +193,19 @@ const STORE_FILES: &[(&str, &str)] = &[
     ("Web Data", "a browser's"),
     ("cookies.sqlite", "Firefox's"),
     ("logins.json", "Firefox's"),
+    ("logins-backup.json", "Firefox's"),
     ("key4.db", "Firefox's"),
     ("cert9.db", "Firefox's"),
     ("Login Data For Account", "a browser's"),
     ("Cookies.binarycookies", "Safari's"),
     ("state.vscdb", "an editor's"),
-    ("state.vscdb.backup", "an editor's"),
 ];
 
 const STORE_SIDES: &[&str] = &["-wal", "-shm", "-journal"];
+
+const COPY_ENDINGS: &[&str] = &[" copy", ".bak", ".backup", ".old", ".orig", "~"];
+
+const KEY_STORES: &[&str] = &[".p12", ".pfx"];
 
 const SECRET_FILES: &[&str] = &[
     ".npmrc",
@@ -382,7 +388,8 @@ fn inside_whole(
         return Ok(None);
     }
     let name = shown_name(at).to_ascii_lowercase();
-    let package = PACKAGE_SETTINGS.iter().find(|(file, _)| *file == name);
+    let copied = original(&name);
+    let package = PACKAGE_SETTINGS.iter().find(|(file, _)| *file == copied);
     if !kind.is_file() {
         return Ok(anywhere(&parts(inside)));
     }
@@ -392,7 +399,8 @@ fn inside_whole(
         let signs_in = marks.iter().any(|mark| settings.contains(mark));
         return Ok(signs_in.then(|| secrets(&name)));
     }
-    let shipped = in_app && name.ends_with(".env") && !name.starts_with('.');
+    let shipped = in_app
+        && (copied.ends_with(".env") && !copied.starts_with('.') || ends_in(&copied, KEY_STORES));
     let named = by_name(&name).filter(|_| !shipped);
     if let Some(found) = named.or_else(|| anywhere(&parts(inside))) {
         return Ok(Some(found));
@@ -436,6 +444,8 @@ fn of_contents(name: &str, found: Contents) -> Option<Store> {
             holds: Holds::Database,
             within: false,
         }),
+        Contents::Keychain => Some(keychain(name)),
+        Contents::Passwords => Some(passwords(name)),
         Contents::Keynote | Contents::Nothing | Contents::TooLarge => None,
     }
 }
@@ -444,6 +454,22 @@ fn private_key(name: &str) -> Store {
     Store {
         what: name.to_owned(),
         holds: Holds::PrivateKey,
+        within: false,
+    }
+}
+
+fn keychain(name: &str) -> Store {
+    Store {
+        what: format!("the keychain {name}"),
+        holds: Holds::SignIns,
+        within: false,
+    }
+}
+
+fn passwords(name: &str) -> Store {
+    Store {
+        what: format!("the password database {name}"),
+        holds: Holds::SignIns,
         within: false,
     }
 }
@@ -695,6 +721,11 @@ pub(crate) fn store(path: &Path, home: Option<&Path>) -> Option<Store> {
 }
 
 fn anywhere(parts: &[String]) -> Option<Store> {
+    let originals: Vec<String> = parts.iter().map(|part| original(part)).collect();
+    anywhere_named(parts).or_else(|| anywhere_named(&originals))
+}
+
+fn anywhere_named(parts: &[String]) -> Option<Store> {
     FOLDERS
         .iter()
         .filter(|(folder, _)| !folder.starts_with(IN_LIBRARY))
@@ -731,45 +762,78 @@ fn holding(path: &Path, home: &Path) -> Option<&'static str> {
         .map(|(_, what)| *what)
 }
 
-/// The store a file named `name` is, wherever it is.
+fn original(name: &str) -> String {
+    let mut name = name.to_ascii_lowercase();
+    loop {
+        let (stem, ending) = name.split_at(name.rfind('.').unwrap_or(name.len()));
+        let Some(before) = before_copy(&name)
+            .map(str::to_owned)
+            .or_else(|| before_copy(stem).map(|stem| format!("{stem}{ending}")))
+        else {
+            return name;
+        };
+        name = before;
+    }
+}
+
+fn before_copy(name: &str) -> Option<&str> {
+    let uncounted = name.trim_end_matches(|last: char| last.is_ascii_digit());
+    let digits = name.len() - uncounted.len();
+    before_ending(name)
+        .or_else(|| before_ending(uncounted.trim_end_matches('.')))
+        .or_else(|| {
+            uncounted
+                .strip_suffix(' ')
+                .filter(|_| matches!(digits, 1 | 2))
+        })
+        .filter(|before| !before.is_empty())
+}
+
+fn before_ending(name: &str) -> Option<&str> {
+    COPY_ENDINGS
+        .iter()
+        .find_map(|ending| name.strip_suffix(ending))
+}
+
+fn ends_in(name: &str, endings: &[&str]) -> bool {
+    endings.iter().any(|ending| name.ends_with(ending))
+}
+
+/// The store a file named `name` is, or is a copy of, wherever it is.
 fn by_name(name: &str) -> Option<Store> {
     let lower = name.to_ascii_lowercase();
+    known(name, &lower).or_else(|| known(name, &original(name)))
+}
+
+fn known(name: &str, lower: &str) -> Option<Store> {
     let main = STORE_SIDES
         .iter()
         .find_map(|side| lower.strip_suffix(side))
-        .unwrap_or(&lower);
-    if let Some((file, whose)) = STORE_FILES
+        .unwrap_or(lower);
+    if let Some((_, whose)) = STORE_FILES
         .iter()
         .find(|(file, _)| file.eq_ignore_ascii_case(main))
     {
         return Some(Store {
-            what: format!("{whose} {file}{}", &name[main.len()..]),
+            what: format!("{whose} {name}"),
             holds: Holds::SignIns,
             within: false,
         });
     }
-    if lower.ends_with(".keychain") || lower.ends_with(".keychain-db") {
-        return Some(Store {
-            what: format!("the keychain {name}"),
-            holds: Holds::SignIns,
-            within: false,
-        });
+    if ends_in(lower, &[".keychain", ".keychain-db"]) {
+        return Some(keychain(name));
     }
     if lower.ends_with(".kdbx") {
-        return Some(Store {
-            what: format!("the password database {name}"),
-            holds: Holds::SignIns,
-            within: false,
-        });
+        return Some(passwords(name));
     }
-    if SSH_KEYS.contains(&lower.as_str()) {
+    if SSH_KEYS.contains(&lower) || ends_in(lower, KEY_STORES) {
         return Some(private_key(name));
     }
     let env = lower
         .strip_prefix(".env")
         .is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '-', '_']))
         || lower.ends_with(".env");
-    ((env && !ENV_EXAMPLES.contains(&lower.as_str())) || SECRET_FILES.contains(&lower.as_str()))
+    ((env && !ENV_EXAMPLES.contains(&lower)) || SECRET_FILES.contains(&lower))
         .then(|| secrets(name))
 }
 
