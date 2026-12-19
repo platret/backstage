@@ -827,3 +827,38 @@ fn two_commands_asking_the_same_at_once_put_up_one_question() {
         assert_eq!(asks.open(now_ms()).len(), 1, "the person sees one card");
     }
 }
+
+#[test]
+fn a_command_whose_question_another_took_just_this_once_asks_again_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let client = crate::test_support::client;
+    let asks = client(dir.path()).controller.asks();
+    let mut second = client(dir.path());
+    second.controller = second
+        .controller
+        .waiting(std::time::Duration::from_secs(20));
+    let cards = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    second.ask_shown = Some(std::sync::Arc::new({
+        let (asks, cards) = (asks.clone(), cards.clone());
+        move |id: &str| {
+            let mut cards = cards.lock().unwrap();
+            cards.push(id.to_owned());
+            if cards.len() == 1 {
+                asks.answer(id, Answer::Once, now_ms()).unwrap();
+                assert!(asks.claim_once(id, now_ms()).unwrap().is_some());
+            } else {
+                asks.answer(id, Answer::Deny, now_ms()).unwrap();
+            }
+        }
+    }));
+    let began = Instant::now();
+    let refused = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(after_asking(&second, async || Err(waiting("b9"))))
+        .unwrap_err();
+    assert_eq!(refused.code, Code::Denied);
+    assert_eq!(cards.lock().unwrap().len(), 2);
+    assert!(began.elapsed() < std::time::Duration::from_secs(10));
+}

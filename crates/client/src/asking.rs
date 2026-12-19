@@ -287,24 +287,27 @@ async fn asking(client: &Client, mut attempt: impl AsyncFnMut() -> Result<Value>
         // the stored question, never from what a rerun read. Just This Once
         // goes to the one command that claims it first; another joined to
         // the same question asks again.
-        let stored = match waited {
-            Waited::Answered(Answer::Once) => match asks
+        let claimed = match waited {
+            Waited::Gone => None,
+            Waited::Answered(Answer::Once) => asks
                 .claim_once(&id, now_ms())
-                .map_err(|error| with_progress(&outcome, error))?
-            {
-                Some(stored) => stored,
-                None if later => return private(went(outcome, &Went::Asked)),
-                None => continue,
-            },
+                .map_err(|error| with_progress(&outcome, error))?,
             Waited::Answered(Answer::Task | Answer::Deny)
             | Waited::Unanswered
             | Waited::Stopped => match asks.stored(&id, now_ms()) {
-                Some(stored) => stored,
+                Some(stored) => Some(stored),
                 None => return private(outcome),
             },
         };
+        let Some(stored) = claimed else {
+            if later {
+                return private(went(outcome, &Went::Asked));
+            }
+            continue;
+        };
         let question = stored.question;
         match waited {
+            Waited::Gone => {}
             Waited::Unanswered if later => return private(went(outcome, &Went::Asked)),
             Waited::Unanswered => return private(outcome),
             Waited::Stopped => return Err(with_progress(&outcome, Error::stopped())),

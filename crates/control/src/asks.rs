@@ -130,6 +130,7 @@ pub enum Waited {
     Unanswered,
     /// The person stopped agents meanwhile.
     Stopped,
+    Gone,
 }
 
 impl Asks {
@@ -728,6 +729,9 @@ impl Asks {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 return Ok(Waited::Unanswered);
+            }
+            if self.read(id).is_none() {
+                return Ok(Waited::Gone);
             }
             let timeout = nix::libc::timespec {
                 tv_sec: i64::try_from(left.as_secs()).unwrap_or(i64::MAX),
