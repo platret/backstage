@@ -18,6 +18,8 @@ const PID_MAX: i32 = 99_999;
 /// The longest boot session identity accepted.
 const BOOT_MAX: usize = 64;
 
+const CLOCK_SLACK_MS: i64 = 1000;
+
 /// A stop under way.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -126,9 +128,31 @@ pub(super) struct Record {
     /// How often its log was emptied for growing past its limit.
     #[serde(default)]
     pub(super) log_resets: u32,
+    #[serde(default)]
+    pub(super) clock_ahead: Option<i64>,
 }
 
 impl Record {
+    pub(super) fn skip_sleep(&mut self, ahead: i64) -> bool {
+        let gained = self.clock_ahead.map_or(0, |before| ahead - before);
+        if self.clock_ahead.is_some() && gained.abs() < CLOCK_SLACK_MS {
+            return false;
+        }
+        self.clock_ahead = Some(ahead);
+        let waits = self.stopping.as_mut().map(|stopping| {
+            [
+                Some(&mut stopping.since),
+                stopping.killed.as_mut(),
+                stopping.killed_last.as_mut(),
+            ]
+        });
+        for time in waits.into_iter().flatten().flatten() {
+            *time = time.saturating_add_signed(gained);
+        }
+        self.ends_at = self.ends_at.saturating_add_signed(gained);
+        true
+    }
+
     /// Its leader, when it has a process and its identity is sound: the boot
     /// is named, the PID is a user process's, the start time is a real one,
     /// and the group is the leader's own, so the leader's PID is also the

@@ -170,6 +170,12 @@ impl Jobs {
         forced: Option<How>,
         now: u64,
     ) {
+        if record.state.live()
+            && let Ok(ahead) = self.kernel.clock_ahead()
+            && record.skip_sleep(ahead)
+        {
+            state.store.put(record);
+        }
         match record.state {
             JobState::Running => {
                 let why = forced.or((now >= record.ends_at).then_some(How::Timeout));

@@ -308,14 +308,13 @@ running beside them.
 `backstage job start [--name NAME] [--timeout SECONDS] -- PROGRAM ARGS` starts
 a server or worker in the helper, as `run` would, and returns its `id` at
 once. It keeps running after the command, and after your session, for up
-to `--timeout` (an hour unless given, at most a day). `backstage job list`
-shows this task's jobs, `backstage job log ID` the end of a job's output, and
-`backstage job stop ID` ends it: TERM, then KILL after `--grace` seconds. Stop
-every job you started before you finish. `left` lists processes that
-left the job's group and still run; Backstage does not stop them, so say so in
-your report. Backstage also ends jobs when the person stops agents or the
-helper comes on screen. A job can end with
-`how: leader-gone`: its first process is gone and nothing proves what remains
+to `--timeout` (an hour unless given, at most a day; sleep does not count).
+`backstage job list` shows this task's jobs, `backstage job log ID` the end of
+a job's output, and `backstage job stop ID` ends it: TERM, then KILL after
+`--grace` seconds. Stop every job you started before you finish. `left` lists
+processes that left the job's group and still run; Backstage does not stop
+them, so say so in your report. Backstage also ends jobs when the person stops
+agents or the helper comes on screen. A job can end with `how: leader-gone`: its first process is gone and nothing proves what remains
 is the job's, so Backstage signals nothing of it, and `left` lists what still
 runs. A job never sends keys or clicks itself; use Backstage's commands
 for that. After a lost session, `backstage job list --all` shows every job,

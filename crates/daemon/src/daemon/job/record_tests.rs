@@ -20,6 +20,7 @@ fn running() -> Record {
         stopping: None,
         ended: None,
         log_resets: 0,
+        clock_ahead: None,
     }
 }
 

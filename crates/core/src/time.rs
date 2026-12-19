@@ -1,4 +1,5 @@
 //! Times as Backstage records and sends them.
+use crate::error::Result;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// `duration` in whole milliseconds, or the most a `u64` holds for one
@@ -43,6 +44,16 @@ fn local_time(seconds: i64) -> Option<libc::tm> {
 /// Milliseconds since 1970, as records keep times.
 pub fn now_ms() -> u64 {
     u64::try_from(timestamp() / 1_000_000).unwrap_or(u64::MAX)
+}
+
+/// # Errors
+///
+/// Returns the failure to read the time spent awake.
+pub fn clock_ahead() -> Result<i64> {
+    let awake = nix::time::clock_gettime(nix::time::ClockId::from_raw(libc::CLOCK_UPTIME_RAW))
+        .map_err(std::io::Error::from)?;
+    let awake = ms(Duration::from(awake));
+    Ok(now_ms().cast_signed().saturating_sub(awake.cast_signed()))
 }
 
 pub fn timestamp() -> u128 {

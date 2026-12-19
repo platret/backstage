@@ -78,6 +78,7 @@ impl Commands {
             stopping: None,
             ended: None,
             log_resets: 0,
+            clock_ahead: None,
         });
         self.write(record).await
     }

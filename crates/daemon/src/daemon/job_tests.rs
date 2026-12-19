@@ -13,7 +13,7 @@ use backstage_core::{
 use nix::errno::Errno;
 use serde_json::json;
 use std::{
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering},
     task::Poll,
 };
 
@@ -42,6 +42,7 @@ fn record() -> Record {
         stopping: None,
         ended: None,
         log_resets: 0,
+        clock_ahead: None,
     }
 }
 
@@ -871,6 +872,7 @@ struct Table {
         )>,
     >,
     signals: Mutex<Vec<(i32, Signal)>>,
+    clock_ahead: AtomicI64,
 }
 
 impl Table {
@@ -944,6 +946,10 @@ impl Kernel for Shared {
 
     fn session(&self, _: i32) -> Option<i32> {
         None
+    }
+
+    fn clock_ahead(&self) -> Result<i64> {
+        Ok(self.0.clock_ahead.load(Ordering::SeqCst))
     }
 
     fn killpg(&self, pgid: i32, signal: Signal) -> std::result::Result<(), Errno> {
@@ -2745,4 +2751,36 @@ fn opening_jobs_sweeps_logs_and_partials_without_a_record() {
     assert!(own.exists());
     let left: Vec<_> = orphans.iter().filter(|path| path.exists()).collect();
     assert!(left.is_empty(), "left for good: {left:?}");
+}
+
+#[test]
+fn time_asleep_does_not_count_towards_a_jobs_time_limit_or_grace() {
+    const ASLEEP: i64 = 60 * 60 * 1000;
+    let now = now_ms();
+    let mut due = record();
+    due.ends_at = now - 1;
+    due.clock_ahead = Some(0);
+    let mut stopping = due.clone();
+    stopping.state = JobState::Stopping;
+    let mut stop = Stopping::new(How::Stopped, now - 10_000, 5_000);
+    stop.term_reached(now - 10_000);
+    stopping.stopping = Some(stop);
+    for (record, signal) in [(due, Signal::SIGTERM), (stopping, Signal::SIGKILL)] {
+        for slept in [ASLEEP, 0] {
+            let table = Table::with(vec![leader()]);
+            table.clock_ahead.store(slept, Ordering::SeqCst);
+            let (_folder, jobs) = jobs_with(&record, &table);
+            jobs.watch_once(None).unwrap();
+            if slept == 0 {
+                assert_eq!(table.signals(), [(4312, signal)]);
+                continue;
+            }
+            assert_eq!(table.signals(), []);
+            let shown = shown(&jobs);
+            assert_eq!(shown["state"], json!(record.state));
+            assert_eq!(shown["endsAt"], record.ends_at + slept.unsigned_abs());
+            jobs.watch_once(None).unwrap();
+            assert_eq!(table.signals(), []);
+        }
+    }
 }

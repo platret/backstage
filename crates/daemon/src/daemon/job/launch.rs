@@ -118,6 +118,7 @@ impl Jobs {
             stopping: None,
             ended: None,
             log_resets: 0,
+            clock_ahead: None,
         };
 
         let mut state = self.state().map_err(|error| json!(error))?;
@@ -383,6 +384,7 @@ impl Jobs {
         }
         record.state = JobState::Running;
         record.ends_at = now_ms().saturating_add(lifetime);
+        record.clock_ahead = self.kernel.clock_ahead().ok();
         let written = state.store.put(&record);
         state.running += 1;
         let processes = self.processes();

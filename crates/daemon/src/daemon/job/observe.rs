@@ -25,6 +25,7 @@ pub(super) trait Kernel: Send + Sync {
     fn session(&self, pid: i32) -> Option<i32>;
     /// Send `signal` to process group `pgid`.
     fn killpg(&self, pgid: i32, signal: Signal) -> std::result::Result<(), Errno>;
+    fn clock_ahead(&self) -> Result<i64>;
 }
 
 /// The real kernel.
@@ -49,6 +50,10 @@ impl Kernel for Live {
 
     fn killpg(&self, pgid: i32, signal: Signal) -> std::result::Result<(), Errno> {
         nix::sys::signal::killpg(Pid::from_raw(pgid), signal)
+    }
+
+    fn clock_ahead(&self) -> Result<i64> {
+        backstage_core::time::clock_ahead()
     }
 }
 
