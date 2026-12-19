@@ -92,10 +92,13 @@ impl Client {
 
         // Held through verification, so the restart reads as in progress.
         // A refusal that changed nothing clears it, as for a log-out.
-        let claim = self.controller.quarantine()?;
+        let claim = self.controller.quarantine().ok();
         let outcome = self.restart_claimed(&before).await;
 
-        self.settle_restart(&claim, outcome)
+        match &claim {
+            Some(claim) => self.settle_restart(claim, outcome),
+            None => outcome,
+        }
     }
 
     /// Settle this restart after verified recovery or a definite refusal.
@@ -230,7 +233,10 @@ impl Client {
     pub async fn logout_held(&self, _ownership: &Ownership, force: bool) -> Result<Value> {
         let observation = self.observed().await;
         self.desktop().prove(&observation)?;
-        let claim = self.controller.quarantine()?;
+        let claim = match self.controller.quarantine() {
+            Err(_) if force => None,
+            claim => Some(claim?),
+        };
 
         // Background jobs are stopped first, so none outlives the login it
         // ran in unsupervised.
@@ -245,14 +251,19 @@ impl Client {
             .await;
         if !requested.as_ref().is_ok_and(|reply| reply["ok"] == true) {
             // Refused before anything happened: nothing is pending.
-            if settled(&requested) {
-                let _ = self.controller.clear_if(&claim);
+            if let Some(claim) = &claim
+                && settled(&requested)
+            {
+                let _ = self.controller.clear_if(claim);
             }
             return requested;
         }
 
         if self.desktop_gone(if force { 15 } else { 30 }).await {
-            let mut reply = self.cleared(&claim, json!({"ok": true, "loggedOut": true}));
+            let mut reply = json!({"ok": true, "loggedOut": true});
+            if let Some(claim) = &claim {
+                reply = self.cleared(claim, reply);
+            }
             if let Some(jobs) = &jobs {
                 jobs.say(&mut reply);
             }

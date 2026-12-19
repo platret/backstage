@@ -4,7 +4,7 @@
 //! release and reset that grant, and the looks at an app's elements it
 //! keeps for referenced clicks.
 use super::{Actor, Client, Mutation, Verified, service::require_accessibility};
-use backstage_control::{Beside, Ownership, SharedLease};
+use backstage_control::{Beside, Ownership, Pending, SharedLease};
 use backstage_core::{
     actions::{self, Expect},
     desktop::Kind,
@@ -529,12 +529,20 @@ impl Client {
         &self,
         change: impl Future<Output = Result<T>>,
     ) -> Result<T> {
-        let generation = self.controller.quarantine()?;
+        let claim = self.controller.quarantine()?;
+        self.pending_under(Some(claim), change).await
+    }
+
+    pub(super) async fn pending_under<T>(
+        &self,
+        claim: Option<Pending>,
+        change: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
         let outcome = change.await;
         if outcome.as_ref().is_err_and(|error| error.uncertain) {
             return outcome;
         }
-        let cleared = self.controller.clear_if(&generation);
+        let cleared = claim.map_or(Ok(()), |claim| self.controller.clear_if(&claim));
         let done = outcome?;
         cleared.map_err(Error::uncertain)?;
         Ok(done)

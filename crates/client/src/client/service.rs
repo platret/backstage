@@ -58,12 +58,19 @@ impl Client {
             return Ok((session.epoch.input_pid, "alreadyRunning"));
         }
 
+        if !observation.native.ok {
+            // Without Accessibility a new service can never become ready, and a
+            // start that cannot be confirmed would stay pending; refuse plainly.
+            require_accessibility(observation)?;
+        }
+        let claim = self.controller.quarantine().ok();
+
         if observation.native.ok {
             let reset = self.native_request(json!({
                 "op": "reset",
                 "epoch": session.epoch.input_epoch(),
             }));
-            self.pending_until_known(reset).await?;
+            self.pending_under(claim, reset).await?;
 
             if !self.identity().await?.input {
                 return Err(Error::new(
@@ -75,10 +82,7 @@ impl Client {
             return Ok((session.epoch.input_pid, "recovered"));
         }
 
-        // Without Accessibility a new service can never become ready, and a
-        // start that cannot be confirmed would stay pending; refuse plainly.
-        require_accessibility(observation)?;
-        let pid = self.pending_until_known(self.spawn_input()).await?;
+        let pid = self.pending_under(claim, self.spawn_input()).await?;
 
         Ok((pid, "started"))
     }

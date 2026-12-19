@@ -135,3 +135,124 @@ async fn a_login_is_gone_only_when_seen_gone_twice_and_silent() {
     let answering = gone_within(|| async { true }, || async { true }, short, pause).await;
     assert!(!answering, "a daemon that keeps answering is not gone");
 }
+
+struct StandIn {
+    changes: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl StandIn {
+    fn serving(client: &mut Client) -> Self {
+        use crate::client::tests::answering;
+        use std::sync::{
+            Arc, Mutex,
+            atomic::{AtomicU32, Ordering::SeqCst},
+        };
+        use tokio::net::UnixListener;
+
+        let account = nix::unistd::getuid().as_raw();
+        client.transport.peer_uid = account;
+        client.input_peer_uid = Some(account);
+        std::fs::create_dir_all(client.transport.path.parent().unwrap()).unwrap();
+        std::fs::write(&client.config.identity_probe, b"installed build").unwrap();
+        let build = client.installed_build();
+        let helper = client.config.helper_uid;
+        let capture = Arc::new(AtomicU32::new(123));
+        let proof = {
+            let capture = capture.clone();
+            move || {
+                json!({
+                    "ok": true, "uid": helper, "hasGraphicAccess": true, "onConsole": false,
+                    "parentPID": capture.load(SeqCst), "securitySessionID": 42,
+                    "displayID": 7, "width": 100, "height": 100,
+                })
+            }
+        };
+        let changes = Arc::new(Mutex::new(Vec::new()));
+
+        let (noted, native) = (changes.clone(), proof.clone());
+        answering(
+            UnixListener::bind(&client.config.input_socket).unwrap(),
+            move |request| match request["op"].as_str() {
+                Some("hello") => json!({
+                    "ok": true, "pid": 456, "protocolVersion": 1, "accessibility": true,
+                    "ready": true, "session": native(), "controlActive": false,
+                    "heldInput": false, "build": build,
+                }),
+                Some(change) => {
+                    noted.lock().unwrap().push(change.to_owned());
+                    json!({"ok": true, "released": true})
+                }
+                None => json!({"ok": false}),
+            },
+        );
+        let noted = changes.clone();
+        answering(
+            UnixListener::bind(&client.transport.path).unwrap(),
+            move |request| match request["op"].as_str() {
+                Some("hello") => json!({
+                    "ok": true, "user": {"uid": helper},
+                    "daemon": {"pid": capture.load(SeqCst)},
+                    "session": {"managerName": "Aqua", "onConsole": false},
+                    "display": {"width": 100, "height": 100, "scale": 1},
+                }),
+                Some("run") => crate::test_support::completed(&proof().to_string()),
+                Some("job") => json!({"ok": true, "op": "job", "action": "show", "jobs": []}),
+                Some(change) => {
+                    noted.lock().unwrap().push(change.to_owned());
+                    capture.store(124, SeqCst);
+                    json!({"ok": true})
+                }
+                None => json!({"ok": false}),
+            },
+        );
+        Self { changes }
+    }
+
+    fn changes(&self) -> Vec<String> {
+        self.changes.lock().unwrap().clone()
+    }
+}
+
+#[tokio::test]
+async fn a_restart_goes_on_when_the_disk_is_full() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+    let mut client = crate::test_support::client(dir.path());
+    client.allow_disrupt = true;
+    let helper = StandIn::serving(&mut client);
+    drop(client.controller.acquire(false).unwrap());
+    client.controller.pending().unwrap();
+
+    let state = dir.path().join("state");
+    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let outcome = client.restart().await;
+    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert_eq!(outcome.unwrap()["restarted"], true);
+    assert_eq!(helper.changes(), ["reset", "restart"]);
+    assert!(client.controller.acquire(false).is_ok());
+}
+
+#[tokio::test]
+async fn only_a_forced_log_out_goes_on_when_the_disk_is_full() {
+    use std::os::unix::fs::PermissionsExt;
+    for force in [false, true] {
+        let dir = tempfile::Builder::new().tempdir_in("/tmp").unwrap();
+        let mut client = crate::test_support::client(dir.path());
+        let helper = StandIn::serving(&mut client);
+        let ownership = client.controller.acquire(false).unwrap();
+        client.controller.pending().unwrap();
+
+        let state = dir.path().join("state");
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o500)).unwrap();
+        let _ = tokio::time::timeout(
+            Duration::from_secs(1),
+            client.logout_held(&ownership, force),
+        )
+        .await;
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+        let asked: &[&str] = if force { &["logout"] } else { &[] };
+        assert_eq!(helper.changes(), asked, "force: {force}");
+    }
+}
