@@ -118,7 +118,7 @@ backstage collect backstage-work/out.zip
 
 ## Conflicts and interrupted work
 
-Backstage refuses to replace a different, unmanaged destination or a managed file changed in the helper. It also refuses overlapping or case-equivalent targets and unsupported destination metadata. Read the error and inspect the target. Do not remove the helper's file just to make the plan pass.
+Backstage refuses to replace a different, unmanaged destination or a managed file changed in the helper. It also refuses overlapping or case-equivalent targets and unsupported destination metadata. Read the error and inspect the target. Do not remove the helper's file just to make the plan pass. Every copy is noted for the session that made it before it is made; when that note cannot be written, nothing is copied and the reply says so.
 
 A known partial result can report `resumeRequired: true`. Keep the plan ID and records. After resolving the reported cause, `apply PLAN_ID` can finish that same transaction, or rollback can undo it. If the response says the action's outcome is uncertain, use [recovery](troubleshooting.md#an-actions-outcome-is-unknown) before deciding which transaction operation to run. Do not start another copy or erase its records to hide a partial result.
 

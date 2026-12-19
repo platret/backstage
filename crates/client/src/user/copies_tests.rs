@@ -1044,3 +1044,43 @@ fn a_source_replaced_by_a_link_to_a_store_is_refused_as_it_is_copied_and_leaves_
         "the copy's folder was left"
     );
 }
+
+#[test]
+fn nothing_is_copied_when_its_claim_cannot_be_written() {
+    use crate::task::record::OWNED;
+
+    let directory = tempfile::tempdir().unwrap();
+    let (root, _, claims, _) = claiming(directory.path());
+    let session = key("claiming");
+    let others: Vec<Owned> = (0..OWNED)
+        .map(|_| Owned::Plan { id: Token::new() })
+        .collect();
+    claims.claim_all(&others, State::Made).unwrap();
+
+    let token = Token::new();
+    let placed = vec![Placed::Copy {
+        path: "/invented/notes.txt".into(),
+        token: token.clone(),
+    }];
+    let owner = Owner {
+        session: Some(&session),
+        claims: &claims,
+        opened_with: &[],
+    };
+    let mut copied = 0;
+    let handed = handed_in(
+        &root,
+        placed,
+        &owner,
+        |_, root, token| {
+            copied += 1;
+            let folder = root.join(token.as_str());
+            fs::create_dir(&folder)?;
+            Ok(folder.join("notes.txt"))
+        },
+        |folder| fs::symlink_metadata(folder),
+    );
+    assert_eq!(copied, 0);
+    let refused = handed.err().unwrap();
+    assert!(refused.error.contains("nothing was copied"), "{refused}");
+}

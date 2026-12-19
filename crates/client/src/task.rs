@@ -143,11 +143,9 @@ fn not_plain() -> Error {
 }
 
 /// Where one command's claims go: its task's record, or nowhere for a
-/// command without a task. Every claim is best effort: what it fails to
-/// write, the session's record, `close` and the transaction list still
-/// find by their own means.
+/// command without a task.
 pub(crate) struct Claims {
-    task: Option<(Task, Store)>,
+    task: Option<(Task, Option<Store>)>,
 }
 
 impl Claims {
@@ -157,7 +155,7 @@ impl Claims {
             task: client
                 .task
                 .clone()
-                .zip(client.output_dir().ok().map(Store::at)),
+                .map(|task| (task, client.output_dir().ok().map(Store::at))),
         }
     }
 
@@ -165,7 +163,7 @@ impl Claims {
     /// never dropped for want of a task.
     pub(crate) fn in_store(store: Store, task: Task) -> Self {
         Self {
-            task: Some((task, store)),
+            task: Some((task, Some(store))),
         }
     }
 
@@ -180,12 +178,27 @@ impl Claims {
         self.claim_all(std::slice::from_ref(owned), state)
     }
 
+    pub(crate) fn claim_before_copying(&self, owned: &[Owned], state: State) -> Result<()> {
+        self.claim_all(owned, state).map_err(|cause| {
+            Error::new(
+                cause.code,
+                format!(
+                    "Backstage could not note this copy for your task, so nothing was copied into \
+                     the helper: {}",
+                    cause.error
+                ),
+            )
+            .with_source(cause)
+        })
+    }
+
     /// [`Claims::claim`] for each of `owned`, in one write. When the record
     /// is full, the claims that fit are kept and the rest are refused.
     pub(crate) fn claim_all(&self, owned: &[Owned], state: State) -> Result<()> {
         let Some((task, store)) = self.task.as_ref().filter(|_| !owned.is_empty()) else {
             return Ok(());
         };
+        let store = noted_in(store)?;
         let now = now_ms();
         let mut result = Ok(());
         store.update(task, now, |record| {
@@ -203,6 +216,7 @@ impl Claims {
         let Some((task, store)) = self.task.as_ref().filter(|_| !settled.is_empty()) else {
             return Ok(());
         };
+        let store = noted_in(store)?;
         let now = now_ms();
         store.update(task, now, |record| {
             for (owned, state) in settled {
@@ -211,6 +225,15 @@ impl Claims {
             Ok(())
         })
     }
+}
+
+fn noted_in(store: &Option<Store>) -> Result<&Store> {
+    store.as_ref().ok_or_else(|| {
+        Error::new(
+            Code::State,
+            "the folder it keeps its records in cannot be used",
+        )
+    })
 }
 
 /// Note, in every task's record that claims it, the plan a rollback in

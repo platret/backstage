@@ -427,7 +427,11 @@ fn handed_in(
         .iter()
         .map(|id| Owned::Copy { id: id.clone() })
         .collect();
-    let _ = owner.claims.claim_all(&owned, State::Intent);
+    if let Err(error) = owner.claims.claim_before_copying(&owned, State::Intent) {
+        let gone: Vec<_> = owned.into_iter().map(|copy| (copy, State::Gone)).collect();
+        let _ = owner.claims.settle_all(&gone);
+        return Err(error);
+    }
 
     let mut made = Vec::new();
     let mut paths = Vec::new();

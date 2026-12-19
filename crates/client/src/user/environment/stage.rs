@@ -547,7 +547,9 @@ pub(super) async fn apply_frozen(
 
     // Claimed again for a plan another task previewed, before the helper
     // is asked.
-    claim_plan(client, plan_id);
+    if let Some(id) = backstage_core::files::Token::parse(plan_id) {
+        Claims::of(client).claim_before_copying(&[task::Owned::Plan { id }], task::State::Made)?;
+    }
     let result = dispatch(client, helper, &stage, Request::Apply { plan }).await;
     // Discarded while still locked, so nothing else can start on it.
     if settled(&result, Phase::Applied) {
@@ -558,8 +560,8 @@ pub(super) async fn apply_frozen(
     operation(retained(result, plan_id, &stage), "apply")
 }
 
-/// Note that the command's task made plan `plan_id`. A claim that cannot
-/// be written changes nothing: the transaction list still finds the plan.
+/// Note that the command's task previewed plan `plan_id`. A claim that
+/// cannot be written changes nothing: applying the plan claims it again.
 fn claim_plan(client: &Client, plan_id: &str) {
     if let Some(id) = backstage_core::files::Token::parse(plan_id) {
         let _ = Claims::of(client).claim(&task::Owned::Plan { id }, task::State::Made);

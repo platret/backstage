@@ -334,3 +334,40 @@ fn rollback_removes_its_own_folder_unless_a_request_is_unconfirmed() {
         &stage
     ));
 }
+
+#[tokio::test]
+async fn a_plan_is_not_applied_when_its_claim_cannot_be_written() {
+    use crate::task::{Claims, Owned, State, store::Store as Tasks};
+
+    let sandbox = Sandbox::new();
+    let (client, helper, task) = tasked(&sandbox.root);
+    let output = client.output_dir().unwrap().to_owned();
+    let others: Vec<Owned> = (0..crate::task::record::OWNED)
+        .map(|_| Owned::Copy {
+            id: backstage_core::files::Token::new(),
+        })
+        .collect();
+    Claims::in_store(Tasks::at(&output), task.clone())
+        .claim_all(&others, State::Made)
+        .unwrap();
+    let id = backstage_core::files::token();
+    write_plan(&stage_in(&sandbox.root, &id), &id, UID);
+
+    let mut sent = 0;
+    let applied = helper
+        .serve(
+            apply_frozen(&client, &user_of(&client), &account(), &id),
+            |_| {
+                sent += 1;
+                Some(worker_reply(
+                    0,
+                    &json!({"ok": true, "planId": id, "phase": "applied", "resumeRequired": false}),
+                ))
+            },
+        )
+        .await;
+
+    let refused = applied.unwrap_err();
+    assert!(refused.error.contains("nothing was copied"), "{refused}");
+    assert_eq!(sent, 0);
+}
