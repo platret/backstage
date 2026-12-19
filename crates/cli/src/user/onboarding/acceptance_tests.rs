@@ -291,7 +291,10 @@ impl ObservedHelper {
         ))
     }
 
-    async fn resume(&self, pairing: backstage_daemon::user::setup::pairing::Pairing) -> Result<()> {
+    async fn resume(
+        &self,
+        pairing: backstage_daemon::user::setup::pairing::Pairing,
+    ) -> Result<Handoff> {
         let root = self.directory.path();
         let controller = &self.controller;
         std::thread::scope(|scope| {
@@ -322,7 +325,8 @@ impl ObservedHelper {
             worker.finish().unwrap();
             worker.wait().unwrap();
             requester.join().unwrap()
-        })
+        })?;
+        Ok(Handoff::Finished)
     }
 
     fn pending(&self) -> Result<Vec<String>> {
@@ -582,6 +586,51 @@ fn setup_installs_the_job_again_only_when_nothing_can_run_in_the_helper() {
         driven,
         [installed.clone(), installed, refused.clone(), refused]
     );
+}
+
+async fn without_job(
+    directory: &Path,
+    resume: impl AsyncFnOnce() -> Result<Handoff>,
+    pending: &[String],
+) -> Value {
+    reconcile(
+        true,
+        Ok(directory.join("receipt.json")),
+        pairing(),
+        async || Err(problem("The helper is not answering")),
+        async |_| resume().await,
+        || Ok(pending.to_vec()),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_missing_listener_is_waiting_not_a_problem() {
+    let dir = tempfile::tempdir().unwrap();
+    let ended = dir.path().join("ended.sock");
+    drop(tokio::net::UnixListener::bind(&ended).unwrap());
+    for path in [dir.path().join("missing.sock"), ended] {
+        assert!(listener(&path).await.unwrap().is_none());
+    }
+
+    let reply = without_job(dir.path(), async || Ok(Handoff::NoListener), &[]).await;
+    assert_eq!(reply, json!({"accepted": true, "complete": false}));
+    assert!(!dir.path().join("receipt.json").exists());
+}
+
+#[tokio::test]
+async fn a_real_setup_problem_is_still_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let too_long = dir.path().join("x".repeat(200));
+    assert!(listener(&too_long).await.is_err());
+
+    let refused = without_job(dir.path(), async || Err(problem("Refused")), &[]).await;
+    assert_eq!(refused["error"], "Refused");
+
+    let cut_short = ["generation".to_owned()];
+    let reply = without_job(dir.path(), async || Ok(Handoff::NoListener), &cut_short).await;
+    assert_eq!(reply["error"], "The last setup step may not have finished");
+    assert_eq!(reply["pending"], json!(cut_short));
 }
 
 #[test]

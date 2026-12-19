@@ -7,7 +7,7 @@ use backstage_native::native::endpoint;
 use serde_json::{Value, json};
 use std::{
     cell::RefCell,
-    io::{Read, Write},
+    io::{ErrorKind, Read, Write},
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -244,16 +244,38 @@ fn serve_channel(
     }
 }
 
+enum Handoff {
+    NoListener,
+    Finished,
+}
+
+async fn listener(path: &Path) -> Result<Option<tokio::net::UnixStream>> {
+    match tokio::net::UnixStream::connect(path).await {
+        Ok(stream) => Ok(Some(stream)),
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::NotFound | ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// The person's status loop observes acceptance and finishes setup through the
 /// worker. Only this account opens Controller::new and its durable claims.
 async fn resume(
     config: &backstage_core::config::Config,
     pairing: backstage_daemon::user::setup::pairing::Pairing,
-) -> Result<()> {
+) -> Result<Handoff> {
     if !backstage_daemon::user::setup::pairing::accepted(&pairing) {
         return Err(problem("The recorded acceptance changed before setup"));
     }
-    let stream = tokio::net::UnixStream::connect(socket(pairing.helper_uid)).await?;
+    let Some(stream) = listener(&socket(pairing.helper_uid)).await? else {
+        return Ok(Handoff::NoListener);
+    };
     let credentials = stream.peer_cred()?;
     if credentials.uid() != pairing.helper_uid {
         return Err(problem("The setup worker is not the helper"));
@@ -293,7 +315,8 @@ async fn resume(
         problem("The setup connection ended")
             .uncertain()
             .with_source(error)
-    })?
+    })??;
+    Ok(Handoff::Finished)
 }
 
 fn drive(
@@ -387,8 +410,8 @@ async fn reconcile(
     receipt: Result<PathBuf>,
     pairing: backstage_daemon::user::setup::pairing::Pairing,
     job: impl AsyncFnOnce() -> Result<backstage_daemon::user::setup::launchd::JobReport>,
-    resume: impl AsyncFnOnce(backstage_daemon::user::setup::pairing::Pairing) -> Result<()>,
-    pending: impl FnOnce() -> Result<Vec<String>>,
+    resume: impl AsyncFnOnce(backstage_daemon::user::setup::pairing::Pairing) -> Result<Handoff>,
+    pending: impl Fn() -> Result<Vec<String>>,
 ) -> Value {
     if !accepted {
         return json!({"accepted":false});
@@ -402,14 +425,22 @@ async fn reconcile(
         if backstage_client::user::helper::handed_over(&receipt, &pairing)
             && job().await.is_ok_and(|job| job.running())
         {
-            return Ok(());
+            return Ok(Handoff::Finished);
         }
-        resume(pairing).await?;
-        backstage_core::files::save_private(&receipt, &expected)
+        if matches!(resume(pairing).await?, Handoff::NoListener) {
+            return if pending()?.is_empty() {
+                Ok(Handoff::NoListener)
+            } else {
+                Err(problem("The last setup step may not have finished"))
+            };
+        }
+        backstage_core::files::save_private(&receipt, &expected)?;
+        Ok(Handoff::Finished)
     }
     .await;
     match result {
-        Ok(()) => json!({"accepted":true,"complete":true}),
+        Ok(Handoff::Finished) => json!({"accepted":true,"complete":true}),
+        Ok(Handoff::NoListener) => json!({"accepted":true,"complete":false}),
         Err(error) => json!({"accepted":true,"complete":false,"error":error.error,
             "pending": pending().ok(),
             "recovery":"Open Backstage in the helper to retry; return here to finish or recover pending setup."}),

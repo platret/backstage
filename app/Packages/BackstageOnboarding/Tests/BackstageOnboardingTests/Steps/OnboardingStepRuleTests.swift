@@ -31,6 +31,17 @@ struct OnboardingStepRuleTests {
     #expect(step(try controller(screenOnly)) == .switchToHelper, "Screen Recording alone is not allowed")
   }
 
+  @Test("a helper that allowed setup and is signed out offers the switch, not a dead end")
+  func acceptedButSignedOutHelperOffersTheSwitch() throws {
+    let reply: [String: Any] = [
+      "role": "controller", "configured": true, "finished": false,
+      "helper": helper(signedIn: false, answering: false, allowed: false),
+      "acceptance": ["accepted": true, "complete": false],
+      "setupProblem": NSNull(),
+    ]
+    #expect(step(try facts(reply)) == .switchToHelper)
+  }
+
   @Test("a choice cut short offers the choice again")
   func cutShort() throws {
     let unpaired = try controller(helper(signedIn: false, answering: false, allowed: false, paired: false))

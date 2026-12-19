@@ -43,7 +43,7 @@ Open Backstage from Applications if it did not open automatically. Follow the se
 
 1. Choose a standard account for the helper, or choose to create one. For a new account, fill in its details and select **Create Account**. Approve the account and background service changes when macOS asks.
 2. Follow Backstage's instructions to switch to the helper and log in. Keep the helper's password so you can log in again after a Mac restart.
-3. Open Backstage in the helper if prompted. Allow **Accessibility** and **Screen Recording** in System Settings under **Privacy & Security**, following the setup window. These let Backstage send input to the helper and capture its screen. The exact permission label can vary by macOS version.
+3. Open Backstage in the helper if prompted. Allow **Accessibility** and **Screen Recording** in System Settings under **Privacy & Security**, following the setup window. These let Backstage send input to the helper and capture its screen. The exact permission label can vary by macOS version. If you log the helper out or restart before setup is finished, switch to it again: Backstage opens there by itself and continues.
 4. Switch back to your own account without logging the helper out. Backstage checks that the helper is running in the background and that its permissions work.
 5. Choose the agent connections you want, then finish setup. You can change these later in **Settings > Integrations**.
 
