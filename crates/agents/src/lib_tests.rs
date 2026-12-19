@@ -168,7 +168,8 @@ fn the_manifests_give_the_homepage_that_marks_backstage_own() {
 }
 
 /// Codex refuses hooks/hooks.json for its Claude Code `modules`, so its
-/// manifest names hooks.json, which holds the same hooks without them.
+/// manifest names hooks.json, which holds the same hooks without them and
+/// without Claude Code's session end.
 #[test]
 fn codex_reads_the_same_hooks_without_claude_code_modules() {
     let plugin = backstage_core::app_bundle::checkout().join("agents/backstage");
@@ -179,8 +180,62 @@ fn codex_reads_the_same_hooks_without_claude_code_modules() {
     let mut claude = read("hooks/hooks.json");
     assert!(claude["modules"].is_array());
     claude.as_object_mut().unwrap().remove("modules");
+    let ending = claude["hooks"]
+        .as_object_mut()
+        .unwrap()
+        .remove("SessionEnd");
+    assert!(ending.is_some());
     assert_eq!(read("hooks.json"), claude);
     assert_eq!(read(".codex-plugin/plugin.json")["hooks"], "./hooks.json");
+}
+
+#[test]
+fn a_session_end_is_reported_silently_and_never_fails_without_backstage() {
+    use std::{os::unix::fs::PermissionsExt, process::Stdio};
+
+    let plugin = backstage_core::app_bundle::checkout().join("agents/backstage");
+    let hooks: Value =
+        serde_json::from_slice(&fs::read(plugin.join("hooks/hooks.json")).unwrap()).unwrap();
+    let command = hooks["hooks"]["SessionEnd"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("input");
+    fs::write(&input, r#"{"session_id":"c0ffee-1"}"#).unwrap();
+    let run = || {
+        let mut hook = std::process::Command::new("/bin/sh");
+        hook.args(["-c", command])
+            .env_clear()
+            .env("CLAUDE_PLUGIN_ROOT", &plugin)
+            .env("HOME", dir.path())
+            .env("PATH", "/usr/bin:/bin")
+            .stdin(fs::File::open(&input).unwrap())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let output = backstage_core::spawn::spawn(&mut hook)
+            .unwrap()
+            .wait_with_output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(output.stdout.is_empty() && output.stderr.is_empty());
+    };
+    run();
+
+    let backstage = dir.path().join(".local/bin/backstage");
+    fs::create_dir_all(backstage.parent().unwrap()).unwrap();
+    fs::write(
+        &backstage,
+        "#!/bin/sh\necho \"$@\" >\"$HOME/told\"\ncat >>\"$HOME/told\"\necho noise\nexit 1\n",
+    )
+    .unwrap();
+    fs::set_permissions(&backstage, fs::Permissions::from_mode(0o755)).unwrap();
+    run();
+    let told = fs::read_to_string(dir.path().join("told")).unwrap();
+    let (arguments, input) = told.split_once('\n').unwrap();
+    assert_eq!(arguments, "agents session-ended");
+    let session = cursor::session_in(input.as_bytes(), Host::Claude, "session_id").unwrap();
+    assert_eq!(session.id().as_str(), "c0ffee-1");
+    assert!(cursor::session_in(&b"{}"[..], Host::Claude, "session_id").is_none());
 }
 
 /// Codex will not add over a marketplace of the same name, so another

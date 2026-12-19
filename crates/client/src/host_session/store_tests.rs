@@ -847,6 +847,46 @@ fn a_session_ended_by_clear_stays_ended_unless_resumed_in_another_process() {
 }
 
 #[test]
+fn a_reported_end_holds_until_the_session_starts_another_command() {
+    let directory = tempfile::tempdir().unwrap();
+    let client = client(directory.path());
+    let one = session("one").run_by(Some(parent()));
+    noted(&client, &one, Kind::Other, "click", json!({"ok": true}));
+    end(&client, &session("one")).unwrap();
+    let ended = store(&client).read(one.key()).unwrap();
+    let at = ended.ended.unwrap();
+
+    end(&client, &session("one")).unwrap();
+    touch(&client, &one.clone().begun(Some(at - 1))).unwrap();
+    assert_eq!(store(&client).read(one.key()).unwrap(), ended);
+
+    let next = session("two").run_by(Some(parent()));
+    touch(&client, &next).unwrap();
+    let followed = store(&client).read(next.key()).unwrap().previous;
+    assert_eq!(followed.as_ref(), Some(one.key()));
+    assert_eq!(store(&client).read(one.key()).unwrap(), ended);
+
+    touch(&client, &one.begun(Some(at + 1))).unwrap();
+    assert_eq!(
+        store(&client).read(session("one").key()).unwrap().ended,
+        None
+    );
+}
+
+#[test]
+fn only_the_sessions_own_host_can_report_its_end() {
+    let directory = tempfile::tempdir().unwrap();
+    let client = client(directory.path());
+    end(&client, &session("unknown")).unwrap();
+    assert!(store(&client).all().is_empty());
+
+    let other = session("other").run_by(Some(Instance::new(i32::MAX, [1, 0])));
+    noted(&client, &other, Kind::Other, "click", json!({"ok": true}));
+    end(&client, &session("other")).unwrap();
+    assert_eq!(store(&client).read(other.key()).unwrap().ended, None);
+}
+
+#[test]
 fn a_delayed_action_after_clear_does_not_revive_its_session() {
     let directory = tempfile::tempdir().unwrap();
     let client = client(directory.path());

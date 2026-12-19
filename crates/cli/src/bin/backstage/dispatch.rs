@@ -776,6 +776,10 @@ async fn agents(
             print(&format!("{reply}\n"));
             Ok(Value::Null)
         }
+        AgentsCommand::SessionEnded => {
+            backstage_agents::session_ended(config, std::io::stdin().lock())?;
+            Ok(Value::Null)
+        }
         AgentsCommand::Project { dir } => {
             backstage_agents::project(&dir.unwrap_or_else(|| PathBuf::from(".")))
         }

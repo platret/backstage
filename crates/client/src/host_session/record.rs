@@ -129,7 +129,7 @@ impl Record {
     ) {
         self.last_seen = now;
         // Without a host identity, activity is the legacy lifetime proof.
-        // A process-backed end still requires a verified new root to revive.
+        // A process-backed end still requires a verified root to revive.
         if self.host_process.is_none() {
             self.ended = None;
         }
@@ -148,7 +148,8 @@ impl Record {
     }
 
     /// Attach verified metadata without letting delayed commands replace a
-    /// root that is still live, or revive a same-process explicit end.
+    /// root that is still live, or revive a same-process explicit end they
+    /// began before.
     fn attach(&mut self, session: &HostSession, ancestor: Option<Instance>, now: u64) -> bool {
         let Some(process) = ancestor else {
             return false;
@@ -163,6 +164,13 @@ impl Record {
             self.host_process = Some(process);
             self.folder = None;
             self.folder_from_host = false;
+            self.ended = None;
+            self.last_seen = now;
+            changed = true;
+        }
+        if let (Some(ended), Some(began)) = (self.ended, session.began())
+            && began > ended
+        {
             self.ended = None;
             self.last_seen = now;
             changed = true;

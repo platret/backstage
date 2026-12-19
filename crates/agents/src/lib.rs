@@ -839,6 +839,14 @@ pub fn refresh() -> Value {
     json!({"agents": refreshed})
 }
 
+pub fn session_ended(config: &Path, input: impl std::io::Read) -> Result<()> {
+    let Some(session) = cursor::session_in(input, Host::Claude, "session_id") else {
+        return Ok(());
+    };
+    let client = Client::new(Config::load(config)?)?;
+    backstage_client::host_session::store::end(&client, &session)
+}
+
 /// One line for an agent's session start: local, bounded, never failing.
 /// For host `session`, it says what that session left in the helper, and
 /// lets it recover an unknown action that is all its own.

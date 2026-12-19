@@ -300,12 +300,14 @@ fn cursor_has_its_own_selector_and_internal_hooks_stay_out_of_help() {
         assert!(parse(&["agents", verb, "--cursor", "--codex"]).is_ok());
     }
     assert!(parse(&["agents", "cursor-hook", "session-start"]).is_ok());
+    assert!(parse(&["agents", "session-ended"]).is_ok());
     let help = super::help::command()
         .find_subcommand_mut("agents")
         .unwrap()
         .render_long_help()
         .to_string();
     assert!(!help.contains("cursor-hook"));
+    assert!(!help.contains("session-ended"));
 }
 
 #[test]

@@ -108,11 +108,15 @@ pub async fn hook(config: &Path, event: &str, input: impl Read) -> Value {
 /// The conversation a session start names, as a host session, when its
 /// `conversation_id` is a plain id. Input that cannot be read is none.
 fn conversation(input: impl Read) -> Option<HostSession> {
-    let value: Value = serde_json::from_slice(&hook_input(input)?).ok()?;
-    HostSession::new(Host::Cursor, value["conversation_id"].as_str()?)
+    session_in(input, Host::Cursor, "conversation_id")
 }
 
-/// What Cursor sent a hook, when it is at most [`HOOK_INPUT`] bytes.
+pub(super) fn session_in(input: impl Read, host: Host, field: &str) -> Option<HostSession> {
+    let value: Value = serde_json::from_slice(&hook_input(input)?).ok()?;
+    HostSession::new(host, value[field].as_str()?)
+}
+
+/// What the host sent a hook, when it is at most [`HOOK_INPUT`] bytes.
 fn hook_input(input: impl Read) -> Option<Vec<u8>> {
     backstage_core::files::read_limited(input, HOOK_INPUT)
 }

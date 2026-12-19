@@ -1121,6 +1121,9 @@ pub(super) enum AgentsCommand {
         #[arg(value_enum)]
         event: CursorHookEvent,
     },
+    /// Claude Code's word that a session ended, read from its hook's input.
+    #[command(hide = true)]
+    SessionEnded,
     /// Connect Backstage to coding agents (all installed by default).
     ///
     /// Use --claude --app together to connect both Claude parts. Select only

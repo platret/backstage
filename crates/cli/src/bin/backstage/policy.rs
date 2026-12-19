@@ -224,7 +224,11 @@ impl Policy {
                 )
             },
             Command::UpdateFinish => Self::passive(AgentMachine, Tools(None), View::Generic),
-            Command::PictureAfter { .. } | Command::UndoEnded => Self::local(View::Quiet),
+            Command::PictureAfter { .. }
+            | Command::UndoEnded
+            | Command::Agents {
+                action: Some(AgentsCommand::SessionEnded),
+            } => Self::local(View::Quiet),
             Command::Switch(_) => Self::passive(Local, Prompt("Stopped."), View::Switch),
             Command::Init => Self::passive(
                 Local,
@@ -243,9 +247,11 @@ impl Policy {
                         View::AgentsProject
                     }
                     None
-                    | Some(AgentsCommand::Status { .. } | AgentsCommand::CursorHook { .. }) => {
-                        View::Agents
-                    }
+                    | Some(
+                        AgentsCommand::Status { .. }
+                        | AgentsCommand::CursorHook { .. }
+                        | AgentsCommand::SessionEnded,
+                    ) => View::Agents,
                 },
             ),
         }

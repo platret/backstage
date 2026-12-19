@@ -385,6 +385,25 @@ impl Store {
         Ok(())
     }
 
+    fn end(&self, session: &HostSession, now: u64) -> Result<()> {
+        if !matches!(self.read_file(session.key()), Read::Record(_)) {
+            return Ok(());
+        }
+        let _lock = self.folder.lock()?;
+        let Read::Record(mut record) = self.read_file(session.key()) else {
+            return Ok(());
+        };
+        let mut reporter = session.clone();
+        reporter.process = record.host_process;
+        if record.ended.is_some()
+            || (record.host_process.is_some() && reporter.ancestor().is_none())
+        {
+            return Ok(());
+        }
+        record.ended = Some(now);
+        self.write(&record)
+    }
+
     /// Start once, using the command's original start and preserving a
     /// predecessor in the same host process before writing the new record.
     fn started_record(
@@ -398,7 +417,7 @@ impl Store {
         record.started = session.began().map_or(now, |began| began.min(now));
         if let Some(mut before) = self.before_clear(&record) {
             record.previous = Some(before.key.clone());
-            before.ended = Some(now);
+            before.ended.get_or_insert(now);
             self.write(&before)?;
         }
         Ok(record)
@@ -476,19 +495,21 @@ impl Store {
             .collect()
     }
 
-    /// The Claude session `record` followed through `/clear`: the newest
-    /// Claude record naming that process that has not ended.
+    /// The Claude session `record` followed through `/clear`: the one
+    /// naming that process that has not ended, else the last that did.
     fn before_clear(&self, record: &Record) -> Option<Record> {
         if record.host != Host::Claude {
             return None;
         }
         let process = record.host_process?;
-        self.all().into_iter().find(|other| {
-            other.host == Host::Claude
-                && other.key != record.key
-                && other.host_process == Some(process)
-                && other.ended.is_none()
-        })
+        self.all()
+            .into_iter()
+            .filter(|other| {
+                other.host == Host::Claude
+                    && other.key != record.key
+                    && other.host_process == Some(process)
+            })
+            .max_by_key(|other| other.ended.unwrap_or(u64::MAX))
     }
 
     /// Remove records idle longer than [`IDLE_FOR`] with nothing left in
@@ -650,6 +671,10 @@ fn note_at(
 /// record is left intact.
 pub fn touch(client: &Client, session: &HostSession) -> Result<()> {
     Store::at(client.output_dir()?).touch(session, session.ancestor(), now_ms(), &client.controller)
+}
+
+pub fn end(client: &Client, session: &HostSession) -> Result<()> {
+    Store::at(client.output_dir()?).end(session, now_ms())
 }
 
 /// Forget, in every session's record, the plan a successful rollback in
