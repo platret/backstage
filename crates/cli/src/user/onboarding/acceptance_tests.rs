@@ -609,6 +609,14 @@ async fn a_missing_listener_is_waiting_not_a_problem() {
     let dir = tempfile::tempdir().unwrap();
     let ended = dir.path().join("ended.sock");
     drop(tokio::net::UnixListener::bind(&ended).unwrap());
+    let closed = std::time::Instant::now() + Duration::from_secs(10);
+    while std::os::unix::net::UnixStream::connect(&ended).is_ok() {
+        assert!(
+            std::time::Instant::now() < closed,
+            "a process another test started still holds the socket"
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     for path in [dir.path().join("missing.sock"), ended] {
         assert!(listener(&path).await.unwrap().is_none());
     }
