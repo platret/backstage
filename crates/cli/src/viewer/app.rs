@@ -16,6 +16,8 @@ use backstage_core::{
 use serde_json::{Value, json};
 use std::{path::Path, sync::Arc, time::Duration};
 
+const STOP_RETRY: Duration = Duration::from_secs(2);
+
 impl Viewer {
     /// Pass `line` to the app this viewer serves.
     pub(super) fn send(&self, line: Line) -> Result<()> {
@@ -94,6 +96,7 @@ pub async fn serve(
 
     let pictures = tokio::spawn(prune_pictures(viewer.clone()));
     let expiry = expire_control(viewer.clone());
+    let stopping = tokio::spawn(settle_stop(viewer.clone()));
 
     // Changes in progress in the helper (taking control, input, recovery)
     // end first, however long the helper takes, and no more begin; then
@@ -119,6 +122,7 @@ pub async fn serve(
 
     expiry.abort();
     pictures.abort();
+    stopping.abort();
     viewer.close().await;
     let _ = viewer.release(None).await;
     let _ = pipe_stop.send(());
@@ -132,6 +136,15 @@ pub async fn serve(
     unpoisoned(&viewer.alone).take();
 
     Ok(Value::Null)
+}
+
+async fn settle_stop(viewer: Arc<Viewer>) {
+    let mut tick = tokio::time::interval(STOP_RETRY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        viewer.client().settle_stop().await;
+    }
 }
 
 /// Keep a frame service for the helper `viewer` serves now, until told to

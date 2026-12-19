@@ -5,6 +5,9 @@ use crate::{
 };
 use std::fs;
 
+const NO_HELPER: &str =
+    "The helper isn't running. A background job left there ends as soon as it runs again";
+
 #[tokio::test]
 async fn a_successful_but_uncertain_resume_keeps_the_local_stop() {
     let (_dir, mut client, listener, _session) = native_client();
@@ -51,7 +54,7 @@ async fn a_running_command_hears_of_a_stop_from_its_saved_marker() {
 async fn a_stop_returns_ok_with_the_native_problem_when_native_hold_fails() {
     let (_dir, mut person, input, _session) = native_client();
     person.actor = Actor::Viewer;
-    // No daemon runs, so none keeps jobs to end.
+    // No daemon runs, so it hears of the Stop once it does.
     person.transport.path = person.config.socket_path.clone();
     let mut stopping = Box::pin(person.hold(true));
     let mut hello = dispatched(&mut stopping, &input, "hello").await;
@@ -69,7 +72,7 @@ async fn a_stop_returns_ok_with_the_native_problem_when_native_hold_fails() {
             "ok": true,
             "held": true,
             "kept": true,
-            "warnings": ["The helper's input service reported a problem while stopping: Cleanup failed. Agents are stopped here all the same."],
+            "warnings": ["The helper's input service reported a problem while stopping: Cleanup failed. Agents are stopped here all the same.", NO_HELPER],
         })
     );
     assert!(person.controller.stop_noted());
@@ -79,7 +82,7 @@ async fn a_stop_returns_ok_with_the_native_problem_when_native_hold_fails() {
 async fn a_stop_returns_ok_with_uncertainty_and_a_warning_when_native_hold_is_uncertain() {
     let (_dir, mut person, input, _session) = native_client();
     person.actor = Actor::Viewer;
-    // No daemon runs, so none keeps jobs to end.
+    // No daemon runs, so it hears of the Stop once it does.
     person.transport.path = person.config.socket_path.clone();
     let mut stopping = Box::pin(person.hold(true));
     let mut hello = dispatched(&mut stopping, &input, "hello").await;
@@ -98,7 +101,7 @@ async fn a_stop_returns_ok_with_uncertainty_and_a_warning_when_native_hold_is_un
             "held": true,
             "kept": true,
             "uncertain": true,
-            "warnings": ["The helper's input service may or may not have been told. Agents are stopped here all the same."],
+            "warnings": ["The helper's input service may or may not have been told. Agents are stopped here all the same.", NO_HELPER],
         })
     );
     assert!(person.controller.stop_noted());
@@ -109,6 +112,7 @@ async fn resume_keeps_the_local_stop_until_the_helpers_stop_can_be_cleared() {
     let (_dir, client, listener, _session) = native_client();
     let mut person = client;
     person.actor = Actor::Viewer;
+    person.transport.path = person.config.socket_path.clone();
     let marker = person.config.input_socket.with_extension("stopped");
     let mut stopping = Box::pin(person.hold(true));
     let mut hello = dispatched(&mut stopping, &listener, "hello").await;
@@ -158,4 +162,175 @@ async fn resume_clears_the_local_stop_only_after_native_acknowledgment() {
         assert_eq!(resuming.await.is_ok(), acknowledged);
         assert_eq!(person.controller.stop_noted(), !acknowledged);
     }
+}
+
+/// Answer every request on `listener` with `reply`, noting what came.
+fn answering(
+    listener: tokio::net::UnixListener,
+    reply: impl Fn(&Value) -> Value + Send + 'static,
+) -> std::sync::Arc<std::sync::Mutex<Vec<Value>>> {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let noted = heard.clone();
+    tokio::spawn(async move {
+        while let Ok((peer, _)) = listener.accept().await {
+            let mut peer = BufReader::new(peer);
+            let mut line = String::new();
+            if peer.read_line(&mut line).await.unwrap_or(0) == 0 {
+                continue;
+            }
+            let request: Value = serde_json::from_str(&line).unwrap();
+            let answer = format!("{}\n", reply(&request));
+            noted.lock().unwrap().push(request);
+            let _ = peer.get_mut().write_all(answer.as_bytes()).await;
+        }
+    });
+    heard
+}
+
+#[tokio::test]
+async fn a_stop_that_cannot_be_noted_still_reaches_the_input_service_and_jobs() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("daemon.sock");
+    let daemon = tokio::net::UnixListener::bind(&person.transport.path).unwrap();
+    let native = answering(input, |request| match request["op"].as_str() {
+        Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+        _ => json!({"ok": true, "held": true, "kept": true}),
+    });
+    let jobs = answering(
+        daemon,
+        |_| json!({"ok": true, "op": "job", "action": "stop-all", "stopping": 1}),
+    );
+
+    // The person's side cannot save the Stop, as on a full disk.
+    let state = dir.path().join("state");
+    fs::create_dir(&state).unwrap();
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o500)).unwrap();
+    let outcome = person.hold(true).await;
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(!person.controller.stop_noted(), "the note really failed");
+
+    let holds = native
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|request| request["op"] == "hold" && request["on"] == true)
+        .count();
+    let stops = jobs
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|request| request["action"] == "stop-all")
+        .count();
+    assert_eq!(
+        (holds, stops),
+        (1, 1),
+        "(input service holds, job stops); the person heard {outcome:?}"
+    );
+}
+
+fn stop_state(person: &Client) -> Stop {
+    person.controller.stop_state()
+}
+
+#[tokio::test]
+async fn a_stop_is_told_again_until_both_helper_services_confirm_it() {
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("daemon.sock");
+    let native = answering(input, |request| match request["op"].as_str() {
+        Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+        _ => json!({"ok": true, "held": true, "kept": true}),
+    });
+    assert_eq!(
+        person.hold(true).await.unwrap()["warnings"],
+        json!([NO_HELPER])
+    );
+    assert_eq!(stop_state(&person), Stop::Stopping);
+    assert!(person.settle_stop().await);
+    assert_eq!(stop_state(&person), Stop::Stopping);
+
+    let daemon = tokio::net::UnixListener::bind(&person.transport.path).unwrap();
+    let jobs = answering(
+        daemon,
+        |_| json!({"ok": true, "op": "job", "action": "stop-all", "stopping": 1}),
+    );
+    assert!(person.settle_stop().await);
+    assert_eq!(stop_state(&person), Stop::Stopped);
+    assert!(!person.settle_stop().await, "nothing left to tell");
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(native.lock().unwrap().len(), 6);
+}
+
+#[tokio::test]
+async fn a_stop_the_input_service_could_not_save_is_told_again() {
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("daemon.sock");
+    let daemon = tokio::net::UnixListener::bind(&person.transport.path).unwrap();
+    answering(
+        daemon,
+        |_| json!({"ok": true, "op": "job", "action": "stop-all"}),
+    );
+    answering(input, |request| match request["op"].as_str() {
+        Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+        _ => json!({"ok": true, "held": true, "kept": false}),
+    });
+    assert!(person.hold(true).await.unwrap()["warnings"][0].is_string());
+    assert_eq!(stop_state(&person), Stop::Stopping);
+}
+
+#[tokio::test]
+async fn a_stop_nobody_could_keep_or_hear_is_an_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    drop(input);
+    person.transport.path = person.config.socket_path.clone();
+    let state = dir.path().join("state");
+    fs::create_dir(&state).unwrap();
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o500)).unwrap();
+    let error = person.hold(true).await.unwrap_err();
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(
+        error.error.starts_with("Agents may still be running"),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_stop_pressed_while_a_resume_is_under_way_holds() {
+    let (dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.transport.path = dir.path().join("no-daemon.sock");
+    person.controller.note_stop(true).unwrap();
+    let controller = person.controller.clone();
+    let heard = answering(input, move |request| {
+        if request["on"] == false {
+            controller.advance_stop(StopEvent::Stop).unwrap();
+        }
+        match request["op"].as_str() {
+            Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+            _ => json!({"ok": true, "held": request["on"], "kept": true}),
+        }
+    });
+    assert_eq!(person.hold(false).await.unwrap_err().code, Code::Stopped);
+    assert_eq!(stop_state(&person), Stop::Stopping);
+    let last = heard.lock().unwrap().last().cloned().unwrap();
+    assert_eq!((&last["op"], &last["on"]), (&json!("hold"), &json!(true)));
+}
+
+#[tokio::test]
+async fn a_failed_resume_leaves_agents_stopped_and_the_helper_told_again() {
+    let (_dir, mut person, input, _session) = native_client();
+    person.actor = Actor::Viewer;
+    person.controller.note_stop(true).unwrap();
+    answering(input, |request| match request["op"].as_str() {
+        Some("hello") => json!({"ok": true, "capabilities": ["hold"]}),
+        _ => json!({"ok": false, "code": "io", "error": "No"}),
+    });
+    assert!(person.hold(false).await.is_err());
+    assert_eq!(stop_state(&person), Stop::Stopping);
 }

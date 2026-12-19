@@ -4,6 +4,7 @@
 //! under way hears of it from either side's saved marker.
 use super::{Actor, Client};
 use crate::jobs;
+use backstage_control::{Stop, StopEvent};
 use backstage_core::{
     desktop::Kind,
     error::{Code, Error, Result},
@@ -14,6 +15,26 @@ use backstage_core::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
+
+/// Why the helper's input service was not told, and its own error if it gave one.
+struct Untold {
+    why: String,
+    error: Option<Error>,
+}
+
+impl Untold {
+    fn uncertain(&self) -> bool {
+        self.error.as_ref().is_some_and(|error| error.uncertain)
+    }
+}
+
+/// What the helper said of its background jobs.
+#[derive(Default)]
+struct JobsTold {
+    jobs: Option<Value>,
+    warning: Option<String>,
+    confirmed: bool,
+}
 
 impl Client {
     /// Stop agents in the helper (`on`), or let them go on. Stopping ends
@@ -26,56 +47,192 @@ impl Client {
     /// Returns input-service, transport or local stop-marker failures. A partial result may
     /// have changed one stop marker; follow its uncertainty and recovery information.
     pub async fn hold(&self, on: bool) -> Result<Value> {
-        let held = self.hold_input(on).await;
-        if !on {
-            return held;
+        if on {
+            self.stop().await
+        } else {
+            self.resume().await
         }
+    }
 
-        // Background jobs end with a Stop too. The helper daemon also sees
-        // the input service's saved stop, so one that is down ends them
-        // itself once it starts; one that cannot be told is said.
-        let mut reply = held?;
-        let (jobs, warning) = self.end_jobs_for_stop().await;
-        if let Some(jobs) = jobs {
+    async fn stop(&self) -> Result<Value> {
+        let noted = self.controller.advance_stop(StopEvent::Stop);
+        self.tell_stop(noted.map(drop)).await
+    }
+
+    /// Tell the helper again of a Stop it has not confirmed yet. Returns
+    /// whether there was one.
+    pub async fn settle_stop(&self) -> bool {
+        let unsettled = self.controller.stop_state() == Stop::Stopping;
+        if unsettled {
+            let _ = self.tell_stop(Ok(())).await;
+        }
+        unsettled
+    }
+
+    async fn tell_stop(&self, noted: Result<()>) -> Result<Value> {
+        let (input, jobs) = tokio::join!(self.tell_input(true), self.end_jobs_for_stop());
+        let confirmed = jobs.confirmed
+            && matches!(&input, Ok(reply) if reply["kept"] != false && reply["uncertain"] != true);
+
+        let mut warnings = Vec::new();
+        let mut reply = match (input, &noted) {
+            (Ok(reply), _) => {
+                if reply["kept"] == false {
+                    warnings.push(
+                        "The helper could not save this, so it lasts only until its input restarts"
+                            .to_owned(),
+                    );
+                }
+                reply
+            }
+            (Err(untold), Ok(())) => {
+                warnings.push(format!(
+                    "{} Agents are stopped here all the same.",
+                    untold.why
+                ));
+                let mut reply = json!({"ok": true, "held": true, "kept": true});
+                if untold.uncertain() {
+                    reply["uncertain"] = json!(true);
+                }
+                reply
+            }
+            (Err(untold), Err(error)) => {
+                let mut failed = Error::new(
+                    error.code,
+                    format!(
+                        "Agents may still be running: the Stop could not be saved ({}). {}",
+                        error.error.trim_end_matches('.'),
+                        untold.why
+                    ),
+                );
+                failed.uncertain = untold.uncertain();
+                return Err(failed);
+            }
+        };
+
+        match noted {
+            Ok(()) if confirmed => {
+                let _ = self.controller.advance_stop(StopEvent::HelperStopped);
+            }
+            Ok(()) => {}
+            Err(error) => {
+                reply["kept"] = json!(false);
+                warnings.push(format!(
+                    "Agents are stopped in the helper, but the Stop could not be saved here: {}",
+                    error.error
+                ));
+            }
+        }
+        if let Some(jobs) = jobs.jobs {
             reply["jobs"] = jobs;
         }
-        if let Some(warning) = warning {
-            match reply["warnings"].as_array_mut() {
-                Some(warnings) => warnings.push(json!(warning)),
-                None => reply["warnings"] = json!([warning]),
-            }
+        warnings.extend(jobs.warning);
+        if !warnings.is_empty() {
+            reply["warnings"] = json!(warnings);
         }
         Ok(reply)
     }
 
+    async fn resume(&self) -> Result<Value> {
+        if self.actor != Actor::Viewer {
+            return Err(Error::new(
+                Code::Stopped,
+                "Only the person resumes agents, from the Backstage menu bar",
+            ));
+        }
+
+        let noted = self.controller.advance_stop(StopEvent::Resume);
+        let reply = match self.release_stop().await {
+            Ok(reply) => reply,
+            Err(error) => {
+                let _ = self.controller.advance_stop(StopEvent::ResumeFailed);
+                return Err(error);
+            }
+        };
+        // With no room to note the resume, removing the Stop still works.
+        if noted.is_err() {
+            self.controller.forget_stop()?;
+        } else if self
+            .controller
+            .advance_stop(StopEvent::HelperResumed)?
+            .holds()
+        {
+            let _ = self.tell_stop(Ok(())).await;
+            return Err(Error::stopped());
+        }
+        Ok(reply)
+    }
+
+    async fn release_stop(&self) -> Result<Value> {
+        let untold = match self.tell_input(false).await {
+            Ok(reply) => return Ok(reply),
+            Err(untold) => untold,
+        };
+        if let Some(error) = untold.error {
+            return Err(error);
+        }
+        if !matches!(self.service_stop_saved(), Ok(false)) {
+            return Err(Error::new(
+                Code::Stopped,
+                format!("{} Recover input before agents can resume.", untold.why),
+            ));
+        }
+        Ok(json!({
+            "ok": true,
+            "held": false,
+            "kept": true,
+            "warnings": [format!("{} Agents are free to go on here all the same.", untold.why)],
+        }))
+    }
+
+    async fn tell_input(&self, on: bool) -> std::result::Result<Value, Untold> {
+        let untold = |why: &str| Untold {
+            why: why.to_owned(),
+            error: None,
+        };
+        let Ok(hello) = self.input_transport().call(&json!({"op": "hello"})).await else {
+            return Err(untold("The helper's input service isn't running."));
+        };
+        if !has_capability(&hello, HOLD) {
+            return Err(untold("The helper's input service is from an older build."));
+        }
+        self.native_request(json!({"op": "hold", "on": on}))
+            .await
+            .map_err(|error| Untold {
+                why: if error.uncertain {
+                    "The helper's input service may or may not have been told.".to_owned()
+                } else {
+                    format!(
+                        "The helper's input service reported a problem while {}: {}.",
+                        if on { "stopping" } else { "resuming" },
+                        error.error.trim_end_matches('.')
+                    )
+                },
+                error: Some(error),
+            })
+    }
+
     /// Ask the helper daemon to end every background job for the person's
     /// Stop, within two seconds and never under control, so the person is
-    /// never queued: what it said of the jobs (stopping, ended, refused,
-    /// unknown and unresolved), and a warning when some may still run or it
-    /// could not be told. A daemon that is not running, or that keeps no
-    /// jobs, has none to end.
-    async fn end_jobs_for_stop(&self) -> (Option<Value>, Option<String>) {
-        // The daemon, answering within two seconds.
+    /// never queued.
+    async fn end_jobs_for_stop(&self) -> JobsTold {
         let daemon = Transport {
             timeout: Duration::from_secs(2),
             ..self.transport.clone()
         };
         let request = json!({"op": "job", "action": "stop-all", "reason": "person"});
-        let unconfirmed = || {
-            (
-                None,
-                Some(
-                    "Backstage could not confirm that every background job was stopped".to_owned(),
-                ),
-            )
+        let unconfirmed = |warning: &str| JobsTold {
+            warning: Some(warning.to_owned()),
+            ..JobsTold::default()
         };
+        const DOUBTFUL: &str = "Backstage could not confirm that every background job was stopped";
         match daemon.call(&request).await {
             // A job it would not signal, could not see, or whose record it
             // cannot read may still run.
             Ok(reply) if reply["ok"] == true => {
                 let jobs = match JobReply::deserialize(&reply) {
                     Ok(JobReply::StopAll(jobs)) if reply["uncertain"] != true => jobs,
-                    _ => return unconfirmed(),
+                    _ => return unconfirmed(DOUBTFUL),
                 };
                 let left = jobs.refused.len() + jobs.unknown.len() + jobs.unresolved.len();
                 let warning = (left > 0).then(|| {
@@ -84,93 +241,29 @@ impl Client {
                         "The helper did not stop {left} background job{plural}, as it could not tell they are still Backstage's; backstage job list --all shows {them}"
                     )
                 });
-                (Some(json!(jobs)), warning)
+                JobsTold {
+                    jobs: Some(json!(jobs)),
+                    warning,
+                    confirmed: true,
+                }
             }
-            Ok(reply) if reply["code"] == "bad-request" && reply["uncertain"] != true => {
-                (None, None)
-            }
+            // A daemon that keeps no jobs has none to end.
+            Ok(reply) if reply["code"] == "bad-request" && reply["uncertain"] != true => JobsTold {
+                confirmed: true,
+                ..JobsTold::default()
+            },
             // It answered, but could not stop or account for every job.
-            Ok(reply) if reply["code"] == "job" => unconfirmed(),
+            Ok(reply) if reply["code"] == "job" => unconfirmed(DOUBTFUL),
             // A removed socket does not acknowledge a request already sent.
             Err(error)
                 if error.code == Code::Io && !error.uncertain && !jobs::daemon_listens(self) =>
             {
-                (None, None)
+                unconfirmed(
+                    "The helper isn't running. A background job left there ends as soon as it runs again",
+                )
             }
-            _ => (
-                None,
-                Some("Backstage could not reach the helper to end its background jobs".to_owned()),
-            ),
+            _ => unconfirmed("Backstage could not reach the helper to end its background jobs"),
         }
-    }
-
-    /// [`Client::hold`] in the input service and on the person's side.
-    async fn hold_input(&self, on: bool) -> Result<Value> {
-        if !on && self.actor != Actor::Viewer {
-            return Err(Error::new(
-                Code::Stopped,
-                "Only the person resumes agents, from the Backstage menu bar",
-            ));
-        }
-
-        // The person's side keeps the Stop first, so it holds even when the
-        // helper's input service is down or older: agents' commands read it.
-        if on {
-            self.controller.note_stop(true)?;
-        }
-
-        let unreachable = |why: &str| {
-            if !on {
-                if !matches!(self.service_stop_saved(), Ok(false)) {
-                    return Err(Error::new(
-                        Code::Stopped,
-                        format!("{why} Recover input before agents can resume."),
-                    ));
-                }
-                self.controller.note_stop(false)?;
-            }
-            Ok(json!({
-                "ok": true,
-                "held": on,
-                "kept": true,
-                "warnings": [format!("{why} Agents are {} here all the same.", if on { "stopped" } else { "free to go on" })],
-            }))
-        };
-        let Ok(hello) = self.input_transport().call(&json!({"op": "hello"})).await else {
-            return unreachable("The helper's input service isn't running.");
-        };
-        if !has_capability(&hello, HOLD) {
-            return unreachable("The helper's input service is from an older build.");
-        }
-
-        let mut reply = match self.native_request(json!({"op": "hold", "on": on})).await {
-            Ok(reply) => reply,
-            Err(error) if on => {
-                let mut reply = if error.uncertain {
-                    unreachable("The helper's input service may or may not have been told.")
-                } else {
-                    unreachable(&format!(
-                        "The helper's input service reported a problem while stopping: {}.",
-                        error.error.trim_end_matches('.')
-                    ))
-                }?;
-                if error.uncertain {
-                    reply["uncertain"] = json!(true);
-                }
-                return Ok(reply);
-            }
-            Err(error) => return Err(error),
-        };
-        if !on {
-            self.controller.note_stop(false)?;
-        }
-        if reply["kept"] == false {
-            reply["warnings"] = json!([
-                "The helper could not save this, so it lasts only until its input restarts"
-            ]);
-        }
-
-        Ok(reply)
     }
 
     /// Once the person stops agents: either side's saved marker appears.

@@ -1586,7 +1586,7 @@ async fn a_local_stop_succeeds_and_cancels_a_running_command_when_native_hold_fa
             "held": true,
             "kept": true,
             "uncertain": true,
-            "warnings": ["The helper's input service may or may not have been told. Agents are stopped here all the same."],
+            "warnings": ["The helper's input service may or may not have been told. Agents are stopped here all the same.", "The helper isn't running. A background job left there ends as soon as it runs again"],
         })
     );
     assert!(person.controller.stop_noted());

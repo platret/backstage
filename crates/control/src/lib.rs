@@ -21,6 +21,7 @@ mod marker;
 mod notes;
 mod privacy;
 mod run_groups;
+mod stop;
 #[cfg(test)]
 mod tests;
 mod turns;
@@ -32,6 +33,7 @@ pub use lease::Lease;
 pub use lease::{ActionPermit, SharedLease};
 pub use notes::Note;
 pub use privacy::{HoldKind, PrivateHold, Visible};
+pub use stop::{Stop, StopEvent};
 #[cfg(any(test, feature = "test-support"))]
 pub use wait::WaitEvent;
 #[cfg(any(test, feature = "test-support"))]
@@ -658,23 +660,18 @@ impl Controller {
         self.stopped.exists()
     }
 
-    /// Note that the person stopped agents (`on`), or let them go on.
+    /// Set the Stop or lift it, for the tests of crates above.
     ///
     /// # Errors
     ///
-    /// Returns failures reading or updating this controller identity's private stop marker.
+    /// Returns what [`Controller::advance_stop`] returns.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn note_stop(&self, on: bool) -> Result<()> {
-        self.refuse_linked_directory()?;
         if on {
-            self.make_directory()?;
-            fs::write(&self.stopped, b"").map_err(|error| Error::writing(&self.directory, error))
+            self.advance_stop(StopEvent::Stop)?;
+            self.advance_stop(StopEvent::HelperStopped).map(drop)
         } else {
-            match fs::remove_file(&self.stopped) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    Err(Error::writing(&self.directory, error))
-                }
-                _ => Ok(()),
-            }
+            self.forget_stop()
         }
     }
 
