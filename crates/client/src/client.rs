@@ -5,6 +5,9 @@
 //! screenshots and activity log in the private output folder.
 mod apps;
 mod capture;
+#[cfg(test)]
+#[path = "client/fault_tests.rs"]
+mod faults;
 mod input;
 mod install;
 pub mod live;

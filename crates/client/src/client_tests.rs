@@ -116,7 +116,7 @@ pub(super) fn answering(
 
 /// Exercise the transaction after session verification, with no native
 /// events: the stand-in acknowledges a press and move without a release.
-async fn standalone_input(client: &Client, session: &Session) -> Result<Value> {
+pub(super) async fn standalone_input(client: &Client, session: &Session) -> Result<Value> {
     let _ownership = client.controller.acquire(false)?;
     let actions = json!([
         {"type": "pointer", "phase": "down", "x": 1, "y": 1},
@@ -587,7 +587,7 @@ async fn a_successful_release_settles_the_standalone_input_claim() {
 }
 
 #[tokio::test]
-async fn standalone_input_with_an_uncertain_outcome_stays_pending_until_recovery() {
+pub(super) async fn standalone_input_with_an_uncertain_outcome_stays_pending_until_recovery() {
     // Recovery takes the controller lock, which a spawn on another test
     // thread can hold in its child until exec.
     if !backstage_core::test_support::isolated(
