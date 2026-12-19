@@ -262,7 +262,7 @@ fn old_command_folders_are_pruned() {
     );
     assert!(older(&sandbox.root, "environment-run-", UNUSED).is_empty());
 
-    prune_runs(&sandbox.root);
+    prune_unused(&sandbox.root, RUN);
     assert!(run.exists(), "a recent command's folder stays");
 }
 
@@ -370,4 +370,51 @@ async fn a_plan_is_not_applied_when_its_claim_cannot_be_written() {
     let refused = applied.unwrap_err();
     assert!(refused.error.contains("nothing was copied"), "{refused}");
     assert_eq!(sent, 0);
+}
+
+#[test]
+fn leftovers_names_staging_and_discarded_folders() {
+    let sandbox = Sandbox::new();
+    let mut made = vec![stage_in(&sandbox.root, &backstage_core::files::token())];
+    for prefix in [STAGING, DISCARDED] {
+        let folder = sandbox
+            .root
+            .join(format!("{prefix}{}", backstage_core::files::token()));
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("payload-0"), b"invented secret").unwrap();
+        made.push(folder);
+    }
+    let mut found = leftovers(&sandbox.root);
+    found.sort();
+    made.sort();
+    assert_eq!(found, made);
+}
+
+#[test]
+fn tidy_removes_an_old_profile_folder() {
+    let sandbox = Sandbox::new();
+    let client = crate::test_support::client(&sandbox.root);
+    let output = client.output_dir().unwrap().to_owned();
+    fs::create_dir_all(&output).unwrap();
+    let profile = output.join(format!(
+        "environment-profile-{}",
+        backstage_core::files::token()
+    ));
+    let staging = sandbox
+        .root
+        .join(format!("{STAGING}{}", backstage_core::files::token()));
+    for (folder, file) in [(&profile, "environment.json"), (&staging, "payload-0")] {
+        fs::create_dir(folder).unwrap();
+        fs::write(folder.join(file), b"{\"TOKEN\":\"invented\"}").unwrap();
+        let then = std::time::SystemTime::now() - UNUSED - Duration::from_secs(60);
+        fs::File::open(folder).unwrap().set_modified(then).unwrap();
+    }
+
+    tidy(&client);
+
+    let left: Vec<_> = [&profile, &staging]
+        .into_iter()
+        .filter(|folder| folder.exists())
+        .collect();
+    assert!(left.is_empty(), "a week old, still there: {left:?}");
 }

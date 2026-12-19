@@ -324,11 +324,9 @@ async fn frozen_now(client: &Client, uid: u32) -> Result<Vec<Frozen>> {
 /// The plan folders beside the shared command in `shared` that hold a plan
 /// for helper `uid` or a request whose outcome is unknown.
 fn frozen(shared: &Path, uid: u32, session: Option<u64>) -> Vec<Frozen> {
-    leftovers(shared)
+    made_as(shared, PLAN)
         .into_iter()
-        .filter_map(|stage| {
-            let name = stage.file_name()?.to_str()?.to_owned();
-            let id = name.strip_prefix("environment-plan-")?.to_owned();
+        .filter_map(|(id, stage)| {
             let files = kept_plan(&stage, &id, uid)
                 .map(|plan| file_report(&plan).iter().map(ShownFile::from).collect());
             let here = requests(&stage, session);
@@ -555,10 +553,7 @@ pub(crate) async fn sync_in(
     // Owned from the moment it is made, so it goes even when this future is
     // dropped part way.
     let temporary = tempfile::Builder::new()
-        .prefix(&format!(
-            "environment-profile-{}",
-            backstage_core::files::token()
-        ))
+        .prefix(&format!("{PROFILE}{}", backstage_core::files::token()))
         .rand_bytes(0)
         .permissions(fs::Permissions::from_mode(0o700))
         .tempdir_in(fs::canonicalize(client.output_dir()?)?)?;

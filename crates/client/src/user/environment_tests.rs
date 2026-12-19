@@ -140,7 +140,9 @@ fn a_discarded_stage_goes_at_once_and_its_leftovers_are_cleared() {
         "nothing is left under a discarded name"
     );
 
-    let left = sandbox.root.join(format!("{DISCARDED}ab12"));
+    let left = sandbox
+        .root
+        .join(format!("{DISCARDED}{}", backstage_core::files::token()));
     fs::create_dir(&left).unwrap();
     fs::write(left.join("payload-0"), b"copy").unwrap();
     let other = sandbox.root.join("someone-elses");

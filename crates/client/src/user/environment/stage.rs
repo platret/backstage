@@ -42,25 +42,32 @@ pub(super) fn may_run(stage: &Path) -> bool {
     requests(stage, None) == Here::MayRun
 }
 
-/// Backstage's own plan and request folders beside the shared command: named
-/// with a valid ID, real folders owned by this account. Anything else there
-/// is left alone.
+pub(super) const PLAN: &str = "environment-plan-";
+const RUN: &str = "environment-run-";
+pub(super) const PROFILE: &str = "environment-profile-";
+
+/// Backstage's own plan and request folders beside the shared command, those
+/// being made or removed too: named with a valid ID, real folders owned by
+/// this account. Anything else there is left alone.
 pub fn leftovers(shared: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(shared) else {
+    [PLAN, RUN, STAGING, DISCARDED]
+        .iter()
+        .flat_map(|prefix| made_as(shared, prefix))
+        .map(|(_, folder)| folder)
+        .collect()
+}
+
+pub(super) fn made_as(parent: &Path, prefix: &str) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = fs::read_dir(parent) else {
         return Vec::new();
     };
-
     entries
         .flatten()
-        .filter(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let id = name
-                .strip_prefix("environment-plan-")
-                .or_else(|| name.strip_prefix("environment-run-"));
-
-            id.is_some_and(|id| validate_id(id).is_ok()) && own_folder(&entry.path())
+        .filter_map(|entry| {
+            let id = entry.file_name().to_str()?.strip_prefix(prefix)?.to_owned();
+            let folder = entry.path();
+            (validate_id(&id).is_ok() && own_folder(&folder)).then_some((id, folder))
         })
-        .map(|entry| entry.path())
         .collect()
 }
 
@@ -69,7 +76,7 @@ pub fn leftovers(shared: &Path) -> Vec<PathBuf> {
 pub(super) const DISCARDED: &str = ".environment-discarded-";
 
 /// What a stage is made under before it is locked and moved into place, so
-/// no command sees it unlocked. A sweep never looks at it.
+/// no command sees it unlocked. It is swept only once older than [`UNUSED`].
 const STAGING: &str = ".environment-staging-";
 
 /// Remove a frozen plan the helper no longer needs, called under its lock:
@@ -93,14 +100,8 @@ pub(super) fn discard(stage: &Path) {
 /// Remove what a [`discard`] cut short left under a discarded name: Backstage's
 /// own real folders, which no command uses once renamed.
 pub(super) fn clear_discarded(shared: &Path) {
-    let Ok(entries) = fs::read_dir(shared) else {
-        return;
-    };
-
-    for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with(DISCARDED) && own_folder(&entry.path()) {
-            let _ = fs::remove_dir_all(entry.path());
-        }
+    for (_, folder) in made_as(shared, DISCARDED) {
+        let _ = fs::remove_dir_all(folder);
     }
 }
 
@@ -115,10 +116,14 @@ pub(super) const UNUSED: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 pub(super) const STARTING: Duration = Duration::from_secs(10 * 60);
 
 /// Remove what earlier environment commands left behind that nothing can
-/// use: [`prune_runs`], [`sweep`] and [`clear_discarded`].
+/// use: [`prune_unused`], [`sweep`] and [`clear_discarded`].
 pub(super) fn tidy(client: &Client) {
+    if let Ok(output) = client.output_dir() {
+        prune_unused(output, PROFILE);
+    }
     if let Some(shared) = client.config.identity_probe.parent() {
-        prune_runs(shared);
+        prune_unused(shared, RUN);
+        prune_unused(shared, STAGING);
         sweep(shared);
         clear_discarded(shared);
     }
@@ -129,7 +134,7 @@ pub(super) fn tidy(client: &Client) {
 /// lock nothing holds. They hold only copies of the selected files, which
 /// nothing can apply.
 pub(super) fn sweep(shared: &Path) {
-    for (_, stage) in older(shared, "environment-plan-", STARTING) {
+    for (_, stage) in older(shared, PLAN, STARTING) {
         // Looked at first, so a folder that is kept is never touched, then
         // again under the folder's own lock, which a preview being made holds.
         if !abandoned(&stage) {
@@ -160,7 +165,7 @@ pub(super) async fn prune(client: &Client, login: &backstage_core::user::User, h
     tidy(client);
 
     let mut removed = Vec::new();
-    for (id, stage) in older(shared, "environment-plan-", UNUSED) {
+    for (id, stage) in older(shared, PLAN, UNUSED) {
         // Everything below happens under the plan's own lock; a plan in use
         // is skipped.
         let Ok(lock) = lock_stage(&stage) else {
@@ -202,31 +207,25 @@ pub(super) async fn prune(client: &Client, login: &backstage_core::user::User, h
     task::settle_gone(client, &removed);
 }
 
-/// Remove the folders of commands run older than UNUSED. A command kept
-/// its folder only when it was stopped or its reply was lost; no command
-/// runs longer than ten minutes, so a week-old folder is no longer read.
-fn prune_runs(shared: &Path) {
-    for (_, stage) in older(shared, "environment-run-", UNUSED) {
-        discard(&stage);
+/// Remove the folders in `parent` made as `prefix` older than UNUSED. A
+/// command leaves one only when it was stopped or its reply was lost; no
+/// command runs longer than ten minutes, so a week-old folder is no longer
+/// read.
+fn prune_unused(parent: &Path, prefix: &str) {
+    for (_, folder) in older(parent, prefix, UNUSED) {
+        discard(&folder);
     }
 }
 
-/// Backstage's folders beside the shared command named with `prefix` and older
-/// than `age`, with their IDs.
-fn older(shared: &Path, prefix: &str, age: Duration) -> Vec<(String, PathBuf)> {
-    leftovers(shared)
+/// Backstage's folders in `parent` named with `prefix` and older than `age`,
+/// with their IDs.
+fn older(parent: &Path, prefix: &str, age: Duration) -> Vec<(String, PathBuf)> {
+    made_as(parent, prefix)
         .into_iter()
-        .filter_map(|stage| {
-            let name = stage.file_name()?.to_string_lossy().into_owned();
-            let id = name.strip_prefix(prefix)?.to_owned();
-            let elapsed = fs::symlink_metadata(&stage)
-                .ok()?
-                .modified()
-                .ok()?
-                .elapsed()
-                .ok()?;
-
-            (elapsed > age).then_some((id, stage))
+        .filter(|(_, folder)| {
+            fs::symlink_metadata(folder)
+                .and_then(|found| found.modified())
+                .is_ok_and(|changed| changed.elapsed().is_ok_and(|elapsed| elapsed > age))
         })
         .collect()
 }
@@ -267,13 +266,13 @@ pub(super) fn stage_path(client: &Client, id: &str) -> Result<PathBuf> {
         return Err(problem("Shared staging parent must not have an ACL"));
     }
 
-    Ok(parent.join(format!("environment-plan-{id}")))
+    Ok(parent.join(format!("{PLAN}{id}")))
 }
 
 /// A new request folder's place, for a request that belongs to no plan.
 pub(super) fn request_stage(client: &Client) -> Result<PathBuf> {
     let id = backstage_core::files::token();
-    Ok(stage_path(client, &id)?.with_file_name(format!("environment-run-{id}")))
+    Ok(stage_path(client, &id)?.with_file_name(format!("{RUN}{id}")))
 }
 
 /// The plan folder at `stage` locked, made first when it is not there, and
