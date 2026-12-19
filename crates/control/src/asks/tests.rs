@@ -620,14 +620,12 @@ fn a_no_after_an_unsaved_yes_leaves_no_grant() {
     let asks = asks(folder.path());
     let id = asks.ask(question("s1", "b1"), 1_000).unwrap();
 
-    // The grant is saved, but the answer cannot be, as on a full disk.
     let blocked = folder.path().join(format!("h.asks/{id}.answer"));
     fs::create_dir_all(blocked.join("in-the-way")).unwrap();
     assert!(asks.answer(&id, Answer::Task, 1_000).is_err());
     assert_eq!(asks.open(1_000).len(), 1, "the question is still up");
     fs::remove_dir_all(&blocked).unwrap();
 
-    // The person sees the question still open, and now says no.
     asks.answer(&id, Answer::Deny, 2_000).unwrap();
     assert_eq!(asks.answered(&id), Some(Answer::Deny));
     let left = asks.allowed(2_000);

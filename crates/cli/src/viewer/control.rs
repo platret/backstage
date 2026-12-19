@@ -118,7 +118,6 @@ impl Viewer {
         // Native execution can end before its background recording does.
         // Shutdown also flushes when ownership has already ended.
         let _recording = self.input_recording.lock().await;
-        // Rows that could not be written are kept for the next flush.
         let _ = client.flush_person_input().await;
 
         if previous.is_some() {

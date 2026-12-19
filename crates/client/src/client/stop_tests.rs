@@ -192,7 +192,6 @@ async fn a_stop_that_cannot_be_noted_still_reaches_the_input_service_and_jobs() 
         |_| json!({"ok": true, "op": "job", "action": "stop-all", "stopping": 1}),
     );
 
-    // The person's side cannot save the Stop, as on a full disk.
     let state = dir.path().join("state");
     fs::create_dir(&state).unwrap();
     fs::set_permissions(&state, fs::Permissions::from_mode(0o500)).unwrap();

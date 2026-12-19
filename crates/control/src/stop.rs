@@ -1,5 +1,3 @@
-//! The person's Stop as one state, kept in one file beside the controller
-//! lock. Every state but [`Stop::Running`] refuses agents.
 use super::Controller;
 use backstage_core::{
     error::{Code, Error, Result},
@@ -13,10 +11,8 @@ const PATIENCE: Duration = Duration::from_millis(500);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
     Running,
-    /// Agents are refused here; the helper has not confirmed it yet.
     Stopping,
     Stopped,
-    /// The person resumed; agents stay refused until the helper confirms it.
     Resuming,
 }
 
@@ -63,8 +59,6 @@ impl Stop {
 }
 
 impl Controller {
-    /// A note that is there but says nothing known, as one a full disk cut
-    /// short, is a Stop the helper still has to hear of.
     pub fn stop_state(&self) -> Stop {
         if !self.stop_noted() {
             return Stop::Running;

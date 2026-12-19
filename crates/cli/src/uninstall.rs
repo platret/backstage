@@ -441,7 +441,6 @@ impl Teardown for Live<'_> {
         if let Err(error) = remove_caches(&caches, &mut self.removed, self.progress) {
             self.warnings.push(not_removed(&caches, &error));
         }
-        // Control goes last, while it is still held.
         match remove_control(&control) {
             Ok(false) => {
                 let _ = fs::remove_dir(&self.found.data);
@@ -952,9 +951,6 @@ fn remove_caches(
     Ok(())
 }
 
-/// What keeps control of the helper, gone whole unless an action's outcome
-/// is unknown: its record, its claims and the locks then stay until recovery
-/// settles it. Whether they stay.
 fn remove_control(control: &Path) -> Result<bool> {
     let entries = match fs::read_dir(control) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),

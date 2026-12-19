@@ -33,17 +33,14 @@ pub(super) fn poll_with(remaining: Duration, jitter_ms: u64) -> Duration {
     Duration::from_millis(jitter_ms).min(remaining)
 }
 
-/// What one look at the queue found.
 #[derive(Clone, Copy, Debug)]
 struct Look {
-    /// Whether this try took the lock. It is tried only in this command's turn.
     taken: bool,
     person_has_control: bool,
     stopped: bool,
     time_left: bool,
 }
 
-/// Where a command in the queue goes next.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     Hold,
@@ -210,7 +207,6 @@ mod tests {
             ((true, false, false, true), Hold),
             ((true, false, true, false), RefusedByStop),
             ((true, false, true, true), RefusedByStop),
-            // A note left by a viewer that ended: the lock says nobody has it.
             ((true, true, false, false), Hold),
             ((true, true, false, true), Hold),
             ((true, true, true, false), RefusedByStop),

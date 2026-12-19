@@ -81,12 +81,8 @@ pub(crate) const RUNNING_COMMANDS_MAX: usize = 8;
 /// The most notes of commands read at once, each read a process lookup.
 pub const NOTES_READ: usize = 128;
 
-/// How long agents give way after the person last asked for control.
 const WANTED_FOR: Duration = Duration::from_secs(3);
 
-/// Where control, the Stop and the records of unknown outcomes are kept:
-/// never among the caches, which anything may empty at any time.
-///
 /// # Errors
 ///
 /// Returns an error when this account's home is unavailable.
@@ -159,7 +155,6 @@ impl Drop for Pending {
     }
 }
 
-/// Whether `path` still names the file `lock` is on.
 fn still_at(path: &Path, lock: &LockFile) -> bool {
     let (named, held) = (fs::symlink_metadata(path), lock.0.metadata());
     matches!((named, held), (Ok(a), Ok(b)) if (a.dev(), a.ino()) == (b.dev(), b.ino()))
@@ -223,10 +218,7 @@ pub struct Controller {
     /// Present while the person holds control through a viewer, so whoever
     /// finds the controller busy is told to wait for them.
     person: PathBuf,
-    /// Written while the person asks for control an agent's command holds,
-    /// so agents in line let the person go first.
     wanted: PathBuf,
-    /// Whether this controller asks for the person.
     for_person: bool,
     /// Present while the person has stopped agents: kept on the person's
     /// side, so a Stop holds even while the helper's input service is down.
@@ -548,7 +540,6 @@ impl Controller {
         self.interrupt.check()?;
         self.make_directory()?;
 
-        // A lock file replaced while it was waited for excludes nobody.
         let lock = loop {
             let lock = open_lock(&self.lock)?;
             self.take(&lock)?;
@@ -746,8 +737,6 @@ impl Controller {
         Ok(ownership)
     }
 
-    /// [`Controller::acquire_for`], noting meanwhile that the person wants
-    /// control, so no agent in line takes it first.
     fn take_for_person(&self, purpose: Purpose) -> Result<Ownership> {
         let person = Self {
             for_person: true,
@@ -765,15 +754,12 @@ impl Controller {
         taken
     }
 
-    /// Whether the person is asking for control right now. The viewer asks
-    /// again about once a second, so an older note is of one who gave up.
     pub fn gives_way(&self) -> bool {
         !self.for_person
             && Note::read(&self.wanted)
                 .is_some_and(|note| now_ms().abs_diff(note.since) < ms(WANTED_FOR) && note.live())
     }
 
-    /// The process of the command that holds control, while it is paused.
     fn paused_holder(&self) -> Option<i32> {
         self.holder_note()
             .filter(|note| note.process.state() == State::Stopped)

@@ -91,7 +91,6 @@ pub(super) async fn answer(peer: &mut BufReader<UnixStream>, reply: Value) {
         .unwrap();
 }
 
-/// Answer every request on `listener` with `reply`, noting what came.
 pub(super) fn answering(
     listener: UnixListener,
     reply: impl Fn(&Value) -> Value + Send + 'static,

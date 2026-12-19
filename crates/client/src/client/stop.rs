@@ -16,7 +16,6 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Duration;
 
-/// Why the helper's input service was not told, and its own error if it gave one.
 struct Untold {
     why: String,
     error: Option<Error>,
@@ -28,7 +27,6 @@ impl Untold {
     }
 }
 
-/// What the helper said of its background jobs.
 #[derive(Default)]
 struct JobsTold {
     jobs: Option<Value>,
@@ -59,8 +57,6 @@ impl Client {
         self.tell_stop(noted.map(drop)).await
     }
 
-    /// Tell the helper again of a Stop it has not confirmed yet. Returns
-    /// whether there was one.
     pub async fn settle_stop(&self) -> bool {
         let _retelling = self.retelling.lock().await;
         let unsettled = self.controller.stop_state() == Stop::Stopping;
@@ -158,7 +154,6 @@ impl Client {
                 return Err(error);
             }
         };
-        // With no room to note the resume, removing the Stop still works.
         if noted.is_err() {
             self.controller.forget_stop()?;
         } else if self

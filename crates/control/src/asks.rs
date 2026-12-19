@@ -162,7 +162,6 @@ impl Asks {
         // message. A changed message or target is a question of its own.
         self.expire(now);
         self.make_folder()?;
-        // Held from the look to the write, so two asking at once put up one.
         let _locked = self.lock()?;
         let bind = &ask.question["bind"];
         if let Some(mut open) = self.up(now).into_iter().find(|open| {
@@ -198,15 +197,12 @@ impl Asks {
         self.up(now)
     }
 
-    /// The asks at `now` whose answer no command has heard yet.
     fn up(&self, now: u64) -> Vec<Ask> {
         let mut asks = self.kept(now);
         asks.retain(|ask| !self.heard_file(&ask.id).exists());
         asks
     }
 
-    /// Every ask of the last two minutes, one a command heard the answer to
-    /// included: others joined to it may still have to hear it.
     fn kept(&self, now: u64) -> Vec<Ask> {
         let Ok(entries) = fs::read_dir(&self.folder) else {
             return Vec::new();
@@ -250,7 +246,6 @@ impl Asks {
                 "That choice isn't offered for this question",
             ));
         }
-        // An earlier Task answer may have left its grant without being saved.
         self.allow_task(&ask, answer == Answer::Task, now)?;
         // Answered, the card goes, and with it its picture, whether or not a
         // command still waits.
@@ -276,14 +271,11 @@ impl Asks {
         serde_json::from_slice(&bytes).ok()
     }
 
-    /// Ask `id`, also once its answer was heard.
     #[must_use]
     pub fn stored(&self, id: &str, now: u64) -> Option<Ask> {
         self.read(id).filter(|ask| ask.ends > now)
     }
 
-    /// A command heard the answer to ask `id`: a new request asks anew,
-    /// while the commands already joined to it still hear the same answer.
     pub fn heard(&self, id: &str) {
         let locked = self.lock();
         let kept = locked.and_then(|_locked| {

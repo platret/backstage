@@ -766,8 +766,6 @@ fn every_command_joined_to_a_question_hears_the_persons_answer() {
             while asks.open(now_ms()).is_empty() {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
-            // The second joins the question; the person answers, and the
-            // first hears it before the second looks, as scheduling allows.
             let (joined, join) = std::sync::mpsc::channel();
             let (go, gone) = std::sync::mpsc::channel::<()>();
             let gone = std::sync::Mutex::new(gone);

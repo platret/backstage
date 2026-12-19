@@ -1029,8 +1029,6 @@ fn a_person_asking_for_control_goes_before_agents_already_in_line() {
     });
     assert_eq!(told(&events), WaitEvent::Began);
 
-    // Take Control, pressed while an agent holds and another waits: the app
-    // asks again a moment later, as the viewer's service answered busy.
     let mut lease = Lease::new(Duration::from_secs(10));
     assert_eq!(lease.acquire(&controller).unwrap_err().code, "busy");
     drop(held);
@@ -1044,9 +1042,6 @@ fn a_person_asking_for_control_goes_before_agents_already_in_line() {
     );
 }
 
-/// How often the app's five tries, a second apart, all miss while `agents`
-/// each repeat a `hold` with a `gap` between their commands. A measurement,
-/// run by hand: cargo test -p backstage-control -- --ignored --nocapture.
 #[test]
 #[ignore = "a measurement that takes about a minute"]
 fn how_often_take_control_misses_behind_busy_agents() {
@@ -1213,7 +1208,6 @@ fn a_lock_file_replaced_while_waited_for_is_taken_again_at_its_path() {
     let waiting = std::thread::spawn(move || waiter.acquire(false));
     assert_eq!(told(&events), WaitEvent::Began);
 
-    // A cleaning tool removes the lock file the waiter already opened.
     fs::remove_file(&controller.lock).unwrap();
     drop(held);
     let second = waiting.join().unwrap().unwrap();
@@ -1224,12 +1218,9 @@ fn a_lock_file_replaced_while_waited_for_is_taken_again_at_its_path() {
     );
 }
 
-/// Where the controller keeps its state for real, under a home that a
-/// cleaning tool empties the caches of.
 #[test]
 fn clearing_the_accounts_caches_loses_no_control_state() {
     let desktop = Desktop::from(backstage_core::user::User { uid: 505 });
-    // Only the path is read: nothing is made or opened there.
     let real = Controller::new(&desktop).unwrap().directory;
     let home = tempfile::tempdir().unwrap();
     let kept = real.strip_prefix(super::home().unwrap()).unwrap();

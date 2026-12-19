@@ -548,8 +548,6 @@ impl Client {
         Ok(done)
     }
 
-    /// `reply`, a known outcome, with its claim cleared, or a warning that
-    /// it could not be: what was done stays done.
     pub(super) fn cleared(&self, generation: &str, mut reply: Value) -> Value {
         if let Err(error) = self.controller.clear_if(generation) {
             let warning = json!(format!(

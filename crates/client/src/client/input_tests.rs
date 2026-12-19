@@ -418,9 +418,6 @@ fn preparation_fits_before_the_client_reply_timeout() {
     );
 }
 
-/// One agent's key press beside another agent's running command, whose
-/// claim must stay in the marker, while the disk fills as the input service
-/// is asked `full_at`: what the agent heard, and the operations it was asked.
 async fn pressed_as_the_disk_fills(full_at: &'static str) -> (Result<Value>, Vec<String>) {
     use std::os::unix::fs::PermissionsExt;
     let (dir, client, listener, session) = native_client();

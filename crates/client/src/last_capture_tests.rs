@@ -533,9 +533,6 @@ fn two_agents_keeping_captures_at_once_leave_a_valid_record() {
     }
 }
 
-/// Run by [`a_screenshot_that_cannot_be_written_whole_leaves_no_file`] in a
-/// process that may write no file past 1024 bytes: macOS writes that much and
-/// refuses the rest, as it does when a disk fills.
 #[test]
 fn a_screenshot_that_cannot_be_written_whole_leaves_no_file() {
     const TEST: &str =
