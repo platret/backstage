@@ -61,7 +61,11 @@ backstage cleanup          # see what it would do
 backstage cleanup --apply
 ```
 
-Cleanup quits only what runs from the task's own copies and installs, never an app opened by name, moves installed apps aside in the helper, where they are kept for 7 days before they are removed, removes its copies, and reports what it kept and why. Use the [command reference](../agents/backstage/skills/backstage/references/commands.md) for typing, key combinations, scrolling and other input options.
+Cleanup quits only what runs from the task's own copies and installs, never an app opened by name, moves installed apps aside in the helper, where they are kept for 7 days before they are removed, removes its copies, and reports what it kept and why.
+
+If an agent ends without cleaning up, Backstage undoes its copies by itself once the agent's session has ended and nothing has come from it for 10 minutes. The menu bar looks every minute, and the next agent's command looks too when the menu bar is not running. It only undoes copies: it never quits an app, stops a background job or removes an installed app, and it leaves a copy alone while something of that session still runs. It waits while you have control, while another agent needs the helper and while agents are stopped. What it could not undo yet is named by `backstage doctor` and `backstage cleanup --session KEY`, and it tries again by itself. A session of a tool Backstage cannot see ending keeps its copies until a cleanup is asked for.
+
+Use the [command reference](../agents/backstage/skills/backstage/references/commands.md) for typing, key combinations, scrolling and other input options.
 
 ## Watch the helper
 

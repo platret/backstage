@@ -184,6 +184,7 @@ fn an_omitted_active_named_task_prevents_adoption_even_when_another_task_is_sele
         session: key,
         task: Some(selected),
         adopting: true,
+        by_itself: false,
         named: true,
     };
     let loaded = place.loaded(&scope);

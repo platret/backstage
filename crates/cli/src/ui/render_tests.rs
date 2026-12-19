@@ -1269,7 +1269,13 @@ fn a_cleanup_reads_kept_apart_from_failed_and_names_what_it_leaves() {
         json!({"ok": true, "preview": true, "steps": [
             {"n": 1, "do": "quit", "apps": [{"app": "Probe", "pid": 812}]},
             {"n": 2, "do": "undo-plan", "planId": "3c1f", "targets": [".config/probe/settings.toml"]}],
-            "left": [{"app": "TextEdit", "why": "opened by name"}]}),
+            "left": [{"app": "TextEdit", "why": "opened by name"}],
+            "byItself": "Backstage is waiting to undo its copies: Agents are stopped"}),
+    );
+    assert!(
+        preview.out.contains("Agents are stopped"),
+        "{}",
+        preview.out
     );
     assert!(
         preview.out.contains("backstage cleanup --apply"),

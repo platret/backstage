@@ -481,6 +481,7 @@ async fn a_kept_step_is_settled_in_the_records_of_its_own_receipts_task() {
         session: key.clone(),
         task: Some(task.key().clone()),
         adopting: false,
+        by_itself: false,
         named: true,
     };
     let fake = Fake::at(&place.root);

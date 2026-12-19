@@ -119,6 +119,7 @@ async fn a_cleanup_of_one_task_leaves_the_others_alone() {
         session: key.clone(),
         task: Some(probe.key().clone()),
         adopting: false,
+        by_itself: false,
         named: true,
     };
     let fake = Fake::at(&place.root);
@@ -140,6 +141,7 @@ fn a_key_that_names_no_record_is_said_and_no_session_is_a_usage_error() {
         session: session("nobody"),
         task: None,
         adopting: true,
+        by_itself: false,
         named: true,
     };
     assert_eq!(
@@ -173,6 +175,7 @@ fn a_task_backstage_task_names_before_it_has_a_record_has_nothing_to_clean_up() 
         session: key.clone(),
         task: Some(Task::of(&key, Some("probe")).unwrap().key().clone()),
         adopting: false,
+        by_itself: false,
         named: false,
     };
     let loaded = Loaded::of(&place.output, &scope).unwrap();

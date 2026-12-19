@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{path::Path, sync::Arc, time::Duration};
 
 const STOP_RETRY: Duration = Duration::from_secs(2);
+const UNDO_EVERY: Duration = Duration::from_secs(60);
 
 impl Viewer {
     /// Pass `line` to the app this viewer serves.
@@ -86,6 +87,7 @@ pub async fn serve(
     ready(&shown);
 
     let pictures = tokio::spawn(prune_pictures(viewer.clone()));
+    let undoing = tokio::spawn(undo_ended(viewer.clone()));
     let expiry = expire_control(viewer.clone());
     let stopping = tokio::spawn(settle_stop(viewer.clone()));
 
@@ -114,6 +116,7 @@ pub async fn serve(
     expiry.abort();
     pictures.abort();
     stopping.abort();
+    undoing.abort();
     viewer.close().await;
     let _ = viewer.release(None).await;
     let _ = pipe_stop.send(());
@@ -268,6 +271,18 @@ pub(super) async fn prune_pictures(viewer: Arc<Viewer>) {
             () = tokio::time::sleep(next) => {}
             () = viewer.output_moved.notified() => {}
         }
+    }
+}
+
+async fn undo_ended(viewer: Arc<Viewer>) {
+    let mut tick = tokio::time::interval(UNDO_EVERY);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tick.tick().await;
+        let Some(_changing) = viewer.changing().await else {
+            return;
+        };
+        let _ = backstage_client::cleanup::undo_ended(&viewer.client()).await;
     }
 }
 

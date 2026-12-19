@@ -1,0 +1,347 @@
+use super::{
+    apply_scope,
+    live::others_wait,
+    plan::Step,
+    receipt::{Entry, Reason, StepState},
+    scope::{Loaded, Scope, require_ended},
+};
+use crate::{
+    client::{Actor, Client},
+    host_session::{
+        Key,
+        names::{name_of, names},
+        store::Store as Sessions,
+    },
+    task::{self, Owned},
+};
+use backstage_core::{
+    error::{Code, Error, Result},
+    files::{Durability, LockFile},
+    record_folder::{LISTED, RecordFolder, Records},
+    time::{ms, now_ms},
+};
+use serde::{Deserialize, Serialize};
+use std::{path::Path, time::Duration};
+
+const FIRST_RETRY: Duration = Duration::from_secs(5 * 60);
+const LAST_RETRY: Duration = Duration::from_secs(60 * 60);
+const LATELY: Duration = Duration::from_secs(10 * 60);
+
+static TRIES: Records = Records {
+    folder: "undoing",
+    noun: "rollback",
+    lock_wait: Duration::ZERO,
+    durability: Durability::Kernel,
+    bytes: 16 * 1024,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub(super) enum Standing {
+    Waiting { why: String },
+    Failed { times: u32, next: u64, why: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum CameTo {
+    Undone,
+    MustWait(String),
+    Failed(String),
+}
+
+impl Standing {
+    fn after(before: Option<Self>, came_to: CameTo, now: u64) -> Option<Self> {
+        match (before, came_to) {
+            (_, CameTo::Undone) => None,
+            (Some(failed @ Self::Failed { .. }), CameTo::MustWait(_)) => Some(failed),
+            (None | Some(Self::Waiting { .. }), CameTo::MustWait(why)) => {
+                Some(Self::Waiting { why })
+            }
+            (None | Some(Self::Waiting { .. }), CameTo::Failed(why)) => Some(Self::Failed {
+                times: 1,
+                next: now + ms(FIRST_RETRY),
+                why,
+            }),
+            (Some(Self::Failed { times, .. }), CameTo::Failed(why)) => {
+                let pause = FIRST_RETRY.saturating_mul(2_u32.saturating_pow(times));
+                Some(Self::Failed {
+                    times: times.saturating_add(1),
+                    next: now + ms(pause.min(LAST_RETRY)),
+                    why,
+                })
+            }
+        }
+    }
+
+    fn due(&self, now: u64) -> bool {
+        match self {
+            Self::Waiting { .. } => true,
+            Self::Failed { next, .. } => *next <= now,
+        }
+    }
+
+    pub(super) fn sentence(&self) -> String {
+        match self {
+            Self::Waiting { why } => format!("Backstage is waiting to undo its copies: {why}"),
+            Self::Failed { times, why, .. } => format!(
+                "Backstage tried to undo its copies {} and tries again by itself: {why}",
+                backstage_core::name::count(*times as usize, "time")
+            ),
+        }
+    }
+}
+
+struct Tries {
+    folder: RecordFolder<Key>,
+}
+
+impl Tries {
+    fn at(output: &Path) -> Self {
+        Self {
+            folder: RecordFolder::at(output, &TRIES),
+        }
+    }
+
+    fn recovery() -> Key {
+        Key::digest("recovery")
+    }
+
+    fn ran() -> Key {
+        Key::digest("ran")
+    }
+
+    fn alone(&self) -> Result<LockFile> {
+        self.folder.make()?;
+        self.folder.lock()
+    }
+
+    fn standing(&self, key: &Key) -> Option<Standing> {
+        self.folder.read_json(key)
+    }
+
+    fn due(&self, key: &Key, now: u64) -> bool {
+        self.standing(key).is_none_or(|standing| standing.due(now))
+    }
+
+    fn note(&self, key: &Key, came_to: CameTo) -> Result<()> {
+        let before = self.standing(key);
+        let after = Standing::after(before.clone(), came_to, now_ms());
+        match &after {
+            _ if after == before => Ok(()),
+            Some(standing) => self.folder.write_json(key, standing),
+            None => {
+                self.folder.remove(key);
+                Ok(())
+            }
+        }
+    }
+
+    fn forget_all_but(&self, sessions: &[Key]) {
+        for key in self.folder.listed(LISTED) {
+            if !sessions.contains(&key) && key != Self::ran() && key != Self::recovery() {
+                self.folder.remove(&key);
+            }
+        }
+    }
+
+    fn ran_lately(&self, now: u64) -> bool {
+        self.folder
+            .read_json::<u64>(&Self::ran())
+            .is_some_and(|at| now.abs_diff(at) < ms(LATELY))
+    }
+}
+
+pub async fn undo_ended(client: &Client) -> Result<()> {
+    let client = unasked(client);
+    let output = client.output_dir()?;
+    let tries = Tries::at(output);
+    let _alone = match tries.alone() {
+        Err(error) if error.code == Code::Busy => return Ok(()),
+        alone => alone?,
+    };
+    tries.folder.write_json(&Tries::ran(), &now_ms())?;
+
+    let sessions = ended_with_copies(output);
+    tries.forget_all_but(&sessions);
+    if client.stop_marked() {
+        return Ok(());
+    }
+    let now = now_ms();
+    let due: Vec<&Key> = sessions
+        .iter()
+        .filter(|session| tries.due(session, now))
+        .collect();
+    if due.is_empty() {
+        return Ok(());
+    }
+    if let Err(error) = ready(&client, output, &tries).await {
+        for session in due {
+            tries.note(session, CameTo::MustWait(error.error.clone()))?;
+        }
+        return Ok(());
+    }
+    for session in due {
+        if others_wait(&client) {
+            break;
+        }
+        tries.note(session, undo(&client, output, session).await)?;
+    }
+    Ok(())
+}
+
+pub fn overdue(output: &Path) -> bool {
+    !Tries::at(output).ran_lately(now_ms()) && !ended_with_copies(output).is_empty()
+}
+
+pub fn standing_sentences(output: &Path) -> Vec<String> {
+    let tries = Tries::at(output);
+    let records = Sessions::at(output).all();
+    let named = names(&records);
+    records
+        .iter()
+        .filter_map(|record| {
+            let standing = tries.standing(&record.key)?;
+            let name = name_of(&named, &record.key, Some(record.host));
+            Some(format!("{name} has ended. {}", standing.sentence()))
+        })
+        .collect()
+}
+
+pub(super) fn standing(output: &Path, session: &Key) -> Option<Standing> {
+    Tries::at(output).standing(session)
+}
+
+fn unasked(client: &Client) -> Client {
+    let mut client = client.clone();
+    client.actor = Actor::Agent;
+    client.host_session = None;
+    client.task = None;
+    client.doing = None;
+    client.allow_disrupt = false;
+    client.controller = client.controller.labelled(None);
+    client
+}
+
+fn ended_with_copies(output: &Path) -> Vec<Key> {
+    let mut sessions: Vec<Key> = Vec::new();
+    for work in task::everyone(output) {
+        if work.state.live() && copied(&work.owned) && !sessions.contains(&work.session) {
+            sessions.push(work.session);
+        }
+    }
+    sessions.retain(|session| {
+        Loaded::of(output, &Scope::ended(session)).is_ok_and(|loaded| {
+            require_ended(&loaded.record, &loaded.tasks).is_ok() && holds_copies(&loaded)
+        })
+    });
+    sessions
+}
+
+fn copied(owned: &Owned) -> bool {
+    match owned {
+        Owned::Plan { .. } | Owned::Copy { .. } => true,
+        Owned::Install { .. } | Owned::Launch { .. } => false,
+    }
+}
+
+fn holds_copies(loaded: &Loaded) -> bool {
+    loaded.undoable().iter().any(|work| copied(&work.owned))
+}
+
+async fn ready(client: &Client, output: &Path, tries: &Tries) -> Result<()> {
+    client.identity().await?;
+    let (ownership, unknown) = client.controller.acquire_for_cleanup()?;
+    drop(ownership);
+    if !unknown {
+        return Ok(());
+    }
+    let now = now_ms();
+    let unsettled = || {
+        Error::new(
+            Code::Uncertain,
+            "An earlier action's outcome is unknown, and Backstage recovers it by itself only \
+             while no agent, job or person uses the helper",
+        )
+    };
+    let active = Sessions::at(output)
+        .all()
+        .iter()
+        .any(|record| record.active(now));
+    if active || others_wait(client) || !tries.due(&Tries::recovery(), now) {
+        return Err(unsettled());
+    }
+    client.require_service_idle().await?;
+    let recovered = client.recover_helper().await.and_then(|reply| {
+        if reply["ok"] == true {
+            return Ok(());
+        }
+        let why = reply["error"]
+            .as_str()
+            .unwrap_or("the helper did not say why");
+        Err(Error::new(Code::Uncertain, why))
+    });
+    let came_to = match &recovered {
+        Ok(()) => CameTo::Undone,
+        Err(error) => refused(error),
+    };
+    tries.note(&Tries::recovery(), came_to)?;
+    recovered
+}
+
+async fn undo(client: &Client, output: &Path, session: &Key) -> CameTo {
+    let scope = Scope::ended(session);
+    let loaded = match apply_scope(client, &scope).await {
+        Ok(_) => Loaded::of(output, &scope),
+        Err(error) => Err(error),
+    };
+    match loaded {
+        Ok(loaded) => came_to(&loaded, &scope),
+        Err(error) => refused(&error),
+    }
+}
+
+fn refused(error: &Error) -> CameTo {
+    let why = error.error.clone();
+    match error.code {
+        Code::Busy
+        | Code::Stopped
+        | Code::Interrupted
+        | Code::OnConsole
+        | Code::LoggedOut
+        | Code::Input => CameTo::MustWait(why),
+        _ => CameTo::Failed(why),
+    }
+}
+
+fn came_to(loaded: &Loaded, scope: &Scope) -> CameTo {
+    if !holds_copies(loaded) {
+        return CameTo::Undone;
+    }
+    let receipt = loaded.unfinished(scope);
+    let stuck = |entry: &&Entry| {
+        !matches!(entry.step, Step::RemoveInstall { .. })
+            && matches!(
+                entry.state,
+                StepState::Failed | StepState::Blocked | StepState::Uncertain
+            )
+    };
+    let Some(entry) = receipt
+        .as_ref()
+        .and_then(|receipt| receipt.steps.iter().find(stuck))
+    else {
+        return CameTo::MustWait("Other agents needed the helper first".into());
+    };
+    let why = entry.came_to.error.clone();
+    match entry.reason {
+        Some(Reason::Stopped) => CameTo::MustWait("Agents are stopped".into()),
+        Some(Reason::InUse) => CameTo::Failed("An app still uses a copied file".into()),
+        _ if entry.state == StepState::Uncertain => {
+            CameTo::MustWait("Backstage does not know whether the last step finished".into())
+        }
+        _ => CameTo::Failed(why.unwrap_or_else(|| "A step could not be finished".into())),
+    }
+}
+
+#[cfg(test)]
+#[path = "ended_tests.rs"]
+mod tests;

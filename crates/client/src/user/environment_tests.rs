@@ -1372,3 +1372,211 @@ async fn cleanup_finishes_a_plan_whose_request_names_a_past_session() {
     assert_eq!(result, Undone::Discarded);
     assert!(!stage.exists());
 }
+
+fn working(home: &Path) -> impl FnMut(&Value) -> Option<Value> + '_ {
+    move |request| {
+        if request["op"] == "job" {
+            return Some(json!({"ok": true, "op": "job", "action": "show", "jobs": []}));
+        }
+        let value = match asked(request)? {
+            Request::Transactions { all, ids } => worker::transactions(home, all, &ids, &|| Ok(())),
+            Request::Rollback { id, apply } => worker::rollback(home, &id, apply, &|| Ok(())),
+            _ => panic!("only copies are asked about"),
+        };
+        Some(completed(&value.unwrap().to_string()))
+    }
+}
+
+struct EndedSession {
+    sandbox: Sandbox,
+    client: Client,
+    helper: Helper,
+    session: crate::host_session::HostSession,
+}
+
+impl EndedSession {
+    const LONG_AGO: u64 = 30 * 60 * 1000;
+
+    fn new() -> Self {
+        use crate::{
+            host_session::{Host, HostSession, Instance, store::Store as Sessions},
+            task::{Owned, State, Task, store::Store as Tasks},
+        };
+        let sandbox = Sandbox::new();
+        let plan = sandbox.plan(vec![sandbox.payload("secret.txt", b"invented")]);
+        assert_eq!(sandbox.apply(&plan)["applied"], true);
+        let (client, helper) = Helper::staging(&sandbox.root, helper_uid());
+        let session = HostSession::new(Host::Codex, "killed").unwrap();
+        let output = client.output_dir().unwrap();
+        let long_ago = backstage_core::time::now_ms() - Self::LONG_AGO;
+        Sessions::at(output)
+            .update(&session, long_ago, &client.controller, |record| {
+                record.host_process = Some(Instance::new(i32::MAX, [1, 0]));
+            })
+            .unwrap();
+        Tasks::at(output)
+            .update(&Task::of(session.key(), None).unwrap(), long_ago, |task| {
+                let id = Token::parse(&plan.id).unwrap();
+                task.claim(&Owned::Plan { id }, State::Made, long_ago)
+            })
+            .unwrap();
+        Self {
+            sandbox,
+            client,
+            helper,
+            session,
+        }
+    }
+
+    fn recorded(self, change: impl FnOnce(&mut crate::host_session::record::Record)) -> Self {
+        let now = backstage_core::time::now_ms();
+        crate::host_session::store::Store::at(self.client.output_dir().unwrap())
+            .update(&self.session, now, &self.client.controller, change)
+            .unwrap();
+        self
+    }
+
+    async fn undo(&self, answer: impl FnMut(&Value) -> Option<Value>) -> bool {
+        self.helper
+            .serve(crate::cleanup::undo_ended(&self.client), answer)
+            .await
+            .unwrap();
+        !self.sandbox.home.join("secret.txt").exists()
+    }
+
+    fn said(&self) -> Vec<String> {
+        crate::cleanup::standing_sentences(self.client.output_dir().unwrap())
+    }
+}
+
+#[tokio::test]
+async fn an_ended_sessions_copies_are_rolled_back_without_being_asked() {
+    let gone = EndedSession::new();
+    let cleared = EndedSession::new().recorded(|record| {
+        record.host_process = crate::host_session::Instance::current();
+        record.ended = Some(record.last_seen);
+    });
+    for ended in [gone, cleared] {
+        assert!(crate::cleanup::overdue(ended.client.output_dir().unwrap()));
+        assert!(ended.undo(working(&ended.sandbox.home)).await);
+        assert_eq!(ended.said(), Vec::<String>::new());
+        assert!(!crate::cleanup::overdue(ended.client.output_dir().unwrap()));
+    }
+}
+
+#[tokio::test]
+async fn a_session_that_may_still_work_keeps_its_copies() {
+    let now = backstage_core::time::now_ms();
+    let running = crate::host_session::Instance::current();
+    let sessions = [
+        EndedSession::new().recorded(|record| record.host_process = running),
+        EndedSession::new().recorded(|record| record.host_process = None),
+        EndedSession::new().recorded(|record| record.last_seen = now),
+        EndedSession::new().recorded(|record| record.ended = Some(now)),
+        EndedSession::new().recorded(|record| {
+            record.host_process = running;
+            record.ended = Some(record.last_seen - 1);
+        }),
+    ];
+    for (which, session) in sessions.iter().enumerate() {
+        assert!(!crate::cleanup::overdue(
+            session.client.output_dir().unwrap()
+        ));
+        let undone = session
+            .undo(|request| panic!("nothing is asked for: {request}"))
+            .await;
+        assert!(!undone, "session {which} lost its copy");
+    }
+}
+
+#[tokio::test]
+async fn a_stop_keeps_an_ended_sessions_copies_until_agents_go_on() {
+    let ended = EndedSession::new();
+    ended.client.controller.note_stop(true).unwrap();
+    assert!(
+        !ended
+            .undo(|request| panic!("nothing is asked for: {request}"))
+            .await
+    );
+    ended.client.controller.note_stop(false).unwrap();
+    assert!(ended.undo(working(&ended.sandbox.home)).await);
+}
+
+#[tokio::test]
+async fn a_job_that_may_still_run_keeps_its_ended_sessions_copies_and_is_said() {
+    type Jobs = fn(&EndedSession, &Value) -> Value;
+    let unread: Jobs = |_, _| json!({"ok": false, "error": "The list is not there", "code": "job"});
+    let running: Jobs = |ended, request| {
+        let key = ended.session.key();
+        let job = json!({"id": "7c2e91a04b3f", "name": "web", "task": key, "session": key,
+            "uid": helper_uid(), "boot": "B", "pid": 4312, "start": [1761650000, 123456],
+            "pgid": 4312, "state": "running", "startedAt": 10, "endsAt": 20, "logResets": 0});
+        let asked = if request["id"].is_null() {
+            json!({"jobs": [job]})
+        } else {
+            json!({"job": job})
+        };
+        let mut reply = json!({"ok": true, "op": "job", "action": "show"});
+        reply
+            .as_object_mut()
+            .unwrap()
+            .extend(asked.as_object().unwrap().clone());
+        reply
+    };
+    for (jobs, words) in [(unread, "background jobs"), (running, "still runs")] {
+        let ended = EndedSession::new();
+        let mut work = working(&ended.sandbox.home);
+        let undone = ended
+            .undo(|request| {
+                if request["op"] == "job" {
+                    assert_eq!(request["action"], "show", "a job is only looked at");
+                    return Some(jobs(&ended, request));
+                }
+                work(request)
+            })
+            .await;
+        assert!(!undone);
+        let said = ended.said();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("1 time"), "{said:?}");
+        assert!(said[0].contains(words), "{said:?}");
+
+        let again = ended.undo(working(&ended.sandbox.home)).await;
+        assert!(!again, "a failure is tried again later, not at once");
+    }
+}
+
+#[tokio::test]
+async fn an_ended_sessions_copies_wait_for_whoever_has_the_helper() {
+    let ended = EndedSession::new();
+    let held = ended.client.controller.acquire(false).unwrap();
+    assert!(!ended.undo(working(&ended.sandbox.home)).await);
+    assert!(
+        ended.said()[0].contains("is waiting to undo"),
+        "{:?}",
+        ended.said()
+    );
+    drop(held);
+    assert!(ended.undo(working(&ended.sandbox.home)).await);
+    assert_eq!(ended.said(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_unknown_outcome_is_not_recovered_unasked_while_a_session_is_active() {
+    let ended = EndedSession::new();
+    drop(ended.client.controller.quarantine().unwrap());
+    let active =
+        crate::host_session::HostSession::new(crate::host_session::Host::Codex, "working").unwrap();
+    let now = backstage_core::time::now_ms();
+    crate::host_session::store::Store::at(ended.client.output_dir().unwrap())
+        .update(&active, now, &ended.client.controller, |_| ())
+        .unwrap();
+
+    assert!(!ended.undo(working(&ended.sandbox.home)).await);
+    assert!(
+        ended.said()[0].contains("outcome is unknown"),
+        "{:?}",
+        ended.said()
+    );
+    assert_eq!(ended.client.controller.pending().unwrap().len(), 1);
+}

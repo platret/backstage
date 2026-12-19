@@ -5,6 +5,7 @@
 //! nothing runs from it, and that it is still what Backstage made, and moves
 //! it aside and checks it again there before it deletes it. Apps opened by
 //! name are listed, never quit.
+mod ended;
 mod live;
 mod plan;
 mod receipt;
@@ -25,11 +26,12 @@ use crate::{
     task::{Owned, State, Task, record::Adoption, store::Store as Tasks},
 };
 use backstage_core::{error::Result, files::Token, protocol::Shown, time::now_ms};
+pub use ended::{overdue, standing_sentences, undo_ended};
 use plan::{Bundle, Step, merge_with};
 use receipt::{Entry, Receipt, Receipts, StepState};
 use reply::{described, said_state};
 use run::Hands;
-use scope::{Adopter, Loaded, Scope, may_adopt};
+use scope::{Adopter, Loaded, Scope, may_adopt, require_ended};
 use serde_json::{Value, json};
 use std::path::Path;
 use targets::{install_in, targets};
@@ -87,7 +89,11 @@ pub async fn for_person(client: &Client, session: &Key, mode: Mode) -> Result<Va
 async fn preview_scope(client: &Client, scope: &Scope) -> Result<Value> {
     let output = client.output_dir()?;
     let loaded = Loaded::of(output, scope)?;
-    preview(&live::Live::reading(client), output, scope, &loaded).await
+    let mut reply = preview(&live::Live::reading(client), output, scope, &loaded).await?;
+    if let Some(standing) = ended::standing(output, &scope.session) {
+        reply["byItself"] = json!(standing.sentence());
+    }
+    Ok(reply)
 }
 
 /// The preview of `scope`'s cleanup: the steps a run would take now, those
@@ -259,11 +265,16 @@ impl Preview {
 
 async fn apply_scope(client: &Client, scope: &Scope) -> Result<Value> {
     let output = client.output_dir()?;
-    let agent_adopts = scope.adopting && client.actor == Actor::Agent;
-    if agent_adopts {
-        let loaded = Loaded::of(output, scope)?;
-        may_adopt(&loaded.record, &loaded.tasks)?;
-    }
+    let allowed = |loaded: &Loaded| {
+        if scope.by_itself {
+            require_ended(&loaded.record, &loaded.tasks)
+        } else if scope.adopting && client.actor == Actor::Agent {
+            may_adopt(&loaded.record, &loaded.tasks)
+        } else {
+            Ok(())
+        }
+    };
+    allowed(&Loaded::of(output, scope)?)?;
     // Held to the end, as close holds it, so no other open, close or
     // cleanup interleaves with one. While an earlier outcome is unknown, it
     // only stops background jobs and checks collected copies.
@@ -271,15 +282,13 @@ async fn apply_scope(client: &Client, scope: &Scope) -> Result<Value> {
     // The session may have acted while this one waited for control: it is
     // judged again, on what its records say now.
     let loaded = Loaded::of(output, scope)?;
-    if agent_adopts {
-        may_adopt(&loaded.record, &loaded.tasks)?;
-    }
+    allowed(&loaded)?;
     let adopter = scope.adopting.then(|| match &client.host_session {
         Some(host) if client.actor == Actor::Agent => Adopter::Session(host.key().clone()),
         _ => Adopter::Person,
     });
     let applied = apply(
-        &live::Live::acting(client, &ownership, unknown),
+        &live::Live::acting(client, &ownership, unknown, scope.by_itself),
         output,
         scope,
         &loaded,
@@ -288,7 +297,9 @@ async fn apply_scope(client: &Client, scope: &Scope) -> Result<Value> {
     )
     .await?;
     // The pictures taken before its actions go with its work.
-    crate::before::forget(output, &scope.session, scope.task.as_ref());
+    if !scope.by_itself {
+        crate::before::forget(output, &scope.session, scope.task.as_ref());
+    }
     Ok(applied)
 }
 

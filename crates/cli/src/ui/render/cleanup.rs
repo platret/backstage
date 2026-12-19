@@ -26,6 +26,10 @@ pub(super) fn cleanup(value: &Value) -> Rendered {
         lines.extend(steps.iter().map(step));
     }
 
+    if let Some(said) = value["byItself"].as_str() {
+        lines.push(style::dim(text::printable(said)));
+    }
+
     let left: Vec<String> = items(&value["left"])
         .filter_map(|left| left["app"].as_str())
         .map(|app| text::printable(app).into_owned())

@@ -31,6 +31,11 @@ pub(super) struct Live<'a> {
     copies: Copies,
     /// Whether an earlier outcome was unknown when control was taken.
     unknown: bool,
+    by_itself: bool,
+}
+
+pub(super) fn others_wait(client: &Client) -> bool {
+    client.controller.gives_way() || !client.controller.waiting_notes().is_empty()
 }
 
 impl<'a> Live<'a> {
@@ -41,14 +46,21 @@ impl<'a> Live<'a> {
             ownership: None,
             copies: Copies::of(&client.desktop()),
             unknown: false,
+            by_itself: false,
         }
     }
 
     /// Hands that act under `ownership`.
-    pub(super) fn acting(client: &'a Client, ownership: &'a Ownership, unknown: bool) -> Self {
+    pub(super) fn acting(
+        client: &'a Client,
+        ownership: &'a Ownership,
+        unknown: bool,
+        by_itself: bool,
+    ) -> Self {
         Self {
             ownership: Some(ownership),
             unknown,
+            by_itself,
             ..Self::reading(client)
         }
     }
@@ -83,6 +95,13 @@ impl Hands for Live<'_> {
         installs: &[Token],
     ) -> Result<Quitted> {
         let ownership = self.held()?;
+        if self.by_itself {
+            let names: Vec<&str> = processes.iter().map(|app| app.name.as_str()).collect();
+            return Ok(Quitted::TimedOut(format!(
+                "{} still runs from this session's copies or installed apps",
+                names.join(", ")
+            )));
+        }
         let started = Instant::now();
         // Done once nothing in a fresh list runs from the task's bundles,
         // whatever it is called.
@@ -129,6 +148,11 @@ impl Hands for Live<'_> {
     }
 
     async fn remove_install(&self, install: &Token) -> Result<RemovalReply> {
+        if self.by_itself {
+            return Ok(RemovalReply::Unfinished(
+                "Backstage leaves installed apps until a cleanup is asked for".into(),
+            ));
+        }
         environment::remove_app(self.client, self.held()?, install)
             .await
             .map(RemovalReply::read)
@@ -164,6 +188,12 @@ impl Hands for Live<'_> {
 
     async fn stop_job(&self, task: &Key, id: &JobId) -> Result<JobEnd> {
         self.held()?;
+        if self.by_itself {
+            return Err(Error::new(
+                Code::Job,
+                "A background job of this session still runs",
+            ));
+        }
         let reply = crate::jobs::stop_for_cleanup(self.client, task, id).await?;
         Ok(JobEnd::read(&reply))
     }
@@ -179,5 +209,6 @@ impl Hands for Live<'_> {
 
     fn interrupted(&self) -> bool {
         self.client.controller.interrupt().asked().is_some()
+            || (self.by_itself && others_wait(self.client))
     }
 }

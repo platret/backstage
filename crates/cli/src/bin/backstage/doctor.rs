@@ -97,6 +97,7 @@ pub(super) async fn report(client: &Client, verbose: bool) -> Value {
     .await;
     idle_time_report(&mut report, &idle_time, asking);
     pending_report(&mut report, causes, asking);
+    undoing_report(&mut report, client);
     if verbose || ui::human() {
         match client.desktop().kind() {
             Kind::User(login) => crate::user::doctor::user_files(login, &mut report).await,
@@ -294,6 +295,18 @@ fn pending_report(
         {
             steps.push(json!(step));
         }
+    }
+}
+
+fn undoing_report(report: &mut Value, client: &Client) {
+    if let Ok(output) = client.output_dir()
+        && let Some(warnings) = report["warnings"].as_array_mut()
+    {
+        warnings.extend(
+            backstage_client::cleanup::standing_sentences(output)
+                .into_iter()
+                .map(Value::from),
+        );
     }
 }
 

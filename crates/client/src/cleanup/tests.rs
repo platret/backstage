@@ -333,6 +333,7 @@ fn own(session: &Key) -> Scope {
         session: session.clone(),
         task: None,
         adopting: false,
+        by_itself: false,
         named: false,
     }
 }

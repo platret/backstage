@@ -473,6 +473,9 @@ pub(super) enum Command {
         #[arg(long)]
         ended: u64,
     },
+    /// Undo the copies that ended sessions left in the helper, in a process of its own.
+    #[command(hide = true)]
+    UndoEnded,
     /// The steps the Backstage window's onboarding drives (JSON only).
     #[command(hide = true)]
     Onboarding {

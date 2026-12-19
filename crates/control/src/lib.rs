@@ -763,7 +763,7 @@ impl Controller {
 
     /// Whether the person is asking for control right now. The viewer asks
     /// again about once a second, so an older note is of one who gave up.
-    fn gives_way(&self) -> bool {
+    pub fn gives_way(&self) -> bool {
         !self.for_person
             && Note::read(&self.wanted)
                 .is_some_and(|note| now_ms().abs_diff(note.since) < ms(WANTED_FOR) && note.live())

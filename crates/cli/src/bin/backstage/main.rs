@@ -243,6 +243,9 @@ fn run(
     {
         picture_after(&config, &before);
     }
+    if policy.changes_helper() && dispatch::actor() == backstage_client::client::Actor::Agent {
+        undo_ended(&config);
+    }
     backstage_client::before::settle(std::time::Duration::from_millis(500));
     // Its own cleanup done, nothing it started still matters: the read of
     // standard input left waiting would otherwise keep the process from
@@ -258,17 +261,32 @@ fn run(
 /// outlives this command. One that cannot start leaves the action with its
 /// picture before alone.
 fn picture_after(config: &std::path::Path, before: &str) {
+    let ended = backstage_core::time::now_ms().to_string();
+    on_its_own(
+        config,
+        &["picture-after", "--before", before, "--ended", &ended],
+    );
+}
+
+fn undo_ended(config: &std::path::Path) {
+    if Config::load(config)
+        .is_ok_and(|config| backstage_client::cleanup::overdue(&config.output_dir))
+    {
+        on_its_own(config, &["undo-ended"]);
+    }
+}
+
+fn on_its_own(config: &std::path::Path, arguments: &[&str]) {
     use std::os::unix::process::CommandExt;
 
     let Ok(backstage) = std::env::current_exe() else {
         return;
     };
-    let ended = backstage_core::time::now_ms().to_string();
     let mut command = std::process::Command::new(backstage);
     command
         .arg("--config")
         .arg(config)
-        .args(["picture-after", "--before", before, "--ended", &ended])
+        .args(arguments)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

@@ -224,7 +224,7 @@ impl Policy {
                 )
             },
             Command::UpdateFinish => Self::passive(AgentMachine, Tools(None), View::Generic),
-            Command::PictureAfter { .. } => Self::local(View::Quiet),
+            Command::PictureAfter { .. } | Command::UndoEnded => Self::local(View::Quiet),
             Command::Switch(_) => Self::passive(Local, Prompt("Stopped."), View::Switch),
             Command::Init => Self::passive(
                 Local,

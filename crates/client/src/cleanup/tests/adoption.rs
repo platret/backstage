@@ -43,6 +43,7 @@ async fn an_adopted_session_is_noted_in_its_records_and_its_labels_are_checked_a
         session: old.clone(),
         task: None,
         adopting: true,
+        by_itself: false,
         named: true,
     };
     let fake = Fake::at(&place.root);

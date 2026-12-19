@@ -280,6 +280,10 @@ async fn carry_out(
             client()?.picture_after(&before, ended).await?;
             Ok(json!({"ok": true}))
         }
+        Command::UndoEnded => {
+            backstage_client::cleanup::undo_ended(&client()?).await?;
+            Ok(json!({"ok": true}))
+        }
         Command::Init => crate::user::init::run(config, allow_disrupt).await,
         Command::Onboarding { step } => onboarding(config, step).await,
         Command::Agents { action } => agents(config, host, action).await,

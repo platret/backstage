@@ -21,6 +21,7 @@ use crate::{
 };
 use backstage_core::{
     error::{Code, Error, Result},
+    process::State as ProcessState,
     time::now_ms,
 };
 use serde_json::{Value, json};
@@ -38,6 +39,7 @@ pub(super) struct Scope {
     /// Whether the session or task was named by its key, so a key that
     /// names nothing is said, never taken for nothing to clean up.
     pub(super) named: bool,
+    pub(super) by_itself: bool,
 }
 
 impl Scope {
@@ -62,6 +64,7 @@ impl Scope {
         Ok(Self {
             adopting: own != Some(&session),
             named: own != Some(&session) || task.is_some(),
+            by_itself: false,
             task: task.cloned().or(own_task),
             session,
         })
@@ -74,6 +77,14 @@ impl Scope {
             task: None,
             adopting: true,
             named: true,
+            by_itself: false,
+        }
+    }
+
+    pub(super) fn ended(session: &Key) -> Self {
+        Self {
+            by_itself: true,
+            ..Self::for_person(session)
         }
     }
 }
@@ -301,6 +312,24 @@ pub(super) fn alive(record: &SessionRecord) -> bool {
 fn task_alive(task: &TaskRecord, now: u64) -> bool {
     let within = backstage_core::time::ms(ACTIVE_FOR);
     task.adopted_by.is_none() && now.saturating_sub(task.updated) <= within
+}
+
+pub(super) fn require_ended(record: &SessionRead, tasks: &[TaskRecord]) -> Result<()> {
+    let now = now_ms();
+    let ended = record.as_ref().is_some_and(|record| {
+        let gone = record
+            .host_process
+            .is_some_and(|process| process.state() == ProcessState::Gone);
+        let reported = record.ended.is_some_and(|at| at >= record.last_seen);
+        let last = record.last_seen.max(record.ended.unwrap_or_default());
+        (gone || reported)
+            && now.saturating_sub(last) > backstage_core::time::ms(ACTIVE_FOR)
+            && !tasks.iter().any(|task| task_alive(task, now))
+    });
+    if ended {
+        return Ok(());
+    }
+    Err(Error::new(Code::Input, "That session may still be working"))
 }
 
 /// Refuse an agent's cleanup of another session's work while that session
