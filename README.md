@@ -11,7 +11,6 @@ Your agent opens apps, clicks and types on its own desktop, behind yours.<br>You
 <p>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-b51a30?style=flat-square"></a>
   <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-24060d?style=flat-square&logo=apple&logoColor=white">
-  <a href="https://github.com/platret/backstage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/platret/backstage?style=flat-square&color=b51a30&label=release"></a>
   <a href="https://github.com/platret/backstage/actions/workflows/ci.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/platret/backstage/ci.yml?branch=main&style=flat-square&label=checks"></a>
 </p>
 
