@@ -104,7 +104,7 @@ previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 	printf 'Requires macOS 14 or later. An installed Backstage updates with `backstage update`.\n\n## Changes\n\n'
 	# The version's section of CHANGELOG.md, when it has one.
 	if grep -q "^## \[$version\]" CHANGELOG.md 2>/dev/null; then
-		awk -v head="## [$version]" 'index($0, head) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md
+		awk -v head="## [$version]" 'index($0, head) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md
 	elif [ -n "$previous" ]; then
 		git log --no-merges --pretty='- %s' "$previous..HEAD"
 	else
