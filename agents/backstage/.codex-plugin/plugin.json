@@ -1,6 +1,6 @@
 {
   "name": "backstage",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Test and operate macOS GUI apps in a hidden second login, without touching the person's desktop; guides setup when Backstage is missing.",
   "author": {
     "name": "platret"
