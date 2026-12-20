@@ -2,7 +2,7 @@
 
 What changes in Backstage, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-20
 
 The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/atlas) 0.1.5. It has its own name, icon, signature and helper account. Most of the work went into what happens when something goes wrong.
 
