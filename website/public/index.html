@@ -22,7 +22,15 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
-    <script src="main.js" type="module"></script>
+    <script>
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        document.documentElement.classList.add('live');
+    </script>
+    <script
+      src="main.js"
+      type="module"
+      onerror="document.documentElement.classList.remove('live')"
+    ></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

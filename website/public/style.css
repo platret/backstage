@@ -673,6 +673,7 @@ h2 span {
 }
 
 .live .users {
+  opacity: 0;
   position: absolute;
   left: 50%;
   bottom: 22px;

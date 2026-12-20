@@ -257,7 +257,6 @@ if (calm) {
   rest();
   addEventListener('resize', rest);
 } else {
-  document.documentElement.classList.add('live');
   measure();
   addEventListener('resize', measure);
   scroll.jump(progress());
