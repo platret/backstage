@@ -19,7 +19,8 @@ set -eu
 
 identity=${SIGN_IDENTITY:-"Developer ID Application: Alexandre Platret (9R9YA6B34L)"}
 profile=${NOTARY_PROFILE:-backstage-notary}
-releases="https://github.com/platret/backstage/releases"
+repo="platret/backstage"
+releases="https://github.com/$repo/releases"
 tap="platret/homebrew-tap"
 
 step() { printf '\n> %s\n' "$*"; }
@@ -113,7 +114,7 @@ previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 } >"$work/notes.md"
 git tag -a "$tag" -m "Backstage $version"
 git push -q origin main "$tag"
-gh release create "$tag" "$zip" "$dist/SHA256SUMS" --verify-tag \
+gh release create "$tag" "$zip" "$dist/SHA256SUMS" --repo "$repo" --verify-tag \
 	--title "Backstage $version" --notes-file "$work/notes.md"
 
 step "Updating the Homebrew cask"
