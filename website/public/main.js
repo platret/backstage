@@ -252,6 +252,13 @@ function choose(index) {
 
 choices.forEach((choice, index) => choice.addEventListener('click', () => choose(index)));
 
+all('[data-download]').forEach((link) =>
+  link.addEventListener('click', () => {
+    const note = link.parentElement.querySelector('[data-after]');
+    note.textContent = 'Downloading. Open Backstage.dmg, then drag Backstage into Applications.';
+  }),
+);
+
 await document.fonts.load('450 20px Figtree');
 if (calm) {
   rest();
