@@ -8,6 +8,6 @@ public enum AgentID: String, CaseIterable, Sendable {
   case opencode
   /// Pi.
   case pi
-  /// Cursor IDE and Cursor Agent.
+  /// Grok Build app and Grok Build Agent.
   case cursor
 }

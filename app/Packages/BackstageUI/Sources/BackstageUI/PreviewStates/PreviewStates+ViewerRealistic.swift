@@ -14,7 +14,7 @@
           "Clicking “Take Control” in the Backstage viewer’s footer", .acting
         ),
         ("codex-a", codex, "a", "Waiting for the helper · 2 min 41 s", .waiting),
-        ("cursor-x", cursor, "x", "Cursor", nil),
+        ("cursor-x", cursor, "x", "Grok Build", nil),
         ("terminal-1", SessionSamples.terminalIcon, "Terminal", "", nil),
       ]
       let ended: [(String, RowIcon, String, String, String)] = [
@@ -24,14 +24,14 @@
         ("e4", codex, "backstage-t3-r3", "Wed", "Codex · Wed, Nov 4 22:19"),
         ("e5", codex, "backstage-t1-r3", "Wed", "Codex · Wed, Nov 4 22:18"),
         ("e6", claude, "Ünïcode café — Ω project", "Wed", "Claude Code · Wed, Nov 4 18:02"),
-        ("e7", cursor, "~/Developer/clients/acme/really-deep/folder", "Wed", "Cursor · Wed, Nov 4 16:40"),
+        ("e7", cursor, "~/Developer/clients/acme/really-deep/folder", "Wed", "Grok Build · Wed, Nov 4 16:40"),
         ("e8", codex, "my project (copy 2)", "Wed", "Codex · Wed, Nov 4 15:12"),
         ("e9", SessionSamples.piIcon, "notes-sync", "Wed", "Pi · Wed, Nov 4 09:40"),
         ("e10", claude, "q", "Tue", "Claude Code · Tue, Nov 3 23:59"),
         ("e11", codex, "backstage-landing", "Tue", "Codex · Tue, Nov 3 21:03"),
         ("e12", codex, "backstage-landing", "Tue", "Codex · Tue, Nov 3 20:47"),
         ("e13", claude, "release-0.1.2-notes-and-changelog-draft", "Tue", "Claude Code · Tue, Nov 3 19:30"),
-        ("e14", cursor, "opie", "Mon", "Cursor · Mon, Nov 2 17:20"),
+        ("e14", cursor, "opie", "Mon", "Grok Build · Mon, Nov 2 17:20"),
         ("e15", codex, "billing", "Mon", "Codex · Mon, Nov 2 15:05"),
         ("e16", claude, "docs", "Mon", "Claude Code · Mon, Nov 2 11:11"),
         ("e17", SessionSamples.terminalIcon, "Terminal", "Sun", "Sun, Nov 1 22:41"),

@@ -44,7 +44,7 @@ included.
 What `windows` lists was open before you: leave it. Touch only windows you
 opened, and never run `backstage close --all`: it quits every app.
 
-Where your host shows Backstage's view (Claude and Codex apps, Cursor), call
+Where your host shows Backstage's view (Claude and Codex apps, Grok Build), call
 `show_screen` once before visible work; elsewhere `backstage monitor` opens it.
 When the person asks to watch or take control, open it and leave the helper
 alone. Never call Stop, Resume, Take Control or Give Back.

@@ -6,7 +6,7 @@ import Foundation
 @testable import BackstageApp
 
 /// The host sessions the panel's suites read, as the service writes them: Claude Code · understudy, Codex ·
-/// backstage-landing, Cursor · opie, a Terminal one and Pi · notes-sync, the same as the panel's samples.
+/// backstage-landing, Grok Build · opie, a Terminal one and Pi · notes-sync, the same as the panel's samples.
 enum SessionReplies {
   /// Claude Code with the helper, clicking in Opie.
   static var claudeActing: [String: Any] {
@@ -55,13 +55,13 @@ enum SessionReplies {
     )
   }
 
-  /// Cursor, idle since it opened Opie 4 minutes ago.
+  /// Grok Build, idle since it opened Opie 4 minutes ago.
   static var cursorIdle: [String: Any] {
     hostSession(
       "5d21e9a04c3f",
       host: "cursor",
-      name: "Cursor · opie",
-      hostLabel: "Cursor",
+      name: "Grok Build · opie",
+      hostLabel: "Grok Build",
       folder: "opie",
       latest: ["says": "opened Opie", "ok": true, "ageSeconds": 240]
     )

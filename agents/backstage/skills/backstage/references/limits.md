@@ -268,7 +268,7 @@ finishes.
 - Pi: no limit unless you pass `timeout` (in seconds); at the limit, or when
   the person aborts, it kills Backstage at once, so a change under way stays
   unknown.
-- Cursor: not known yet; keep each shell call under 2 minutes.
+- Grok Build: not known yet; keep each shell call under 2 minutes.
 
 Never end your turn with a Backstage command still running.
 

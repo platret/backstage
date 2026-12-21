@@ -41,7 +41,7 @@
       return state
     }()
 
-    /// The sidebar's search open on "opie": Claude Code, whose line names Opie, under Working, and Cursor · opie under
+    /// The sidebar's search open on "opie": Claude Code, whose line names Opie, under Working, and Grok Build · opie under
     /// Idle; Terminal and Codex are filtered out.
     @MainActor public static let viewerSidebarSearch: ViewerState = {
       var state = viewerSessions
@@ -80,7 +80,7 @@
       let live: [(String, RowIcon, String, String, SessionBadge?)] = [
         ("codex-b", codex, "billing", "Waiting for the helper · 4 s", .waiting),
         ("claude-docs", claude, "docs", "Waiting for the helper · 12 s", .waiting),
-        ("cursor-site", cursor, "site", "Cursor · 11:02", nil),
+        ("cursor-site", cursor, "site", "Grok Build · 11:02", nil),
         ("claude-api", claude, "api", "Claude Code · 10:51", nil),
         ("codex-c", codex, "checkout", "Codex · 10:40", nil),
         ("terminal-2", terminal, "Terminal", "10:31", nil),
@@ -88,7 +88,7 @@
       let ended: [(String, RowIcon, String, String, String)] = [
         ("pi-2", pi, "notes", "09:12", "Pi · Thu, Oct 22 09:12"),
         ("codex-d", codex, "dashboard", "08:50", "Codex · Thu, Oct 22 08:50"),
-        ("cursor-old", cursor, "old-site", "Wed", "Cursor · Wed, Oct 21 17:20"),
+        ("cursor-old", cursor, "old-site", "Wed", "Grok Build · Wed, Oct 21 17:20"),
       ]
       let row = { (sample: (String, RowIcon, String, String, SessionBadge?)) in
         viewerSessionRow(sample.0, icon: sample.1, name: sample.2, line: sample.3, badge: sample.4, facts: [])

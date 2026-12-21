@@ -24,7 +24,7 @@ backstage environment rollback --help
 
 `backstage agents status` reports connections, and `backstage agents status --brief` gives a short session summary. `install` and `remove` accept host selectors. `project DIR` adds project instructions; `forget DIR` removes Backstage's sections. See the [connection guide](agents.md) for the selectors and refresh steps.
 
-`--cursor` selects the local Cursor connection. Its status checks registration files; verify actual loading in a fresh Cursor session. An owned Cursor registration can be removed even if the host has already been uninstalled.
+`--grok-build` selects the local Grok Build connection. Its status checks registration files; verify actual loading in a fresh Grok Build session. An owned Grok Build registration can be removed even if the host has already been uninstalled.
 
 ### Look at the helper
 

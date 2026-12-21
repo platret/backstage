@@ -271,11 +271,11 @@
       return state
     }()
 
-    /// Two agents at work: Claude Code has the helper and Cursor is idle, so Sessions takes Recent's place, the line
+    /// Two agents at work: Claude Code has the helper and Grok Build is idle, so Sessions takes Recent's place, the line
     /// names the holder and Claude Code's icon leads the caption.
     @MainActor static let panelSessions = sessions([SessionSamples.claudeActing, SessionSamples.cursorIdle])
 
-    /// Three agents at work: Claude Code has the helper, Codex waits its turn, Cursor is idle.
+    /// Three agents at work: Claude Code has the helper, Codex waits its turn, Grok Build is idle.
     @MainActor static let panelSessionsWaiting = sessions([
       SessionSamples.claudeActing, SessionSamples.codexWaiting, SessionSamples.cursorIdle,
     ])

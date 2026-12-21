@@ -481,7 +481,7 @@ fn path_places() -> Vec<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect()
 }
 
-/// Cursor's agent is separate from its editor launcher. The generic name
+/// Grok Build's agent is separate from its editor launcher. The generic name
 /// `agent` is accepted only when its resolved path belongs to cursor-agent.
 pub(super) fn cursor_executable() -> Option<PathBuf> {
     let mut places = path_places();

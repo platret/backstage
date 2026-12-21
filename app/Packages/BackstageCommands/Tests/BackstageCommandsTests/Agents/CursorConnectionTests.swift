@@ -3,9 +3,9 @@ import Testing
 
 @testable import BackstageCommands
 
-@Suite("Cursor connections")
+@Suite("Grok Build connections")
 struct CursorConnectionTests {
-  @Test("Cursor preserves its selector and reports registration independently of host presence")
+  @Test("Grok Build preserves its selector and reports registration independently of host presence")
   func registration() throws {
     #expect(Action.installAgents([.cursor]).arguments == ["agents", "install", "--cursor"])
     #expect(Action.changeAgentParts(["cursor"], remove: true).arguments == ["agents", "remove", "--cursor"])
@@ -18,7 +18,7 @@ struct CursorConnectionTests {
       )
     #expect(status.connected == [.cursor])
     #expect(status.grouped.first?.parts == ["cursor"])
-    #expect(AgentsStatus.partTitle("cursor") == "Cursor")
+    #expect(AgentsStatus.partTitle("cursor") == "Grok Build")
     let change = try JSONDecoder()
       .decode(
         AgentsChange.self,

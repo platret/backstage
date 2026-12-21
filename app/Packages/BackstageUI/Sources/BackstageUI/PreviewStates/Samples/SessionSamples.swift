@@ -1,5 +1,5 @@
 #if DEBUG
-  /// The host sessions every sample draws: Claude Code · understudy acting, Codex · backstage-landing waiting 8 s, Cursor
+  /// The host sessions every sample draws: Claude Code · understudy acting, Codex · backstage-landing waiting 8 s, Grok Build
   /// · opie idle for 4 min, a Terminal one, Pi · notes-sync idle for 20 min, and the variant where Claude Code's click
   /// may not have finished.
   enum SessionSamples {
@@ -7,7 +7,7 @@
     static let claudeKey = "3f9a1c07b2e4"
     /// Codex's session key.
     static let codexKey = "8be20c4d1a77"
-    /// Cursor's session key.
+    /// Grok Build's session key.
     static let cursorKey = "5d21e9a04c3f"
     /// Pi's session key.
     static let piKey = "c0ffee5e5510"
@@ -18,8 +18,8 @@
     static let claudeName = "Claude Code · understudy"
     /// Codex's session name.
     static let codexName = "Codex · backstage-landing"
-    /// Cursor's session name.
-    static let cursorName = "Cursor · opie"
+    /// Grok Build's session name.
+    static let cursorName = "Grok Build · opie"
     /// Pi's session name.
     static let piName = "Pi · notes-sync"
     /// Terminal's name.
@@ -29,7 +29,7 @@
     static let claudeTitle = "understudy"
     /// Codex's title: its project folder.
     static let codexTitle = "backstage-landing"
-    /// Cursor's title: its project folder.
+    /// Grok Build's title: its project folder.
     static let cursorTitle = "opie"
     /// Pi's title: its project folder.
     static let piTitle = "notes-sync"
@@ -38,7 +38,7 @@
     static let claudeIcon = RowIcon.app(AgentLogos.claude)
     /// Codex's logo.
     static let codexIcon = RowIcon.app(AgentLogos.codex)
-    /// Cursor's logo.
+    /// Grok Build's logo.
     static let cursorIcon = RowIcon.app(AgentLogos.cursor)
     /// Pi's mark.
     static let piIcon = RowIcon.mark(.pi)
@@ -97,7 +97,7 @@
       label: "Codex · backstage-landing, Waiting, Waits until you recover"
     )
 
-    /// Cursor, idle since it opened Opie.
+    /// Grok Build, idle since it opened Opie.
     static let cursorIdle = PanelSessionEntry(
       id: cursorKey,
       icon: cursorIcon,
@@ -105,7 +105,7 @@
       line: "Last: opened Opie · 4 min ago",
       state: "Idle",
       tone: .quiet,
-      label: "Cursor · opie, Idle, Last: opened Opie · 4 min ago"
+      label: "Grok Build · opie, Idle, Last: opened Opie · 4 min ago"
     )
 
     /// Pi, idle since it opened Notes, before it ended.

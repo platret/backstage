@@ -7,7 +7,7 @@ import Testing
 
 @Suite("StatusReading+Sessions")
 struct StatusReadingSessionsTests {
-  /// Claude Code acting with the helper, Codex waiting its turn and Cursor idle.
+  /// Claude Code acting with the helper, Codex waiting its turn and Grok Build idle.
   static var three: [[String: Any]] {
     [
       hostSession(
@@ -29,7 +29,7 @@ struct StatusReadingSessionsTests {
       hostSession(
         "cursor",
         host: "cursor",
-        name: "Cursor · opie",
+        name: "Grok Build · opie",
         latest: ["says": "opened Opie", "ok": true, "ageSeconds": 240]
       ),
     ]

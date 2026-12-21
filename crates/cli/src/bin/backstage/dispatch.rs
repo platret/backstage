@@ -749,7 +749,7 @@ async fn onboarding(config: &Path, step: OnboardingCommand) -> Result<Value> {
 }
 
 /// `backstage agents`: which agents are connected, connecting and
-/// disconnecting them, a project's section, and Cursor's hook.
+/// disconnecting them, a project's section, and Grok Build's hook.
 async fn agents(
     config: &Path,
     host: Option<&HostSession>,

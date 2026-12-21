@@ -46,7 +46,7 @@ extension AgentsStatus {
     case AgentID.codex.rawValue: "Codex"
     case AgentID.pi.rawValue: "Pi"
     case AgentID.opencode.rawValue: "opencode"
-    case AgentID.cursor.rawValue: "Cursor"
+    case AgentID.cursor.rawValue: "Grok Build"
     default: id
     }
   }

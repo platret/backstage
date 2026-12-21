@@ -48,7 +48,8 @@ struct PanelPresenterSessionsTests {
       ])
     )
     #expect(panel.recent.isEmpty)
-    #expect(panel.sessions.map(\.name) == ["Claude Code · understudy", "Codex · backstage-landing", "Cursor · opie"])
+    let names = ["Claude Code · understudy", "Codex · backstage-landing", "Grok Build · opie"]
+    #expect(panel.sessions.map(\.name) == names)
     #expect(
       panel.sessions.map(\.line) == [
         "Clicking Show Center in Opie", "Waiting for the helper · 8 s", "Last: opened Opie · 4 min ago",

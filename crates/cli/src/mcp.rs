@@ -148,7 +148,7 @@ pub async fn serve(
                 .map_err(|_| failure(&Value::Null, PARSE_ERROR, "Parse error"))
         });
         // Apply restrictive negotiation in read order, before concurrent
-        // dispatch: a pipelined tool call cannot outrun Cursor's guard.
+        // dispatch: a pipelined tool call cannot outrun Grok Build's guard.
         if let Ok(message) = &message {
             server.prepare(message);
         }
@@ -291,7 +291,7 @@ impl Server {
         self.app_views.get_or_init(Arc::default);
     }
 
-    /// Cursor imports other hosts' plugins too. Its declared client name
+    /// Grok Build imports other hosts' plugins too. Its declared client name
     /// can only add the private-view restriction, never grant authority.
     /// Once enabled, subsequent negotiation cannot remove that guard.
     fn prepare(&self, message: &Value) {
@@ -304,7 +304,10 @@ impl Server {
             .unwrap_or_default()
             .trim()
             .to_ascii_lowercase();
-        if name == "cursor" || name.starts_with("cursor-") || name.starts_with("cursor ") {
+        if ["cursor", "grok"].iter().any(|host| {
+            name.strip_prefix(host)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(['-', ' ']))
+        }) {
             self.require_view_contexts();
         }
         let views = params["capabilities"]["extensions"][UI_EXTENSION].is_object();

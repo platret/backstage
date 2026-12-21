@@ -6,12 +6,12 @@ import Foundation
 /// An agent's installed app icon, bundled logo, or the terminal prompt when neither is available.
 /// Live icons are read through the caller's dependencies, never the workspace directly.
 enum AgentRowIcons {
-  /// Each agent's app, by agent id, as its bundle's name.
+  /// Each agent's app, by agent id, as its bundle's names, newest first.
   static let apps = [
-    AgentID.claude.rawValue: "Claude.app",
-    AgentsStatus.claudeAppID: "Claude.app",
-    AgentID.codex.rawValue: "Codex.app",
-    AgentID.cursor.rawValue: "Cursor.app",
+    AgentID.claude.rawValue: ["Claude.app"],
+    AgentsStatus.claudeAppID: ["Claude.app"],
+    AgentID.codex.rawValue: ["Codex.app"],
+    AgentID.cursor.rawValue: ["Grok Build.app", "Cursor.app"],
   ]
 
   /// The icons of the agents whose apps are installed, in /Applications or the person's own Applications folder.
@@ -23,12 +23,9 @@ enum AgentRowIcons {
   @MainActor static func onThisMac(home: URL, icon: (String) -> CGImage?) -> [String: IconImage] {
     let folders = [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
     var icons: [String: IconImage] = [:]
-    for (agent, app) in apps {
-      for folder in folders {
-        let path =
-          folder
-          .appendingPathComponent(app)
-          .path
+    for (agent, names) in apps {
+      let paths = names.flatMap { app in folders.map { $0.appendingPathComponent(app).path } }
+      for path in paths {
         guard let image = icon(path) else { continue }
         icons[agent] = IconImage(id: path, image: image)
         break

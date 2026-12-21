@@ -7,7 +7,7 @@ import Foundation
 
 /// Activity snapshots and projections shared by viewer tests.
 enum ViewerActivityFixtures {
-  /// The Activity tab over `log` while Claude Code acts, Codex waits and Cursor is idle, read at the snapshot's time.
+  /// The Activity tab over `log` while Claude Code acts, Codex waits and Grok Build is idle, read at the snapshot's time.
   ///
   /// - Parameters:
   ///   - log: The log read.

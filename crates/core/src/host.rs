@@ -74,7 +74,7 @@ hosts! {
     Codex => ("codex", "Codex", None, ["CODEX_SESSION_ID", "CODEX_THREAD_ID"]),
     Opencode => ("opencode", "opencode", Some("BACKSTAGE_OPENCODE_PID"), ["BACKSTAGE_OPENCODE_SESSION"]),
     Pi => ("pi", "Pi", Some("BACKSTAGE_PI_PID"), ["PI_SESSION_ID"]),
-    Cursor => ("cursor", "Cursor", None, ["BACKSTAGE_CURSOR_SESSION"]),
+    Cursor => ("cursor", "Grok Build", None, ["BACKSTAGE_CURSOR_SESSION"]),
     /// A name given with BACKSTAGE_SESSION, outside any host Backstage knows.
     Named => ("named", "", None, []),
 }

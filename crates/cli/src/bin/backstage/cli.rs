@@ -1117,7 +1117,7 @@ pub(super) enum AgentsCommand {
         /// The project folder (default: this one).
         dir: Option<PathBuf>,
     },
-    /// Cursor's internal command-hook adapter.
+    /// Grok Build's internal command-hook adapter.
     #[command(hide = true)]
     CursorHook {
         #[arg(value_enum)]
@@ -1159,8 +1159,8 @@ pub(super) struct AgentPicks {
     /// Only Pi.
     #[arg(long)]
     pi: bool,
-    /// Only Cursor.
-    #[arg(long)]
+    /// Only Grok Build, called Cursor before.
+    #[arg(long = "grok-build", alias = "cursor")]
     cursor: bool,
     /// Only the Claude app.
     #[arg(long)]

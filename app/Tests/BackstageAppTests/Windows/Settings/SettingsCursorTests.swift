@@ -5,10 +5,10 @@ import Testing
 
 @testable import BackstageApp
 
-@Suite("Settings Cursor connections")
+@Suite("Settings Grok Build connections")
 @MainActor
 struct SettingsCursorTests {
-  @Test("Cursor registration says configured and its changes name the correct reload")
+  @Test("Grok Build registration says configured and its changes name the correct reload")
   func registrationAndReload() async throws {
     let status = #"{"ok":true,"agents":[{"agent":"cursor","installed":true,"connected":true}]}"#
     let reply = #"{"ok":true,"agents":[{"agent":"cursor","ok":true,"restart":true}]}"#
@@ -16,7 +16,7 @@ struct SettingsCursorTests {
     let controller = SettingsController.scripted(commands: commands)
     await controller.loadAgents()
     let row = try #require(controller.state.agents.agents.first { $0.id == "cursor" })
-    #expect(row.title == "Cursor")
+    #expect(row.title == "Grok Build")
     #expect(row.connection == .configured)
     #expect(row.canDisconnect)
     await controller.disconnect("cursor")
@@ -25,11 +25,14 @@ struct SettingsCursorTests {
     #expect(controller.state.agents.notice?.text.contains("Claude") == false)
   }
 
-  @Test("Cursor shows an absent host or a registration error without claiming a connection", arguments: [false, true])
+  @Test(
+    "Grok Build shows an absent host or a registration error without claiming a connection",
+    arguments: [false, true]
+  )
   func unavailableRegistration(hasError: Bool) async throws {
     let status =
       hasError
-      ? #"{"ok":true,"agents":[{"agent":"cursor","installed":true,"error":"Cursor's Backstage files changed"}]}"#
+      ? #"{"ok":true,"agents":[{"agent":"cursor","installed":true,"error":"Grok Build's Backstage files changed"}]}"#
       : #"{"ok":true,"agents":[{"agent":"cursor","installed":false,"connected":false}]}"#
     let commands = ScriptedCommands(["agents status": status])
     let controller = SettingsController.scripted(commands: commands)

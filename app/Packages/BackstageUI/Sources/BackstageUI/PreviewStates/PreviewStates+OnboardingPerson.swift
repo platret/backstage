@@ -189,7 +189,7 @@
               ),
               OnboardingAgentItem(
                 id: "cursor",
-                title: "Cursor",
+                title: "Grok Build",
                 detail: "Not checked yet",
                 icon: .app(AgentLogos.cursor),
                 isOn: false,
@@ -292,8 +292,8 @@
         ),
         OnboardingAgentItem(
           id: "cursor",
-          title: "Cursor",
-          detail: "Test Mac apps from Cursor",
+          title: "Grok Build",
+          detail: "Test Mac apps from Grok Build",
           icon: .app(AgentLogos.cursor),
           isOn: true,
           isEnabled: true

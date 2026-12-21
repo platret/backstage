@@ -475,7 +475,7 @@ async function guardedView() {
   return { ...page, credential };
 }
 
-test('a raw frame bootstraps private controls after Cursor omits initial metadata and structured content', async () => {
+test('a raw frame bootstraps private controls after Grok Build omits initial metadata and structured content', async () => {
   const page = await guardedView();
   assert.equal(page.node('[data-action]').hidden, false);
   const stopping = page.node('[data-action]').fire('click');
@@ -1688,7 +1688,7 @@ test('the sidebar lists sessions at work, idle and ended, as Backstage.app does'
   const status = { ...twoSessions(), sessions: [claude, codex, idle] };
   const groups = view.sidebarGroups(status, {
     [claude.key]: { name: claude.name, host: 'claude' },
-    ffff: { name: 'Cursor · old', host: 'cursor', hostLabel: 'Cursor' },
+    ffff: { name: 'Grok Build · old', host: 'cursor', hostLabel: 'Grok Build' },
   });
   same(
     groups.map((group) => [group.title, group.rows.map((row) => [row.name, row.sub])]),
@@ -1701,7 +1701,7 @@ test('the sidebar lists sessions at work, idle and ended, as Backstage.app does'
         ],
       ],
       ['Idle', [['Codex · idle one', 'Codex']]],
-      ['Ended', [['Cursor · old', 'Cursor']]],
+      ['Ended', [['Grok Build · old', 'Grok Build']]],
     ],
   );
   same(view.sidebarGroups(null, {}), []);
@@ -1721,9 +1721,9 @@ test('the header says the state over the screen, and whose activity shows under 
   same(
     view.headWords(
       { place: 'activity', session: 'ffff', status },
-      { ffff: { name: 'Cursor · old', host: 'cursor', hostLabel: 'Cursor' } },
+      { ffff: { name: 'Grok Build · old', host: 'cursor', hostLabel: 'Grok Build' } },
     ),
-    { title: 'Cursor · old', sub: 'Cursor' },
+    { title: 'Grok Build · old', sub: 'Grok Build' },
   );
 });
 

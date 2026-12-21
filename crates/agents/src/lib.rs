@@ -78,7 +78,7 @@ agents! {
     Codex => None,
     Opencode => Some("Restart opencode for this change to take effect."),
     Pi => None,
-    Cursor => Some("Reload the Cursor window or start a new Cursor Agent session for this change to take effect."),
+    Cursor => Some("Reload the Grok Build window or start a new Grok Build agent session for this change to take effect."),
 }
 
 impl Agent {
@@ -197,7 +197,7 @@ impl Agent {
         }
     }
 
-    /// Cursor removal operates on owned files even when its executable is
+    /// Grok Build removal operates on owned files even when its executable is
     /// absent, broken or hangs. Never probe the host before that cleanup.
     fn presence_for_change(self, remove: bool) -> Presence {
         match (self, remove) {
@@ -208,7 +208,7 @@ impl Agent {
         }
     }
 
-    /// Whether a removal of every agent includes this one: Cursor's only
+    /// Whether a removal of every agent includes this one: Grok Build's only
     /// when Backstage recorded registering it.
     fn removable(self) -> bool {
         match self {

@@ -37,7 +37,7 @@ const WORKING_STATES = ['acting', 'waiting', 'needsYou'];
 const HOST_LABELS = {
   claude: 'Claude Code',
   codex: 'Codex',
-  cursor: 'Cursor',
+  cursor: 'Grok Build',
   pi: 'Pi',
   opencode: 'opencode',
 };

@@ -40,7 +40,7 @@ fn a_cursor_change_names_its_reload_without_a_claude_instruction() {
         assert!(
             shown
                 .out
-                .contains("Reload the Cursor window or start a new Cursor Agent session")
+                .contains("Reload the Grok Build window or start a new Grok Build agent session")
         );
         assert!(!shown.out.contains("Claude app"));
     }

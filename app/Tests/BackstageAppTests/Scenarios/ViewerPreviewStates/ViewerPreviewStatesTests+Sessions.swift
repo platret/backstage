@@ -9,7 +9,7 @@
 
   extension ViewerPreviewStatesTests {
     /// The host sessions' samples' facts, by the sample's name: Claude Code · understudy with the helper, Codex ·
-    /// backstage-landing waiting, Cursor · opie idle and a Terminal one, as the panel's samples list them; times on a German
+    /// backstage-landing waiting, Grok Build · opie idle and a Terminal one, as the panel's samples list them; times on a German
     /// clock in UTC, for deterministic timestamps.
     ///
     /// - Returns: What the presenter shows for each.
@@ -121,7 +121,7 @@
     }
 
     /// The helper needing the person while four sessions are live: Claude Code's click unfinished, Codex waiting until
-    /// the person recovers, and Cursor and Terminal idle.
+    /// the person recovers, and Grok Build and Terminal idle.
     ///
     /// - Returns: The status.
     /// - Throws: A decoding error, which a fixed reply never gives.
@@ -221,7 +221,7 @@
     static let claudeKey = "3f9a1c07b2e4"
     /// Codex's session key.
     static let codexKey = "8be20c4d1a77"
-    /// Cursor's session key.
+    /// Grok Build's session key.
     static let cursorKey = "5d21e9a04c3f"
 
     /// The Activity tab over `log`, read at 10:31:42, with the screenshots and their thumbnails.
@@ -264,7 +264,7 @@
       row("34", "opened Opie", age: 30, verb: "open", app: opie, operation: "open", session: claudeKey),
     ]
 
-    /// The rows of Codex, the person, Cursor and Terminal, newest first, after Claude Code's.
+    /// The rows of Codex, the person, Grok Build and Terminal, newest first, after Claude Code's.
     static let otherRows = [
       row(
         "x2",
@@ -310,7 +310,7 @@
       )
     }
 
-    /// The log while every session works: Claude Code's five rows, Codex's two, the person's, Cursor's and Terminal's.
+    /// The log while every session works: Claude Code's five rows, Codex's two, the person's, Grok Build's and Terminal's.
     static let sessionsLog = ActivityLog(entries: claudeRows + otherRows)
 
     /// The log while Claude Code's click may not have finished: its click, whose outcome is unknown, in place of what

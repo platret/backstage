@@ -30,8 +30,8 @@ struct AgentRowIconsTests {
   func installedLogos() {
     let home = URL(fileURLWithPath: "/Users/example")
     let icons = AgentRowIcons.onThisMac(home: home) { _ in AgentLogos.codex.image }
-    for (id, app) in AgentRowIcons.apps {
-      let expected = IconImage(id: "/Applications/\(app)", image: AgentLogos.codex.image)
+    for (id, names) in AgentRowIcons.apps {
+      let expected = IconImage(id: "/Applications/\(names[0])", image: AgentLogos.codex.image)
       #expect(AgentRowIcons.icon(id, icons) == .app(expected))
     }
     #expect(icons[AgentID.claude.rawValue] == icons[AgentsStatus.claudeAppID])
@@ -43,8 +43,19 @@ struct AgentRowIconsTests {
     let icons = AgentRowIcons.onThisMac(home: home) { path in
       path.hasPrefix(home.path) ? AgentLogos.claude.image : nil
     }
-    for (id, app) in AgentRowIcons.apps {
-      #expect(icons[id]?.id == "/Users/example/Applications/\(app)")
+    for (id, names) in AgentRowIcons.apps {
+      #expect(icons[id]?.id == "/Users/example/Applications/\(names[0])")
+    }
+  }
+
+  @Test("Grok Build shows its icon under its new name, and under Cursor until it is updated")
+  func renamedApp() {
+    let home = URL(fileURLWithPath: "/Users/example")
+    for installed in ["/Applications/Grok Build.app", "/Applications/Cursor.app"] {
+      let icons = AgentRowIcons.onThisMac(home: home) { path in
+        path == installed ? AgentLogos.cursor.image : nil
+      }
+      #expect(icons[AgentID.cursor.rawValue]?.id == installed)
     }
   }
 }

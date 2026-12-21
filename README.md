@@ -51,7 +51,7 @@ Backstage opens and walks you through the rest: creating the second account, all
 
 ## Works with your agent
 
-Claude Code, Claude Desktop, Codex, Cursor, opencode and Pi. Connect them during setup, in **Settings > Integrations**, or with:
+Claude Code, Claude Desktop, Codex, Grok Build, opencode and Pi. Connect them during setup, in **Settings > Integrations**, or with:
 
 ```sh
 backstage agents install

@@ -73,7 +73,7 @@ enum Words {
     case .codex: "Codex"
     case .pi: "Pi"
     case .opencode: "opencode"
-    case .cursor: "Cursor"
+    case .cursor: "Grok Build"
     }
   }
 

@@ -295,9 +295,11 @@ fn pi_and_opencode_can_be_selected_independently_or_together() {
 
 #[test]
 fn cursor_has_its_own_selector_and_internal_hooks_stay_out_of_help() {
-    assert_eq!(picked(&["--cursor"]), [backstage_agents::Agent::Cursor]);
-    for verb in ["install", "remove"] {
-        assert!(parse(&["agents", verb, "--cursor", "--codex"]).is_ok());
+    for selector in ["--grok-build", "--cursor"] {
+        assert_eq!(picked(&[selector]), [backstage_agents::Agent::Cursor]);
+        for verb in ["install", "remove"] {
+            assert!(parse(&["agents", verb, selector, "--codex"]).is_ok());
+        }
     }
     assert!(parse(&["agents", "cursor-hook", "session-start"]).is_ok());
     assert!(parse(&["agents", "session-ended"]).is_ok());

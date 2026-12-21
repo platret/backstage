@@ -197,8 +197,8 @@ Options:
       --pi
           Only Pi
 
-      --cursor
-          Only Cursor
+      --grok-build
+          Only Grok Build, called Cursor before
 
       --app
           Only the Claude app
@@ -239,8 +239,8 @@ Options:
       --pi
           Only Pi
 
-      --cursor
-          Only Cursor
+      --grok-build
+          Only Grok Build, called Cursor before
 
       --app
           Only the Claude app

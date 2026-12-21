@@ -2,13 +2,13 @@ import BackstageService
 import Foundation
 
 /// The host sessions `BACKSTAGE_RENDER_SESSIONS` puts in the live status for design checks: Claude Code · understudy,
-/// Codex · backstage-landing, Cursor · opie and, past the panel's three rows, a Terminal one and Pi · notes-sync.
+/// Codex · backstage-landing, Grok Build · opie and, past the panel's three rows, a Terminal one and Pi · notes-sync.
 enum PanelRenderSessions: String, CaseIterable, Sendable {
   /// One at work, Claude Code: the panel lists it in Recent's place, and the line names it as having the helper.
   case one
-  /// Two at work: Claude Code has the helper and Cursor is idle.
+  /// Two at work: Claude Code has the helper and Grok Build is idle.
   case two
-  /// Three at work: Claude Code has the helper, Codex waits its turn, Cursor is idle.
+  /// Three at work: Claude Code has the helper, Codex waits its turn, Grok Build is idle.
   case waiting
   /// Claude Code's click may not have finished, and Codex waits until the person recovers.
   case needsYou
@@ -101,12 +101,12 @@ enum PanelRenderSessions: String, CaseIterable, Sendable {
     )
   }
 
-  /// Cursor · opie, idle since it opened Opie 4 minutes ago.
+  /// Grok Build · opie, idle since it opened Opie 4 minutes ago.
   private static let cursor = ViewerStatus.HostSession(
     key: "5d21e9a04c3f",
-    name: "Cursor · opie",
+    name: "Grok Build · opie",
     host: .cursor,
-    hostLabel: "Cursor",
+    hostLabel: "Grok Build",
     folder: "opie",
     latest: ViewerStatus.Activity(id: "u1", operation: "input", ok: true, ageSeconds: 240, says: "opened Opie")
   )

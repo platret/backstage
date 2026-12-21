@@ -75,7 +75,7 @@
     }
 
     /// The live sessions in the service's order, each titled by its project folder, Terminal by its name: Claude
-    /// Code with the helper, Codex waiting its turn, and Cursor and Terminal idle, Cursor's line naming its agent, as
+    /// Code with the helper, Codex waiting its turn, and Grok Build and Terminal idle, Grok Build's line naming its agent, as
     /// the status gives neither a start.
     static let sessionRows = [
       viewerSessionRow(
@@ -98,8 +98,8 @@
         SessionSamples.cursorKey,
         icon: SessionSamples.cursorIcon,
         name: SessionSamples.cursorTitle,
-        line: "Cursor",
-        facts: ["Host: Cursor", "Folder: opie"]
+        line: "Grok Build",
+        facts: ["Host: Grok Build", "Folder: opie"]
       ),
       viewerSessionRow(
         SessionSamples.terminalKey,
@@ -132,7 +132,7 @@
     ]
 
     /// The sidebar's sessions while every session's work shows: the three first live sessions' icons over All sessions,
-    /// then Claude Code and Codex under Working and Cursor and Terminal under Idle.
+    /// then Claude Code and Codex under Working and Grok Build and Terminal under Idle.
     ///
     /// - Parameter rows: The live sessions' rows, in the service's order.
     /// - Returns: The sessions.
@@ -176,7 +176,7 @@
         icon: SessionSamples.cursorIcon,
         name: "~/Developer/clients/acme/really-deep/folder",
         when: "Oct 8",
-        started: "Cursor · Thu, Oct 8 16:40"
+        started: "Grok Build · Thu, Oct 8 16:40"
       ),
       viewerEndedRow(
         "ended-letter",
@@ -197,7 +197,7 @@
     ]
 
     /// The sessions by state while the helper needs the person: Claude Code under Needs you, its click unfinished,
-    /// Codex under Working, waiting until the person recovers, Cursor and Terminal under Idle, and Ended open on Pi ·
+    /// Codex under Working, waiting until the person recovers, Grok Build and Terminal under Idle, and Ended open on Pi ·
     /// notes-sync.
     static let sessionsByState = ViewerSessionsState(
       icons: [SessionSamples.claudeIcon, SessionSamples.codexIcon, SessionSamples.cursorIcon],
@@ -212,7 +212,7 @@
       endedShown: true
     )
 
-    /// Claude Code, Codex, Cursor and a Terminal session live, Claude Code with the helper: the sessions in the
+    /// Claude Code, Codex, Grok Build and a Terminal session live, Claude Code with the helper: the sessions in the
     /// sidebar, the holder named in the header, and its latest action in the footer, led by its icon.
     @MainActor public static let viewerSessions: ViewerState = {
       var state = viewerWorking

@@ -92,7 +92,7 @@ fn a_generic_agent_is_cursor_only_in_its_resolved_install_tree() {
         .path()
         .join("cursor-agent/versions/test/cursor-agent");
     fs::create_dir_all(installed.parent().unwrap()).unwrap();
-    fs::write(&installed, "Cursor Agent").unwrap();
+    fs::write(&installed, "Grok Build Agent").unwrap();
     symlink(&installed, &launcher).unwrap();
     assert!(cursor_agent_path(&launcher));
 }

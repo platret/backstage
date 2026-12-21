@@ -74,7 +74,14 @@ fn names(listed: &Value) -> Vec<String> {
 
 #[tokio::test]
 async fn cursor_imported_connections_require_private_authority_without_a_launcher_flag() {
-    for name in ["cursor-vscode", "Cursor", "cursor-agent", "cursor-cli"] {
+    for name in [
+        "cursor-vscode",
+        "Cursor",
+        "cursor-agent",
+        "cursor-cli",
+        "Grok Build",
+        "grok-build",
+    ] {
         let dir = tempfile::tempdir().unwrap();
         let server = server(dir.path());
         let initialize = json!({"id":1,"method":"initialize","params":{
@@ -146,7 +153,10 @@ async fn an_older_initialize_answer_cannot_restore_capabilities_removed_by_newer
         assert_eq!(older.value["id"], 1);
 
         assert_eq!(server.draws_views(), views);
-        assert!(server.app_views.get().is_some(), "Cursor stays restricted");
+        assert!(
+            server.app_views.get().is_some(),
+            "Grok Build stays restricted"
+        );
         let listed = names(&ask(&server, "tools/list", json!({})).await);
         assert_eq!(listed.contains(&"take_control".to_owned()), views);
         if !views {

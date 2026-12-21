@@ -157,3 +157,18 @@ async fn the_cursor_session_start_passes_the_conversation_to_agent_shells() {
         );
     }
 }
+
+#[test]
+fn the_app_counts_as_installed_under_its_new_name_and_its_old_one() {
+    let folder = tempfile::tempdir().unwrap();
+    assert!(!app_in(folder.path()));
+
+    for app in ["Grok Build.app", "Cursor.app"] {
+        let folder = tempfile::tempdir().unwrap();
+        let programs = folder.path().join(app).join("Contents/MacOS");
+        std::fs::create_dir_all(&programs).unwrap();
+        assert!(!app_in(folder.path()), "{app} without its program");
+        std::fs::write(programs.join("Cursor"), "").unwrap();
+        assert!(app_in(folder.path()), "{app}");
+    }
+}

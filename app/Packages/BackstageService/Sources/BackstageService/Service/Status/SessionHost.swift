@@ -5,7 +5,7 @@ public enum SessionHost: String, Equatable, Sendable {
   case claude
   /// Codex.
   case codex
-  /// Cursor.
+  /// Grok Build.
   case cursor
   /// opencode.
   case opencode

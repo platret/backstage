@@ -5,9 +5,9 @@ import Testing
 
 @testable import BackstageApp
 
-@Suite("Setup Cursor connections")
+@Suite("Setup Grok Build connections")
 struct OnboardingCursorTests {
-  @Test("Cursor setup keeps its reload instruction until Continue without reinstalling")
+  @Test("Grok Build setup keeps its reload instruction until Continue without reinstalling")
   func reloadInstruction() async throws {
     let commands = ScriptedCommands([
       "onboarding status": OnboardingReplies.finishedMac,
@@ -28,7 +28,7 @@ struct OnboardingCursorTests {
     }
   }
 
-  @Test("an existing Cursor registration says configured without a new install")
+  @Test("an existing Grok Build registration says configured without a new install")
   func existingRegistration() async throws {
     let commands = ScriptedCommands([
       "onboarding status": OnboardingReplies.finishedMac,
@@ -39,7 +39,7 @@ struct OnboardingCursorTests {
       try await controller.untilLoaded()
       try await settle("the agents were never read") { controller.snapshot.agentsLoaded }
       let row = try #require(OnboardingPresenter.agents(controller.snapshot).agents.first { $0.id == "cursor" })
-      #expect(row.detail == "Test Mac apps from Cursor · Configured")
+      #expect(row.detail == "Test Mac apps from Grok Build · Configured")
       #expect(row.isOn)
       #expect(!row.isEnabled)
       await controller.connectAgents(controller.agentsSwitchedOn)

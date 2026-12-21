@@ -35,7 +35,7 @@ extension SessionHost {
     return switch self {
     case .claude: "Claude Code"
     case .codex: "Codex"
-    case .cursor: "Cursor"
+    case .cursor: "Grok Build"
     case .opencode: "opencode"
     case .pi: "Pi"
     case .terminal: "Terminal"

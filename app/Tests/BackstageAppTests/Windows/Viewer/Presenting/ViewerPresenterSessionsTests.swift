@@ -8,7 +8,7 @@ import Testing
 
 @Suite("ViewerPresenter+Sessions")
 struct ViewerPresenterSessionsTests {
-  /// Claude Code with the helper, Codex waiting its turn and Cursor idle.
+  /// Claude Code with the helper, Codex waiting its turn and Grok Build idle.
   static var three: [[String: Any]] {
     [SessionReplies.claudeActing, SessionReplies.codexWaiting(), SessionReplies.cursorIdle]
   }
@@ -55,7 +55,7 @@ struct ViewerPresenterSessionsTests {
     let lines = sessions.groups
       .flatMap(\.rows)
       .map(\.line)
-    #expect(lines == ["Clicking Show Center in Opie", "Waiting for the helper · 8 s", "Cursor"])
+    #expect(lines == ["Clicking Show Center in Opie", "Waiting for the helper · 8 s", "Grok Build"])
   }
 
   @Test("Needs you is listed first and only while a session needs the person")
@@ -142,7 +142,7 @@ struct ViewerPresenterSessionsTests {
     #expect(sessions.groups.map(\.section) == [.working, .idle])
     #expect(sessions.rows(.working).map(\.name) == ["understudy"], "its line names Opie")
     #expect(sessions.rows(.idle).map(\.name) == ["opie"])
-    snapshot.session.search.query = "cursor"
+    snapshot.session.search.query = "grok"
     #expect(ViewerPresenter.sessions(snapshot).groups.map(\.section) == [.idle], "Working holds no match, so it folds")
     #expect(sessions.liveCount == 3, "All sessions still counts every live session")
     snapshot.session.search.query = "waiting"
@@ -175,7 +175,7 @@ struct ViewerPresenterSessionsTests {
     let statusOnes = snapshot.reading.statusReading.liveSessions
     let past = [
       ViewerStatus.HostSession(key: "aaaa00000001", name: "Claude Code · opie", host: .claude),
-      ViewerStatus.HostSession(key: "aaaa00000002", name: "Cursor · notes", host: .cursor, state: .acting),
+      ViewerStatus.HostSession(key: "aaaa00000002", name: "Grok Build · notes", host: .cursor, state: .acting),
       ViewerStatus.HostSession(key: "aaaa00000003", name: "Pi · first", host: .pi),
     ]
     snapshot.panes.sessions.list = HostSessionList(
@@ -202,9 +202,14 @@ struct ViewerPresenterSessionsTests {
   @Test("a session only the list names live reads its own state in the sidebar, as its Activity header does")
   func aSessionOnlyTheListNamesLiveReadsItsOwnState() throws {
     var snapshot = try ViewerSnapshot.listing(Self.three, more: 1)
-    let cursor = ViewerStatus.HostSession(key: "aaaa00000002", name: "Cursor · notes", host: .cursor, state: .acting)
+    let cursor = ViewerStatus.HostSession(
+      key: "aaaa00000002",
+      name: "Grok Build · notes",
+      host: .cursor,
+      state: .acting
+    )
     snapshot.panes.sessions.list = HostSessionList(
-      sessions: [HostSessionRecord(key: "aaaa00000002", name: "Cursor · notes", host: .cursor)],
+      sessions: [HostSessionRecord(key: "aaaa00000002", name: "Grok Build · notes", host: .cursor)],
       live: [cursor]
     )
     snapshot.session.chosenSession = .one("aaaa00000002")
@@ -273,7 +278,7 @@ struct ViewerPresenterSessionsTests {
     let listed = ViewerPresenter.activity(snapshot)
       .days
       .flatMap(\.sessions)
-    #expect(listed.map(\.agent) == ["Terminal", "Cursor", "You", "Claude Code"])
+    #expect(listed.map(\.agent) == ["Terminal", "Grok Build", "You", "Claude Code"])
     #expect(listed.map(\.isOpen) == [false, false, false, true], "only the working session opens")
     for session in listed { snapshot.panes.activity.sessionChoices[session.id] = true }
     let sessions = ViewerPresenter.activity(snapshot)
@@ -560,7 +565,7 @@ struct ViewerPresenterSessionsTests {
       ActivityLog.Entry(id: "k1", says: "typed in TextEdit", session: "5d21e9a04c3f", verb: "type", app: "TextEdit")
     ])
     snapshot.panes.activity.readAt = snapshot.date
-    #expect(ViewerPresenter.sessions(snapshot).rows(.idle).map(\.name) == ["Cursor", "Terminal"])
+    #expect(ViewerPresenter.sessions(snapshot).rows(.idle).map(\.name) == ["Grok Build", "Terminal"])
   }
 
   @Test("a quiet session's line is its agent and when it started, or the time alone when its agent is its title")
@@ -646,7 +651,7 @@ struct ViewerPresenterSessionsTests {
     )
     snapshot.panes.sessions.list = HostSessionList(sessions: [
       HostSessionRecord(key: "3f9a1c07b2e4", name: "Claude Code · understudy", host: .claude),
-      HostSessionRecord(key: "5d21e9a04c3f", name: "Cursor · opie", host: .cursor),
+      HostSessionRecord(key: "5d21e9a04c3f", name: "Grok Build · opie", host: .cursor),
       HostSessionRecord(key: "c0ffee5e5510", name: "Pi · notes-sync", host: .pi, state: .ended),
     ])
     snapshot.session.endedShown = true

@@ -2,6 +2,12 @@
 
 What changes in Backstage, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Cursor is now Grok Build.** Backstage finds the app under its new name and shows its new name and icon. Before, it said the renamed app was not installed. A connection made before keeps working, an app still called Cursor is found too, and `--grok-build` picks it in the terminal; `--cursor` still works.
+
 ## [0.3.0] - 2026-12-21
 
 ### Installing
