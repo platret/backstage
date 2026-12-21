@@ -17,8 +17,12 @@ final class PanelWindow: NSPanel {
   let controller: PanelController
   /// Opens the Settings window, from the ⋯ menu.
   let openSettings: @MainActor () -> Void
+  /// Checks for a newer version, from the ⋯ menu.
+  let checkForUpdates: @MainActor () -> Void
   /// Opens the setup window, from the ⋯ menu.
   let gettingStarted: @MainActor () -> Void
+  /// Shows the version, from the ⋯ menu.
+  let showAbout: @MainActor () -> Void
   /// The menu bar item it opens from.
   let item: StatusItem
   /// Whether the panel shows: from its opening until it starts to close, so a panel fading away is already closed.
@@ -43,17 +47,23 @@ final class PanelWindow: NSPanel {
   ///   - controller: The panel's controller.
   ///   - item: The menu bar item the panel opens from.
   ///   - openSettings: Opens the Settings window, from the ⋯ menu.
+  ///   - checkForUpdates: Checks for a newer version, from the ⋯ menu.
   ///   - gettingStarted: Opens the setup window, from the ⋯ menu.
+  ///   - showAbout: Shows the version, from the ⋯ menu.
   init(
     controller: PanelController,
     item: StatusItem,
     openSettings: @escaping @MainActor () -> Void,
-    gettingStarted: @escaping @MainActor () -> Void
+    checkForUpdates: @escaping @MainActor () -> Void,
+    gettingStarted: @escaping @MainActor () -> Void,
+    showAbout: @escaping @MainActor () -> Void
   ) {
     self.controller = controller
     self.item = item
     self.openSettings = openSettings
+    self.checkForUpdates = checkForUpdates
     self.gettingStarted = gettingStarted
+    self.showAbout = showAbout
     super.init(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
     // Over the menu bar's own level and under a menu's, so its ⋯ menu opens over it.
     level = .statusBar
@@ -192,9 +202,17 @@ final class PanelWindow: NSPanel {
         self?.closePanel()
         self?.openSettings()
       },
+      checkForUpdates: { [weak self] in
+        self?.closePanel()
+        self?.checkForUpdates()
+      },
       gettingStarted: { [weak self] in
         self?.closePanel()
         self?.gettingStarted()
+      },
+      showAbout: { [weak self] in
+        self?.closePanel()
+        self?.showAbout()
       },
       quit: { [weak self] in self?.controller.links.quit() }
     )

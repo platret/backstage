@@ -1,7 +1,7 @@
 import AppKit
 
-/// The panel's ⋯ menu under its button: Open Backstage, unless the main button already is it, Settings… and Getting
-/// Started…, then Quit Backstage. It holds only what applies everywhere; the helper's commands are the main button's,
+/// The panel's ⋯ menu under its button: Open Backstage, unless the main button already is it, Settings…, Check for
+/// Updates… and Getting Started…, then About Backstage and Quit Backstage. It holds only what applies everywhere; the helper's commands are the main button's,
 /// Settings' and the Helper menu's. Its key equivalents also work while the panel is open with the menu closed
 /// (``PanelKeys``).
 enum PanelMoreMenu {
@@ -14,8 +14,12 @@ enum PanelMoreMenu {
     var openBackstage: @MainActor () -> Void
     /// Settings…: the Settings window.
     var openSettings: @MainActor () -> Void
+    /// Check for Updates…: Settings on About, checking.
+    var checkForUpdates: @MainActor () -> Void
     /// Getting Started…: the setup window.
     var gettingStarted: @MainActor () -> Void
+    /// About Backstage: the version, in the standard window.
+    var showAbout: @MainActor () -> Void
     /// Quit Backstage.
     var quit: @MainActor () -> Void
   }
@@ -33,8 +37,10 @@ enum PanelMoreMenu {
       menu.addItem(item(PanelWords.openBackstageItem, key: PanelKeys.openBackstage, run: actions.openBackstage))
     }
     menu.addItem(item(MenuWords.settings, key: PanelKeys.settings, run: actions.openSettings))
+    menu.addItem(item(MenuWords.checkForUpdates, key: "", run: actions.checkForUpdates))
     menu.addItem(item(MenuWords.gettingStarted, key: "", run: actions.gettingStarted))
     menu.addItem(.separator())
+    menu.addItem(item(MenuWords.about, key: "", run: actions.showAbout))
     menu.addItem(item(MenuWords.quit, key: "", run: actions.quit))
     return menu
   }

@@ -27,7 +27,12 @@ extension AppContainer {
       controller: controller,
       item: StatusItem(icon: menuBarPreferences.loadIcon()),
       openSettings: { [weak coordinator] in coordinator?.openSettings() },
-      gettingStarted: { [weak coordinator] in coordinator?.showOnboarding() }
+      checkForUpdates: { [weak coordinator] in coordinator?.checkForUpdatesFromPanel() },
+      gettingStarted: { [weak coordinator] in coordinator?.showOnboarding() },
+      showAbout: {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
+      }
     )
     panel = controller
     // Unstructured, as nothing at launch can wait: discover the helper once; polling has its own tasks.

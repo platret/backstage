@@ -17,18 +17,25 @@ struct PanelMoreMenuTests {
       actions: PanelMoreMenu.Actions(
         openBackstage: { chosen.add(PanelWords.openBackstageItem) },
         openSettings: { chosen.add(MenuWords.settings) },
+        checkForUpdates: { chosen.add(MenuWords.checkForUpdates) },
         gettingStarted: { chosen.add(MenuWords.gettingStarted) },
+        showAbout: { chosen.add(MenuWords.about) },
         quit: { chosen.add(MenuWords.quit) }
       )
     )
   }
 
-  @Test("the panel's ⋯ holds Open Backstage, Settings…, Getting Started… and Quit Backstage, and no helper command")
+  @Test("the panel's ⋯ holds what applies everywhere, Check for Updates… included, and no helper command")
   func theMenuHoldsWhatAppliesEverywhere() {
     let titles = Self.menu(showsOpenBackstage: true)
       .items
       .map(\.title)
-    #expect(titles == [PanelWords.openBackstageItem, MenuWords.settings, MenuWords.gettingStarted, "", MenuWords.quit])
+    #expect(
+      titles == [
+        PanelWords.openBackstageItem, MenuWords.settings, MenuWords.checkForUpdates, MenuWords.gettingStarted, "",
+        MenuWords.about, MenuWords.quit,
+      ]
+    )
     for helper in [HelperWords.recoverItem, HelperWords.switchItem, HelperWords.logOutItem] {
       #expect(!titles.contains(helper), "\(helper) lives with the helper's own controls")
     }
@@ -53,15 +60,20 @@ struct PanelMoreMenuTests {
     let keys = Dictionary(uniqueKeysWithValues: items.map { ($0.title, $0.keyEquivalent) })
     #expect(keys[PanelWords.openBackstageItem] == "o")
     #expect(keys[MenuWords.settings] == ",")
+    #expect(keys[MenuWords.checkForUpdates] == "")
     #expect(keys[MenuWords.gettingStarted] == "")
+    #expect(keys[MenuWords.about] == "")
     #expect(keys[MenuWords.quit] == "")
   }
 
-  @Test("the panel's ⋯ Settings…, Getting Started… and Quit Backstage each run their own action")
+  @Test("each item of the panel's ⋯ runs its own action")
   func itemsRunTheirActions() throws {
     let chosen = ChoiceCount()
     let menu = Self.menu(showsOpenBackstage: true, chosen: chosen)
-    for title in [MenuWords.settings, MenuWords.gettingStarted, MenuWords.quit] {
+    let titles = [
+      MenuWords.settings, MenuWords.checkForUpdates, MenuWords.gettingStarted, MenuWords.about, MenuWords.quit,
+    ]
+    for title in titles {
       let item = try #require(menu.items.first { $0.title == title })
       // The item's own target and action, as the menu sends them: a test process has no running app to route
       // `performActionForItem` through.
@@ -69,7 +81,7 @@ struct PanelMoreMenuTests {
       let action = try #require(item.action)
       _ = target.perform(action, with: item)
     }
-    #expect(chosen.titles == [MenuWords.settings, MenuWords.gettingStarted, MenuWords.quit])
+    #expect(chosen.titles == titles)
   }
 
   @Test("the panel answers ⌘O, ⌘, and ⌘Q with Command alone, and lets every other key pass")

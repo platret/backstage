@@ -451,6 +451,24 @@ struct WindowCoordinatorTests {
     #expect(controller.state.route == .page(.about))
   }
 
+  @Test("the panel's Check for Updates shows Settings' open question first, and checks once it is answered")
+  func thePanelsUpdateCheckShowsTheOpenQuestion() throws {
+    let parts = StandInParts()
+    let coordinator = parts.coordinator()
+    coordinator.openSettings()
+    let controller = try #require(coordinator.settings?.controller)
+    controller.send(.askSignIn(nil))
+    try #require(controller.state.signIn != nil)
+    try #require(parts.windows.last)
+      .dismiss()
+    coordinator.checkForUpdatesFromPanel()
+    #expect(coordinator.settings != nil, "Settings comes back with its question")
+    #expect(controller.session.update == .idle, "no check runs behind the sheet")
+    controller.send(.cancelSignIn)
+    coordinator.checkForUpdatesFromPanel()
+    #expect(coordinator.settings?.controller.state.route == .page(.about))
+  }
+
   @Test("the panel's update note opens About asking before it installs, and Later hides it")
   func theUpdateNoteAsksBeforeInstalling() async throws {
     let parts = StandInParts()

@@ -4,6 +4,10 @@ What changes in Backstage, newest first. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- **Check for Updates… in the menu bar panel.** The ⋯ menu checks for a newer version and shows the answer in Settings. **About Backstage** is there too.
+
 ### Changed
 
 - **Cursor is now Grok Build.** Backstage finds the app under its new name and shows its new name and icon. Before, it said the renamed app was not installed. A connection made before keeps working, an app still called Cursor is found too, and `--grok-build` picks it in the terminal; `--cursor` still works.

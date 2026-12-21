@@ -28,7 +28,9 @@ struct PanelAccessibilityTests {
       controller: controller,
       item: StatusItem(bar: NSStatusBar()) { false },
       openSettings: {},
-      gettingStarted: {}
+      checkForUpdates: {},
+      gettingStarted: {},
+      showAbout: {}
     )
     // Its heading is the status, not Backstage's name, so the window carries the name itself.
     #expect(controller.state.status.label != "Backstage")

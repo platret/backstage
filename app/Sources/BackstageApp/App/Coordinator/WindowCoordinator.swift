@@ -119,6 +119,16 @@ final class WindowCoordinator {
     controller.send(.checkForUpdates)
   }
 
+  /// Check for Updates from the panel's ⋯ menu, which stays choosable: while Settings asks something, Settings comes
+  /// forward with its question instead.
+  func checkForUpdatesFromPanel() {
+    if canCheckForUpdates {
+      checkForUpdates()
+    } else {
+      openSettings()
+    }
+  }
+
   func openUpdate() {
     openSettings()
     guard let controller = settings?.controller, !controller.isAsking else { return }
