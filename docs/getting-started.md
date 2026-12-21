@@ -2,7 +2,7 @@
 
 Backstage runs apps in a separate macOS account called the helper. You keep using your own desktop while an agent works in the helper's desktop on the same Mac. This guide covers installation, account setup and the first check that Backstage is ready.
 
-Install Backstage with the command below. Contributors can follow [Building from source](../CONTRIBUTING.md); a local CLI build does not replace the signed helper app.
+Install Backstage from its disk image or with one of the commands below. Contributors can follow [Building from source](../CONTRIBUTING.md); a local CLI build does not replace the signed helper app.
 
 ## Requirements
 
@@ -12,7 +12,9 @@ The helper is an ordinary account on your Mac. It has its own desktop, pointer, 
 
 ## Install
 
-Run the installer from a terminal in your own administrator account. Do not run the command with `sudo`.
+Download [Backstage.dmg](https://github.com/platret/backstage/releases/latest/download/Backstage.dmg), open it and drag Backstage into Applications. Then open Backstage from Applications. If you open it from somewhere else first, it offers to move itself there.
+
+Or run the installer from a terminal in your own administrator account. Do not run the command with `sudo`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh
@@ -26,7 +28,7 @@ To install with Homebrew instead, trust the platret tap and install the cask; Ho
 brew trust platret/tap && brew install --cask platret/tap/backstage
 ```
 
-Either way, Backstage updates itself with `backstage update`; `brew upgrade` leaves it alone.
+However you installed it, Backstage updates itself with `backstage update`; `brew upgrade` leaves it alone.
 
 If your shell cannot find `backstage`, add that directory to your shell's `PATH`. For the current terminal:
 

@@ -15,7 +15,7 @@ Your agent opens apps, clicks and types on its own desktop, behind yours.<br>You
   <a href="https://github.com/platret/backstage/actions/workflows/ci.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/platret/backstage/ci.yml?branch=main&style=flat-square&label=checks"></a>
 </p>
 
-**[Website](https://backstage.alexplatret.com)** &nbsp;·&nbsp; **[Download](https://github.com/platret/backstage/releases/latest)** &nbsp;·&nbsp; **[Getting started](docs/getting-started.md)** &nbsp;·&nbsp; **[Guides](docs/README.md)** &nbsp;·&nbsp; **[Report a bug](https://github.com/platret/backstage/issues/new?template=bug_report.yml)**
+**[Website](https://backstage.alexplatret.com)** &nbsp;·&nbsp; **[Download](https://github.com/platret/backstage/releases/latest/download/Backstage.dmg)** &nbsp;·&nbsp; **[Getting started](docs/getting-started.md)** &nbsp;·&nbsp; **[Guides](docs/README.md)** &nbsp;·&nbsp; **[Report a bug](https://github.com/platret/backstage/issues/new?template=bug_report.yml)**
 
 <br>
 
@@ -34,6 +34,8 @@ macOS gives every signed-in account its own desktop, pointer and keyboard. Backs
 ## Install
 
 You need macOS 14 or later and an administrator account.
+
+**[Download Backstage.dmg](https://github.com/platret/backstage/releases/latest/download/Backstage.dmg)**, open it and drag Backstage into Applications. Or in a terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh

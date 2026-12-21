@@ -38,6 +38,7 @@ enum BackstageApp {
         drawPreviews(dark: dark) { appearance in
           OnboardingRender.draw(to: folder, appearance: appearance)
             && DockedRender.draw(to: folder, appearance: appearance)
+            && InstallerRender.draw(to: folder)
         }
       case .renderViewer(let folder, let dark):
         drawPreviews(dark: dark) { appearance in

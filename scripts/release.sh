@@ -6,10 +6,10 @@
 #
 # Sets the version in Cargo.toml and Cargo.lock (committing the bump when it
 # changes), runs the checks, builds, signs, notarizes and staples Backstage.app
-# with cargo xtask dist, then tags v<version>, pushes main and the tag,
-# publishes the zip and SHA256SUMS, and points the Homebrew cask in
-# platret/homebrew-tap at the new release. Releases are cut from a clean
-# main that matches origin/main.
+# with cargo xtask dist and Backstage.dmg around it with scripts/make-dmg.sh,
+# then tags v<version>, pushes main and the tag, publishes the image, the zip
+# and SHA256SUMS, and points the Homebrew cask in platret/homebrew-tap at the
+# new release. Releases are cut from a clean main that matches origin/main.
 #
 # Environment:
 #   SIGN_IDENTITY   Developer ID Application identity
@@ -38,6 +38,8 @@ expr "$version" : '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$' >/dev/null ||
 	fail "the version must be plain numbers such as 0.2.0, not $version"
 tag="v$version"
 cd "$(dirname "$0")/.."
+
+command -v uvx >/dev/null || fail "uvx is required for the disk image: brew install uv"
 
 # The toolchain rust-toolchain.toml pins, with both Mac targets, ahead of any
 # other cargo on PATH (Homebrew's ignores the pin and has no x86_64 library).
@@ -97,10 +99,19 @@ spctl --assess --type execute "$work/Backstage.app" || fail "the app is not nota
 built=$("$work/Backstage.app/Contents/MacOS/backstage" --version | awk '{ print $NF }')
 [ "$built" = "$version" ] || fail "the app says $built, not $version"
 
+step "Building the disk image"
+dmg="$dist/Backstage.dmg"
+SIGN_IDENTITY="$identity" NOTARY_PROFILE="$profile" scripts/make-dmg.sh "$dist/Backstage.app" "$dmg"
+xcrun stapler validate -q "$dmg" || fail "the disk image has no notarization ticket"
+spctl --assess --type open --context context:primary-signature "$dmg" || fail "the disk image is not notarized"
+(cd "$dist" && shasum -a 256 Backstage.dmg >>SHA256SUMS)
+head -1 "$dist/SHA256SUMS" | grep -q "  Backstage-$version-macos.zip\$" || fail "SHA256SUMS must name the zip first: install.sh and backstage update read its first line"
+
 step "Publishing $tag"
 previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 {
-	printf '## Install\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh\n```\n\n'
+	printf '## Install\n\nOpen [Backstage.dmg](%s/download/%s/Backstage.dmg) and drag Backstage into Applications.\n\n' "$releases" "$tag"
+	printf 'Or in a terminal:\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | sh\n```\n\n'
 	printf 'Or with Homebrew:\n\n```sh\nbrew trust platret/tap && brew install --cask platret/tap/backstage\n```\n\n'
 	printf 'Requires macOS 14 or later. An installed Backstage updates with `backstage update`.\n\n## Changes\n\n'
 	# The version's section of CHANGELOG.md, when it has one.
@@ -114,7 +125,7 @@ previous=$(git describe --tags --abbrev=0 2>/dev/null || true)
 } >"$work/notes.md"
 git tag -a "$tag" -m "Backstage $version"
 git push -q origin main "$tag"
-gh release create "$tag" "$zip" "$dist/SHA256SUMS" --repo "$repo" --verify-tag \
+gh release create "$tag" "$dmg" "$zip" "$dist/SHA256SUMS" --repo "$repo" --verify-tag \
 	--title "Backstage $version" --notes-file "$work/notes.md"
 
 step "Updating the Homebrew cask"
@@ -127,6 +138,8 @@ if curl -fsSL "$releases/latest/download/SHA256SUMS" | grep -q "Backstage-$versi
 else
 	echo "warning: $releases/latest/download does not serve $version yet; a private repository serves nothing"
 fi
+curl -fsSL -o "$work/Backstage.dmg" "$releases/latest/download/Backstage.dmg" && cmp -s "$work/Backstage.dmg" "$dmg" ||
+	echo "warning: $releases/latest/download/Backstage.dmg is not this release's disk image"
 curl -fsSL https://raw.githubusercontent.com/platret/backstage/main/install.sh | cmp -s - install.sh ||
 	echo "warning: main's install.sh differs from this one"
 echo "Released: $releases/tag/$tag"

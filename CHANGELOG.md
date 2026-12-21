@@ -2,6 +2,17 @@
 
 What changes in Backstage, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-21
+
+### Installing
+
+- **Backstage comes as a disk image.** Open `Backstage.dmg` and drag Backstage into Applications. The download button on the website gives it to you directly. The terminal and Homebrew installs work as before.
+- **Opened from somewhere else, Backstage moves itself.** From the disk image or your Downloads folder it offers **Move to Applications** and opens again from there. Before, setup stopped and asked you to do it in the Finder.
+
+### Setup
+
+- **Setup opens on a stage.** A velvet curtain parts on an agent at work: it books a sauna on its own Mac and comes back with a screenshot. The stage returns for the last step. With Reduce Motion, everything is there from the start and nothing moves.
+
 ## [0.2.0] - 2026-12-20
 
 The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/atlas) 0.1.5. It has its own name, icon, signature and helper account. Most of the work went into what happens when something goes wrong.
