@@ -12,7 +12,7 @@ struct GeneralPage: View {
       GroupedSection(GeneralRow.menuBar, title: "Menu Bar") { row in
         self.row(row)
       }
-      GroupedSection([GeneralRow.picture, .muteHelper], title: "Helper Screen") { row in
+      GroupedSection(GeneralRow.screen(hasBattery: state.savesBattery != nil), title: "Helper Screen") { row in
         self.row(row)
       }
       GroupedSection([GeneralRow.notify], title: "Notifications") { row in
@@ -45,6 +45,13 @@ struct GeneralPage: View {
         Tabs(state: pictureTabs, style: .segment) { picked in state.picture = picked }
           .fixedSize()
       }
+    case .saveBattery:
+      ListRow(
+        "Save battery",
+        detail: "On battery, a live screen updates every 5 seconds",
+        trailing: .toggle(isOn: state.savesBattery == true),
+        size: .compact
+      ) { state.savesBattery = state.savesBattery != true }
     case .muteHelper:
       ListRow(
         "Mute the helper",

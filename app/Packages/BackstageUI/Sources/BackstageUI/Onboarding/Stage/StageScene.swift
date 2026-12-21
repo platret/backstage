@@ -5,11 +5,12 @@ struct StageScene: View {
   @State private var isOver = false
   @Environment(\.animatesArrivals) private var animatesArrivals
   @Environment(\.motionReduced) private var reduceMotion
+  @Environment(\.isInSight) private var isInSight
 
   var body: some View {
     Group {
       if animatesArrivals, !reduceMotion {
-        TimelineView(.animation(paused: isOver)) { timeline in
+        TimelineView(.animation(paused: isOver || !isInSight)) { timeline in
           let elapsed = timeline.date.timeIntervalSince(began)
           screen(StageAct.playing(for: elapsed))
             .onChange(of: StageAct.isOver(after: elapsed)) { _, over in isOver = over }

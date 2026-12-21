@@ -28,6 +28,7 @@ extension SettingsPresenter {
         PopupOption(id: .everyFiveSeconds, title: SettingsWords.everyFiveSeconds),
         PopupOption(id: .paused, title: SettingsWords.paused, isEnabled: facts.canPause || facts.picture == .paused),
       ],
+      savesBattery: snapshot.savesBattery,
       muteHelper: snapshot.sound.isMuted,
       soundProblem: snapshot.sound.problem,
       picturesBeforeActions: pictures.shown.isOn,

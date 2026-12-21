@@ -21,6 +21,8 @@ public struct SettingsGeneralState: Equatable, Sendable {
   public var picture: SettingsPicture
   /// The picture's choices, in menu order, each with whether it can be chosen now.
   public var pictureOptions: [PopupOption<SettingsPicture>]
+  /// Whether pictures slow down on battery; nil on a Mac without one.
+  public var savesBattery: Bool?
   /// Whether apps in the helper stay silent on the person's speakers.
   public var muteHelper: Bool
   /// Why the helper is not muted though the person wants it, with the one step that fixes it; nil when it is fine.
@@ -52,6 +54,7 @@ public struct SettingsGeneralState: Equatable, Sendable {
   ///   - menuBarIcon: The glyph Backstage's menu bar item draws; the Curtain by default.
   ///   - picture: How often the windows show the helper's screen.
   ///   - pictureOptions: The picture's choices, in menu order.
+  ///   - savesBattery: Whether pictures slow down on battery; nil, the default, on a Mac without one.
   ///   - muteHelper: Whether apps in the helper stay silent on the person's speakers.
   ///   - soundProblem: Why the helper is not muted though the person wants it, and its fix; nil when it is fine.
   ///   - picturesBeforeActions: Whether pictures are kept around each agent action; on by default.
@@ -69,6 +72,7 @@ public struct SettingsGeneralState: Equatable, Sendable {
     menuBarIcon: MenuBarIcon = .curtain,
     picture: SettingsPicture,
     pictureOptions: [PopupOption<SettingsPicture>],
+    savesBattery: Bool? = nil,
     muteHelper: Bool,
     soundProblem: String?,
     picturesBeforeActions: Bool = true,
@@ -86,6 +90,7 @@ public struct SettingsGeneralState: Equatable, Sendable {
     self.menuBarIcon = menuBarIcon
     self.picture = picture
     self.pictureOptions = pictureOptions
+    self.savesBattery = savesBattery
     self.muteHelper = muteHelper
     self.soundProblem = soundProblem
     self.picturesBeforeActions = picturesBeforeActions

@@ -17,6 +17,12 @@ What changes in Backstage, newest first. The format follows [Keep a Changelog](h
 
 - **Backstage looks for updates by itself**, shortly after it opens and then every four hours. A newer version shows in the menu bar panel and in **Settings › About**, with one quiet notification if you allow them. Nothing is installed until you confirm. Turn it off with **Check automatically** in **Settings › About**.
 
+### Battery
+
+- **The helper no longer keeps your Mac awake after a sound.** One sound from an app that stayed open in the helper could stop the Mac from sleeping for hours. The mute now rests a few seconds after the last sound, and the helper stays silent throughout.
+- **Backstage rests when nothing happens.** After an agent had worked once, the menu bar app kept using around 8% of a core, even with every window closed. It now uses next to nothing.
+- **Save battery**, on by default: on battery, a live screen updates every 5 seconds, and is live again once your Mac has power. Pick **Live** or take control for the full speed at any time. Turn it off in **Settings › General**.
+
 ## [0.2.0] - 2026-12-20
 
 The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/atlas) 0.1.5. It has its own name, icon, signature and helper account. Most of the work went into what happens when something goes wrong.

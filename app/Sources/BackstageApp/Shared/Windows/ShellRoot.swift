@@ -6,11 +6,15 @@ import SwiftUI
 struct ShellRoot<Content: View>: View {
   /// Builds the window's view from its controller's state.
   private let content: @MainActor () -> Content
+  private let sight: WindowSight?
 
   /// Creates the root.
   ///
-  /// - Parameter content: Builds the window's view, reading the controller's state and passing its `send`.
-  init(@ViewBuilder content: @escaping @MainActor () -> Content) {
+  /// - Parameters:
+  ///   - sight: Whether the window can be seen; nil for a view on no window.
+  ///   - content: Builds the window's view, reading the controller's state and passing its `send`.
+  init(sight: WindowSight? = nil, @ViewBuilder content: @escaping @MainActor () -> Content) {
+    self.sight = sight
     self.content = content
   }
 
@@ -19,5 +23,6 @@ struct ShellRoot<Content: View>: View {
     content()
       .environment(\.appIcon, AppIconImage.image)
       .environment(\.accountPicture, AccountPictureImage.image)
+      .environment(\.isInSight, sight?.isInSight ?? true)
   }
 }

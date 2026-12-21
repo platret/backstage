@@ -35,7 +35,8 @@ extension AppContainer: WindowParts {
         icons: appIcons,
         framePipe: NativeFramePipeConnector(),
         placeChanged: { [weak self] in self?.askSignals?.lookedAway() },
-        accountsChanged: { [weak self] in await self?.panel?.readStatus() }
+        accountsChanged: { [weak self] in await self?.panel?.readStatus() },
+        batterySaver: batterySaver
       )
     )
   }
@@ -66,7 +67,8 @@ extension AppContainer: WindowParts {
           workspace.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         },
         chooseApp: { await AppChooser.choose() },
-        heardUpdate: { [weak self] answer in self?.updates?.heard(answer) }
+        heardUpdate: { [weak self] answer in self?.updates?.heard(answer) },
+        batterySaver: batterySaver
       )
     )
   }

@@ -6,6 +6,7 @@ enum GeneralRow: CaseIterable, Identifiable {
   case menuBarIcon
   /// How often the screen updates, as segments.
   case picture
+  case saveBattery
   /// Mute the helper, a switch.
   case muteHelper
   /// Notify me, a switch.
@@ -13,6 +14,10 @@ enum GeneralRow: CaseIterable, Identifiable {
 
   /// The rows of the page's Menu Bar section: how Backstage starts, and how it shows in the menu bar.
   static let menuBar: [GeneralRow] = [.openAtLogin, .menuBarIcon]
+
+  static func screen(hasBattery: Bool) -> [GeneralRow] {
+    hasBattery ? [.picture, .saveBattery, .muteHelper] : [.picture, .muteHelper]
+  }
 
   /// Each row is listed once.
   var id: Self { self }

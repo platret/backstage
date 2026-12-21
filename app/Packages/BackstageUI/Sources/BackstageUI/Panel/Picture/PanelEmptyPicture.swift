@@ -10,18 +10,18 @@ struct PanelEmptyPicture: View {
   let breathes: Bool
   /// Whether the breathing mark has come in after its delay.
   @State private var isShown = false
-  /// Whether the breath is at its high point; it swings there and back for as long as it lasts.
-  @State private var isInhaled = false
   @Environment(\.motionReduced) private var reduceMotion
   @Environment(\.animatesArrivals) private var animatesArrivals
 
   /// Backstage's mark over the line saying why there is no screen.
   var body: some View {
     VStack(spacing: Spacing.m) {
-      CurtainMark(size: PanelLayout.emptyMark)
-        .foregroundStyle(Color.textPrimary)
-        .opacity(Self.markOpacity(breathes: breathes, isInhaled: isInhaled, isStill: isStill))
-        .opacity(breathes && animatesArrivals && !isShown ? 0 : 1)
+      Looped(animation: Motion.breathe.delay(Motion.Duration.appearDelay.seconds), runs: breathes && !isStill) {
+        CurtainMark(size: PanelLayout.emptyMark)
+          .foregroundStyle(Color.textPrimary)
+          .opacity(Self.markOpacity(breathes: breathes, isInhaled: $0, isStill: isStill))
+      }
+      .opacity(breathes && animatesArrivals && !isShown ? 0 : 1)
       if !message.isEmpty {
         Text(message)
           .textStyle(.callout)
@@ -61,19 +61,14 @@ struct PanelEmptyPicture: View {
     return isInhaled ? PanelLayout.breathHigh : PanelLayout.breathLow
   }
 
-  /// Brings the mark in after its delay and starts its breath while connecting and motion is welcome; otherwise rests
-  /// it. The waits are the animations' own delays, never a sleep.
+  /// Brings the mark in after its delay while connecting; otherwise rests it. The wait is the animation's own delay,
+  /// never a sleep.
   private func breathe() {
     var still = Transaction()
     still.disablesAnimations = true
-    withTransaction(still) {
-      isShown = false
-      isInhaled = false
-    }
+    withTransaction(still) { isShown = false }
     guard breathes else { return }
     withAnimation(Motion.appear) { isShown = true }
-    guard !isStill else { return }
-    withAnimation(Motion.breathe.delay(Motion.Duration.appearDelay.seconds)) { isInhaled = true }
   }
 }
 

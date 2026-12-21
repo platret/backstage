@@ -78,6 +78,7 @@ final class SettingsController {
       icons: icons,
       notify: notify,
       checksForUpdates: checksForUpdates,
+      savesBattery: dependencies.batterySaver.flatMap { $0.hasBattery ? $0.isOn : nil },
       sound: actions.sound.button,
       files: files,
       pictures: pictures,
@@ -170,6 +171,7 @@ final class SettingsController {
       Task { await setHelperSound(muted: general.muteHelper) }
     }
     updatePictures(general)
+    if let saves = general.savesBattery, let saver = dependencies.batterySaver, saves != saver.isOn { saver.set(saves) }
     if general.notify != notify {
       notify = general.notify
       dependencies.preferences.saveNotify(notify)

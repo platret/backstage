@@ -5,8 +5,6 @@ import SwiftUI
 /// passed, so a connection that is quick never flashes it. Under Reduce Motion, and in a render, it holds still as a
 /// faint whole oval instead.
 struct WaitingRing: View {
-  /// Where along the oval the bright quarter starts, a fraction of one turn.
-  @State private var phase = WaitingRingLayout.start
   @Environment(\.motionReduced) private var reduceMotion
   @Environment(\.animatesArrivals) private var animatesArrivals
 
@@ -17,33 +15,24 @@ struct WaitingRing: View {
         Ellipse()
           .stroke(Color.strokeHighlight, lineWidth: Stroke.emphasis)
       } else {
-        TracingArc(phase: phase, arc: WaitingRingLayout.arc)
-          .stroke(
-            Color.textPrimary
-              .opacity(Opacity.muted),
-            style: StrokeStyle(lineWidth: Stroke.emphasis, lineCap: .round)
-          )
+        Looped(animation: Motion.trace) { isRound in
+          TracingArc(phase: WaitingRingLayout.start + (isRound ? 1 : 0), arc: WaitingRingLayout.arc)
+            .stroke(
+              Color.textPrimary
+                .opacity(Opacity.muted),
+              style: StrokeStyle(lineWidth: Stroke.emphasis, lineCap: .round)
+            )
+        }
       }
     }
     .padding(-WaitingRingLayout.reach)
     .appearsAfterDelay()
     .accessibilityHidden(true)
-    .onAppear(perform: trace)
-    .onChange(of: isStill) { trace() }
   }
 
   /// Whether the ring holds still: under Reduce Motion, and in a render, which draws one frame.
   private var isStill: Bool {
     !Motion.loops(reduceMotion: reduceMotion) || !animatesArrivals
-  }
-
-  /// Sets the quarter travelling while motion is welcome, and back to its start otherwise.
-  private func trace() {
-    var still = Transaction()
-    still.disablesAnimations = true
-    withTransaction(still) { phase = WaitingRingLayout.start }
-    guard !isStill else { return }
-    withAnimation(Motion.trace) { phase = WaitingRingLayout.start + 1 }
   }
 }
 

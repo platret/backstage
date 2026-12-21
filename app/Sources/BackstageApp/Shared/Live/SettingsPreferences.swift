@@ -15,6 +15,7 @@ struct SettingsPreferences {
   static let askConsentKey = "asks.consentAsked"
   static let checksForUpdatesKey = "settings.checksForUpdates"
   static let announcedUpdateKey = "settings.announcedUpdate"
+  static let savesBatteryKey = "settings.savesBattery"
 
   /// The pane last shown, by its raw value; nil when none is saved.
   var loadTab: @MainActor () -> String?
@@ -37,6 +38,8 @@ struct SettingsPreferences {
   var saveChecksForUpdates: @MainActor (Bool) -> Void = { _ in }
   var loadAnnouncedUpdate: @MainActor () -> String? = { nil }
   var saveAnnouncedUpdate: @MainActor (String) -> Void = { _ in }
+  var loadSavesBattery: @MainActor () -> Bool = { true }
+  var saveSavesBattery: @MainActor (Bool) -> Void = { _ in }
 
   /// Preferences kept in `defaults` under the shipped keys.
   ///
@@ -55,7 +58,9 @@ struct SettingsPreferences {
       loadChecksForUpdates: { defaults.object(forKey: checksForUpdatesKey) as? Bool ?? true },
       saveChecksForUpdates: { defaults.set($0, forKey: checksForUpdatesKey) },
       loadAnnouncedUpdate: { defaults.string(forKey: announcedUpdateKey) },
-      saveAnnouncedUpdate: { defaults.set($0, forKey: announcedUpdateKey) }
+      saveAnnouncedUpdate: { defaults.set($0, forKey: announcedUpdateKey) },
+      loadSavesBattery: { defaults.object(forKey: savesBatteryKey) as? Bool ?? true },
+      saveSavesBattery: { defaults.set($0, forKey: savesBatteryKey) }
     )
   }
 }

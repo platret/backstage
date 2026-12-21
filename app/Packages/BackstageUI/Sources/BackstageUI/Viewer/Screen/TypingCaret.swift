@@ -5,10 +5,11 @@ import SwiftUI
 struct TypingCaret: View {
   @Environment(\.motionReduced) private var reduceMotion
   @Environment(\.animatesArrivals) private var animates
+  @Environment(\.isInSight) private var isInSight
 
   /// The caret, blinking where motion and the render allow.
   var body: some View {
-    if Motion.loops(reduceMotion: reduceMotion), animates {
+    if Motion.loops(reduceMotion: reduceMotion), animates, isInSight {
       PhaseAnimator([true, false]) { isShown in
         caret
           .opacity(isShown ? 1 : 0)

@@ -19,19 +19,16 @@ struct StatusDot: View {
   let tone: StatusTone
   /// How large a dot or a breathing dot is.
   var size = Size.regular
-  @State private var dim = false
-  @Environment(\.motionReduced) private var reduceMotion
 
   /// The mark at its side, glowing or breathing as its tone asks.
   var body: some View {
-    shape
-      .frame(width: side, height: side)
-      .shadow(color: glows ? tone.color : .clear, radius: StatusDotLayout.glow)
-      .opacity(breathes && dim ? StatusDotLayout.dimmed : 1)
-      .onAppear(perform: breathe)
-      .onChange(of: breathes) { breathe() }
-      .onChange(of: reduceMotion) { breathe() }
-      .accessibilityHidden(true)
+    Looped(animation: Motion.pulse, runs: breathes) { isDim in
+      shape
+        .frame(width: side, height: side)
+        .shadow(color: glows ? tone.color : .clear, radius: StatusDotLayout.glow)
+        .opacity(isDim ? StatusDotLayout.dimmed : 1)
+    }
+    .accessibilityHidden(true)
   }
 
   /// The mark's shape, filled in its tone.
@@ -65,15 +62,6 @@ struct StatusDot: View {
     case (_, .regular): StatusDotLayout.regular
     case (_, .large): StatusDotLayout.large
     }
-  }
-
-  /// Starts the breath while the dot pulses and motion is welcome, and stills it otherwise.
-  private func breathe() {
-    guard breathes, !reduceMotion else {
-      dim = false
-      return
-    }
-    withAnimation(Motion.pulse) { dim = true }
   }
 }
 

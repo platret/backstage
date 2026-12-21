@@ -126,6 +126,8 @@ Every picture of the helper's screen comes from one screen stream in the helper:
 
 With no viewer showing it, an idle helper uses little CPU. Watching costs more: a live picture of a 2560 × 1440 helper uses most of one core, split between the helper and Backstage on your side. Choose **Every 5 Seconds** or **Paused**, or close the viewer, when you don't need it; work in the helper carries on.
 
+On battery, Backstage does this by itself: a live screen updates every 5 seconds, and is live again once your Mac has power. Picking **Live** keeps it live until the power changes, and while you have control it is always live. Turn this off with **Save battery** in **Settings › General**, which only a Mac with a battery shows.
+
 ### Sound
 
 Backstage keeps apps in the helper silent on your speakers, and your own sound is never touched. Muting needs one permission in the helper: the first time you switch to it, macOS asks to let Backstage record the helper's audio. Allow it there; Backstage never reads that audio, it only stops it reaching your speakers. Nothing is muted until you allow it, and `backstage doctor` says so.
@@ -191,7 +193,7 @@ Backstage also looks at the start of a file for a private key, a keychain, or a 
 Open **Settings** from the menu bar, or click the helper's line at the foot of the main window's sidebar to open it on **Helper**. Its pages are:
 
 - **Helper**: the helper account, whether it is ready to act with **Check Again**, and **Recover…** and **Log Out…** for when something goes wrong.
-- **General**: opening Backstage at login, the menu bar's icon, how often the helper's screen updates, muting the helper, and notifications.
+- **General**: opening Backstage at login, the menu bar's icon, how often the helper's screen updates, saving battery, muting the helper, and notifications.
 - **Activity**: keeping pictures of agent actions, how long, how much typed text beside them, and the pictures stored on this Mac with **Delete All…**.
 - **Accounts**: the accounts agents act in, each with its own page for how freely they act there and its sign-in actions. An app shows its own icon; a site shows its icon, which Backstage reads from the site itself, without your cookies or sign-in, and keeps for 30 days.
 - **Privacy**: keeping your home folder private from the helper.

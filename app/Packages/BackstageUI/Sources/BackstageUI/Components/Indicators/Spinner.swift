@@ -10,32 +10,21 @@ struct Spinner: View {
   var arc = Color.accent
   /// The faint ring the arc turns on: a fine edge (``Color/strokeStrong``) by default.
   var track = Color.strokeStrong
-  @State private var turning = false
-  @Environment(\.motionReduced) private var reduceMotion
 
   /// A faint ring with the arc turning on it.
   var body: some View {
     ZStack {
       Circle()
         .stroke(track, lineWidth: Stroke.thick)
-      Circle()
-        .trim(from: 0, to: Self.arcShare)
-        .stroke(arc, style: StrokeStyle(lineWidth: Stroke.thick, lineCap: .round))
-        .rotationEffect(.degrees(turning ? 360 : 0))
+      Looped(animation: Motion.spin) { isTurned in
+        Circle()
+          .trim(from: 0, to: Self.arcShare)
+          .stroke(arc, style: StrokeStyle(lineWidth: Stroke.thick, lineCap: .round))
+          .rotationEffect(.degrees(isTurned ? 360 : 0))
+      }
     }
     .frame(width: size, height: size)
-    .onAppear(perform: spin)
-    .onChange(of: reduceMotion) { spin() }
     .accessibilityHidden(true)
-  }
-
-  /// Turns the arc while motion is welcome, and stills it once Reduce Motion is on.
-  private func spin() {
-    guard !reduceMotion else {
-      turning = false
-      return
-    }
-    withAnimation(Motion.spin) { turning = true }
   }
 }
 

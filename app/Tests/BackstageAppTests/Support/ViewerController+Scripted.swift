@@ -32,6 +32,7 @@ extension ViewerController {
   ///   - icons: Where apps' icons are found; by default nowhere, so every app draws its tile.
   ///   - placeChanged: Told when the window leaves one place for another; nothing by default.
   ///   - accountsChanged: Told once the accounts may have changed here; nothing by default.
+  ///   - batterySaver: Slows the picture on battery; none by default.
   /// - Returns: The viewer, closed until it is shown.
   static func scripted(
     _ service: ScriptedService,
@@ -49,7 +50,8 @@ extension ViewerController {
     preferences: ViewerPreferences? = nil,
     icons: AppIcons = .none,
     placeChanged: @escaping @MainActor () -> Void = {},
-    accountsChanged: @escaping @MainActor () async -> Void = {}
+    accountsChanged: @escaping @MainActor () async -> Void = {},
+    batterySaver: BatterySaver? = nil
   ) -> ViewerController {
     let viewer = WeakViewer()
     let actions =
@@ -73,7 +75,8 @@ extension ViewerController {
         shotOutlet: shotOutlet,
         icons: icons,
         placeChanged: placeChanged,
-        accountsChanged: accountsChanged
+        accountsChanged: accountsChanged,
+        batterySaver: batterySaver
       )
     )
     viewer.controller = controller

@@ -21,13 +21,14 @@ final class ViewerReadingLoop {
   private var shown = ViewerReading()
   /// The newest picture, which only the live slots observe; every picture replaces it.
   let feed = LivePictureFeed()
-  /// How often a picture is read while watching.
-  private(set) var rate = ViewerPictureRate.live {
+  private var chosenRate = ViewerPictureRate.live {
     didSet {
-      preferences.saveRate(rate.seconds)
+      preferences.saveRate(chosenRate.seconds)
       refresh()
     }
   }
+  /// How often a picture is read while watching: the person's choice, but every five seconds while saving the battery.
+  var rate: ViewerPictureRate { saver?.isSaving == true ? .everyFiveSeconds : chosenRate }
 
   /// The window this loop reads for: whether it holds control, and what it is doing. Weak, as the window owns it.
   @ObservationIgnored private weak var viewer: ViewerController?
@@ -35,6 +36,7 @@ final class ViewerReadingLoop {
   @ObservationIgnored private let service: any ViewerService
   /// Where the rate is kept between windows.
   @ObservationIgnored private let preferences: ViewerPreferences
+  @ObservationIgnored private let saver: BatterySaver?
   /// The time now, in seconds of uptime, which never steps back: what a picture's age is told by.
   @ObservationIgnored private let uptime: @MainActor () -> TimeInterval
   /// The clock every wait runs on; a cancelled wait ends at once.
@@ -80,13 +82,14 @@ final class ViewerReadingLoop {
     self.viewer = viewer
     service = dependencies.service
     preferences = dependencies.preferences
+    saver = dependencies.batterySaver
     uptime = dependencies.uptime
     clock = dependencies.clock
     pictures = dependencies.pictures
     pump = dependencies.framePipe.map {
       ViewerFramePump(service: dependencies.service, connector: $0, clock: dependencies.clock)
     }
-    rate = ViewerPictureRate(rawValue: preferences.loadRate()) ?? .live
+    chosenRate = ViewerPictureRate(rawValue: preferences.loadRate()) ?? .live
   }
 
   /// What the last reading showed: what the window is laid out by (``shown``), with the newest frame's facts as they
@@ -145,11 +148,13 @@ final class ViewerReadingLoop {
     napping?.cancel()
   }
 
-  /// Picks how often a picture is read while watching.
+  /// Picks how often a picture is read while watching. Live picked while saving the battery is meant: it counts until
+  /// the Mac's power changes.
   ///
   /// - Parameter rate: The rate.
   func setRate(_ rate: ViewerPictureRate) {
-    self.rate = rate
+    if rate == .live { saver?.waive() }
+    chosenRate = rate
   }
 
   /// One reading at a time; each waits for the last to end, and the pause between them is the rate's, or

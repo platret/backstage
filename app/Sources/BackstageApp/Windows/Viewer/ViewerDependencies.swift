@@ -45,4 +45,5 @@ struct ViewerDependencies {
   /// Told once the accounts may have changed here, after a sign-in's Done or a removal from its alert, so the panel
   /// reads them at once and Settings and the menu bar show them; nothing by default.
   var accountsChanged: @MainActor () async -> Void = {}
+  var batterySaver: BatterySaver?
 }

@@ -84,6 +84,7 @@
           PopupOption(id: .everyFiveSeconds, title: "Every 5 s"),
           PopupOption(id: .paused, title: "Paused", isEnabled: false),
         ],
+        savesBattery: true,
         muteHelper: true,
         soundProblem: nil,
         storedPictures: "1,240 pictures · 142 MB",

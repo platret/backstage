@@ -32,6 +32,7 @@ struct SettingsDependencies {
   /// Lets the person choose an app, in a panel that lists only apps; nil when they cancel.
   var chooseApp: @MainActor () async -> ChosenApp? = { nil }
   var heardUpdate: @MainActor (UpdateAnswer) -> Void = { _ in }
+  var batterySaver: BatterySaver?
 
   /// The icon a file or an app shows: the agents' apps' icons come from here, never from the workspace directly.
   ///

@@ -15,7 +15,7 @@ enum WindowShell {
   ///   - content: Builds the window's view from its controller; called inside ``ShellRoot``'s body.
   static func host<Content: View>(in window: NSWindow, @ViewBuilder content: @escaping @MainActor () -> Content) {
     window.backgroundColor = .ground
-    let hostingView = NSHostingView(rootView: ShellRoot(content: content))
+    let hostingView = NSHostingView(rootView: ShellRoot(sight: WindowSight(window), content: content))
     // The window keeps the size it is given; the content fills it.
     hostingView.sizingOptions = []
     window.contentView = hostingView
@@ -35,7 +35,7 @@ enum WindowShell {
     window.backgroundColor = .clear
     // The view draws its own shadow inside the window's clear frame.
     window.hasShadow = false
-    let controller = NSHostingController(rootView: ShellRoot(content: content))
+    let controller = NSHostingController(rootView: ShellRoot(sight: WindowSight(window), content: content))
     // The window follows the view as its words change.
     controller.sizingOptions = [.preferredContentSize]
     window.contentViewController = controller
@@ -51,7 +51,7 @@ enum WindowShell {
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = false
-    let hostingView = NSHostingView(rootView: ShellRoot(content: content))
+    let hostingView = NSHostingView(rootView: ShellRoot(sight: WindowSight(panel), content: content))
     // The owner sizes the overlay; the view never resizes it.
     hostingView.sizingOptions = []
     panel.contentView = hostingView

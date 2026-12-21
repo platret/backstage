@@ -43,6 +43,7 @@ final class AppContainer {
   /// The notifications of the questions Backstage asks the person; made at launch.
   var askSignals: AskSignals?
   private(set) var updates: UpdateWatch?
+  let batterySaver: BatterySaver
   /// What tells the questions' signals the person may have looked away: the panel closing, and a window going.
   var lookAways: [any NSObjectProtocol] = []
 
@@ -61,7 +62,9 @@ final class AppContainer {
     installs = AgentInstalls(commands: commands)
     let viewerPreferences = ViewerPreferences.stored(in: UserDefaults.standard)
     self.viewerPreferences = viewerPreferences
-    settingsPreferences = .stored(in: UserDefaults.standard)
+    let settingsPreferences = SettingsPreferences.stored(in: UserDefaults.standard)
+    self.settingsPreferences = settingsPreferences
+    batterySaver = BatterySaver(power: .live, preferences: settingsPreferences)
     menuBarPreferences = .stored(in: UserDefaults.standard)
     appIcons = .live(home: FileManager.default.homeDirectoryForCurrentUser)
     coordinator = WindowCoordinator(windows: .live, viewerPreferences: viewerPreferences)
