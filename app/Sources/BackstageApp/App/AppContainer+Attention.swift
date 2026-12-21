@@ -15,11 +15,23 @@ extension AppContainer {
         // On screen, not merely open: a minimised or covered main window says nothing.
         viewerShows: { [weak self] in self?.viewerOnScreen() ?? false },
         answer: { [weak self] id, answer in await self?.actions?.asks.answer(id, with: answer) },
-        askInView: { [weak self] in self?.askInView() }
+        askInView: { [weak self] in self?.askInView() },
+        openUpdate: { [weak coordinator] in coordinator?.openUpdate() }
       ),
       preferences: settingsPreferences
     )
     startAskSignals()
+  }
+
+  func updateWatch() -> UpdateWatch {
+    UpdateWatch(
+      commands: commands,
+      preferences: settingsPreferences,
+      clock: clock,
+      isBusy: { [weak coordinator] in coordinator?.settingsController?.session.update.isRunning == true },
+      found: { [weak coordinator] version in coordinator?.settingsController?.foundUpdate(version) },
+      announce: { [weak self] version in self?.signals?.announceUpdate(version) }
+    )
   }
 
   /// Makes the questions' signals at launch and starts watching the asks folders, so a question posts its

@@ -18,6 +18,7 @@ final class StandInParts: WindowParts {
   let clock: any Clock<Duration> = ManualClock()
   /// Control work that outlives a window; nil unless a test provides the app's barrier.
   var controlBarrier: ControlBarrier?
+  var updates: UpdateWatch?
   /// Makes each main window's controller: one over a scripted service by default.
   var makeViewer: @MainActor () -> ViewerController = { .scripted(ScriptedService()) }
   /// Makes each setup window's controller, over an empty scripted command line by default.

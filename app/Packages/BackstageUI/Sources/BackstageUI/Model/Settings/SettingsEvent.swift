@@ -59,6 +59,10 @@ public enum SettingsEvent: Equatable, Sendable {
   case askDeletePictures
   /// Checks whether a newer Backstage is published.
   case checkForUpdates
+  /// Turns the checks Backstage makes by itself on or off.
+  ///
+  /// - Parameter on: Whether it checks by itself.
+  case setChecksForUpdates(Bool)
   /// Asks to install the newer Backstage found.
   case askInstall
   /// Opens the setup window.

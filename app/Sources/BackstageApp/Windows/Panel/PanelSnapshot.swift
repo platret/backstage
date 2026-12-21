@@ -38,6 +38,7 @@ struct PanelSnapshot {
   var idleNoteDismissed = false
   /// Whether the person dismissed the wrong account note since macOS last named them.
   var wrongAccountDismissed = false
+  var newerVersion: String?
   /// The questions Backstage asks the person and what they allowed, as `asks.json` last said; nil before it was read.
   var asks: AskList?
   /// The questions' pictures, by their file name.

@@ -20,6 +20,13 @@ struct AboutPage: View {
           } trailing: {
             AboutUpdateButton(update: state.update, send: send)
           }
+        case .automatic:
+          ListRow(
+            "Check automatically",
+            detail: "Every few hours. Backstage asks before it installs.",
+            trailing: .toggle(isOn: state.checksForUpdates),
+            size: .compact
+          ) { send(.setChecksForUpdates(!state.checksForUpdates)) }
         case .gettingStarted:
           ListRow(
             "Getting Started",

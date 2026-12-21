@@ -28,6 +28,7 @@
         PreviewState(name: "Service note", value: panelServiceNote),
         PreviewState(name: "Idle note, quit an app", value: panelIdleNoteQuit),
         PreviewState(name: "Wrong account", value: panelWrongAccount),
+        PreviewState(name: "Update available", value: panelUpdate),
         PreviewState(name: "Accounts", value: panelAccounts),
         PreviewState(name: "Waiting, a message", value: panelAskTyped),
         PreviewState(name: "Waiting, a click", value: panelAskNamedClick),
@@ -113,6 +114,12 @@
     @MainActor static let panelWrongAccount: PanelState = {
       var state = panelIdle
       state.wrongAccount = "backstage"
+      return state
+    }()
+
+    @MainActor static let panelUpdate: PanelState = {
+      var state = panelIdle
+      state.update = "0.4.0"
       return state
     }()
 

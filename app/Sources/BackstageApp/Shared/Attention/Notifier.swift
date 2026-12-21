@@ -19,6 +19,7 @@ struct Notifier {
   var withdraw: @MainActor () -> Void = {}
   /// Takes The helper logged out out of Notification Center, once the helper is logged in again.
   var withdrawLoggedOut: @MainActor () -> Void = {}
+  var postUpdate: @MainActor (String) -> Void = { _ in }
   /// What answers a click or an action, kept here because Notification Center holds its delegate weakly; nil for one
   /// that posts nowhere.
   var clicks: NotificationClicks?
@@ -38,13 +39,15 @@ struct Notifier {
   ///   - answer: Answers a question Backstage asks the person, from its notification's actions
   ///     (``AskNotifications``).
   ///   - askInView: The id of the question the person sees now, whose notification then stays quiet.
+  ///   - openUpdate: Offers the newer version, from its notification.
   /// - Returns: The notifier.
   static func live(
     open: @escaping @MainActor @Sendable () -> Void,
     recover: @escaping @MainActor @Sendable () async -> Void,
     viewerShows: @escaping @MainActor @Sendable () -> Bool,
     answer: @escaping @MainActor @Sendable (String, AskAnswer) async -> Void = { _, _ in },
-    askInView: @escaping @MainActor @Sendable () -> String? = { nil }
+    askInView: @escaping @MainActor @Sendable () -> String? = { nil },
+    openUpdate: @escaping @MainActor @Sendable () -> Void = {}
   ) -> Notifier {
     let bundle = Bundle.main
     guard bundle.bundlePath.hasSuffix(".app"), bundle.bundleIdentifier != nil else { return silent }
@@ -53,7 +56,8 @@ struct Notifier {
       recover: recover,
       viewerShows: viewerShows,
       answer: answer,
-      askInView: askInView
+      askInView: askInView,
+      openUpdate: openUpdate
     )
     let center = UNUserNotificationCenter.current()
     center.delegate = clicks
@@ -76,6 +80,9 @@ struct Notifier {
       withdrawLoggedOut: {
         UNUserNotificationCenter.current()
           .removeDeliveredNotifications(withIdentifiers: [loggedOutIdentifier])
+      },
+      postUpdate: { version in
+        deliver(NotificationWords.update(version), identifier: NotificationWords.updateIdentifier)
       },
       clicks: clicks
     )

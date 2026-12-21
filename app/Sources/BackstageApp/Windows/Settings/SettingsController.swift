@@ -18,6 +18,7 @@ final class SettingsController {
   private(set) var icons: [String: IconImage] = [:]
   /// Whether Notify me is on.
   private(set) var notify = false
+  var checksForUpdates = true
   /// The pictures of agent actions: shown, confirmed and being written, and how many this Mac holds. Written only by
   /// the controller's own files.
   var pictures = SettingsPictures()
@@ -54,6 +55,7 @@ final class SettingsController {
     let preferences = dependencies.preferences
     session.route = .page(SettingsPage.saved(preferences.loadTab()))
     notify = preferences.loadNotify()
+    checksForUpdates = preferences.loadChecksForUpdates()
     accountNoteRead = preferences.loadAccountNoteRead()
     icons = AgentRowIcons.onThisMac(home: FileManager.default.homeDirectoryForCurrentUser) { path in
       dependencies.icon(forFile: path)
@@ -75,6 +77,7 @@ final class SettingsController {
       agents: agents,
       icons: icons,
       notify: notify,
+      checksForUpdates: checksForUpdates,
       sound: actions.sound.button,
       files: files,
       pictures: pictures,
@@ -120,6 +123,7 @@ final class SettingsController {
     case .disconnect(let id): Task { await disconnect(id) }
     case .askForget(let path): askForget(path)
     case .checkForUpdates: Task { await checkForUpdates() }
+    case .setChecksForUpdates(let on): setChecksForUpdates(on)
     case .askInstall: askInstall()
     case .askDeletePictures: ask(.deletePictures)
     case .addApp: Task { await addApp() }

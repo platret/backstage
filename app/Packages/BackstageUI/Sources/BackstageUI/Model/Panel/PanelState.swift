@@ -14,6 +14,8 @@ public struct PanelState: Equatable, Sendable {
   public var idleNote: PanelIdleFix?
   /// The other account macOS names at the screen; nil hides the note.
   public var wrongAccount: String?
+  /// The newer version the note offers to install; nil hides it.
+  public var update: String?
   /// Whether the ⋯ menu is open, which draws its button in the header pressed.
   public var isMoreOpen: Bool
   /// The question Backstage asks the person now, at the top of the panel's content, oldest first; nil for none.
@@ -50,6 +52,7 @@ public struct PanelState: Equatable, Sendable {
   ///     default.
   ///   - idleNote: The note that the person's apps think they are away, by its fix; none by default.
   ///   - wrongAccount: The other account macOS names at the screen; nil hides the note.
+  ///   - update: The newer version the note offers to install; none by default.
   ///   - isMoreOpen: Whether the ⋯ menu is open.
   ///   - ask: The question Backstage asks the person now; none by default.
   ///   - allowed: What the person allowed for a task; nothing by default.
@@ -66,6 +69,7 @@ public struct PanelState: Equatable, Sendable {
     showsServiceNote: Bool = false,
     idleNote: PanelIdleFix? = nil,
     wrongAccount: String? = nil,
+    update: String? = nil,
     isMoreOpen: Bool = false,
     ask: AskCardState? = nil,
     allowed: [AllowedRowState] = [],
@@ -82,6 +86,7 @@ public struct PanelState: Equatable, Sendable {
     self.showsServiceNote = showsServiceNote
     self.idleNote = idleNote
     self.wrongAccount = wrongAccount
+    self.update = update
     self.isMoreOpen = isMoreOpen
     self.ask = ask
     self.allowed = allowed

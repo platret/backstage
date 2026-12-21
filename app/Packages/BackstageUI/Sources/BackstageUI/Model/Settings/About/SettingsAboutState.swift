@@ -6,6 +6,8 @@ public struct SettingsAboutState: Equatable, Sendable {
   public var update: SettingsUpdateButton
   /// What the last check or install says in the Updates row's detail; nil for nothing.
   public var status: SettingsUpdateStatus?
+  /// Whether Backstage checks for updates by itself.
+  public var checksForUpdates: Bool
 
   /// Creates the pane's state.
   ///
@@ -13,9 +15,16 @@ public struct SettingsAboutState: Equatable, Sendable {
   ///   - version: The version.
   ///   - update: The update button.
   ///   - status: What the last check or install says.
-  public init(version: String, update: SettingsUpdateButton, status: SettingsUpdateStatus? = nil) {
+  ///   - checksForUpdates: Whether Backstage checks by itself; on by default.
+  public init(
+    version: String,
+    update: SettingsUpdateButton,
+    status: SettingsUpdateStatus? = nil,
+    checksForUpdates: Bool = true
+  ) {
     self.version = version
     self.update = update
     self.status = status
+    self.checksForUpdates = checksForUpdates
   }
 }

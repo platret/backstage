@@ -11,7 +11,8 @@ extension SettingsPresenter {
     return SettingsAboutState(
       version: SettingsWords.version(snapshot.facts.version),
       update: button(update),
-      status: status(update)
+      status: status(update),
+      checksForUpdates: snapshot.checksForUpdates
     )
   }
 

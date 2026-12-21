@@ -37,6 +37,9 @@ public struct PanelView: View {
       if let name = state.wrongAccount {
         PanelWrongAccountNote(name: name, send: send)
       }
+      if let version = state.update {
+        PanelUpdateNote(version: version, send: send)
+      }
       if let ask = state.ask {
         PanelAskCard(ask: ask, send: send)
           .id(ask.id)
@@ -130,6 +133,12 @@ public struct PanelView: View {
 
   #Preview("Wrong account") {
     PanelView(state: PreviewStates.panelWrongAccount) { _ in }
+      .panelCard()
+      .padding(Spacing.xxxl)
+  }
+
+  #Preview("Update available") {
+    PanelView(state: PreviewStates.panelUpdate) { _ in }
       .panelCard()
       .padding(Spacing.xxxl)
   }

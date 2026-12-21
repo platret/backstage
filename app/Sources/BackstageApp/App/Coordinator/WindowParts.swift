@@ -10,6 +10,7 @@ protocol WindowParts: AnyObject {
   var clock: any Clock<Duration> { get }
   /// The app's control work not yet answered, which quitting waits for; nil before launch has made it.
   var controlBarrier: ControlBarrier? { get }
+  var updates: UpdateWatch? { get }
 
   /// A main window's controller.
   ///

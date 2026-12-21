@@ -11,6 +11,7 @@ struct SettingsSnapshot {
   var icons: [String: IconImage] = [:]
   /// Whether Notify me is on.
   var notify = false
+  var checksForUpdates = true
   /// The helper's sound, as every window shows it.
   var sound = HelperSoundButton()
   /// The person's files and the helper, as last read.

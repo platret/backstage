@@ -2,6 +2,7 @@
 enum AboutRow: CaseIterable, Identifiable {
   /// The latest check or install and its action.
   case updates
+  case automatic
   /// Reopen the setup walkthrough.
   case gettingStarted
 

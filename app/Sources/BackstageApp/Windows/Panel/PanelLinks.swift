@@ -13,6 +13,9 @@ struct PanelLinks {
   var openSettings: @MainActor () -> Void = {}
   /// Opens the Settings window on Accounts, from the accounts line.
   var openAccounts: @MainActor () -> Void = {}
+  var newerVersion: @MainActor () -> String? = { nil }
+  var openUpdate: @MainActor () -> Void = {}
+  var postponeUpdate: @MainActor () -> Void = {}
   /// Asks before one of the helper's commands runs: in the main window when it is open, else in the alert window.
   var showAlert: @MainActor (HelperAlert) -> Void = { _ in }
   /// Closes the menu bar panel.

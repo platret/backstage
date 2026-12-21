@@ -451,6 +451,24 @@ struct WindowCoordinatorTests {
     #expect(controller.state.route == .page(.about))
   }
 
+  @Test("the panel's update note opens About asking before it installs, and Later hides it")
+  func theUpdateNoteAsksBeforeInstalling() async throws {
+    let parts = StandInParts()
+    let updates = UpdateWatch.scripted(newer: "0.4.0")
+    parts.updates = updates
+    let coordinator = parts.coordinator()
+    let links = coordinator.panelLinks()
+    #expect(links.newerVersion() == nil)
+    await updates.check()
+    #expect(links.newerVersion() == "0.4.0")
+    links.openUpdate()
+    let controller = try #require(coordinator.settings?.controller)
+    #expect(controller.state.route == .page(.about))
+    #expect(controller.session.alert == .install("0.4.0"))
+    links.postponeUpdate()
+    #expect(links.newerVersion() == nil)
+  }
+
   @Test("Check for Updates waits on a sign-in sheet Settings keeps while its window is closed")
   func checkForUpdatesWaitsForAClosedSettingsSheet() throws {
     let parts = StandInParts()

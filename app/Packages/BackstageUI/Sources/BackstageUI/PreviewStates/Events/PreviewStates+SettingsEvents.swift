@@ -27,6 +27,8 @@
         next.alert = settingsDeletePictures.alert
       case .checkForUpdates:
         next.about = settingsAboutNewer.about
+      case .setChecksForUpdates(let on):
+        next.about.checksForUpdates = on
       case .connect(let id):
         if let index = next.agents.agents.firstIndex(where: { $0.id == id }) {
           next.agents.agents[index].connection = .connected

@@ -8,7 +8,19 @@ extension SettingsController {
     guard !session.update.isRunning else { return }
     session.update = .checking
     let outcome = await dependencies.commands.run(.checkForUpdate)
-    session.update = .answered(UpdateAnswer.of(outcome))
+    let answer = UpdateAnswer.of(outcome)
+    session.update = .answered(answer)
+    dependencies.heardUpdate(answer)
+  }
+
+  func foundUpdate(_ version: String) {
+    guard !session.update.isRunning, session.update != .installed else { return }
+    session.update = .answered(.newer(version))
+  }
+
+  func setChecksForUpdates(_ on: Bool) {
+    checksForUpdates = on
+    dependencies.preferences.saveChecksForUpdates(on)
   }
 
   /// Asks before installing the newer version the last check found.

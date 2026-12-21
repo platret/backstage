@@ -13,6 +13,8 @@ struct SettingsPreferences {
   /// The defaults key of whether macOS was asked to let Backstage notify the person of its questions. Shipped, so it
   /// never changes.
   static let askConsentKey = "asks.consentAsked"
+  static let checksForUpdatesKey = "settings.checksForUpdates"
+  static let announcedUpdateKey = "settings.announcedUpdate"
 
   /// The pane last shown, by its raw value; nil when none is saved.
   var loadTab: @MainActor () -> String?
@@ -31,6 +33,10 @@ struct SettingsPreferences {
   var loadAskConsentAsked: @MainActor () -> Bool = { false }
   /// Saves that macOS was asked.
   var saveAskConsentAsked: @MainActor () -> Void = {}
+  var loadChecksForUpdates: @MainActor () -> Bool = { true }
+  var saveChecksForUpdates: @MainActor (Bool) -> Void = { _ in }
+  var loadAnnouncedUpdate: @MainActor () -> String? = { nil }
+  var saveAnnouncedUpdate: @MainActor (String) -> Void = { _ in }
 
   /// Preferences kept in `defaults` under the shipped keys.
   ///
@@ -45,7 +51,11 @@ struct SettingsPreferences {
       loadAccountNoteRead: { defaults.double(forKey: accountNoteKey) },
       saveAccountNoteRead: { defaults.set($0, forKey: accountNoteKey) },
       loadAskConsentAsked: { defaults.bool(forKey: askConsentKey) },
-      saveAskConsentAsked: { defaults.set(true, forKey: askConsentKey) }
+      saveAskConsentAsked: { defaults.set(true, forKey: askConsentKey) },
+      loadChecksForUpdates: { defaults.object(forKey: checksForUpdatesKey) as? Bool ?? true },
+      saveChecksForUpdates: { defaults.set($0, forKey: checksForUpdatesKey) },
+      loadAnnouncedUpdate: { defaults.string(forKey: announcedUpdateKey) },
+      saveAnnouncedUpdate: { defaults.set($0, forKey: announcedUpdateKey) }
     )
   }
 }

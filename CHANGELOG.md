@@ -13,6 +13,10 @@ What changes in Backstage, newest first. The format follows [Keep a Changelog](h
 
 - **Setup opens on a stage.** A velvet curtain parts on an agent at work: it books a sauna on its own Mac and comes back with a screenshot. The stage returns for the last step. With Reduce Motion, everything is there from the start and nothing moves.
 
+### Updating
+
+- **Backstage looks for updates by itself**, shortly after it opens and then every four hours. A newer version shows in the menu bar panel and in **Settings › About**, with one quiet notification if you allow them. Nothing is installed until you confirm. Turn it off with **Check automatically** in **Settings › About**.
+
 ## [0.2.0] - 2026-12-20
 
 The first version of Backstage, based on [Atlas](https://github.com/InsaneArts/atlas) 0.1.5. It has its own name, icon, signature and helper account. Most of the work went into what happens when something goes wrong.

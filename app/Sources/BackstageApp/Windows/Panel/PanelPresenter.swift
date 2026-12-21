@@ -26,6 +26,7 @@ enum PanelPresenter {
       showsServiceNote: SlowServiceNote.shows(snapshot.status, dismissed: snapshot.serviceNoteDismissed),
       idleNote: idleNote(snapshot),
       wrongAccount: WrongAccountNote.name(snapshot.status, dismissed: snapshot.wrongAccountDismissed),
+      update: snapshot.newerVersion,
       isMoreOpen: snapshot.session.moreOpen,
       ask: mode.kind == .connecting
         ? nil

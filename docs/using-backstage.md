@@ -196,7 +196,7 @@ Open **Settings** from the menu bar, or click the helper's line at the foot of t
 - **Accounts**: the accounts agents act in, each with its own page for how freely they act there and its sign-in actions. An app shows its own icon; a site shows its icon, which Backstage reads from the site itself, without your cookies or sign-in, and keeps for 30 days.
 - **Privacy**: keeping your home folder private from the helper.
 - **Integrations**: connecting coding agents, and the projects whose `AGENTS.md` has Backstage's section.
-- **About**: the version, software updates and **Getting Started**.
+- **About**: the version, software updates, whether Backstage checks for them by itself, and **Getting Started**.
 
 Keep these limits in mind when choosing a task:
 

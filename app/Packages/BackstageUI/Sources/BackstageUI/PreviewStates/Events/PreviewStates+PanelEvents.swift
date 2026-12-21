@@ -33,6 +33,10 @@
         var next = state
         next.wrongAccount = nil
         return next
+      case .postponeUpdate:
+        var next = state
+        next.update = nil
+        return next
       case .answerAsk:
         var next = state
         next.ask = nil
@@ -46,6 +50,7 @@
         .askSwitch,
         .openSettings,
         .openAccounts,
+        .openUpdate,
         .showMore:
         return state
       }

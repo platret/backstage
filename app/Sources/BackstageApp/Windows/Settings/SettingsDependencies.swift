@@ -31,6 +31,7 @@ struct SettingsDependencies {
   var revealFile: @MainActor (String) -> Void = { _ in }
   /// Lets the person choose an app, in a panel that lists only apps; nil when they cancel.
   var chooseApp: @MainActor () async -> ChosenApp? = { nil }
+  var heardUpdate: @MainActor (UpdateAnswer) -> Void = { _ in }
 
   /// The icon a file or an app shows: the agents' apps' icons come from here, never from the workspace directly.
   ///

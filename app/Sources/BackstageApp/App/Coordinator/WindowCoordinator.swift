@@ -101,6 +101,7 @@ final class WindowCoordinator {
       controller: {
         let controller = settingsController ?? parts?.settingsController(links: settingsLinks())
         settingsController = controller
+        if let version = parts?.updates?.newer { controller?.foundUpdate(version) }
         return controller
       },
       window: windows.settings
@@ -116,6 +117,14 @@ final class WindowCoordinator {
     controller.select(.about)
     guard controller.session.route == .page(.about) else { return }
     controller.send(.checkForUpdates)
+  }
+
+  func openUpdate() {
+    openSettings()
+    guard let controller = settings?.controller, !controller.isAsking else { return }
+    controller.select(.about)
+    guard controller.session.route == .page(.about) else { return }
+    controller.send(.askInstall)
   }
 
   /// Whether Check for Updates can run: not while Settings asks something in an alert or its sign-in sheet, which

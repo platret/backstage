@@ -21,6 +21,7 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
     ///   - id: The question's id.
     ///   - answer: The answer.
     case answer(String, AskAnswer)
+    case update
     /// Nothing: the person dismissed it.
     case none
   }
@@ -35,6 +36,7 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
   private let askInView: @MainActor @Sendable () -> String?
   /// Answers a question as the person.
   private let answerAsk: @MainActor @Sendable (String, AskAnswer) async -> Void
+  private let openUpdate: @MainActor @Sendable () -> Void
 
   /// A delegate that opens the main window on a click and recovers the helper on Recover.
   ///
@@ -44,18 +46,21 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
   ///   - viewerShows: Whether the main window is on screen now; never, by default.
   ///   - answer: Answers a question as the person; nothing by default.
   ///   - askInView: The id of the question the person sees now; none by default.
+  ///   - openUpdate: Offers the newer version; nothing by default.
   init(
     open: @escaping @MainActor @Sendable () -> Void,
     recover: @escaping @MainActor @Sendable () async -> Void,
     viewerShows: @escaping @MainActor @Sendable () -> Bool = { false },
     answer: @escaping @MainActor @Sendable (String, AskAnswer) async -> Void = { _, _ in },
-    askInView: @escaping @MainActor @Sendable () -> String? = { nil }
+    askInView: @escaping @MainActor @Sendable () -> String? = { nil },
+    openUpdate: @escaping @MainActor @Sendable () -> Void = {}
   ) {
     self.open = open
     self.recover = recover
     self.viewerShows = viewerShows
     self.answerAsk = answer
     self.askInView = askInView
+    self.openUpdate = openUpdate
   }
 
   /// What a response's action asks for: Recover recovers; a question's answer, on the question it carries, answers it;
@@ -64,13 +69,14 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
   /// - Parameters:
   ///   - action: The response's action identifier.
   ///   - ask: The id of the question the notification carries, if it is one.
+  ///   - notification: The notification's identifier; none by default.
   /// - Returns: What to do.
-  static func answer(to action: String, ask: String? = nil) -> Answer {
+  static func answer(to action: String, ask: String? = nil, of notification: String? = nil) -> Answer {
     if let ask, let answer = AskNotifications.answer(of: action) { return .answer(ask, answer) }
     return switch action {
     case NotificationWords.recoverAction: .recover
     case UNNotificationDismissActionIdentifier: .none
-    default: .open
+    default: notification == NotificationWords.updateIdentifier ? .update : .open
     }
   }
 
@@ -82,8 +88,10 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
   ///   - response: What the person did.
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let ask = response.notification.request.content.userInfo[AskNotifications.idKey] as? String
-    switch Self.answer(to: response.actionIdentifier, ask: ask) {
+    let notification = response.notification.request.identifier
+    switch Self.answer(to: response.actionIdentifier, ask: ask, of: notification) {
     case .open: await open()
+    case .update: await openUpdate()
     case .answer(let id, let answer): await answerAsk(id, answer)
     case .recover:
       // Unstructured, so Notification Center is answered at once while the recovery, which may take a while, runs on.
@@ -107,6 +115,7 @@ nonisolated final class NotificationClicks: NSObject, UNUserNotificationCenterDe
     if let ask = notification.request.content.userInfo[AskNotifications.idKey] as? String {
       return Self.presentation(ask: ask, inView: await askInView())
     }
+    if notification.request.identifier == NotificationWords.updateIdentifier { return [.banner] }
     return Self.presentation(viewerShows: await viewerShows())
   }
 

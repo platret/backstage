@@ -155,6 +155,8 @@
         ViewerStatus.Account(kind: .site, key: "github.com", name: "github.com", added: 1),
         ViewerStatus.Account(kind: .app, key: "com.tinyspeck.slackmacgap", name: "Slack", added: 1),
       ]
+      var update = try snapshot("observing", state: "idle")
+      update.newerVersion = "0.4.0"
       let message = Ask.Message(
         preview: "Release 0.1.1 is out: faster setup and fixes for typing in the helper.",
         length: 70
@@ -190,6 +192,7 @@
         "Service note": serviceNote,
         "Idle note, quit an app": idleNoteQuit,
         "Wrong account": wrongAccount,
+        "Update available": update,
         "Accounts": accounts,
         "Waiting, a message": try asking(Self.ask("a1", kind: .sendKey, message: message)),
         "Waiting, a click": try asking(Self.ask("a2", kind: .click, element: "Send", frame: send), picture: "ask-a2"),

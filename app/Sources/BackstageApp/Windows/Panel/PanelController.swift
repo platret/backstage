@@ -123,6 +123,7 @@ final class PanelController {
       serviceNoteDismissed: serviceNoteDismissed,
       idleNoteDismissed: idleNoteDismissed,
       wrongAccountDismissed: wrongAccountDismissed,
+      newerVersion: links.newerVersion(),
       asks: actions.asks.list,
       askPictures: actions.asks.pictures
     )
@@ -201,6 +202,8 @@ final class PanelController {
     case .dismissIdleNote: idleNoteDismissed = true
     case .dismissWrongAccountNote: wrongAccountDismissed = true
     case .lockForWrongAccount: Task { await lockForWrongAccount() }
+    case .openUpdate: links.openUpdate()
+    case .postponeUpdate: links.postponeUpdate()
     case .showMore: break
     }
   }

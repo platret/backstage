@@ -28,6 +28,12 @@ extension WindowCoordinator {
         self?.openSettings()
         self?.settings?.controller.select(.accounts)
       },
+      newerVersion: { [weak self] in self?.parts?.updates?.offered },
+      openUpdate: { [weak self] in
+        self?.parts?.closePanel()
+        self?.openUpdate()
+      },
+      postponeUpdate: { [weak self] in self?.parts?.updates?.postpone() },
       showAlert: { [weak self] alert in
         self?.parts?.closePanel()
         self?.showAlert(alert)

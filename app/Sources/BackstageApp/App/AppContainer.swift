@@ -42,6 +42,7 @@ final class AppContainer {
   var signals: AttentionSignals?
   /// The notifications of the questions Backstage asks the person; made at launch.
   var askSignals: AskSignals?
+  private(set) var updates: UpdateWatch?
   /// What tells the questions' signals the person may have looked away: the panel closing, and a window going.
   var lookAways: [any NSObjectProtocol] = []
 
@@ -83,8 +84,10 @@ final class AppContainer {
     )
     self.actions = actions
     startSignals()
+    updates = updateWatch()
     startPanel(actions: actions)
     coordinator.launched()
+    updates?.start()
     // Unstructured, as nothing at launch can wait: the offer reads once, and asks only while it should.
     Task { await HomeOffer.offer(commands: commands) }
   }

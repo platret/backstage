@@ -12,6 +12,7 @@ nonisolated enum NotificationWords {
   static let recoverAction = "backstage.recover"
   /// An earlier Open Backstage action's identifier, as Notification Center may still hand it back: it opens Backstage.
   static let openAction = "backstage.open"
+  static let updateIdentifier = "backstage.update"
   /// The helper needs you's title, for every reason.
   static let needsYou = "The helper needs you"
 
@@ -54,6 +55,15 @@ nonisolated enum NotificationWords {
         sounds: false
       )
     }
+  }
+
+  static func update(_ version: String) -> Note {
+    Note(
+      title: "Backstage \(version) is available",
+      body: "Click to install it.",
+      acts: false,
+      sounds: false
+    )
   }
 
   /// The words when a Recover started from the notification did not run: The helper needs you again, saying why.

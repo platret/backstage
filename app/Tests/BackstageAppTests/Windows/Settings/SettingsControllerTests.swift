@@ -35,6 +35,41 @@ struct SettingsControllerTests {
     #expect(commands.ran.filter { $0.first == "update" } == [Action.checkForUpdate.arguments])
   }
 
+  @Test("a newer version found in the background shows in About, but never over an install")
+  func aFoundUpdateShowsInAbout() {
+    let controller = SettingsController.scripted(commands: ScriptedCommands([:]))
+    controller.foundUpdate("0.4.0")
+    #expect(controller.session.update == .answered(.newer("0.4.0")))
+    controller.session.update = .installing("0.4.0")
+    controller.foundUpdate("0.5.0")
+    #expect(controller.session.update == .installing("0.4.0"))
+  }
+
+  @Test("Check automatically is on until the person turns it off, which is kept")
+  func automaticChecksAreKept() {
+    var saved: Bool?
+    let controller = SettingsController.scripted(
+      commands: ScriptedCommands([:]),
+      edit: { $0.preferences.saveChecksForUpdates = { saved = $0 } }
+    )
+    #expect(controller.state.about.checksForUpdates)
+    controller.send(.setChecksForUpdates(false))
+    #expect(!controller.state.about.checksForUpdates)
+    #expect(saved == false)
+  }
+
+  @Test("Check for Updates tells the rest of the app what it heard")
+  func aCheckByHandIsPassedOn() async {
+    let commands = ScriptedCommands(["update": #"{"ok": true, "version": "0.3.0", "latest": "0.4.0", "newer": true}"#])
+    var heard: [UpdateAnswer] = []
+    let controller = SettingsController.scripted(
+      commands: commands,
+      edit: { $0.heardUpdate = { heard.append($0) } }
+    )
+    await controller.checkForUpdates()
+    #expect(heard == [.newer("0.4.0")])
+  }
+
   @Test("Forget asks before it takes the project's section out, then reads the projects again")
   func forgetAsksFirst() async {
     let commands = ScriptedCommands([

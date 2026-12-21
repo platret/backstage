@@ -13,6 +13,14 @@ struct NotificationClicksTests {
     #expect(NotificationClicks.answer(to: UNNotificationDismissActionIdentifier) == .none)
   }
 
+  @Test("a click on the update notification offers the update, and dismissing it does nothing")
+  func theUpdateNotificationOffersTheUpdate() {
+    let update = NotificationWords.updateIdentifier
+    #expect(NotificationClicks.answer(to: UNNotificationDefaultActionIdentifier, of: update) == .update)
+    #expect(NotificationClicks.answer(to: UNNotificationDismissActionIdentifier, of: update) == .none)
+    #expect(!NotificationWords.update("0.4.0").sounds)
+  }
+
   @Test(
     "The helper needs you offers Recover alone, which asks for the Mac to be unlocked and never brings Backstage forward"
   )

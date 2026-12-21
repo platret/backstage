@@ -65,7 +65,8 @@ extension AppContainer: WindowParts {
           let workspace = NSWorkspace.shared
           workspace.activateFileViewerSelecting([URL(fileURLWithPath: path)])
         },
-        chooseApp: { await AppChooser.choose() }
+        chooseApp: { await AppChooser.choose() },
+        heardUpdate: { [weak self] answer in self?.updates?.heard(answer) }
       )
     )
   }

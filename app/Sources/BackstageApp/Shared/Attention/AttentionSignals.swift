@@ -59,6 +59,10 @@ struct AttentionSignals {
     if preferences.loadNotify() { notifier.postRefusal(reason) }
   }
 
+  func announceUpdate(_ version: String) {
+    notifier.postUpdate(version)
+  }
+
   /// The person turned Notify me on or off in Settings. Turning it on asks macOS whether Backstage may notify them,
   /// which macOS asks only the first time; Backstage never asks at launch.
   ///

@@ -50,6 +50,10 @@ public enum PanelEvent: Equatable, Sendable {
   case lockForWrongAccount
   /// OK on the wrong account note: hide it until macOS names the person again.
   case dismissWrongAccountNote
+  /// Install… on the update note: Settings opens on About and asks before it installs.
+  case openUpdate
+  /// Later on the update note: hide it until Backstage opens again or a newer version is out.
+  case postponeUpdate
   /// ⋯: open the menu under its button.
   ///
   /// - Parameter below: The button's frame in the panel, top left first, so the menu opens under it.
