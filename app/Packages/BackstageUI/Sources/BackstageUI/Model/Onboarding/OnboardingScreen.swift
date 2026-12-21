@@ -22,6 +22,7 @@ public enum OnboardingScreen: Equatable, Sendable {
   case helperDone(OnboardingHelperDoneScreenState)
   /// A deleted account's login is still open: Backstage closes it first.
   case closeLeftovers(OnboardingCloseScreenState)
+  case moveToApplications
   /// Something only the person can fix first.
   ///
   /// - Parameter reason: What to fix, in words.

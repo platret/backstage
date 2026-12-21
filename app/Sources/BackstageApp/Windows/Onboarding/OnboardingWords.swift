@@ -25,6 +25,9 @@ enum OnboardingWords {
   static let finishing = "Finishing…"
   /// While Backstage opens in the menu bar.
   static let opening = "Opening Backstage…"
+  static let moving = "Moving Backstage to Applications…"
+  static let notMoved = "Backstage could not move itself. Drag it into Applications in the Finder, then open it there."
+  static let notReopened = "Backstage is in Applications now. Open it from there."
   /// While Done makes the home folder private from the helper.
   static let makingPrivate = "Keeping your home folder private…"
 

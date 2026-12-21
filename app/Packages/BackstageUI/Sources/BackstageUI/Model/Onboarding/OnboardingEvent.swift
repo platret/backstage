@@ -46,6 +46,7 @@ public enum OnboardingEvent: Hashable, Sendable {
   case notNow
   /// Show in Finder, when Backstage.app itself must move or be installed again first.
   case showInFinder
+  case moveToApplications
   /// Allow a permission: open its page in System Settings, with the permission panel beside it.
   ///
   /// - Parameter permission: The permission's id.

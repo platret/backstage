@@ -13,6 +13,7 @@ struct CapsuleButtonBody: View {
   /// The style it is drawn in.
   let style: CapsuleButtonStyle
   @State private var isHovered = false
+  @Environment(\.isOnStage) private var isOnStage
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.isFocused) private var isFocused
   @Environment(\.hoverPaused) private var hoverPaused
@@ -28,7 +29,7 @@ struct CapsuleButtonBody: View {
       .frame(width: isCircle ? style.height : nil)
       .frame(maxWidth: style.fill && !isCircle ? .infinity : nil)
       .frame(height: style.height)
-      .foregroundStyle(style.foreground)
+      .foregroundStyle(isOnStage && style.look == .plain ? Color.velvetText : style.foreground)
       .background { surface(Capsule()) }
       .contentShape(Capsule())
       .overlay {

@@ -43,4 +43,5 @@ struct OnboardingDependencies {
     NSWorkspace.shared
       .activateFileViewerSelecting([url])
   }
+  var move: (@MainActor () async -> String?)? = ApplicationsMove.offered(for: Bundle.main.bundleURL)
 }

@@ -21,6 +21,7 @@ struct Headline: View {
   var tail: String?
   /// How large the title is.
   var size = Size.hero
+  @Environment(\.isOnStage) private var isOnStage
 
   /// The title's lines, centred and read as one header.
   var body: some View {
@@ -82,10 +83,10 @@ struct Headline: View {
   private var statement: some View {
     VStack(spacing: .zero) {
       Text(title)
-        .foregroundStyle(Color.textPrimary)
+        .foregroundStyle(isOnStage ? Color.velvetText : Color.textPrimary)
       if let tail {
         Text(tail)
-          .foregroundStyle(Color.textSecondary)
+          .foregroundStyle(isOnStage ? Color.velvetTextQuiet : Color.textSecondary)
       }
     }
   }

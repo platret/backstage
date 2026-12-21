@@ -33,6 +33,7 @@ nonisolated enum OnboardingRequest: Hashable, Sendable {
   case allow(uid: Int, name: String)
   /// Switch Back, in the helper.
   case switchBack
+  case moveToApplications
   /// The end-to-end check, which the finishing step starts by itself.
   case check
   /// Which agents are installed and connected, which the agents step asks by itself.
@@ -65,7 +66,7 @@ nonisolated enum OnboardingRequest: Hashable, Sendable {
     switch self {
     case .lockAndSwitch, .switchBack: true
     case .useHelper, .createAccount, .chooseAnother, .closeLeftovers, .connectAgents, .complete, .allow,
-      .check, .readAgents, .openSettings, .moveOn:
+      .moveToApplications, .check, .readAgents, .openSettings, .moveOn:
       false
     }
   }
@@ -75,7 +76,7 @@ nonisolated enum OnboardingRequest: Hashable, Sendable {
     switch self {
     case .openSettings, .moveOn: true
     case .useHelper, .createAccount, .lockAndSwitch, .chooseAnother, .closeLeftovers, .connectAgents, .complete,
-      .allow, .switchBack, .check, .readAgents:
+      .allow, .switchBack, .moveToApplications, .check, .readAgents:
       false
     }
   }

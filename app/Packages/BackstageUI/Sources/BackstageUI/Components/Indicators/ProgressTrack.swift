@@ -21,6 +21,7 @@ struct ProgressTrack: View {
   /// What VoiceOver says for the track, such as "Step 2 of 6", from the owner's words.
   let label: String
   @Environment(\.motionReduced) private var reduceMotion
+  @Environment(\.isOnStage) private var isOnStage
 
   /// One segment per step, in a row.
   var body: some View {
@@ -29,7 +30,7 @@ struct ProgressTrack: View {
       ForEach(0..<count, id: \.self) { step in
         let segment = Self.segment(step, current: index)
         Capsule()
-          .fill(Self.fill(segment))
+          .fill(isOnStage ? Self.stageFill(segment) : Self.fill(segment))
           .frame(width: Self.width(segment), height: ProgressTrackLayout.height)
       }
     }
@@ -66,6 +67,14 @@ struct ProgressTrack: View {
     case .done: .fillTrackDone
     case .current: .accent
     case .upcoming: .fillTrack
+    }
+  }
+
+  nonisolated static func stageFill(_ segment: Segment) -> Color {
+    switch segment {
+    case .done: .velvetTrackDone
+    case .current: .velvetText
+    case .upcoming: .velvetTrack
     }
   }
 }

@@ -25,6 +25,7 @@ struct ListRowBody<Detail: View, Trailing: View>: View {
   private let accessibilityChildren: AccessibilityChildBehavior
   /// The control at the row's end.
   private let trailing: Trailing
+  @Environment(\.isOnStage) private var isOnStage
   @Environment(\.drawsListSeparator) private var drawsSeparator
 
   /// Creates a row's body.
@@ -135,7 +136,7 @@ struct ListRowBody<Detail: View, Trailing: View>: View {
         }
         detail
           .textStyle(detailStyle == .path ? .callout : size.detailStyle)
-          .foregroundStyle(detailStyle.color)
+          .foregroundStyle(isOnStage ? Color.velvetTextQuiet : detailStyle.color)
           .lineLimit(detailStyle == .path ? 1 : nil)
           .truncationMode(.middle)
       }

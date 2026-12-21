@@ -65,6 +65,7 @@ struct OnboardingSnapshot {
   /// Whether the helper's first login has run for minutes since Lock and Switch with Backstage there silent, so the
   /// switch screen says it is slow.
   var slowFirstLogin = false
+  var canMove = false
 
   /// The screen the facts and choices lead to.
   var step: OnboardingStep { OnboardingStep(facts: facts, choices: choices) }

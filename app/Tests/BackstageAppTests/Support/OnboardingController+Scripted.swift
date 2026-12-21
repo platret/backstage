@@ -17,6 +17,7 @@ extension OnboardingController {
   ///   - console: The scripted session reading; on-console by default, independent of the test machine.
   ///   - consoleUser: Who has the Mac's screen; this login, `me`, by default.
   ///   - changes: What says something may have changed; one that says nothing unless told, by default.
+  ///   - move: Moves the app to Applications; it cannot by default.
   /// - Returns: The controller, which reads no icon or picture from this Mac and reveals what it shows in the Finder
   ///   into `opened`.
   static func scripted(
@@ -28,7 +29,8 @@ extension OnboardingController {
     mark: @escaping @MainActor (String) -> Void = { _ in },
     console: SessionConsole = SessionConsole(read: { true }),
     consoleUser: @escaping @MainActor () -> String? = { "me" },
-    changes: ScriptedSetupChanges = ScriptedSetupChanges()
+    changes: ScriptedSetupChanges = ScriptedSetupChanges(),
+    move: (@MainActor () async -> String?)? = nil
   ) -> OnboardingController {
     OnboardingController(
       dependencies: OnboardingDependencies(
@@ -44,7 +46,8 @@ extension OnboardingController {
         mark: mark,
         agentIcons: { [:] },
         accountPicture: { _ in nil },
-        reveal: { opened.urls.append($0) }
+        reveal: { opened.urls.append($0) },
+        move: move
       )
     )
   }

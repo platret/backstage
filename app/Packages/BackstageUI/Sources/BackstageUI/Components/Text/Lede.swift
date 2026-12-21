@@ -4,6 +4,7 @@ import SwiftUI
 struct Lede: View {
   /// The sentences.
   let text: String
+  @Environment(\.isOnStage) private var isOnStage
 
   /// 450: the widest a lede runs, so it reads as a paragraph under its title.
   private static let width: CGFloat = 450
@@ -13,7 +14,7 @@ struct Lede: View {
     Text(text)
       .font(Typography.font(.body))
       .lineSpacing(Spacing.xs)
-      .foregroundStyle(Color.textSecondary)
+      .foregroundStyle(isOnStage ? Color.velvetTextQuiet : Color.textSecondary)
       .multilineTextAlignment(.center)
       .frame(maxWidth: Self.width)
       .fixedSize(horizontal: false, vertical: true)

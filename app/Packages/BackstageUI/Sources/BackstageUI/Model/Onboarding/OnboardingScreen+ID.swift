@@ -24,6 +24,7 @@ extension OnboardingScreen {
     case helperDone
     /// The close screen, before and once it closed: the same screen, redrawn in place.
     case closeLeftovers
+    case moveToApplications
     /// A blocked screen, one per reason.
     ///
     /// - Parameter reason: What to fix.
@@ -44,6 +45,7 @@ extension OnboardingScreen {
     case .permissions: .permissions
     case .helperDone: .helperDone
     case .closeLeftovers: .closeLeftovers
+    case .moveToApplications: .moveToApplications
     case .blocked(let reason): .blocked(reason)
     }
   }

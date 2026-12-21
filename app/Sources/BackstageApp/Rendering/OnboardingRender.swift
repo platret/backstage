@@ -11,6 +11,7 @@
       ("00-loading", PreviewStates.onboardingLoading),
       ("00-loading-failed", PreviewStates.onboardingLoadingFailed),
       ("01-welcome", PreviewStates.onboardingWelcome),
+      ("01-move", PreviewStates.onboardingMove),
       ("02-choose", PreviewStates.onboardingChoose),
       ("02-choose-many", PreviewStates.onboardingChooseMany),
       ("02-choose-long", PreviewStates.onboardingChooseLong),
@@ -59,7 +60,14 @@
         PNG.write(
           OnboardingView(state: render.state, form: .constant(form(render.state))) { _ in }
             .environment(\.appIcon, AppIconImage.image)
-            .environment(\.accountPicture, AccountPictureImage.image),
+            .environment(\.accountPicture, AccountPictureImage.image)
+            .environment(
+              \.stageCurtain,
+              .still(
+                width: Int(size(render.state).width) * PNG.scale,
+                height: Int(size(render.state).height) * PNG.scale
+              )
+            ),
           size: size(render.state),
           to: folder.appendingPathComponent("\(render.file).png"),
           appearance: appearance

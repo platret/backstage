@@ -16,6 +16,7 @@ extension OnboardingFooterAction.Title {
     case .notNow: "Not Now"
     case .allowPermission(let permission): "Allow \(permission)…"
     case .showInFinder: "Show in Finder"
+    case .moveToApplications: "Move to Applications"
     case .switchBack: "Switch Back"
     }
   }

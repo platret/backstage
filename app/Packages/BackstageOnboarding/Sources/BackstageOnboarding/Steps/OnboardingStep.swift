@@ -25,6 +25,7 @@ public enum OnboardingStep: Equatable, Hashable, Sendable {
 
   /// A deleted account's login is still open: Backstage closes it before anything goes on, then says so.
   case closeLeftovers
+  case moveToApplications
 
   /// What only the person can fix, in words.
   case blocked(String)

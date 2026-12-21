@@ -116,6 +116,7 @@ final class OnboardingController {
     self.requests = requests
     self.queue = queue
     snapshot.agentIcons = dependencies.agentIcons()
+    snapshot.canMove = dependencies.move != nil
   }
 
   /// The `backstage` command line every action runs.
@@ -160,6 +161,7 @@ final class OnboardingController {
     // Nothing is allowed: the window closes, and the helper asks again the next time Backstage opens there.
     case .notNow: closeRequested = true
     case .showInFinder: dependencies.reveal(dependencies.app)
+    case .moveToApplications: enqueue(.moveToApplications)
     case .openSettings(let id):
       if let permission = Permission.allCases.first(where: { $0.id == id }) { enqueue(.openSettings(permission)) }
     case .closePanel: closePanel()

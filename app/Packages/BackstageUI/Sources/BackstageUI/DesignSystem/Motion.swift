@@ -78,6 +78,7 @@ public enum Motion {
     /// 0.3: a piece moving to a new state, ``Motion/state``'s length; AppKit reads it for the menu bar
     /// panel's height easing to fit.
     public static let state = Duration(seconds: 0.3)
+    static let curtain = Duration(seconds: 0.45)
     /// 0.36: an alert shaking once when its command is refused.
     static let shake = Duration(seconds: 0.36)
     /// 0.4: how long a spinner or a placeholder waits before it shows, so a quick answer never flashes one.
@@ -286,6 +287,8 @@ public enum Motion {
 
   /// A fade: ease out over ``Duration/fade``.
   static var fade: Animation { paced(.easeOut(duration: Duration.fade.seconds)) }
+
+  static var curtain: Animation { paced(.easeOut(duration: Duration.curtain.seconds)) }
 
   /// A badge's colours crossfading from one state to the next: ease out over ``Duration/crossfade``. Only colour
   /// changes, so Reduce Motion keeps it.

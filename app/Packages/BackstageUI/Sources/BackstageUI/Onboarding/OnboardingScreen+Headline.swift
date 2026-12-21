@@ -29,6 +29,8 @@ extension OnboardingScreen {
   static let loadingFailedTitle = "Backstage couldn’t start its setup."
   /// The blocked screen's headline.
   static let blockedTitle = "One thing first."
+  static let moveTitle = "First, a place"
+  static let moveTail = "in Applications."
 
   /// The screen's headline as VoiceOver says it when the screen arrives: its statement and its second line.
   var spokenHeadline: String {
@@ -45,6 +47,7 @@ extension OnboardingScreen {
       case .permissions: [Self.permissionsTitle, Self.permissionsTail]
       case .helperDone(let state): [Self.helperDoneTitle, state.tail]
       case .closeLeftovers(let state): [state.title, state.lede ?? ""]
+      case .moveToApplications: [Self.moveTitle, Self.moveTail]
       case .blocked(let reason): [Self.blockedTitle, reason]
       }
     return lines.joined(separator: " ")

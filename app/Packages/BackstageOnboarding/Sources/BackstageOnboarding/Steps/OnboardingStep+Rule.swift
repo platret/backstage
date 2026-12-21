@@ -18,6 +18,7 @@ extension OnboardingStep {
     {
       return .closeLeftovers
     }
+    if facts.needsMoving, facts.role == .controller { return .moveToApplications }
     if let problem = facts.appProblem { return .blocked(problem) }
     if let problem = facts.setupProblem { return .blocked(problem) }
     if facts.role == .helper {

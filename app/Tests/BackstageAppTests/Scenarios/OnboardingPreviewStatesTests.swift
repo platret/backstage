@@ -68,6 +68,7 @@
     /// The helper's account, the account Backstage asked by Ismayil, with Backstage running there as given.
     ///
     /// - Parameters:
+    ///   - inApplications: Whether Backstage.app is where it must be.
     ///   - running: Whether Backstage's job runs here.
     ///   - accessibility: Whether Accessibility is on.
     ///   - screen: Whether Screen Recording is on.
@@ -76,6 +77,7 @@
     /// - Returns: The facts.
     /// - Throws: When the reply is not a status.
     func helperSide(
+      inApplications: Bool = true,
       running: Bool = true,
       accessibility: Bool = false,
       screen: Bool = false,
@@ -84,7 +86,7 @@
     ) throws -> OnboardingFacts {
       try facts([
         "ok": true, "role": "helper", "me": ["name": "backstage", "realName": me],
-        "app": ["installed": true, "signed": true],
+        "app": ["installed": inApplications, "signed": true],
         "helper": [
           "controller": ["uid": 501, "name": "theiskaa", "realName": asker], "installed": running,
           "running": running, "permissions": ["screenCapture": screen, "accessibility": accessibility],
@@ -110,6 +112,8 @@
     func samplesMatchThePresenter() throws {
       var choose = loaded(try person(), started: true)
       choose.picked = .newAccount
+      var movable = loaded(try person(installed: false))
+      movable.canMove = true
       var many = loaded(
         try person(candidates: [
           ("testaccount", "Test Account"), ("kid", "Guest Kid"),
@@ -247,7 +251,8 @@
         "Helper permission panel, allowed": panelAllowed,
         "Helper permission panel": panel,
         "Helper done": loaded(try helperSide(accessibility: true, screen: true)),
-        "Blocked": loaded(try person(installed: false)),
+        "Move to Applications": movable,
+        "Blocked": loaded(try helperSide(inApplications: false)),
         "Close": close,
         "Close, closing": closing,
         "Close, cancelled": cancelled,

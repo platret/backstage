@@ -1,19 +1,17 @@
 import SwiftUI
 
-/// What Backstage is, before anything is set up, under the real icon. Get Started is the footer's.
 struct WelcomeScreen: View {
-  /// The icon, what Backstage does, and how long setup takes.
   var body: some View {
-    ScreenColumn {
+    PageColumn(width: OnboardingLayout.column, top: StageLayout.columnTop) {
+      StageScene()
       OnboardingHeader(
         title: OnboardingScreen.welcomeTitle,
         tail: OnboardingScreen.welcomeTail,
         lede:
-          "Backstage runs a hidden helper account on this Mac. Your agents open their builds there, click through them and come back with screenshots, while you keep working."
-      ) {
-        AppIcon(tile: OnboardingLayout.welcomeTile)
-      }
-      Note(text: "You set this up once, in about five minutes. After that Backstage runs by itself.")
+          "A hidden helper account on this Mac. Your agents open apps there, click through them and come back with screenshots, while you keep working."
+      )
+      .padding(.top, StageLayout.headlineGap)
+      Note(text: "You set this up once, in about five minutes.")
         .padding(.top, OnboardingLayout.Rhythm.status)
     }
   }
@@ -22,6 +20,8 @@ struct WelcomeScreen: View {
 #if DEBUG
   #Preview("Welcome") {
     WelcomeScreen()
+      .environment(\.isOnStage, true)
+      .background(StageGround())
       .onboardingSample()
   }
 #endif

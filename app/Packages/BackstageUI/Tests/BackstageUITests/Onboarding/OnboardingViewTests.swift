@@ -21,7 +21,7 @@
       let first = PreviewStates.onboardingChoose
       // The next screen under the very same footer, so only the screen above it has anything to change.
       var next = first
-      next.content = PreviewStates.onboardingWelcome.content
+      next.content = PreviewStates.onboardingAgents.content
       let host = NSHostingView(rootView: Self.window(first))
       // As the app hosts it: the window keeps its size, whatever the content would like.
       host.sizingOptions = []

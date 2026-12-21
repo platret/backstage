@@ -32,6 +32,7 @@ public struct OnboardingFooterAction: Equatable, Sendable {
     case allowPermission(String)
     /// Show in Finder, when Backstage.app itself must move or be installed again first.
     case showInFinder
+    case moveToApplications
     /// Switch Back, in the helper.
     case switchBack
 
@@ -41,7 +42,7 @@ public struct OnboardingFooterAction: Equatable, Sendable {
       switch self {
       case .getStarted, .lockAndSwitch, .tryAgain, .checkAgain, .allow, .switchBack: true
       case .back, .chooseAnother, .continue, .createAccount, .done, .closeIt, .notNow, .allowPermission,
-        .showInFinder:
+        .showInFinder, .moveToApplications:
         false
       }
     }

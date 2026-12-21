@@ -73,6 +73,7 @@ extension OnboardingController {
     case .complete: await complete()
     case .allow(let uid, let name): await allow(uid: uid, name: name)
     case .switchBack: await switchBack()
+    case .moveToApplications: await moveToApplications()
     case .check: await check()
     case .readAgents: await readAgents()
     case .openSettings(let permission): openSettings(permission)

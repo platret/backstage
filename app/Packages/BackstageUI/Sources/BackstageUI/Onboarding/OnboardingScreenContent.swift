@@ -44,6 +44,8 @@ struct OnboardingScreenContent: View {
       HelperDoneScreen(state: state, note: note)
     case .closeLeftovers(let state):
       CloseLeftoversScreen(state: state, note: note)
+    case .moveToApplications:
+      MoveScreen(note: note)
     case .blocked(let reason):
       BlockedScreen(reason: reason)
     }

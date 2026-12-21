@@ -6,6 +6,7 @@
         PreviewState(name: "Loading", value: onboardingLoading),
         PreviewState(name: "Loading, failed", value: onboardingLoadingFailed),
         PreviewState(name: "Welcome", value: onboardingWelcome),
+        PreviewState(name: "Move to Applications", value: onboardingMove),
         PreviewState(name: "Choose", value: onboardingChoose),
         PreviewState(name: "Choose, many accounts", value: onboardingChooseMany),
         PreviewState(name: "Choose, a long name", value: onboardingChooseLong),

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// A switch tinted in the accent, its label hidden: the row beside it names it.
 struct AccentSwitchStyle: ToggleStyle {
+  @Environment(\.isOnStage) private var isOnStage
+
   /// Draws the toggle as a switch.
   ///
   /// - Parameter configuration: The toggle's label and state.
@@ -10,7 +12,7 @@ struct AccentSwitchStyle: ToggleStyle {
     Toggle(configuration)
       .toggleStyle(.switch)
       .labelsHidden()
-      .tint(Color.accent)
+      .tint(isOnStage ? Color.success : Color.accent)
   }
 }
 

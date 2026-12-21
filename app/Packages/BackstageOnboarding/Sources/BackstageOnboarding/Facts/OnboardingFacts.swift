@@ -9,6 +9,8 @@ public struct OnboardingFacts: Equatable, Sendable {
   public var myName = ""
   /// Something wrong with the app itself (moved, or not signed).
   public var appProblem: String?
+  /// Backstage.app runs from outside Applications.
+  public internal(set) var needsMoving = false
   /// Why helper setup needs attention in this account after acceptance.
   var setupProblem: String?
   /// Whether a helper has been chosen.
@@ -49,6 +51,7 @@ public struct OnboardingFacts: Equatable, Sendable {
     myName = raw.me?.realName ?? raw.me?.name ?? ""
     if raw.app?.installed == false {
       appProblem = Self.notInApplications
+      needsMoving = true
     } else if raw.app?.signed == false {
       appProblem = Self.notSigned
     }

@@ -205,6 +205,7 @@
           case .screen(let screen):
             switch screen.id {
             case .welcome: "welcome"
+            case .moveToApplications: "moveToApplications"
             case .choose: "choose"
             case .create: "create"
             case .switchToHelper: "switchToHelper"
@@ -222,7 +223,8 @@
       )
       #expect(
         shown == [
-          "loading", "permissionPanel", "welcome", "choose", "create", "switchToHelper", "finishing", "agents", "done",
+          "loading", "permissionPanel", "welcome", "moveToApplications", "choose",
+          "create", "switchToHelper", "finishing", "agents", "done",
           "allow",
           "permissions", "helperDone", "blocked", "closeLeftovers",
         ]

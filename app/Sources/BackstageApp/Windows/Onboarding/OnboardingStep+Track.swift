@@ -25,7 +25,7 @@ extension OnboardingStep {
     case .allow: (0, 3)
     case .permissions: (1, 3)
     case .helperDone: (2, 3)
-    case .closeLeftovers, .blocked: nil
+    case .closeLeftovers, .moveToApplications, .blocked: nil
     }
   }
 }

@@ -8,12 +8,13 @@ struct Note: View {
   var tone = TextTone.quiet
   /// How its lines line up: centred by default, as under a screen's content.
   var alignment = TextAlignment.center
+  @Environment(\.isOnStage) private var isOnStage
 
   /// The small print in its tone.
   var body: some View {
     Text(text)
       .font(Typography.font(.caption))
-      .foregroundStyle(tone.color)
+      .foregroundStyle(isOnStage && tone == .quiet ? Color.velvetTextQuiet : tone.color)
       .multilineTextAlignment(alignment)
       .fixedSize(horizontal: false, vertical: true)
   }

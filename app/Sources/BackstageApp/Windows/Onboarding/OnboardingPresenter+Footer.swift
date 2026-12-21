@@ -22,7 +22,7 @@ extension OnboardingPresenter {
     case .finishing, .agents, .done: finishFooter(snapshot, step: step)
     case .closeLeftovers: closeFooter(snapshot)
     case .allow: allowFooter(snapshot, step: step)
-    case .welcome, .permissions, .helperDone, .blocked: oneActionFooter(snapshot, step: step)
+    case .welcome, .permissions, .helperDone, .moveToApplications, .blocked: oneActionFooter(snapshot, step: step)
     }
   }
 
@@ -60,6 +60,9 @@ extension OnboardingPresenter {
         turn(snapshot)
           .map { allow($0, snapshot: snapshot, isEnabled: idle) }
       case .helperDone: main(.switchBack, .switchBack, isEnabled: idle && snapshot.isOnConsole)
+      case .moveToApplications where snapshot.canMove:
+        main(.moveToApplications, .moveToApplications, isEnabled: idle)
+      case .moveToApplications: main(.showInFinder, .showInFinder, isEnabled: true)
       case .blocked where snapshot.facts.appProblem != nil: main(.showInFinder, .showInFinder, isEnabled: true)
       case .blocked: main(.checkAgain, .checkAgain, isEnabled: true)
       default: nil

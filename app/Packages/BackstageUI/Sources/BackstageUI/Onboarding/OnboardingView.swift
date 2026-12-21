@@ -13,6 +13,9 @@ public struct OnboardingView<DragIcon: View>: View {
   private let dragIcon: DragIcon
   /// Receives what the person does.
   private let send: @MainActor (OnboardingEvent) -> Void
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.motionReduced) private var reduceMotion
+  @Environment(\.stageCurtain) private var stageCurtain
 
   /// Creates the window's content.
   ///
@@ -41,9 +44,17 @@ public struct OnboardingView<DragIcon: View>: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       ScreenActionButton(action: state.footer.next, send: send)
+      Color.clear
+        .frame(height: footerHeight)
+    }
+    .overlay { curtain }
+    .overlay(alignment: .bottom) {
       OnboardingFooter(footer: state.footer, height: footerHeight, send: send)
     }
+    .environment(\.isOnStage, isOnStage)
+    .background { stage }
     .windowSurface()
+    .environment(\.colorScheme, isOnStage ? .dark : colorScheme)
     .onChange(of: screenID) { _, _ in
       if case .screen(let screen) = state.content { announce(screen.spokenHeadline) }
     }
@@ -56,6 +67,29 @@ public struct OnboardingView<DragIcon: View>: View {
   private var screenID: OnboardingScreen.ID? {
     guard case .screen(let screen) = state.content else { return nil }
     return screen.id
+  }
+
+  private var isOnStage: Bool { state.content.isOnStage }
+
+  @ViewBuilder private var stage: some View {
+    if isOnStage {
+      StageGround()
+        .transition(.opacity.animation(Motion.curtain))
+    }
+  }
+
+  @ViewBuilder private var curtain: some View {
+    if let stageCurtain {
+      stageCurtain.draw(state.content.curtain(reduceMotion: reduceMotion))
+        .overlay {
+          if case .loading(problem: nil) = state.content {
+            Spinner(size: IconSize.sPlus, arc: .velvetText, track: .velvetTrack)
+              .appearsAfterDelay()
+          }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
   }
 
   /// The footer's height: the side panel's under the permission panel, the card's under the rest.

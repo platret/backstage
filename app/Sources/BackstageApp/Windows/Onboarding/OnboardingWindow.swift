@@ -66,6 +66,7 @@ final class OnboardingWindow: NSWindow, NSWindowDelegate, WindowPresenting {
         dragIcon: AppDragIcon(app: controller.dependencies.app, help: OnboardingWords.dragHelp, ghost: ghost),
         send: controller.send
       )
+      .environment(\.stageCurtain, .velvet)
     }
     StateTracking.follow(
       { [weak controller] in controller.map { $0.snapshot.guiding != nil } },

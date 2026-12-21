@@ -19,6 +19,20 @@
       note: .none
     )
 
+    /// Opened outside Applications: the offer to move there.
+    @MainActor public static let onboardingMove = OnboardingState(
+      content: .screen(.moveToApplications),
+      footer: OnboardingFooterState(
+        next: OnboardingFooterAction(
+          title: .moveToApplications,
+          event: .moveToApplications,
+          isEnabled: true,
+          isDefault: true
+        )
+      ),
+      note: .none
+    )
+
     /// The helper chosen, not logged in yet: until it answers, another account can be chosen.
     @MainActor public static let onboardingSwitch = OnboardingState(
       content: .screen(.switchToHelper(onboardingSwitchScreen)),

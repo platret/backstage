@@ -54,6 +54,7 @@ enum OnboardingPresenter {
     case .permissions: .permissions(permissions(snapshot))
     case .helperDone: .helperDone(helperDone(snapshot.facts.asker))
     case .closeLeftovers: .closeLeftovers(close(snapshot))
+    case .moveToApplications: .moveToApplications
     case .blocked(let reason): .blocked(reason)
     }
   }

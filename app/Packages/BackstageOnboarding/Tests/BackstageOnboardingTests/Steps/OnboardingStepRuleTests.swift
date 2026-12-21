@@ -21,6 +21,15 @@ struct OnboardingStepRuleTests {
     #expect(step(facts, choices) == .createAccount)
   }
 
+  @Test("an app outside Applications moves there first, but a helper is told instead")
+  func outsideApplications() throws {
+    #expect(step(try facts(["role": "controller", "app": ["installed": false]])) == .moveToApplications)
+    guard case .blocked = step(try facts(["role": "helper", "app": ["installed": false]])) else {
+      Issue.record("a helper cannot move the app")
+      return
+    }
+  }
+
   @Test("the switch screen stays until the helper is allowed, hidden and answering")
   func switchScreen() throws {
     #expect(step(try controller(helper(signedIn: false, answering: false, allowed: false))) == .switchToHelper)
