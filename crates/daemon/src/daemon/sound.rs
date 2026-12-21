@@ -22,6 +22,12 @@ use std::{
 /// rebuilt, so a burst of them rebuilds it once.
 const SETTLE: Duration = Duration::from_millis(300);
 
+/// How often a running mute is checked for the helper's last sound.
+const QUIET: Duration = Duration::from_secs(2);
+
+/// How long after a mute could not be let rest it is tried again.
+const REST_AGAIN: Duration = Duration::from_secs(60);
+
 /// How long a change of the setting waits for the mute to follow it.
 const APPLY: Duration = Duration::from_secs(5);
 
@@ -163,6 +169,8 @@ enum Message {
     Check,
     /// Core Audio changed, in the generation it was then in.
     Changed(Change, u64),
+    /// A mute's IO started or stopped running.
+    Ran,
 }
 
 /// What came of changing the helper's sound.
@@ -206,7 +214,7 @@ impl Sound {
     pub(crate) fn start(uid: u32, home: Option<PathBuf>) -> Self {
         let note = home.map(|home| home.join(crate::helper_paths::ROOT).join(NOTE));
         let muted = note.as_deref().is_none_or(wanted);
-        let supported = CoreAudio::new(uid, Arc::default()).is_some();
+        let supported = CoreAudio::new(uid, Arc::default(), || {}).is_some();
         let (sender, receiver) = mpsc::channel();
         let sound = Self {
             report: Arc::new(Mutex::new(Report {
@@ -316,8 +324,9 @@ trait Audio {
     type Backend: Backend;
     type Listener;
 
-    /// Process taps, or none on a macOS before 14.2.
-    fn backend(&self) -> Option<Self::Backend>;
+    /// Process taps, or none on a macOS before 14.2. The thread at `sender`
+    /// is told whenever a mute's IO starts or stops running.
+    fn backend(&self, sender: Sender<Message>) -> Option<Self::Backend>;
 
     /// The permission, read afresh without asking.
     fn access(&self) -> Access;
@@ -339,8 +348,10 @@ impl Audio for System {
     type Backend = CoreAudio;
     type Listener = Listener;
 
-    fn backend(&self) -> Option<CoreAudio> {
-        CoreAudio::new(self.uid, self.generation.clone())
+    fn backend(&self, sender: Sender<Message>) -> Option<CoreAudio> {
+        CoreAudio::new(self.uid, self.generation.clone(), move || {
+            _ = sender.send(Message::Ran);
+        })
     }
 
     fn access(&self) -> Access {
@@ -381,12 +392,14 @@ struct Driver<A: Audio> {
     rebuild: Option<Instant>,
     /// Rebuilds that failed in a row.
     failures: u32,
+    /// When to look whether the live mute can wait for sound again.
+    rest: Option<Instant>,
 }
 
 impl<A: Audio> Driver<A> {
     fn new(audio: A, note: Option<PathBuf>, sound: &Sound, sender: Sender<Message>) -> Self {
         Self {
-            engine: audio.backend().map(Engine::new),
+            engine: audio.backend(sender.clone()).map(Engine::new),
             audio,
             note,
             report: sound.report.clone(),
@@ -396,6 +409,7 @@ impl<A: Audio> Driver<A> {
             state: State::Unavailable(Reason::Unasked),
             rebuild: None,
             failures: 0,
+            rest: None,
         }
     }
 
@@ -419,11 +433,15 @@ impl<A: Audio> Driver<A> {
         }
     }
 
-    /// When something is due: a rebuild, or another try at ending an
-    /// earlier mute.
+    /// When something is due: a rebuild, a look at whether the live mute can
+    /// rest, or another try at ending an earlier mute.
     fn due(&self) -> Option<Instant> {
         let cleanup = self.engine.as_ref().and_then(Engine::next_retry);
-        self.rebuild.into_iter().chain(cleanup).min()
+        self.rebuild
+            .into_iter()
+            .chain(self.rest)
+            .chain(cleanup)
+            .min()
     }
 
     fn wants(&self) -> bool {
@@ -444,6 +462,10 @@ impl<A: Audio> Driver<A> {
                         self.state = self.mute();
                     }
                 }
+                if self.rest.is_some_and(|at| at <= now) {
+                    self.rest = None;
+                    self.rest();
+                }
                 self.publish();
             }
             Some(Message::Want(muted, answer)) => {
@@ -462,6 +484,7 @@ impl<A: Audio> Driver<A> {
             Some(Message::Check) => {
                 self.apply();
             }
+            Some(Message::Ran) => self.look_after(QUIET),
             // A live mute made before this restart is ended: only its
             // objects still proven ours are destroyed. One made since stays.
             // Listeners added before no longer hear Core Audio.
@@ -478,6 +501,7 @@ impl<A: Audio> Driver<A> {
             // A new helper app is muted at once, so not even its first word
             // plays; one that ended can wait for others to settle.
             Some(Message::Changed(Change::Processes, _)) if self.wants() => {
+                self.look_after(QUIET);
                 let added = self
                     .engine
                     .as_ref()
@@ -497,6 +521,35 @@ impl<A: Audio> Driver<A> {
     /// Rebuild `after` from now, unless a rebuild is due sooner.
     fn soon(&mut self, after: Duration) {
         self.rebuild = Some(self.rebuild.unwrap_or_else(|| Instant::now() + after));
+    }
+
+    /// Look whether the live mute can rest `after` from now, unless a look is
+    /// due sooner.
+    fn look_after(&mut self, after: Duration) {
+        self.rest = Some(self.rest.unwrap_or_else(|| Instant::now() + after));
+    }
+
+    /// Let the live mute wait for sound again once nothing plays, so it stops
+    /// keeping the Mac awake.
+    fn rest(&mut self) {
+        let Some(engine) = &mut self.engine else {
+            return;
+        };
+        if !self.muted.load(Ordering::Relaxed) || self.listener.is_none() {
+            return;
+        }
+        match engine.rest() {
+            Ok(true) => self.look_after(QUIET),
+            Ok(false) => {}
+            Err(Refusal::Failed(error)) => {
+                eprintln!("{}", error.error);
+                self.look_after(REST_AGAIN);
+            }
+            Err(Refusal::Stale) => self.soon(SETTLE),
+            Err(Refusal::Access(_)) => {
+                self.apply();
+            }
+        }
     }
 
     /// Say what the helper's sound is now: the live mute's state, unless
@@ -532,6 +585,7 @@ impl<A: Audio> Driver<A> {
         } else {
             self.listener = None;
             self.rebuild = None;
+            self.rest = None;
         }
         self.state = match plan(wanted, self.engine.is_some(), access) {
             Plan::Mute => self.mute(),

@@ -22,8 +22,7 @@ const AGENT: &str = "client::faults::an_agent_in_its_own_process";
 const SERVICE: &str = "client::faults::a_helper_service_in_its_own_process";
 const LIMIT: Duration = Duration::from_secs(40);
 
-const COMMAND: &str =
-    "echo $$ > pid.new; mv pid.new pid; until [ -e finish ]; do sleep 0.02; done; touch finished";
+const COMMAND: &str = "echo $$ > pid.new; mv pid.new pid; until [ -e finish ]; do [ -d \"$PWD\" ] || exit; sleep 0.02; done; touch finished";
 
 fn client_at(folder: &Path, state: &Path) -> Client {
     let uid = nix::unistd::getuid().as_raw();

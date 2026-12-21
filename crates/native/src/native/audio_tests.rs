@@ -60,7 +60,7 @@ fn a_process_that_could_not_be_read_is_unknown_never_left_out() {
 
 #[test]
 fn a_tap_description_never_restores_an_ended_process_by_its_bundle() {
-    if CoreAudio::new(HELPER, Arc::default()).is_none() {
+    if CoreAudio::new(HELPER, Arc::default(), || {}).is_none() {
         return;
     }
 
@@ -74,7 +74,7 @@ fn a_tap_description_never_restores_an_ended_process_by_its_bundle() {
 
 #[test]
 fn a_tap_description_is_private_muted_and_names_only_its_processes() {
-    if CoreAudio::new(HELPER, Arc::default()).is_none() {
+    if CoreAudio::new(HELPER, Arc::default(), || {}).is_none() {
         return;
     }
 
@@ -132,6 +132,9 @@ struct Fake {
     reassigned: Cell<bool>,
     /// The mutes whose IO started.
     started: RefCell<Vec<u32>>,
+    /// The mutes whose IO runs, and whether a listed process plays.
+    running: RefCell<Vec<u32>>,
+    playing: Cell<bool>,
 }
 
 impl Fake {
@@ -197,6 +200,14 @@ impl Backend for Fake {
             self.restart();
         }
         Ok(mute)
+    }
+
+    fn runs(&self, mute: &u32) -> Result<bool> {
+        Ok(self.running.borrow().contains(mute))
+    }
+
+    fn plays(&self, _: &[AudioObjectID]) -> Result<bool> {
+        Ok(self.playing.get())
     }
 
     fn tear_down(&self, mute: u32) -> Option<u32> {
@@ -456,4 +467,49 @@ fn only_a_process_the_mute_does_not_cover_counts_as_uncovered() {
 
     engine.backend.objects.replace(vec![]);
     assert!(!engine.uncovered().unwrap(), "an ended app is not new");
+}
+
+#[test]
+fn a_mute_still_running_after_the_last_sound_is_replaced_before_it_ends() {
+    let (mut engine, steps) = engine(&[1]);
+    engine.refresh().unwrap();
+    engine.backend.running.borrow_mut().push(1);
+    engine.backend.playing.set(true);
+    assert!(engine.rest().unwrap(), "something plays: look again");
+    assert_eq!(steps.borrow().len(), 1);
+
+    engine.backend.playing.set(false);
+    assert!(!engine.rest().unwrap());
+
+    assert_eq!(
+        *steps.borrow(),
+        [
+            Step::Built(1, vec![1]),
+            Step::Built(2, vec![1]),
+            Step::TornDown(1)
+        ]
+    );
+    assert!(engine.running());
+}
+
+#[test]
+fn a_mute_waiting_for_a_first_sound_is_left_alone() {
+    let (mut engine, steps) = engine(&[1]);
+    assert!(!engine.rest().unwrap(), "nothing is muted yet");
+    engine.refresh().unwrap();
+    assert!(!engine.rest().unwrap());
+
+    assert_eq!(*steps.borrow(), [Step::Built(1, vec![1])]);
+}
+
+#[test]
+fn a_running_mute_that_cannot_be_replaced_stays() {
+    let (mut engine, steps) = engine(&[1]);
+    engine.refresh().unwrap();
+    engine.backend.running.borrow_mut().push(1);
+    engine.backend.refuse.set(true);
+
+    assert!(matches!(engine.rest(), Err(Refusal::Failed(_))));
+    assert!(engine.running());
+    assert_eq!(*steps.borrow(), [Step::Built(1, vec![1])]);
 }

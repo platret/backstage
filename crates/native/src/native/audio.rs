@@ -30,11 +30,13 @@ use objc2_core_audio::{
     AudioObjectRemovePropertyListenerBlock, CATapDescription, CATapMuteBehavior,
     kAudioAggregateDeviceIsPrivateKey, kAudioAggregateDeviceNameKey,
     kAudioAggregateDeviceTapAutoStartKey, kAudioAggregateDeviceTapListKey,
-    kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceUID, kAudioHardwareBadObjectError,
+    kAudioAggregateDeviceUIDKey, kAudioDevicePropertyDeviceIsRunning,
+    kAudioDevicePropertyDeviceUID, kAudioHardwareBadObjectError,
     kAudioHardwarePropertyProcessObjectList, kAudioHardwarePropertyServiceRestarted,
     kAudioHardwareUnknownPropertyError, kAudioObjectPropertyElementMain,
-    kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject, kAudioProcessPropertyPID,
-    kAudioSubTapUIDKey, kAudioTapPropertyUID,
+    kAudioObjectPropertyScopeGlobal, kAudioObjectSystemObject,
+    kAudioProcessPropertyIsRunningOutput, kAudioProcessPropertyPID, kAudioSubTapUIDKey,
+    kAudioTapPropertyUID,
 };
 use objc2_core_audio_types::{AudioBufferList, AudioTimeStamp};
 use objc2_core_foundation::{CFArray, CFBoolean, CFDictionary, CFRetained, CFString, CFType};
@@ -209,6 +211,21 @@ pub trait Backend {
     /// Returns Core Audio's refusal, or that it restarted.
     fn start(&self, mute: &mut Self::Mute, generation: u64) -> Result<()>;
 
+    /// Whether `mute`'s IO runs now rather than waits for a first sound. It
+    /// keeps the Mac awake while it does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure to read it.
+    fn runs(&self, mute: &Self::Mute) -> Result<bool>;
+
+    /// Whether any of `objects` plays now.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure to read one.
+    fn plays(&self, objects: &[AudioObjectID]) -> Result<bool>;
+
     /// End `mute`: destroy each of its objects that is still ours, and let
     /// go of those that are gone. Gives back what could not be checked.
     fn tear_down(&self, mute: Self::Mute) -> Option<Self::Mute>;
@@ -293,6 +310,36 @@ impl<B: Backend> Engine<B> {
     /// [`Refusal::Stale`] when Core Audio restarted, or a process changed,
     /// before IO started.
     pub fn refresh(&mut self) -> std::result::Result<(), Refusal> {
+        self.bring_up(false)
+    }
+
+    /// Let the Mac sleep once the helper is quiet: Core Audio starts a mute's
+    /// IO at the first sound and never lets it wait again, so a mute that
+    /// runs while nothing plays is replaced by one that waits. Whether to
+    /// look again later, because something still plays.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`Engine::refresh`] does, the mute already running kept
+    /// when Core Audio failed.
+    pub fn rest(&mut self) -> std::result::Result<bool, Refusal> {
+        let Some(built) = &self.current else {
+            return Ok(false);
+        };
+        if !self.backend.runs(&built.mute).map_err(Refusal::Failed)? {
+            return Ok(false);
+        }
+        if self
+            .backend
+            .plays(&built.members)
+            .map_err(Refusal::Failed)?
+        {
+            return Ok(true);
+        }
+        self.bring_up(true).map(|()| false)
+    }
+
+    fn bring_up(&mut self, renew: bool) -> std::result::Result<(), Refusal> {
         self.sweep(Instant::now());
         let generation = self.backend.generation();
         self.end_older(generation);
@@ -309,10 +356,11 @@ impl<B: Backend> Engine<B> {
         }
 
         let objects = self.backend.objects().map_err(Refusal::Failed)?;
-        if self
-            .current
-            .as_ref()
-            .is_some_and(|built| built.members == objects)
+        if !renew
+            && self
+                .current
+                .as_ref()
+                .is_some_and(|built| built.members == objects)
         {
             return Ok(());
         }
@@ -458,6 +506,9 @@ pub struct CoreAudio {
     uid: u32,
     /// Core Audio's restarts, counted by whoever hears of them.
     generation: Arc<AtomicU64>,
+    /// Told whenever a mute's IO starts or stops running.
+    ran: Arc<dyn Fn() + Send + Sync>,
+    queue: DispatchRetained<DispatchQueue>,
     create_tap: CreateTap,
     destroy_tap: DestroyTap,
     /// Mutes built so far, which keeps each aggregate device's UID unique.
@@ -474,6 +525,8 @@ pub struct Tap {
     io: Option<(AudioDeviceIOProcID, IoBlock)>,
     /// Whether the IOProc runs.
     running: bool,
+    /// Hears the device's IO start and stop.
+    heard: Option<ListenerBlock>,
 }
 
 /// A Core Audio function present only on macOS 14.2 and later, resolved at
@@ -485,14 +538,21 @@ fn core_audio(symbol: &CStr) -> Option<NonNull<c_void>> {
 
 impl CoreAudio {
     /// Process taps for `uid`, whose generation is the count of Core Audio
-    /// restarts in `generation`; none on a macOS before 14.2, which has none.
-    pub fn new(uid: u32, generation: Arc<AtomicU64>) -> Option<Self> {
+    /// restarts in `generation` and which tells `ran` whenever a mute's IO
+    /// starts or stops running; none on a macOS before 14.2, which has none.
+    pub fn new(
+        uid: u32,
+        generation: Arc<AtomicU64>,
+        ran: impl Fn() + Send + Sync + 'static,
+    ) -> Option<Self> {
         AnyClass::get(c"CATapDescription")?;
         let create = core_audio(c"AudioHardwareCreateProcessTap")?;
         let destroy = core_audio(c"AudioHardwareDestroyProcessTap")?;
         Some(Self {
             uid,
             generation,
+            ran: Arc::new(ran),
+            queue: DispatchQueue::new("com.platret.backstage.sound.mute", None),
             // SAFETY: AudioHardwareCreateProcessTap takes a tap description
             // and writes the new tap's ID, returning an OSStatus.
             create_tap: unsafe { std::mem::transmute::<*mut c_void, CreateTap>(create.as_ptr()) },
@@ -668,6 +728,10 @@ impl Backend for CoreAudio {
             Ok(io) => made.io = Some(io),
             Err(error) => return failed(error, made),
         }
+        match self.hear(device) {
+            Ok(heard) => made.heard = Some(heard),
+            Err(error) => return failed(error, made),
+        }
         Ok(made)
     }
 
@@ -686,6 +750,22 @@ impl Backend for CoreAudio {
         refused("start the device", status)?;
         mute.running = true;
         Ok(())
+    }
+
+    fn runs(&self, mute: &Tap) -> Result<bool> {
+        match &mute.device {
+            Some((device, _)) => flag(*device, kAudioDevicePropertyDeviceIsRunning),
+            None => Ok(false),
+        }
+    }
+
+    fn plays(&self, objects: &[AudioObjectID]) -> Result<bool> {
+        for &object in objects {
+            if flag(object, kAudioProcessPropertyIsRunningOutput)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn tear_down(&self, mut mute: Tap) -> Option<Tap> {
@@ -729,6 +809,38 @@ pub(crate) fn stage(owned: impl Fn() -> Ownership, call: impl FnOnce() -> i32) -
 }
 
 impl CoreAudio {
+    fn hear(&self, device: AudioObjectID) -> Result<ListenerBlock> {
+        let ran = self.ran.clone();
+        let block: ListenerBlock =
+            RcBlock::new(move |_: u32, _: NonNull<AudioObjectPropertyAddress>| ran());
+        let address = address(kAudioDevicePropertyDeviceIsRunning);
+        // SAFETY: a live device, address, queue and block; Core Audio copies
+        // the block until it is removed with the same pointer.
+        let status = unsafe {
+            AudioObjectAddPropertyListenerBlock(
+                device,
+                NonNull::from(&address),
+                Some(&self.queue),
+                RcBlock::as_ptr(&block),
+            )
+        };
+        refused("listen to the device", status)?;
+        Ok(block)
+    }
+
+    fn unhear(&self, device: AudioObjectID, block: &ListenerBlock) {
+        let address = address(kAudioDevicePropertyDeviceIsRunning);
+        // SAFETY: the device, address, queue and block it was added with.
+        unsafe {
+            AudioObjectRemovePropertyListenerBlock(
+                device,
+                NonNull::from(&address),
+                Some(&self.queue),
+                RcBlock::as_ptr(block),
+            )
+        };
+    }
+
     /// Take the next stage of ending `mute`, in order: stop its IO, destroy
     /// its IOProc, its device, then its tap. None when nothing is left.
     fn advance(&self, mute: &mut Tap) -> Option<Stage> {
@@ -756,9 +868,14 @@ impl CoreAudio {
                     stage
                 }
                 None => {
-                    // SAFETY: a device this backend made, its UID just checked.
-                    let stage = stage(owned, || unsafe {
-                        AudioHardwareDestroyAggregateDevice(device)
+                    let heard = mute.heard.take();
+                    let stage = stage(owned, || {
+                        if let Some(heard) = &heard {
+                            self.unhear(device, heard);
+                        }
+                        // SAFETY: a device this backend made, its UID just
+                        // checked.
+                        unsafe { AudioHardwareDestroyAggregateDevice(device) }
                     });
                     if stage == Stage::Done {
                         mute.device = None;
@@ -770,6 +887,7 @@ impl CoreAudio {
                 mute.device = None;
                 mute.io = None;
                 mute.running = false;
+                mute.heard = None;
             }
             return Some(stage);
         }
@@ -854,6 +972,29 @@ fn process_pid(object: AudioObjectID) -> Result<Option<i32>> {
         // The process ended, and its object with it.
         status if status == kAudioHardwareBadObjectError => Ok(None),
         status => Err(failed("read a process", status)),
+    }
+}
+
+/// Whether `object`'s yes-or-no property is a yes; a no when it is gone.
+fn flag(object: AudioObjectID, selector: AudioObjectPropertySelector) -> Result<bool> {
+    let address = address(selector);
+    let mut value = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: the address and size describe `value`, one 32-bit flag.
+    let status = unsafe {
+        AudioObjectGetPropertyData(
+            object,
+            NonNull::from(&address),
+            0,
+            std::ptr::null(),
+            NonNull::from(&mut size),
+            NonNull::from(&mut value).cast(),
+        )
+    };
+    match status {
+        0 => Ok(value != 0),
+        status if status == kAudioHardwareBadObjectError => Ok(false),
+        status => Err(failed("read whether sound runs", status)),
     }
 }
 

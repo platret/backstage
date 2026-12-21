@@ -178,6 +178,9 @@ struct Fake {
     unreadable: Rc<Cell<bool>>,
     /// Core Audio refuses to be listened to.
     deaf: Rc<Cell<bool>>,
+    /// The mute whose IO runs, and whether a helper app plays.
+    running: Rc<Cell<u32>>,
+    playing: Rc<Cell<bool>>,
 }
 
 impl Fake {
@@ -227,6 +230,14 @@ impl Backend for Fake {
         Ok(mute)
     }
 
+    fn runs(&self, mute: &u32) -> Result<bool> {
+        Ok(self.running.get() == *mute)
+    }
+
+    fn plays(&self, _: &[u32]) -> Result<bool> {
+        Ok(self.playing.get())
+    }
+
     fn tear_down(&self, mute: u32) -> Option<u32> {
         if self.unreadable.get() {
             return Some(mute);
@@ -240,7 +251,7 @@ impl Audio for Fake {
     type Backend = Fake;
     type Listener = ();
 
-    fn backend(&self) -> Option<Fake> {
+    fn backend(&self, _: Sender<Message>) -> Option<Fake> {
         Some(self.clone())
     }
 
@@ -489,6 +500,7 @@ fn an_earlier_mute_not_ended_by_a_good_rebuild_is_still_tried_again() {
     driver.handle(Some(Message::Changed(Change::Processes, 0)));
     tick(&mut driver);
     assert_eq!(said(&driver), MUTED);
+    look(&mut driver);
     assert!(driver.due().is_some(), "the earlier mute is tried again");
 
     driver.audio.unreadable.set(false);
@@ -554,5 +566,76 @@ fn a_new_helper_app_is_muted_at_once_and_an_ended_one_waits_to_settle() {
             Step::Built(2),
             Step::TornDown(1)
         ]
+    );
+}
+
+/// Let the look at whether the mute can rest fall due now.
+fn look(driver: &mut Driver<Fake>) {
+    assert!(driver.rest.is_some(), "no look is due");
+    driver.rest = Some(Instant::now());
+    driver.handle(None);
+}
+
+#[test]
+fn a_mute_rests_soon_after_the_last_sound_without_anyone_changing_the_setting() {
+    let (mut driver, steps) = muted();
+    driver.audio.running.set(1);
+    driver.audio.playing.set(true);
+    driver.handle(Some(Message::Ran));
+    look(&mut driver);
+    assert!(driver.rest.is_some(), "it plays: look again");
+
+    driver.audio.playing.set(false);
+    look(&mut driver);
+
+    assert!(driver.rest.is_none(), "nothing runs: no more looks");
+    assert_eq!(said(&driver), MUTED);
+    assert_eq!(
+        *steps.borrow(),
+        [
+            Step::Listened,
+            Step::Built(1),
+            Step::Built(2),
+            Step::TornDown(1)
+        ]
+    );
+}
+
+#[test]
+fn a_mute_that_cannot_rest_yet_stays_and_is_tried_again() {
+    let (mut driver, steps) = muted();
+    driver.audio.running.set(1);
+    driver.audio.refuse.set(true);
+    driver.handle(Some(Message::Ran));
+    look(&mut driver);
+    assert!(driver.rest.is_some());
+    assert_eq!(said(&driver), MUTED);
+
+    driver.audio.refuse.set(false);
+    look(&mut driver);
+    assert_eq!(
+        *steps.borrow(),
+        [
+            Step::Listened,
+            Step::Built(1),
+            Step::Built(2),
+            Step::TornDown(1)
+        ]
+    );
+}
+
+#[test]
+fn sound_turned_on_is_never_muted_again_by_a_look_still_due() {
+    let (mut driver, steps) = muted();
+    driver.audio.running.set(1);
+    driver.handle(Some(Message::Ran));
+    assert_eq!(choose(&mut driver, false), Some(ON));
+    driver.handle(Some(Message::Ran));
+    look(&mut driver);
+
+    assert_eq!(said(&driver), ON);
+    assert_eq!(
+        *steps.borrow(),
+        [Step::Listened, Step::Built(1), Step::TornDown(1)]
     );
 }
