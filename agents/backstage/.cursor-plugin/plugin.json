@@ -1,6 +1,6 @@
 {
   "name": "backstage",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Test Mac apps in a hidden helper login while the person keeps using their desktop.",
   "author": { "name": "platret" },
   "homepage": "https://github.com/platret/backstage",
