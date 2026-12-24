@@ -49,6 +49,9 @@
 /img/icon.svg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/img/lernspur.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /img/log-in.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
@@ -61,7 +64,13 @@
 /img/share.jpg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/img/side-eye.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /img/stop.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/tabbit.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /img/touch-icon.png

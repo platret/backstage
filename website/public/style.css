@@ -1239,8 +1239,76 @@ footer {
   font-size: 15px;
 }
 
-footer p:last-child a {
+footer > p:last-child a {
   margin-left: 20px;
+}
+
+.more {
+  width: 100%;
+  margin-bottom: 28px;
+  text-align: left;
+}
+
+.more h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.55;
+  letter-spacing: 0;
+  text-shadow: inherit;
+}
+
+.more ul {
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 32px;
+}
+
+.more li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 0;
+  line-height: 1.4;
+}
+
+.more img {
+  flex: none;
+  border-radius: 9px;
+}
+
+.more a {
+  font-weight: 650;
+}
+
+.more a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.more p {
+  color: #f9e1d8;
+  text-wrap: balance;
+}
+
+.more a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.more a:focus-visible {
+  background: none;
+  outline: none;
+}
+
+.more a:focus-visible::after {
+  inset: 0 -8px;
+  border-radius: 14px;
+  outline: 3px solid var(--cream);
 }
 
 .finale .small,
@@ -1334,14 +1402,14 @@ footer {
     justify-content: center;
   }
 
-  footer p:last-child {
+  footer > p:last-child {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 0 20px;
   }
 
-  footer p:last-child a {
+  footer > p:last-child a {
     margin-left: 0;
     padding: 10px 0;
   }
@@ -1357,6 +1425,10 @@ footer {
   .finale {
     --dusk: 580px;
     --spot: 90%;
+  }
+
+  .more ul {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .views .window {
