@@ -4,6 +4,7 @@ import { SPEECH, layout, paint } from './desktop.js';
 const page = document.documentElement;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const slim = matchMedia('(max-width: 860px)');
+const small = matchMedia('(max-width: 600px)');
 const theatre = document.querySelector('[data-theatre]');
 const part = (name, within = theatre) => within.querySelector(`[data-${name}]`);
 
@@ -367,8 +368,9 @@ function take() {
   settle();
   changed = false;
   send(theirs, slim.matches ? [87, 8] : [55, 86]);
-  mine.x.jump(slim.matches ? 72 : 60);
-  mine.y.jump(slim.matches ? 13 : 74);
+  const [x, y] = small.matches ? [43, 27] : slim.matches ? [72, 13] : [60, 74];
+  mine.x.jump(x);
+  mine.y.jump(y);
   change(
     { open: true, wide: true, held: true },
     'You have control. The agent waits. The booking window comes after this panel: you can move it, type and press its buttons.',
