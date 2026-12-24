@@ -1441,8 +1441,13 @@ footer {
 
   .nav nav {
     --get: 112px;
-    gap: 16px;
+    gap: 0;
+    margin-right: -7px;
     font-size: 15px;
+  }
+
+  .nav nav a {
+    padding: 11px 7px;
   }
 
   .acting .brand span {
@@ -1450,7 +1455,7 @@ footer {
   }
 
   .acting nav {
-    translate: calc(-14px - var(--get)) 0;
+    translate: calc(-12px - var(--get)) 0;
   }
 
   .get {
@@ -1468,6 +1473,41 @@ footer {
 
   .pause {
     right: 16px;
+  }
+}
+
+@media (max-width: 385px) {
+  .nav {
+    padding: 0 12px;
+  }
+
+  .nav nav {
+    --get: 104px;
+    margin-right: -6px;
+    font-size: 14px;
+  }
+
+  .nav nav a {
+    padding: 11px 6px;
+  }
+
+  .acting nav {
+    translate: calc(-10px - var(--get)) 0;
+  }
+
+  .get {
+    right: 12px;
+    width: 104px;
+  }
+
+  .get .button {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 349px) {
+  .guides {
+    display: none;
   }
 }
 
