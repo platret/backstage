@@ -112,9 +112,29 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid #f08a5d;
+  outline: 3px solid var(--cream);
   outline-offset: 3px;
   border-radius: 6px;
+  box-shadow: 0 0 0 9px var(--stage-top);
+}
+
+.button:focus-visible,
+.users button:focus-visible {
+  border-radius: 999px;
+}
+
+.sheet :focus-visible {
+  outline-color: var(--red);
+  box-shadow: none;
+}
+
+.sheet .private :focus-visible {
+  outline-color: var(--cream);
+}
+
+footer a:focus-visible {
+  background: var(--stage-top);
+  box-shadow: none;
 }
 
 h1,
@@ -968,6 +988,15 @@ details p {
   position: absolute;
   inset: 0;
   border-radius: 18px;
+}
+
+.choice button:focus-visible {
+  outline: none;
+}
+
+.choice button:focus-visible::after {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
 }
 
 .choice p {
