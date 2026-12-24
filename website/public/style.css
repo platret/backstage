@@ -1459,6 +1459,11 @@ footer {
     padding: 11px 7px;
   }
 
+  .nav nav a:focus-visible {
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+
   .acting .brand span {
     opacity: 0;
   }
