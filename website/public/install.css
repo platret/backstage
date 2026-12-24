@@ -130,7 +130,21 @@ html:not(.scripted) .command button {
   white-space: nowrap;
 }
 
-.install p code {
+.faq h3 {
+  padding-bottom: 16px;
+  font-size: 18px;
+  color: var(--ink-quiet);
+}
+
+.faq * + h3 {
+  margin-top: 56px;
+}
+
+.faq details:has(+ h3) {
+  border-bottom: 1px solid var(--line);
+}
+
+:is(.install p, .faq) code {
   font:
     500 0.88em/1.5 ui-monospace,
     'SF Mono',
@@ -144,8 +158,19 @@ html:not(.scripted) .command button {
   box-decoration-break: clone;
 }
 
+.faq p + p {
+  margin-top: -14px;
+}
+
+.asked p {
+  margin-top: 16px;
+  max-width: 17em;
+  color: var(--ink-quiet);
+}
+
 @media (min-width: 861px) {
-  .setup picture {
+  .setup picture,
+  .asked {
     position: sticky;
     top: calc(var(--bar) + 40px);
     align-self: start;
@@ -160,6 +185,14 @@ html:not(.scripted) .command button {
 
   .ways {
     margin-top: 36px;
+  }
+
+  .asked p {
+    max-width: 30em;
+  }
+
+  .faq * + h3 {
+    margin-top: 44px;
   }
 }
 

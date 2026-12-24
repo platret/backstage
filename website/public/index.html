@@ -740,8 +740,16 @@
         </section>
 
         <section class="block" id="questions">
-          <h2>Questions</h2>
+          <div class="asked">
+            <h2>Questions</h2>
+            <p>
+              The
+              <a href="https://github.com/platret/backstage/blob/main/docs/README.md">guides</a>
+              have the full details.
+            </p>
+          </div>
           <div class="faq">
+            <h3>Before you install</h3>
             <details>
               <summary>Is it really free?</summary>
               <p>
@@ -765,11 +773,15 @@
               </p>
             </details>
             <details>
-              <summary>Are my files completely out of reach?</summary>
+              <summary>What doesn’t work yet?</summary>
               <p>
-                Setup can make your home folder private, so the second account can’t open it. Some
-                places are shared by every account on a Mac, such as the Shared folder and most
-                external drives.
+                Safari and other WebKit pages can stay blank in the helper, so use Google Chrome or
+                Firefox there. Save and Open windows may not react, and files can’t be dragged and
+                dropped.
+              </p>
+              <p>
+                A few apps, such as Tailscale, run in only one account at a time. While yours is
+                open, the helper can’t open it.
               </p>
             </details>
             <details>
@@ -778,6 +790,86 @@
                 Backstage is a fork of <a href="https://github.com/InsaneArts/atlas">Atlas</a> by
                 InsaneArts. It keeps the same idea and works on what happens when things go wrong:
                 crashes, stopped agents, leftover files and secrets.
+              </p>
+            </details>
+            <h3>What it can reach and what it keeps</h3>
+            <details>
+              <summary>What can the second account reach?</summary>
+              <p>
+                Its own files, and what your Mac shares between accounts: the network, servers on
+                <code>localhost</code>, your speakers, the list of running programs,
+                <code>/Users/Shared</code> and most external drives.
+              </p>
+              <p>
+                Your Desktop, Documents, Downloads and Library are private. A folder you made
+                yourself, such as <code>~/code</code>, usually isn’t. The last setup screen has a
+                switch, normally on, that keeps the helper out of your whole home folder.
+              </p>
+            </details>
+            <details>
+              <summary>What can’t it reach?</summary>
+              <p>
+                Your pointer, your keyboard and your sign-ins. Clicks and keys go only to the
+                helper’s own session, and it has its own clipboard and its own empty keychain.
+              </p>
+              <p>
+                Backstage refuses to copy in browser profiles, keychains, SSH keys and
+                <code>.env</code> files. It doesn’t recognize every secret: a password in an
+                ordinary text file passes.
+              </p>
+            </details>
+            <details>
+              <summary>Is it a sandbox?</summary>
+              <p>
+                No. Backstage prevents accidents. It does not hold back an agent that breaks the
+                rules on purpose. The agent itself runs in your account and can read what you can,
+                as it does without Backstage.
+              </p>
+            </details>
+            <details>
+              <summary>What are the permissions for?</summary>
+              <p>
+                Accessibility lets Backstage click and type in the helper. Screen Recording lets it
+                capture the helper’s screen. You give both in the helper, not in your own account.
+              </p>
+              <p>
+                macOS also asks there to record audio. That is only for keeping the helper’s apps
+                silent on your speakers. Backstage never reads the sound.
+              </p>
+            </details>
+            <details>
+              <summary>What does Backstage store, and for how long?</summary>
+              <p>
+                Pictures of the helper’s screen before and after each action, with the text the
+                agent typed, for 7 days and up to 500 MB. Text typed into a password field is never
+                kept. The pictures stay on your Mac, and no agent is given one.
+              </p>
+              <p>
+                A log of what was done, without typed text or window titles, for 30 days. In
+                Settings, under Activity, you can change how long pictures are kept, turn them off
+                or delete them all.
+              </p>
+            </details>
+            <h3>Later on</h3>
+            <details>
+              <summary>What do I do after a restart?</summary>
+              <p>
+                Log in to the helper once, then switch back to your own account without logging it
+                out. You don’t have to set anything up again.
+              </p>
+            </details>
+            <details>
+              <summary>How do I remove it?</summary>
+              <p>
+                Run <code>backstage uninstall</code> in a terminal in your own account. It logs the
+                helper out, disconnects your agents, deletes Backstage’s settings, pictures and
+                logs, and moves the app to the Trash. It keeps the helper account and its files.
+              </p>
+              <p>
+                To delete that account and its files as well, run
+                <code>backstage uninstall --remove-helper</code> instead. The macOS permissions and
+                a few display settings stay behind. If you installed with Homebrew, finish with
+                <code>brew uninstall --cask --force backstage</code>.
               </p>
             </details>
           </div>
