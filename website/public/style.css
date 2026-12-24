@@ -1083,9 +1083,11 @@ details p {
 }
 
 #questions {
+  --line: #ddd2d3;
   display: grid;
   grid-template-columns: 1fr 2fr;
   gap: 32px 72px;
+  background: var(--tint);
 }
 
 details {
