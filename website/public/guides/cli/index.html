@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="en" class="docs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The backstage command: command-line guide</title>
+    <meta
+      name="description"
+      content="Which command does what, and how to read its output and exit status."
+    />
+    <link rel="canonical" href="https://backstage.alexplatret.com/guides/cli/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/touch-icon.png" />
+    <meta name="theme-color" content="#24060d" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Backstage" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://backstage.alexplatret.com/guides/cli/" />
+    <meta property="og:title" content="The backstage command: command-line guide" />
+    <meta
+      property="og:description"
+      content="Which command does what, and how to read its output and exit status."
+    />
+    <meta property="og:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A stage with red curtains, the words “A hidden second user on your Mac, for AI.” and a laptop whose desktop is drawn aside like a curtain."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="The backstage command: command-line guide" />
+    <meta
+      name="twitter:description"
+      content="Which command does what, and how to read its output and exit status."
+    />
+    <meta name="twitter:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <link rel="preload" href="/fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/guides.css" />
+    <script src="/boot.js"></script>
+    <script src="/bar.js" type="module"></script>
+    <script src="/guides.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav acting" data-bar>
+      <a class="brand" href="/"
+        ><img src="/img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a aria-current="true" href="/guides/">Guides</a>
+        <a href="/changelog/">Changelog</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
+    <main id="main">
+      <div class="stage">
+        <h1><span class="whole">Command-line</span> guide</h1>
+      </div>
+      <div class="sheet reading">
+        <div class="jump" data-jump>
+          <details class="all" name="jump">
+            <summary>Guides</summary>
+            <nav aria-label="Guides">
+              <ul>
+                <li>
+                  <span>Start here</span>
+                  <ul>
+                    <li><a href="/guides/getting-started/">Getting started</a></li>
+                    <li><a href="/guides/agents/">Agent connections</a></li>
+                    <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look after it</span>
+                  <ul>
+                    <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                    <li><a href="/guides/maintenance/">Maintenance</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look it up</span>
+                  <ul>
+                    <li><a aria-current="page" href="/guides/cli/">Command-line guide</a></li>
+                    <li><a href="/guides/configuration/">Configuration</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>What’s new</span>
+                  <ul>
+                    <li><a href="/changelog/">Changelog</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </nav>
+          </details>
+          <details name="jump">
+            <summary>On this page</summary>
+            <nav aria-label="On this page">
+              <ul>
+                <li><a href="#find-a-command">Find a command</a></li>
+                <li><a href="#global-options-and-output">Global options and output</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
+        <nav class="side" aria-label="Guides">
+          <ul>
+            <li>
+              <span>Start here</span>
+              <ul>
+                <li><a href="/guides/getting-started/">Getting started</a></li>
+                <li><a href="/guides/agents/">Agent connections</a></li>
+                <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look after it</span>
+              <ul>
+                <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                <li><a href="/guides/maintenance/">Maintenance</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look it up</span>
+              <ul>
+                <li><a aria-current="page" href="/guides/cli/">Command-line guide</a></li>
+                <li><a href="/guides/configuration/">Configuration</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>What’s new</span>
+              <ul>
+                <li><a href="/changelog/">Changelog</a></li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+        <article class="prose">
+          <p>
+            The <code class="whole">backstage</code> command checks the helper, observes its desktop
+            and sends actions to apps there. Run it from your own account. This page helps you
+            choose a command and interpret its result; the
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/commands.md"
+              >generated command reference</a
+            >
+            lists every public command’s exact options.
+          </p>
+          <h2 id="find-a-command"><a href="#find-a-command">Find a command</a></h2>
+          <p>
+            <code class="whole">backstage</code> alone or
+            <code class="whole">backstage --help</code> shows the command groups. Add
+            <code class="whole">--help</code> at any level to read its options without performing
+            the operation:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage --help
+backstage screenshot --help
+backstage agents install --help
+backstage environment rollback --help</code></pre>
+          </div>
+          <h3 id="get-started"><a href="#get-started">Get started</a></h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">init</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Set up the helper interactively. See
+                    <a href="/guides/getting-started/">Getting started</a>.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">doctor</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Check readiness and read the next steps. In JSON mode, a ready helper answers
+                    only <code class="whole">ready</code> and any warnings.
+                    <code class="whole">--verbose</code> includes every check and the full status;
+                    <code class="whole">--login-timing</code> reports the recent login’s timing
+                    instead.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">agents</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Show or change <a href="/guides/agents/">agent connections</a>.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">menubar</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Start the menu bar panel. <code class="whole">--login on</code>,
+                    <code class="whole">--login off</code> and
+                    <code class="whole">--login status</code> manage Open at Login.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            <code class="whole">backstage agents status</code> reports connections, and
+            <code>backstage agents status --brief</code> gives a short session summary.
+            <code class="whole">install</code> and <code class="whole">remove</code> accept host
+            selectors. <code class="whole">project DIR</code> adds project instructions;
+            <code class="whole">forget DIR</code> removes Backstage’s sections. See the
+            <a href="/guides/agents/">connection guide</a> for the selectors and refresh steps.
+          </p>
+          <p>
+            <code class="whole">--grok-build</code> selects the local Grok Build connection. Its
+            status checks registration files; verify actual loading in a fresh Grok Build session.
+            An owned Grok Build registration can be removed even if the host has already been
+            uninstalled.
+          </p>
+          <h3 id="look-at-the-helper"><a href="#look-at-the-helper">Look at the helper</a></h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">screenshot</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Save a PNG and report its path, origin and coordinate scale.
+                    <code class="whole">capture</code> is an alias;
+                    <code class="whole">--app</code> or <code class="whole">--pid</code> shows one
+                    app’s windows, <code class="whole">--region X,Y,W,H</code> one part of the
+                    display, and <code class="whole">--max-dimension</code> limits the longer image
+                    edge (0 for the full size). Unless it is given, a picture has at most one pixel
+                    per display point and at most 1456 px on its longer side, so a Retina display
+                    costs no more than a standard one. When nothing changed since the last
+                    screenshot of the same view, the reply says
+                    <code class="whole">unchanged: true</code> and names the earlier file;
+                    <code class="whole">--new-file</code> saves a new one anyway.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">windows</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>List windows, optionally filtered by <code class="whole">--app</code>.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">elements</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Inspect accessibility elements by app, role or name: 50 at most (<code
+                      class="whole"
+                      >--max</code
+                    >
+                    changes it). Repeat <code class="whole">--name</code> for any of several names;
+                    <code class="whole">--page</code> keeps only what a web page shows;
+                    <code class="whole">--values</code> keeps each element’s role, name, value and
+                    state; <code class="whole">--full</code> shows every attribute. A
+                    <code class="whole">--name</code> that matches nothing lists the closest names
+                    in <code class="whole">candidates</code>, and with several names
+                    <code class="whole">unmatched</code> says which.
+                    <code class="whole">look</code> names the listing for
+                    <code class="whole">click --ref LOOK.INDEX</code>.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">apps</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    List running helper apps and their names: apps with a Dock icon and menu bar
+                    apps that are not part of macOS. <code class="whole">--all</code> adds macOS’s
+                    own background processes.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">status</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Inspect the helper’s identity, session and permissions.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">activity</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    List what this agent session did in the helper: recent actions, screenshots,
+                    open copies, applied environment plans and unknown outcomes.
+                    <code class="whole">--all</code> lists every session’s;
+                    <code class="whole">--session KEY</code> another one’s. Claude Code, Codex,
+                    opencode and Pi name their session themselves; set
+                    <code class="whole">BACKSTAGE_SESSION=NAME</code> elsewhere. Each task named
+                    with <code class="whole">BACKSTAGE_TASK=NAME</code> is listed with what it left.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Use <code class="whole">doctor</code> to decide whether a task can start. Use the
+            observation commands to decide what to do inside an app. A screenshot’s pixels are not
+            necessarily display points: the display point for pixel (px, py) is
+            <code class="whole">origin</code> + pixel × <code class="whole">pointsPerPixel</code>,
+            and <code class="whole">origin</code> is 0,0 for a full screenshot.
+          </p>
+          <p>
+            Read web pages with
+            <code>backstage elements --app &quot;Google Chrome&quot; --name LABEL</code>, or the
+            whole page without the browser’s controls with <code class="whole">--page</code>; use
+            named clicks and <code class="whole">type --field LABEL</code>, and screenshots to check
+            visibility. Secure field values are omitted. Default listings omit empty groups before
+            applying <code class="whole">--max</code>; only
+            <code class="whole">scanned</code> counts them. <code class="whole">--full</code> and
+            filters keep them. <code class="whole">scanIncomplete</code> and
+            <code class="whole">scan</code> report unread content or limits.
+          </p>
+          <h3 id="act-in-the-helper"><a href="#act-in-the-helper">Act in the helper</a></h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">click</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Bring a named element or window forward, check it, then click. With a point,
+                    <code class="whole">--app</code> sends it only into that app,
+                    <code class="whole">--window</code> only into that window. With
+                    <code class="whole">--ref LOOK.INDEX</code> from
+                    <code class="whole">elements</code>, it clicks that very element, or refuses
+                    when it is gone or changed.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">element</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Act on an element of a listing, <code class="whole">--ref LOOK.INDEX</code> from
+                    <code class="whole">elements</code>, through Accessibility:
+                    <code class="whole">press</code>,
+                    <code class="whole">set-value --value TEXT</code>,
+                    <code class="whole">check</code>, <code class="whole">uncheck</code>,
+                    <code class="whole">pick --option LOOK.INDEX</code>,
+                    <code class="whole">expand</code>, <code class="whole">collapse</code> or
+                    <code class="whole">scroll-into-view</code>. No pointer or key event is sent and
+                    nothing takes focus; an element already as asked is left alone.
+                    <code class="whole">verification</code> says whether it reads as asked
+                    afterwards: <code class="whole">matched</code>,
+                    <code class="whole">mismatch</code> or <code class="whole">not-checked</code>.
+                    An unsupported action or a password field’s value is refused, never clicked
+                    instead.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">type</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Type text from an argument or <code class="whole">--stdin</code>.
+                    <code class="whole">--app</code> sends it only into that app,
+                    <code class="whole">--window</code> selects a document and
+                    <code class="whole">--field</code> establishes a named field where supported.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">key</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Press keys or chords such as <code class="whole">cmd+s</code> or
+                    <code class="whole">escape return</code>. <code class="whole">--app</code> sends
+                    them only into that app; <code class="whole">--window</code> and
+                    <code class="whole">--field</code> are checked before the first key.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">move</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Move the pointer to a display point.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">drag</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Drag between two points. Native file and item drag and drop is not supported.
+                    <code class="whole">--app</code> sends it only into that app,
+                    <code class="whole">--window</code> only from that window.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">scroll</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Scroll at a point with <code class="whole">--dx</code> or
+                    <code class="whole">--dy</code>. <code class="whole">--app</code> sends it only
+                    into that app, <code class="whole">--window</code> only into that window.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">input</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Send a bounded JSON array of actions, directly or from
+                    <code class="whole">@actions.json</code>. <code class="whole">--app</code> sends
+                    them only into that app.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">open</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Open an app, file or URL in the helper. <code class="whole">--app</code> selects
+                    an app; <code class="whole">--env NAME=VALUE</code> passes a launch variable.
+                    Web pages for a Chromium browser that is already running open in a window of
+                    their own. When a browser that was already running shows exactly one new window,
+                    Backstage notes it so <code class="whole">cleanup</code> can close it. An app
+                    this task installed opens before any other of its name, and one cleanup moved
+                    aside never does.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">close</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Quit one app with <code class="whole">--app</code>, by the name it shows or its
+                    bundle’s file name, as <code class="whole">open</code> takes it.
+                    <code class="whole">--all</code> quits every app left open, another agent’s too.
+                    In an agent session it leaves another session’s copies.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">cleanup</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    See what this task left in the helper; <code class="whole">--apply</code> quits
+                    what runs from its copies and installs, rolls its copies into the helper back
+                    newest first, moves its installs aside in the helper (held, then removed after 7
+                    days), removes its copies, closes the browser windows it opened unless someone
+                    else may have used them, and reports what it kept; apps opened by name that
+                    still run are listed, not quit. <code class="whole">--session KEY</code> covers
+                    an ended session’s work, <code class="whole">--task KEY</code> one task.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">wait</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Wait for a matching window to appear or, with <code class="whole">--gone</code>,
+                    disappear. With <code class="whole">--name</code> or
+                    <code class="whole">--role</code>, wait for an element:
+                    <code class="whole">--state exists</code>, <code class="whole">gone</code>,
+                    <code class="whole">enabled</code> or <code class="whole">visible</code>, or
+                    <code class="whole">--value TEXT</code>.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">run</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Run a command as the helper and return its output and process result. Other
+                    agents may act while it runs. For a server or worker that must keep running, use
+                    <code class="whole">job start</code>.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">job</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Keep a server or worker running in the helper:
+                    <code>job start -- PROGRAM ARGS</code> starts it in a session and process group
+                    of its own and returns its <code class="whole">id</code> (<code class="whole"
+                      >--name</code
+                    >, <code class="whole">--timeout</code> up to a day, an hour unless given);
+                    <code class="whole">job list</code> shows this task’s jobs (<code class="whole"
+                      >--all</code
+                    >
+                    every job), <code class="whole">job log ID</code> the end of its output (<code
+                      class="whole"
+                      >--task KEY</code
+                    >
+                    for another task’s job), and <code class="whole">job stop ID</code> ends it by
+                    its identity, TERM then KILL after <code class="whole">--grace</code> seconds,
+                    saying which processes still run. The person’s Stop, the helper coming on screen
+                    and its time limit end it too.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">collect</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Copy regular files the helper owns, in its home or
+                    <code class="whole">/tmp</code>, into Backstage’s private folder and reply with
+                    each copy’s path, size and SHA-256. At most 16 files and 1 GiB a call, 64 MiB a
+                    file unless <code class="whole">--max-size</code> allows up to 1G. The files in
+                    the helper are left as they are.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Check the screen before acting, and verify the effect afterward. The
+            <a href="/guides/using-backstage/">daily use guide</a> shows a complete open, inspect,
+            act and close sequence. <code class="whole">close --all</code> is broader than closing
+            the app you are testing: it includes ordinary app bundles and non-Apple menu bar apps,
+            another agent’s too, while leaving Backstage and macOS system apps alone.
+          </p>
+          <p>
+            <code class="whole">run</code> takes the program after <code class="whole">--</code>.
+            The command starts in the helper’s home. Quote a shell expression so that the helper’s
+            shell, rather than your own shell, expands its variables:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage run -- /bin/sh -c 'ls &quot;$HOME/backstage-work&quot;'</code></pre>
+          </div>
+          <p>
+            This example expects a <code class="whole">backstage-work</code> folder in the helper. A
+            missing folder is a child-command failure. The default command timeout is 20 seconds;
+            <code class="whole">--timeout</code> accepts 1 to 600 seconds. Time the Mac spends
+            asleep does not count towards a command’s or a job’s timeout. An agent keeps the
+            timeout, plus any wait for its turn and about 10 seconds for Backstage to stop the
+            command and send its output, under its host’s shell time limit (see
+            <a href="/guides/agents/#several-agents-and-time-limits">Agent connections</a>). See
+            <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
+              >Helper files and environment</a
+            >
+            for tool paths and selected variables.
+          </p>
+          <p>
+            Named input follows the rules in the
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/limits.md"
+              >bundled limits reference</a
+            >.
+          </p>
+          <p>
+            Within a session, <code class="whole">screenshot</code>,
+            <code class="whole">elements</code> and <code class="whole">windows</code> remember the
+            on-screen windows and their process instances. Untargeted points from a later
+            <code class="whole">click</code>, <code class="whole">scroll</code>,
+            <code class="whole">drag</code> (at its start) or <code class="whole">move</code> use
+            the window that was on top at that point, through the same window checks. An explicit
+            <code class="whole">--app</code> or <code class="whole">--window</code> bypasses this
+            memory; named controls, fields, keys and typing are unchanged. With nothing remembered,
+            or when the point was not on an app window, behavior is unchanged. An identified window
+            that closed, changed owner or cannot be validated as the same process instance refuses
+            input; a changed helper session also refuses. After a window moves, look again. Redrawn
+            content in the same window is not detected. Coordinates remain display points, including
+            for cropped screenshots: convert pixels using <code class="whole">origin</code> and
+            <code class="whole">pointsPerPixel</code> above.
+          </p>
+          <p>
+            A job’s <code class="whole">left</code> list names processes still running. After
+            <code class="whole">leader-gone</code>, they may still be in the job’s group; Backstage
+            signals none of them. That happens only when the job’s first process ended while
+            Backstage’s helper service was down and no process the service had seen before is left:
+            otherwise the rest of the job keeps its time limit and still ends with a Stop. A
+            descendant that calls <code class="whole">setsid</code> leaves the job’s group and
+            session, so Backstage never stops it. If Backstage did not see it before its parent
+            exited, it may also be missing from reports.
+          </p>
+          <h3 id="prepare-the-helper"><a href="#prepare-the-helper">Prepare the helper</a></h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">readiness</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Check selected tools with <code class="whole">--tool</code> and apps with
+                    <code class="whole">--app</code>. Tool checks execute a
+                    <code class="whole">--version</code> probe; app sign-in and launch are not
+                    verified.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">environment</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Preview and apply selected files or an environment profile.
+                    <code class="whole">list</code> shows every copy into the helper and its state,
+                    never its contents.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">install-app</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Install an <code class="whole">.app</code> into the helper’s
+                    <code class="whole">~/Applications</code> for this task, never over anything
+                    already there, registered so <code class="whole">open --app NAME</code> finds
+                    it. <code class="whole">cleanup --apply</code> moves it aside in the helper
+                    unless it changed, and it is removed 7 days later. Needs an agent session (or
+                    <code class="whole">BACKSTAGE_SESSION</code>).
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">verify-native</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Exercise real Save/Open dialogs with the compiled DesktopFixture app and record
+                    the result. This performs UI actions.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            <code class="whole">environment MANIFEST</code> previews files. Its public subcommands
+            are <code class="whole">discover</code>, <code class="whole">profile</code>,
+            <code class="whole">apply</code>, <code class="whole">list</code>,
+            <code class="whole">rollback</code> and <code class="whole">run</code>. See the
+            <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
+              >environment guide</a
+            >
+            before applying or undoing a plan. <code class="whole">verify-native</code> is a
+            development check. It needs the test app that
+            <code>node scripts/prepare-control-test.mjs</code> builds and starts from a checkout,
+            with a ready helper at 2560 × 1440, scale 1.
+          </p>
+          <h3 id="take-over-or-recover">
+            <a href="#take-over-or-recover">Take over or recover</a>
+          </h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">switch</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Lock the screen so you can choose another login.
+                    <code class="whole">--list</code> only lists accounts.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">monitor</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Open Backstage’s native viewer, or use <code class="whole">--terminal</code> for
+                    a Kitty graphics terminal pane.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">restart</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Recover the helper and confirm a new hidden session before clearing an unknown
+                    action outcome.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">logout</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Log the helper out. Apps quit and you must log in again before using it.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">start-input</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Start or reset the helper’s input service.</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Coordinate switching, locking and logging out with the person at the Mac.
+            <code class="whole">logout --force</code> can discard unsaved work. Do not use recovery
+            to repeat an action whose outcome is unknown. Follow
+            <a href="/guides/troubleshooting/">Troubleshooting</a>.
+          </p>
+          <h3 id="look-after-backstage">
+            <a href="#look-after-backstage">Look after Backstage</a>
+          </h3>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Command</th>
+                <th role="columnheader" scope="col">Use it to</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">update</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Check or install a verified release.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">uninstall</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Remove Backstage, with separate choices for keeping configuration or deleting
+                    the helper account.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">install</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Put the current executable where the helper can run it. This is not the public
+                    download installer.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">setup</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Inspect setup, or finish or re-check the first setup
+                    <code class="whole">init</code> started. This is an advanced repair command.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">config</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>Show the selected settings and resolved paths.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">sound</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Show whether apps in the helper can be heard; <code class="whole">on</code> lets
+                    them play, <code class="whole">off</code> keeps them silent.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Command">
+                  <div><code class="whole">agent-guide</code></div>
+                </td>
+                <td role="cell" data-name="Use it to">
+                  <div>
+                    Print the Markdown guide supplied to agents.
+                    <code class="whole">--skill</code> prints the short version the agent plugins
+                    load, <code class="whole">--commands</code> every command and its options,
+                    <code class="whole">--errors</code> what each error code means.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            See <a href="/guides/maintenance/">Maintenance</a> before updating, removing or
+            repairing Backstage. See <a href="/guides/configuration/">Configuration</a> for settings
+            selection and storage paths.
+          </p>
+          <h2 id="global-options-and-output">
+            <a href="#global-options-and-output">Global options and output</a>
+          </h2>
+          <p>
+            <code class="whole">--config FILE</code> selects a settings file and takes precedence
+            over <code class="whole">BACKSTAGE_CONFIG</code>.
+            <code class="whole">--json</code> requests JSON output. Both are global options, so you
+            can put them before or after a subcommand, but before the
+            <code class="whole">--</code> that begins a child command’s arguments.
+          </p>
+          <p>
+            <code class="whole">--allow-disrupt</code> permits service replacement while other
+            sessions or background jobs are active. It applies to updates, restarts and setup
+            repairs; it preserves controller exclusion and pending-outcome checks. Without it,
+            another session’s Backstage use within two minutes, a holder, a waiter, a running
+            command or a background job defers replacement. The caller’s own recent activity is
+            excluded. <code class="whole">update --force</code> only permits reinstalling a release
+            that is not newer. See <a href="/guides/maintenance/">Maintenance</a> for examples.
+          </p>
+          <p>
+            Ordinary command results are readable text in a terminal and JSON when redirected or
+            piped. <code class="whole">BACKSTAGE_JSON</code> can override that default; explicit
+            <code class="whole">--json</code> wins. Help, version and
+            <code>backstage agents status --brief</code> output are text, and
+            <code class="whole">backstage agent-guide</code> prints Markdown. Interactive setup and
+            commands that open a UI are not a stream of JSON results.
+          </p>
+          <p>
+            In JSON mode, each result is one line of JSON. A returned action result goes to stdout,
+            including a result with <code class="whole">ok: false</code>. Command, configuration and
+            connection errors go to stderr. On failure, read both streams. Do not assume an empty
+            stdout means nothing happened. Every failure carries <code class="whole">next</code>,
+            one sentence on what to do about it, and <code class="whole">busy</code> carries
+            <code class="whole">holder</code>: <code class="whole">person</code> or
+            <code class="whole">agent</code>. Commands that change the helper first wait up to 30
+            seconds for another Backstage command, in the order they began (<code class="whole"
+              >--wait SECONDS</code
+            >
+            or <code class="whole">BACKSTAGE_WAIT</code>, up to 600, 0 for none), and
+            <code class="whole">busy</code> then carries <code class="whole">waited</code>, the
+            seconds waited. They never wait while the person has control or has stopped agents.
+            <code class="whole">busy</code> names the agent session that has control in
+            <code class="whole">heldBy</code>, <code class="whole">focus-changed</code> the session
+            that last used the app in front in <code class="whole">lastUsedBy</code>, and the
+            <code class="whole">uncertain</code> refusal says in
+            <code class="whole">yours</code> whether the unknown action was this session’s.
+          </p>
+          <p>
+            The process exits with status 0 for success, 1 for a failed result or execution error,
+            and 2 for invalid command syntax. A command that changes the helper and is stopped by
+            SIGTERM, SIGHUP or SIGINT exits with 128 plus the signal’s number (143, 129 or 130),
+            even when it printed its own result, and a failure it prints has the code
+            <code class="whole">interrupted</code>. Two useful exceptions to treating
+            <code class="whole">ok</code> as success are:
+          </p>
+          <ul>
+            <li>
+              <code class="whole">doctor</code> can return <code class="whole">ok: true</code> with
+              <code class="whole">ready: false</code>, and exits 1.
+            </li>
+            <li>
+              <code class="whole">run</code> can return <code class="whole">ok: true</code> because
+              the child ran, but exits 1 if <code class="whole">exitCode</code> is nonzero or
+              <code class="whole">timedOut</code> is true. Inspect those fields and the child’s
+              output.
+            </li>
+          </ul>
+          <p>
+            For a script, capture both channels without retrying automatically. This read-only
+            example keeps the doctor’s output for inspection:
+          </p>
+          <div class="code tall" data-code>
+            <pre><code>backstage_check_dir=$(mktemp -d)
+if backstage doctor --json &gt;&quot;$backstage_check_dir/stdout.json&quot; 2&gt;&quot;$backstage_check_dir/stderr.txt&quot;; then
+  cat &quot;$backstage_check_dir/stdout.json&quot;
+else
+  backstage_exit=$?
+  cat &quot;$backstage_check_dir/stdout.json&quot; &quot;$backstage_check_dir/stderr.txt&quot; &gt;&amp;2
+  printf 'Backstage exited with status %s\n' &quot;$backstage_exit&quot; &gt;&amp;2
+fi
+printf 'Check output: %s\n' &quot;$backstage_check_dir&quot;</code></pre>
+          </div>
+          <p>
+            Inspect the result before deciding what to do next. An
+            <code class="whole">uncertain: true</code> error means the action may have happened.
+            Preserve its evidence, observe if possible and follow the
+            <a href="/guides/troubleshooting/#an-actions-outcome-is-unknown">recovery steps</a>.
+          </p>
+          <p class="source">
+            <a href="https://github.com/platret/backstage/blob/main/docs/cli.md"
+              >This page on GitHub</a
+            >
+          </p>
+          <nav class="turn" aria-label="Previous and next guide">
+            <a class="back" href="/guides/maintenance/"><span>Previous</span>Maintenance</a
+            ><a class="on" href="/guides/configuration/"><span>Next</span>Configuration</a>
+          </nav>
+        </article>
+        <nav class="parts" aria-label="On this page" data-parts>
+          <p>On this page</p>
+          <ul>
+            <li><a href="#find-a-command">Find a command</a></li>
+            <li><a href="#global-options-and-output">Global options and output</a></li>
+          </ul>
+        </nav>
+      </div>
+    </main>
+    <div class="foot">
+      <footer>
+        <p>
+          Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on
+          <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.
+        </p>
+        <p>
+          <a href="/guides/">Guides</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/platret/backstage">GitHub</a>
+          <a href="https://github.com/platret/backstage/blob/main/LICENSE">License</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

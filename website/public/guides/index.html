@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en" class="docs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backstage guides: set up, connect, use and fix</title>
+    <meta
+      name="description"
+      content="Guides for Backstage on the Mac: install it, connect your agent, use the helper, solve problems, update and uninstall."
+    />
+    <link rel="canonical" href="https://backstage.alexplatret.com/guides/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/touch-icon.png" />
+    <meta name="theme-color" content="#24060d" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Backstage" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://backstage.alexplatret.com/guides/" />
+    <meta property="og:title" content="Backstage guides: set up, connect, use and fix" />
+    <meta
+      property="og:description"
+      content="Guides for Backstage on the Mac: install it, connect your agent, use the helper, solve problems, update and uninstall."
+    />
+    <meta property="og:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A stage with red curtains, the words “A hidden second user on your Mac, for AI.” and a laptop whose desktop is drawn aside like a curtain."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Backstage guides: set up, connect, use and fix" />
+    <meta
+      name="twitter:description"
+      content="Guides for Backstage on the Mac: install it, connect your agent, use the helper, solve problems, update and uninstall."
+    />
+    <meta name="twitter:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <link rel="preload" href="/fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/guides.css" />
+    <script src="/boot.js"></script>
+    <script src="/bar.js" type="module"></script>
+    <script src="/guides.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav acting" data-bar>
+      <a class="brand" href="/"
+        ><img src="/img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a aria-current="page" href="/guides/">Guides</a>
+        <a href="/changelog/">Changelog</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
+    <main id="main">
+      <div class="stage">
+        <h1>Guides</h1>
+        <p class="lead">Choose a guide for the task you want to do.</p>
+      </div>
+      <div class="sheet shelves">
+        <section class="shelf">
+          <h2>Start here</h2>
+          <ul>
+            <li>
+              <a href="/guides/getting-started/"
+                ><h3>Getting started</h3>
+                <p>
+                  What you need, how to install Backstage, and how to set up the second account,
+                  called the helper.
+                </p></a
+              >
+            </li>
+            <li>
+              <a href="/guides/agents/"
+                ><h3>Agent connections</h3>
+                <p>
+                  Connect Claude, Codex, Grok Build, opencode or Pi, and check that your agent can
+                  reach Backstage.
+                </p></a
+              >
+            </li>
+            <li>
+              <a href="/guides/using-backstage/"
+                ><h3>Using Backstage</h3>
+                <p>
+                  Test an app, watch the helper, take control, stop agents, and see what the helper
+                  shares with your account.
+                </p></a
+              >
+            </li>
+          </ul>
+        </section>
+        <section class="shelf">
+          <h2>Look after it</h2>
+          <ul>
+            <li>
+              <a href="/guides/troubleshooting/"
+                ><h3>Troubleshooting</h3>
+                <p>
+                  What to do when the helper, its input, the live view or an agent’s connection
+                  doesn’t work.
+                </p></a
+              >
+            </li>
+            <li>
+              <a href="/guides/maintenance/"
+                ><h3>Maintenance</h3>
+                <p>Update Backstage, recover it after a failure, or uninstall it.</p></a
+              >
+            </li>
+          </ul>
+        </section>
+        <section class="shelf">
+          <h2>Look it up</h2>
+          <ul>
+            <li>
+              <a href="/guides/cli/"
+                ><h3>Command-line guide</h3>
+                <p>Which command does what, and how to read its output and exit status.</p></a
+              >
+            </li>
+            <li>
+              <a href="/guides/configuration/"
+                ><h3>Configuration</h3>
+                <p>
+                  Which settings Backstage reads, how paths resolve, and where it stores data.
+                </p></a
+              >
+            </li>
+          </ul>
+        </section>
+        <section class="shelf">
+          <h2>More on GitHub</h2>
+          <ul>
+            <li>
+              <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
+                ><h3>Helper files and environment</h3>
+                <p>
+                  How an agent copies a few files into the helper, brings results back and undoes
+                  the copies.
+                </p></a
+              >
+            </li>
+            <li>
+              <a href="https://github.com/platret/backstage/blob/main/docs/terminal-viewer.md"
+                ><h3>Terminal viewer</h3>
+                <p>The helper inside a Rex or Kitty terminal pane.</p></a
+              >
+            </li>
+            <li>
+              <a href="https://github.com/platret/backstage/blob/main/CONTRIBUTING.md"
+                ><h3>Contributing</h3>
+                <p>Building from source, the repository layout and the required checks.</p></a
+              >
+            </li>
+            <li>
+              <a href="https://github.com/platret/backstage/issues/new/choose"
+                ><h3>Report a problem</h3>
+                <p>Include the Backstage version, the command or pane, and the exact error.</p></a
+              >
+            </li>
+          </ul>
+        </section>
+      </div>
+    </main>
+    <div class="foot">
+      <footer>
+        <p>
+          Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on
+          <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.
+        </p>
+        <p>
+          <a href="/guides/">Guides</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/platret/backstage">GitHub</a>
+          <a href="https://github.com/platret/backstage/blob/main/LICENSE">License</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

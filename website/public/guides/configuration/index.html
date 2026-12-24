@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en" class="docs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backstage configuration: settings, paths and data</title>
+    <meta
+      name="description"
+      content="Which settings Backstage reads, how paths resolve, and where it stores data."
+    />
+    <link rel="canonical" href="https://backstage.alexplatret.com/guides/configuration/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/touch-icon.png" />
+    <meta name="theme-color" content="#24060d" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Backstage" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://backstage.alexplatret.com/guides/configuration/" />
+    <meta property="og:title" content="Backstage configuration: settings, paths and data" />
+    <meta
+      property="og:description"
+      content="Which settings Backstage reads, how paths resolve, and where it stores data."
+    />
+    <meta property="og:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A stage with red curtains, the words “A hidden second user on your Mac, for AI.” and a laptop whose desktop is drawn aside like a curtain."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Backstage configuration: settings, paths and data" />
+    <meta
+      name="twitter:description"
+      content="Which settings Backstage reads, how paths resolve, and where it stores data."
+    />
+    <meta name="twitter:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <link rel="preload" href="/fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/guides.css" />
+    <script src="/boot.js"></script>
+    <script src="/bar.js" type="module"></script>
+    <script src="/guides.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav acting" data-bar>
+      <a class="brand" href="/"
+        ><img src="/img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a aria-current="true" href="/guides/">Guides</a>
+        <a href="/changelog/">Changelog</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
+    <main id="main">
+      <div class="stage"><h1>Configuration</h1></div>
+      <div class="sheet reading">
+        <div class="jump" data-jump>
+          <details class="all" name="jump">
+            <summary>Guides</summary>
+            <nav aria-label="Guides">
+              <ul>
+                <li>
+                  <span>Start here</span>
+                  <ul>
+                    <li><a href="/guides/getting-started/">Getting started</a></li>
+                    <li><a href="/guides/agents/">Agent connections</a></li>
+                    <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look after it</span>
+                  <ul>
+                    <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                    <li><a href="/guides/maintenance/">Maintenance</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look it up</span>
+                  <ul>
+                    <li><a href="/guides/cli/">Command-line guide</a></li>
+                    <li><a aria-current="page" href="/guides/configuration/">Configuration</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>What’s new</span>
+                  <ul>
+                    <li><a href="/changelog/">Changelog</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </nav>
+          </details>
+          <details name="jump">
+            <summary>On this page</summary>
+            <nav aria-label="On this page">
+              <ul>
+                <li><a href="#which-settings-file-is-used">Which settings file is used</a></li>
+                <li><a href="#settings-fields">Settings fields</a></li>
+                <li><a href="#how-paths-resolve">How paths resolve</a></li>
+                <li><a href="#where-data-lives">Where data lives</a></li>
+                <li><a href="#supported-environment-options">Supported environment options</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
+        <nav class="side" aria-label="Guides">
+          <ul>
+            <li>
+              <span>Start here</span>
+              <ul>
+                <li><a href="/guides/getting-started/">Getting started</a></li>
+                <li><a href="/guides/agents/">Agent connections</a></li>
+                <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look after it</span>
+              <ul>
+                <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                <li><a href="/guides/maintenance/">Maintenance</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look it up</span>
+              <ul>
+                <li><a href="/guides/cli/">Command-line guide</a></li>
+                <li><a aria-current="page" href="/guides/configuration/">Configuration</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>What’s new</span>
+              <ul>
+                <li><a href="/changelog/">Changelog</a></li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+        <article class="prose">
+          <p>
+            Backstage keeps the helper’s identity and connection paths in a small TOML settings
+            file. Guided setup writes it for you. Use <code class="whole">backstage config</code> to
+            see the file and resolved paths Backstage is using before changing anything.
+          </p>
+          <h2 id="which-settings-file-is-used">
+            <a href="#which-settings-file-is-used">Which settings file is used</a>
+          </h2>
+          <p>Backstage chooses configuration in this order:</p>
+          <ol>
+            <li>An explicit <code class="whole">--config FILE</code> argument.</li>
+            <li><code class="whole">BACKSTAGE_CONFIG</code>, if set.</li>
+            <li>
+              For an installed executable inside Backstage.app,
+              <code class="whole">~/.config/backstage.toml</code>.
+            </li>
+            <li>
+              For a development executable, an existing
+              <code class="whole">backstage.local.toml</code> in the current directory, otherwise
+              the installed settings path.
+            </li>
+          </ol>
+          <p>
+            An installed Backstage does not pick up a local settings file merely because you ran it
+            from a project directory.
+          </p>
+          <p>For a file you already maintain, inspect it explicitly:</p>
+          <div class="code" data-code>
+            <pre><code>backstage --config ./backstage.local.toml config</code></pre>
+          </div>
+          <p>
+            This reads the file; it does not create it or set up another helper. For normal
+            first-time setup, use <a href="/guides/getting-started/">Getting started</a>.
+          </p>
+          <h2 id="settings-fields"><a href="#settings-fields">Settings fields</a></h2>
+          <p>
+            There are five supported keys and one optional table. Unknown keys are rejected, and the
+            file must be UTF-8 TOML no larger than 16 KiB.
+          </p>
+          <table class="wide" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Key</th>
+                <th role="columnheader" scope="col">Meaning</th>
+                <th role="columnheader" scope="col">Value written by guided setup</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Key">
+                  <div><code class="whole">helper_uid</code></div>
+                </td>
+                <td role="cell" data-name="Meaning">
+                  <div>The numeric user ID of the separate helper account.</div>
+                </td>
+                <td role="cell" data-name="Value written by guided setup">
+                  <div>The chosen account’s actual UID.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Key">
+                  <div><code class="whole">socket_path</code></div>
+                </td>
+                <td role="cell" data-name="Meaning"><div>The helper daemon’s Unix socket.</div></td>
+                <td role="cell" data-name="Value written by guided setup">
+                  <div><code>&lt;helper-home&gt;/.backstage/helper/&lt;uid&gt;.sock</code>.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Key">
+                  <div><code class="whole">identity_probe</code></div>
+                </td>
+                <td role="cell" data-name="Meaning">
+                  <div>
+                    The shared Rust executable used for helper identity, input and environment work.
+                  </div>
+                </td>
+                <td role="cell" data-name="Value written by guided setup">
+                  <div><code>/Users/Shared/Backstage/backstage</code>.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Key">
+                  <div><code class="whole">input_socket</code></div>
+                </td>
+                <td role="cell" data-name="Meaning">
+                  <div>The helper’s input-service Unix socket.</div>
+                </td>
+                <td role="cell" data-name="Value written by guided setup">
+                  <div><code>&lt;helper-home&gt;/.backstage/input/input.sock</code>.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Key">
+                  <div><code class="whole">output_dir</code></div>
+                </td>
+                <td role="cell" data-name="Meaning">
+                  <div>Captures, viewer records and associated metadata.</div>
+                </td>
+                <td role="cell" data-name="Value written by guided setup">
+                  <div>
+                    <code>~/Library/Application Support/Backstage/runs</code> in your account.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Only <code class="whole">output_dir</code> has a parser default:
+            <code class="whole">runs</code>, relative to the settings file. The other four keys are
+            required. <code class="whole">&lt;helper-home&gt;</code> and
+            <code class="whole">&lt;uid&gt;</code> above are placeholders, not text to put in the
+            file.
+          </p>
+          <p>One optional table changes what the activity keeps:</p>
+          <div class="code" data-code>
+            <pre><code>[activity]
+pictures_before_actions = false # on unless set
+keep_days = 3                   # 7 unless set, at most 365
+typed_text_limit = 80           # all typed text unless set</code></pre>
+          </div>
+          <p>
+            By default Backstage keeps a picture of the helper’s screen right before each agent
+            action, and one a second after it unless the next step’s picture serves, with the few
+            facts Backstage.app needs to mark where the action happened, for you to see in
+            Backstage.app’s Activity. Typed text is kept in full unless
+            <code class="whole">typed_text_limit</code> is set; text typed into a password field is
+            never kept, nor its length, nor is text with a tab, a return or another control
+            character in it, which may move on to a password field, and neither are keys pressed one
+            at a time that type text. They stay on your Mac in the
+            <code class="whole">before</code> folder of <code class="whole">output_dir</code>, for
+            <code class="whole">keep_days</code> and 500 MB in all;
+            <code>backstage cleanup --apply</code> also removes the ones its session took. No agent
+            is given one: agents’ replies and <code class="whole">backstage activity</code> never
+            name them. Backstage’s <strong>Settings &gt; Activity</strong> writes these settings,
+            changing only that line of the file, and can delete every picture.
+          </p>
+          <p>
+            The
+            <a href="https://github.com/platret/backstage/blob/main/examples/config.toml"
+              >example configuration</a
+            >
+            documents the keys for development. Its UID <code class="whole">502</code>,
+            <code class="whole">/tmp</code> socket paths and local
+            <code class="whole">runs</code> directory are examples, not universal installation
+            defaults. Do not copy its helper identity into an existing installation.
+            <code>backstage setup --helper NAME</code> can inspect a proposed setup for an existing
+            account; replace <code class="whole">NAME</code> with that account’s short name.
+          </p>
+          <h2 id="how-paths-resolve"><a href="#how-paths-resolve">How paths resolve</a></h2>
+          <p>
+            Relative paths resolve against the configuration file’s directory, not the shell’s
+            current directory. A <code class="whole">~/</code> prefix expands to the invoking
+            account’s home. Backstage normally obtains that home from macOS’s account record, so
+            changing the shell’s <code class="whole">HOME</code> does not redirect its main settings
+            and control records.
+          </p>
+          <p>
+            Backstage resolves existing path parents, including symbolic links. For
+            <code class="whole">identity_probe</code>, it preserves the final path entry because
+            installation may replace that link. Empty paths and paths containing a NUL are rejected.
+            These settings identify real services and storage; they are not a way to bypass account
+            or session checks.
+          </p>
+          <p>
+            JSON configuration is no longer read. Confirm the TOML values and stop any old process
+            using the JSON file before removing the obsolete file.
+          </p>
+          <h2 id="where-data-lives"><a href="#where-data-lives">Where data lives</a></h2>
+          <p>
+            In this table, <code class="whole">~</code> means your own account unless the helper is
+            named explicitly.
+          </p>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Location</th>
+                <th role="columnheader" scope="col">Contents</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code class="whole">~/.config/backstage.toml</code></div>
+                </td>
+                <td role="cell" data-name="Contents"><div>Installed settings.</div></td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>~/Library/Application Support/Backstage/runs</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>
+                    Default captures, viewer records, activity data and agent session records. A
+                    custom <code class="whole">output_dir</code> changes this location.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>~/Library/Application Support/Backstage</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>
+                    Setup records, recorded helper identity, native-dialog observations, project
+                    list and update handover record.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>~/Library/Application Support/Backstage/control</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>
+                    Control locks, the saved Stop, questions to you and pending-action evidence.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>~/Library/Caches/Backstage</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>Update scratch files and app icons.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code class="whole">/Users/Shared/Backstage</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>
+                    The shared executable, staged app copies and retained environment plans or
+                    requests.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code class="whole">&lt;helper-home&gt;/.backstage</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>Managed helper sockets, logs and service-related files.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>&lt;helper-home&gt;/Library/LaunchAgents</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>The managed helper background-job definition.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Location">
+                  <div><code>&lt;helper-home&gt;/.config/backstage</code></div>
+                </td>
+                <td role="cell" data-name="Contents">
+                  <div>
+                    Selected environment values and file-provisioning records in the helper.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Viewer and Settings preferences use macOS user defaults separately from the TOML file.
+            These include picture rate, whether the sidebar is hidden, the mini-screen corner,
+            whether the main window was open, the menu bar icon, the last Settings page and
+            notification preference.
+          </p>
+          <p>
+            Do not clear control locks or pending-action records to get past a failure. They keep
+            another process from acting before Backstage knows what happened. Use
+            <a href="/guides/troubleshooting/">recovery</a>, and check
+            <a href="/guides/maintenance/">maintenance</a> before deleting installation data.
+          </p>
+          <h2 id="supported-environment-options">
+            <a href="#supported-environment-options">Supported environment options</a>
+          </h2>
+          <p>
+            These options affect the command or installer in your account. They do not automatically
+            become variables in helper apps. To select helper variables, use an
+            <a
+              href="https://github.com/platret/backstage/blob/main/docs/environment.md#profiles-and-selected-variables"
+              >environment profile</a
+            >.
+          </p>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Variable</th>
+                <th role="columnheader" scope="col">Effect</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_CONFIG</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    Selects the settings file unless <code class="whole">--config</code> is given.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_JSON</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    <code class="whole">1</code>, <code class="whole">true</code> or
+                    <code class="whole">yes</code> selects JSON; <code class="whole">0</code>,
+                    <code class="whole">false</code> or <code class="whole">no</code> selects text.
+                    <code class="whole">--json</code> takes precedence.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">NO_COLOR</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    A nonempty value disables terminal colors. Colors are also disabled for
+                    <code class="whole">TERM=dumb</code> and nonterminal output.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_DOWNLOAD_BASE</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    Selects a release directory containing the archive and
+                    <code class="whole">SHA256SUMS</code>, for the installer and updater. HTTPS, a
+                    local <code class="whole">file://</code> directory and loopback HTTP are
+                    accepted; signature checks still apply.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_VERSION</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    Selects a release tag for <code class="whole">install.sh</code>. The CLI updater
+                    uses <code class="whole">--version TAG</code> instead.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_NO_OPEN</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    A nonempty value prevents <code class="whole">install.sh</code> from opening
+                    Backstage after installation.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code>BACKSTAGE_ALLOW_UNNOTARIZED</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    <code class="whole">1</code> lets <code class="whole">install.sh</code> accept a
+                    signed build that is not notarized.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_WAIT</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>
+                    Seconds a command waits its turn; 0 answers at once.
+                    <code class="whole">--wait</code> takes precedence.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_SESSION</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>Names the work of a command that has no host session.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Variable">
+                  <div><code class="whole">BACKSTAGE_TASK</code></div>
+                </td>
+                <td role="cell" data-name="Effect">
+                  <div>Keeps one part of a session’s work apart.</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Changing download options does not create a release or make an unsigned development app
+            a supported helper installation.
+          </p>
+          <p class="source">
+            <a href="https://github.com/platret/backstage/blob/main/docs/configuration.md"
+              >This page on GitHub</a
+            >
+          </p>
+          <nav class="turn" aria-label="Previous and next guide">
+            <a class="back" href="/guides/cli/"><span>Previous</span>Command-line guide</a>
+          </nav>
+        </article>
+        <nav class="parts" aria-label="On this page" data-parts>
+          <p>On this page</p>
+          <ul>
+            <li><a href="#which-settings-file-is-used">Which settings file is used</a></li>
+            <li><a href="#settings-fields">Settings fields</a></li>
+            <li><a href="#how-paths-resolve">How paths resolve</a></li>
+            <li><a href="#where-data-lives">Where data lives</a></li>
+            <li><a href="#supported-environment-options">Supported environment options</a></li>
+          </ul>
+        </nav>
+      </div>
+    </main>
+    <div class="foot">
+      <footer>
+        <p>
+          Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on
+          <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.
+        </p>
+        <p>
+          <a href="/guides/">Guides</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/platret/backstage">GitHub</a>
+          <a href="https://github.com/platret/backstage/blob/main/LICENSE">License</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

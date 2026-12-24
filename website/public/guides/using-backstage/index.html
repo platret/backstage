@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en" class="docs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Using Backstage: test an app, watch, take control, stop</title>
+    <meta
+      name="description"
+      content="Test an app, watch the helper, take control, stop agents, and see what the helper shares with your account."
+    />
+    <link rel="canonical" href="https://backstage.alexplatret.com/guides/using-backstage/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/touch-icon.png" />
+    <meta name="theme-color" content="#24060d" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Backstage" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://backstage.alexplatret.com/guides/using-backstage/" />
+    <meta property="og:title" content="Using Backstage: test an app, watch, take control, stop" />
+    <meta
+      property="og:description"
+      content="Test an app, watch the helper, take control, stop agents, and see what the helper shares with your account."
+    />
+    <meta property="og:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A stage with red curtains, the words “A hidden second user on your Mac, for AI.” and a laptop whose desktop is drawn aside like a curtain."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Using Backstage: test an app, watch, take control, stop" />
+    <meta
+      name="twitter:description"
+      content="Test an app, watch the helper, take control, stop agents, and see what the helper shares with your account."
+    />
+    <meta name="twitter:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <link rel="preload" href="/fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/guides.css" />
+    <script src="/boot.js"></script>
+    <script src="/bar.js" type="module"></script>
+    <script src="/guides.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav acting" data-bar>
+      <a class="brand" href="/"
+        ><img src="/img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a aria-current="true" href="/guides/">Guides</a>
+        <a href="/changelog/">Changelog</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
+    <main id="main">
+      <div class="stage"><h1>Using Backstage</h1></div>
+      <div class="sheet reading">
+        <div class="jump" data-jump>
+          <details class="all" name="jump">
+            <summary>Guides</summary>
+            <nav aria-label="Guides">
+              <ul>
+                <li>
+                  <span>Start here</span>
+                  <ul>
+                    <li><a href="/guides/getting-started/">Getting started</a></li>
+                    <li><a href="/guides/agents/">Agent connections</a></li>
+                    <li>
+                      <a aria-current="page" href="/guides/using-backstage/">Using Backstage</a>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look after it</span>
+                  <ul>
+                    <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                    <li><a href="/guides/maintenance/">Maintenance</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look it up</span>
+                  <ul>
+                    <li><a href="/guides/cli/">Command-line guide</a></li>
+                    <li><a href="/guides/configuration/">Configuration</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>What’s new</span>
+                  <ul>
+                    <li><a href="/changelog/">Changelog</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </nav>
+          </details>
+          <details name="jump">
+            <summary>On this page</summary>
+            <nav aria-label="On this page">
+              <ul>
+                <li><a href="#test-an-app">Test an app</a></li>
+                <li><a href="#watch-the-helper">Watch the helper</a></li>
+                <li><a href="#take-control-or-stop-agents">Take control or stop agents</a></li>
+                <li><a href="#what-the-helper-shares">What the helper shares</a></li>
+                <li><a href="#settings-and-practical-limits">Settings and practical limits</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
+        <nav class="side" aria-label="Guides">
+          <ul>
+            <li>
+              <span>Start here</span>
+              <ul>
+                <li><a href="/guides/getting-started/">Getting started</a></li>
+                <li><a href="/guides/agents/">Agent connections</a></li>
+                <li><a aria-current="page" href="/guides/using-backstage/">Using Backstage</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look after it</span>
+              <ul>
+                <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                <li><a href="/guides/maintenance/">Maintenance</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look it up</span>
+              <ul>
+                <li><a href="/guides/cli/">Command-line guide</a></li>
+                <li><a href="/guides/configuration/">Configuration</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>What’s new</span>
+              <ul>
+                <li><a href="/changelog/">Changelog</a></li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+        <article class="prose">
+          <p>
+            Use Backstage to open an app in the helper, inspect its screen and test what happens
+            after an action. The helper must be logged in and running in the background while you
+            stay in your own account. Finish <a href="/guides/getting-started/">setup</a> first.
+          </p>
+          <h2 id="test-an-app"><a href="#test-an-app">Test an app</a></h2>
+          <p>
+            Build your app normally, outside Backstage. In this example, replace
+            <code>/path/to/build/Example.app</code> with your app bundle and
+            <code class="whole">Example</code> with its running app name.
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage doctor --json</code></pre>
+          </div>
+          <p>
+            Proceed only when <code class="whole">ready</code> is true. Then open the build and wait
+            for a window:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage open /path/to/build/Example.app
+backstage wait --app Example
+backstage screenshot</code></pre>
+          </div>
+          <p>
+            Backstage copies the app for the helper when the helper cannot read the original path.
+            The screenshot result gives you a PNG path. Open it before choosing an action.
+            <code class="whole">backstage apps</code> lists the running app names if the name
+            differs from the bundle’s filename.
+          </p>
+          <p>Inspect the window’s controls:</p>
+          <div class="code" data-code>
+            <pre><code>backstage windows --app Example
+backstage elements --app Example --role AXButton</code></pre>
+          </div>
+          <p>
+            Each element has its role, name, click point (<code class="whole">at</code>) and size.
+            The click point is where a named click lands: the middle of the element, or the box of a
+            checkbox or radio button. Choose a visible control from that result. If your app has a
+            button named <strong>Settings</strong>, for example:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage click --app Example --name Settings --role AXButton
+backstage screenshot</code></pre>
+          </div>
+          <p>
+            The named click refuses missing or ambiguous targets. Each listing also names its
+            <code class="whole">look</code>, such as <code class="whole">8123abc</code>.
+            <code>backstage click --app Example --ref 8123abc.12</code> clicks the element with
+            <code class="whole">index</code> 12 in that listing: that very element where it is now,
+            with the same checks as a named click. Backstage never matches a reference again by its
+            name or position: when the listing has expired, the app or Backstage’s input service
+            restarted, or the element was replaced, changed or moved, the click is refused with
+            <code class="whole">performed: 0</code> and tells you to run
+            <code class="whole">backstage elements</code> again. Inspect the second screenshot to
+            check the result. A successful input response confirms delivery, not that the app did
+            what you intended. Check the resulting screen, accessibility elements or saved file
+            after each meaningful step.
+          </p>
+          <p>
+            An element of a listing can also be acted on through Accessibility, with no pointer,
+            keys or focus:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage element press --ref 8123abc.12
+backstage element set-value --ref 8123abc.4 --value &quot;Quarterly report&quot;
+backstage element check --ref 8123abc.7</code></pre>
+          </div>
+          <p>
+            The actions are <code class="whole">press</code>,
+            <code class="whole">set-value --value TEXT</code>, <code class="whole">check</code>,
+            <code class="whole">uncheck</code>,
+            <code class="whole">pick --option LOOK.INDEX</code> (an option listed under that
+            control), <code class="whole">expand</code>, <code class="whole">collapse</code> and
+            <code class="whole">scroll-into-view</code>, and
+            <code class="whole">backstage input</code> takes them as actions of those types. The
+            element is found again and proven the same as a referenced click finds it, its window
+            must not be blocked by a sheet or modal dialog, and it is proven once more just before
+            the one request that acts. <code class="whole">check</code>,
+            <code class="whole">uncheck</code>, <code class="whole">expand</code> and
+            <code class="whole">collapse</code> ask for a state: an element already in it is left
+            alone, with <code class="whole">performed: 0</code> and
+            <code class="whole">verification: matched</code>, and one whose state cannot be read is
+            refused rather than toggled. The reply is
+            <code
+              >{&quot;ok&quot;:true,&quot;performed&quot;:1,&quot;mechanism&quot;:&quot;accessibility&quot;,&quot;verification&quot;:&quot;matched&quot;}</code
+            >, where <code class="whole">verification</code> is
+            <code class="whole">matched</code> or <code class="whole">mismatch</code> when the
+            element’s state or value was read back, and
+            <code class="whole">not-checked</code> otherwise, as after a press. It never repeats the
+            value you set. These are for an app’s own controls: an element of a web page (one inside
+            its <code class="whole">AXWebArea</code>) is refused with nothing sent, and there you
+            click and type instead. An element that does not support the action is refused with
+            nothing sent; Backstage never falls back to a click. A password field’s value is never
+            set. Apps can respond to Accessibility differently than to a real click or typing, and
+            the app may still move focus itself. An action the app did not acknowledge in time is
+            uncertain: do not repeat it, recover as for any uncertain input.
+          </p>
+          <p>
+            If a control has no usable accessibility element, take a fresh screenshot and use
+            <code class="whole">backstage click X Y</code> with the observed position. Coordinates
+            are display points measured from the top-left corner. Convert screenshot pixel
+            coordinates with the result’s <code class="whole">origin</code> and
+            <code class="whole">pointsPerPixel</code>: point = origin + pixel × pointsPerPixel.
+            <code>backstage screenshot --app NAME</code> or
+            <code class="whole">--region X,Y,W,H</code> takes a smaller picture of one app’s windows
+            or one part of the display. Do not reuse coordinates after the window or display
+            changes.
+          </p>
+          <p>When you finish, close this app:</p>
+          <div class="code" data-code>
+            <pre><code>backstage close --app Example</code></pre>
+          </div>
+          <p>
+            This quits the app and removes any copy Backstage staged for it. Close the previous
+            build before opening a replacement. Then undo what the task left in the helper, such as
+            copies into it and apps installed for it:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage cleanup          # see what it would do
+backstage cleanup --apply</code></pre>
+          </div>
+          <p>
+            Cleanup quits only what runs from the task’s own copies and installs, never an app
+            opened by name, moves installed apps aside in the helper, where they are kept for 7 days
+            before they are removed, removes its copies, and reports what it kept and why.
+          </p>
+          <p>
+            It also closes browser windows the task opened, with the window’s own close button; it
+            never quits the browser. Backstage notes such a window only when the browser was already
+            running and exactly one new window appeared, so the first window of a browser, or a page
+            that opened as a tab, stays open. A window also stays open, and cleanup says so, when
+            you took control since, when another agent may have used it, when it is minimised, or
+            when its page asks before closing.
+          </p>
+          <p>
+            If an agent ends without cleaning up, Backstage undoes its copies and closes the browser
+            windows it opened by itself once the agent’s session has ended and nothing has come from
+            it for 10 minutes. The menu bar looks every minute, and the next agent’s command looks
+            too when the menu bar is not running. It does nothing more: it never quits an app, stops
+            a background job or removes an installed app, and it leaves a copy alone while a
+            background job of that session, or an app started from its copies, still runs. An app
+            the agent opened by name stays open and may have to be reopened to notice that a
+            settings file is back as it was. Once a day it also deletes installed apps a cleanup
+            moved aside more than 7 days ago. It waits while you have control, while another agent
+            needs the helper and while agents are stopped. What it could not undo yet is named by
+            <code class="whole">backstage doctor</code> and
+            <code>backstage cleanup --session KEY</code>, and it tries again by itself. Claude Code
+            says when a session ends; for other agents Backstage goes by their process being gone. A
+            session of a tool Backstage cannot see ending keeps its copies until a cleanup is asked
+            for.
+          </p>
+          <p>
+            Use the
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/commands.md"
+              >command reference</a
+            >
+            for typing, key combinations, scrolling and other input options.
+          </p>
+          <h2 id="watch-the-helper"><a href="#watch-the-helper">Watch the helper</a></h2>
+          <p>
+            Click the Backstage menu bar item for a small screen and current status. Choose
+            <strong>Open Backstage</strong>, open Backstage from Applications, or run
+            <code class="whole">backstage monitor</code>, to get the full native viewer. It opens on
+            your desktop while the apps you are testing stay in the helper. If it was open when
+            Backstage last stopped, as during <code class="whole">backstage update</code>, it opens
+            again when Backstage starts; closing it, or choosing
+            <strong>Quit Backstage</strong> (⌘Q), keeps it closed.
+          </p>
+          <p>The viewer has two places:</p>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Place</th>
+                <th role="columnheader" scope="col">What you can see</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Place"><div>Screen</div></td>
+                <td role="cell" data-name="What you can see">
+                  <div>The helper’s current picture.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Place"><div>Activity</div></td>
+                <td role="cell" data-name="What you can see">
+                  <div>
+                    Each session’s work, run by run in each app, with its problems and the
+                    screenshots it took.
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            The viewer opens on Screen. Click a session in the sidebar to see its Activity, or
+            <strong>All sessions</strong> to see every session’s.
+            <strong>View &gt; Screen</strong> (⌘1) and <strong>View &gt; Activity</strong> (⌘2)
+            switch between them too.
+          </p>
+          <p>
+            Activity lists sessions, then the runs of work each did in one app, then each run’s
+            steps. A folded run shows its problems and its newest screenshots; click
+            <strong>N pictures</strong> to see all of them in place, or open the run to read its
+            steps in order. A step with a picture of the helper just before it has a small picture
+            button; it opens the picture in a sheet, marked where the agent clicked, typed or
+            scrolled, with <strong>Before</strong> and <strong>After</strong> when there is a
+            picture after it. Use the arrows to step through the run’s pictures, and
+            <strong>Replay</strong> on an open run to play its steps back. Pictures stay on your Mac
+            for 7 days unless <strong>Settings &gt; Activity</strong> says otherwise, where you can
+            also turn them off, limit the typed text kept beside them, or delete them all. Text
+            typed into a password field is never kept, and no agent is ever given a picture. The
+            <a href="/guides/configuration/#settings-fields">configuration guide</a> has the
+            details.
+          </p>
+          <p>
+            In the sidebar, each session is named by what it did and where, such as “Typing in
+            TextEdit”. Sessions that never acted in the helper are not listed. While Screen shows,
+            no session is highlighted; the session Activity shows is.
+          </p>
+          <p>
+            When you leave Screen, a small screen remains over Activity. Drag or throw it toward
+            another corner to move it out of the way. Click it to return to Screen. It follows the
+            viewer’s picture setting, including a paused picture.
+          </p>
+          <p>
+            You can choose <strong>Live</strong>, <strong>Every 5 Seconds</strong> or
+            <strong>Paused</strong> for the picture. Pausing the picture does not stop work in the
+            helper. The menu bar panel’s pause control affects its own picture. In the full viewer,
+            <strong>Actual Size</strong> shows one display point per view point and lets you scroll
+            when the screen does not fit.
+          </p>
+          <p>
+            Some agent hosts can show Backstage inside the conversation. That is a different viewing
+            route from the native window; see <a href="/guides/agents/">Agent connections</a> for
+            host support.
+          </p>
+          <p>
+            To watch inside a Rex terminal pane, use <code>backstage monitor --terminal</code>. The
+            <a href="https://github.com/platret/backstage/blob/main/docs/terminal-viewer.md"
+              >terminal viewer guide</a
+            >
+            covers requirements, splitting a pane and keyboard controls.
+          </p>
+          <h2 id="take-control-or-stop-agents">
+            <a href="#take-control-or-stop-agents">Take control or stop agents</a>
+          </h2>
+          <p>
+            Choose <strong>Take Control</strong> in the viewer to use your mouse and keyboard in the
+            helper. Backstage waits for control to become available before accepting your input.
+            While you hold control, agents cannot send competing input. Choose
+            <strong>Give Back</strong>, or press <strong>Control-Shift-Esc</strong>, when you are
+            done.
+          </p>
+          <p>
+            In the native viewer and a visible embedded view, control ends when no displayed picture
+            has been confirmed for 6.5 seconds. A confirmed unchanged picture counts as fresh;
+            successful control renewals alone do not. This prevents a frozen picture from holding
+            control indefinitely.
+          </p>
+          <p>
+            <strong>Stop</strong> cancels agent input underway and blocks further agent actions. It
+            is separate from pausing the picture and from taking control. Use
+            <strong>Resume</strong> when you want agents to act again. An agent must not resume
+            itself after you stop it. The terminal viewer (<code>backstage monitor --terminal</code
+            >) is your tool too: like Stop and Resume, it holds against agents using Backstage’s
+            commands, not against a shell that runs it for them.
+          </p>
+          <p>
+            If Backstage reports that an action’s outcome is unknown, do not send it again. Observe
+            the helper if it is available, follow Backstage’s recovery instructions, then inspect
+            the result before continuing. If the helper is unavailable, complete the login or
+            permission step first. Recovery does not prove that the earlier action did nothing. The
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/troubleshooting.md"
+              >error reference</a
+            >
+            gives the next step for each error code.
+          </p>
+          <h2 id="what-the-helper-shares">
+            <a href="#what-the-helper-shares">What the helper shares</a>
+          </h2>
+          <p>The helper is a second account on your Mac, not a virtual machine.</p>
+          <table class="pairs" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">The helper has its own</th>
+                <th role="columnheader" scope="col">It shares with you</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="The helper has its own">
+                  <div>Pointer, keyboard focus and screen</div>
+                </td>
+                <td role="cell" data-name="It shares with you">
+                  <div>Speakers: its sound plays on yours unless Backstage mutes it</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="The helper has its own"><div>Clipboard</div></td>
+                <td role="cell" data-name="It shares with you">
+                  <div>
+                    Network, including <code class="whole">localhost</code> servers on both sides
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="The helper has its own">
+                  <div>Files, settings and app data in its home</div>
+                </td>
+                <td role="cell" data-name="It shares with you">
+                  <div>
+                    <code class="whole">/Users/Shared</code>, external drives and folders in your
+                    home that aren’t private
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="The helper has its own">
+                  <div>Keychain and sign-ins: none, unless someone signs it in</div>
+                </td>
+                <td role="cell" data-name="It shares with you">
+                  <div>CPU, memory and graphics</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="The helper has its own">
+                  <div>Running copies of apps</div>
+                </td>
+                <td role="cell" data-name="It shares with you"><div>The process list</div></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Agents’ clicks and keys go only to the helper’s own session, so your pointer and typing
+            are never moved or interrupted.
+          </p>
+          <h3 id="memory-and-cpu"><a href="#memory-and-cpu">Memory and CPU</a></h3>
+          <p>
+            A logged-in helper runs macOS’s own services for a second account, so it uses memory
+            even with nothing open. How much varies with the apps open, how long it has been logged
+            in and whether you watch it live. Backstage’s own processes in the helper use about 30
+            MB. Each app adds what it would on your desktop; Chrome with one page and TextEdit added
+            about 0.5 GB on our test Mac.
+          </p>
+          <p>
+            Every picture of the helper’s screen comes from one screen stream in the helper: the
+            live view, screenshots, and the pictures before and after actions. macOS’s screen
+            recorder there keeps about 1 KB of every single picture taken another way, until it
+            restarts, but nothing measurable of the stream. A picture opens the stream when it isn’t
+            open, which takes up to a second once, and the stream stays open for 10 minutes after
+            the last picture, or while the live view is watched. A screenshot of an app or a region
+            is cut from the same stream. Once the recorder passes 1 GB anyway, or 300 MB the first
+            time Backstage looks at it after an update (one grown under an earlier version),
+            Backstage restarts it between two pictures, when no clicks or keys have come for 2
+            seconds; any that come meanwhile wait a moment and are never refused. The live view
+            pauses for a moment and carries on, and Screen Recording stays allowed. If Backstage
+            can’t restart it, <code class="whole">backstage doctor</code> says so: log the helper
+            out and back in to reset it.
+          </p>
+          <p>
+            With no viewer showing it, an idle helper uses little CPU. Watching costs more: a live
+            picture of a 2560 × 1440 helper uses most of one core, split between the helper and
+            Backstage on your side. Choose <strong>Every 5 Seconds</strong> or
+            <strong>Paused</strong>, or close the viewer, when you don’t need it; work in the helper
+            carries on.
+          </p>
+          <p>
+            On battery, Backstage does this by itself: a live screen updates every 5 seconds, and is
+            live again once your Mac has power. Picking <strong>Live</strong> keeps it live until
+            the power changes, and while you have control it is always live. Turn this off with
+            <strong>Save battery</strong> in <strong>Settings › General</strong>, which only a Mac
+            with a battery shows.
+          </p>
+          <h3 id="sound"><a href="#sound">Sound</a></h3>
+          <p>
+            Backstage keeps apps in the helper silent on your speakers, and your own sound is never
+            touched. Muting needs one permission in the helper: the first time you switch to it,
+            macOS asks to let Backstage record the helper’s audio. Allow it there; Backstage never
+            reads that audio, it only stops it reaching your speakers. Nothing is muted until you
+            allow it, and <code class="whole">backstage doctor</code> says so.
+          </p>
+          <p>
+            Turn the helper’s sound on with <code class="whole">backstage sound on</code> or in
+            Backstage › Settings › General, and off again with
+            <code class="whole">backstage sound off</code>;
+            <code class="whole">backstage sound</code> says which it is. The helper keeps this
+            choice itself. After the helper’s Backstage restarts, its apps can be heard for a moment
+            before the mute is back. Muting your Mac still mutes both accounts.
+          </p>
+          <h3 id="apps-you-also-use"><a href="#apps-you-also-use">Apps you also use</a></h3>
+          <p>
+            Apps that allow one copy, such as Slack, Obsidian or a password manager, allow one copy
+            per account. When an agent opens one in the helper, it starts a second, separate copy
+            with its own data. It is signed out, it can’t see your copy, and your copy keeps
+            running.
+          </p>
+          <p>
+            A few apps run in only one account at a time, such as Tailscale. While yours is open,
+            the helper can’t open it, and Backstage says so. While the helper’s is open, macOS won’t
+            open yours; the agent closes it with <code class="whole">backstage close</code>.
+          </p>
+          <p>
+            A password manager in the helper starts with an empty vault, can’t use Touch ID, and its
+            browser extension only talks to the helper’s copy. Backstage never signs it in. Keep it
+            that way: an agent can use whatever the helper is signed in to.
+          </p>
+          <h3 id="your-files"><a href="#your-files">Your files</a></h3>
+          <p>
+            The helper starts with none of your files. To give an app in the helper what it needs,
+            the agent copies in a few files and undoes the copies when it cleans up; see
+            <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
+              >Helper files and environment</a
+            >. To bring back a file the task made, such as an export or a PDF:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage collect backstage-work/report.pdf</code></pre>
+          </div>
+          <p>The reply gives the path of the copy on your side. Nothing else comes back.</p>
+          <p>
+            Some places are readable by every account on your Mac, the helper included:
+            <code class="whole">/Users/Shared</code>, most external drives, a disk image mounted in
+            either account, and folders in your home that aren’t private. Your Desktop, Documents,
+            Downloads and Library are private; a folder you created yourself, such as
+            <code class="whole">~/code</code>, usually isn’t.
+          </p>
+          <p>
+            <strong>Keep my home folder private from the helper.</strong> Setup’s last screen has
+            this switch, on unless you turned it off before, and
+            <strong>Settings › Privacy › Your Files</strong> shows how your home folder stands, with
+            <strong>Make Private</strong> or <strong>Undo…</strong>. It adds one access entry to
+            your home folder that keeps the helper, and only the helper, from listing it or going
+            into it. Nothing else changes: your apps and other accounts keep their access, and
+            <code class="whole">/Users/Shared</code> and external drives keep their own permissions.
+            <code class="whole">backstage doctor</code> in your terminal says how many of your
+            folders the helper can open while it isn’t private. Only you open it again; an agent can
+            make it private, never undo it.
+          </p>
+          <p>While your home folder is private:</p>
+          <ul>
+            <li>
+              Agents still open your apps and files from it: Backstage copies each one in first, and
+              keeps the copy for 7 days. Rebuilding an app that is still open in the helper can stop
+              at “An earlier copy … is still running”; close it there first.
+            </li>
+            <li>
+              <code class="whole">backstage open</code> of a folder in your home, and a profile’s
+              <code class="whole">[[references]]</code> to a place in your home, stop working. Put
+              shared material in <code class="whole">/Users/Shared</code>, or open a single file.
+            </li>
+            <li>
+              An app that loads files by a full path into your home, such as a build that links a
+              library from <code class="whole">~/dev</code>, can’t reach them from the helper.
+            </li>
+          </ul>
+          <p>
+            To undo it without the app, run
+            <code>chmod -a &quot;user:HELPER deny list,search&quot; ~</code> with the helper’s
+            account name. Uninstalling Backstage leaves it in place and prints that line.
+          </p>
+          <p>To make only one folder private instead:</p>
+          <div class="code" data-code>
+            <pre><code>chmod go-rwx ~/code</code></pre>
+          </div>
+          <p>Backstage still opens builds from a private folder: it copies them for the helper.</p>
+          <p>
+            Backstage limits what the helper’s apps can see. Your agent itself runs in your account
+            and can read what you can, as it does without Backstage.
+          </p>
+          <h3 id="signing-the-helper-into-accounts">
+            <a href="#signing-the-helper-into-accounts">Signing the helper into accounts</a>
+          </h3>
+          <p>
+            Backstage never copies your sign-ins into the helper. It refuses to copy, or open there,
+            browser profiles and cookies, keychains, the sign-in storage of apps such as Slack and
+            Discord, password managers, mail and messages, SSH, GPG and cloud keys,
+            <code class="whole">.env</code> and <code class="whole">.npmrc</code>. The refusal says
+            what the file is. When a task needs an account, sign the helper in to it yourself.
+          </p>
+          <p>
+            Anything the helper is signed in to, an agent can use: it can read, send, merge or
+            delete there as you could. So sign in only to what the task needs, and prefer a test
+            account or one with few rights. Your agent’s own app may also ask you before it runs a
+            command; that is separate from Backstage.
+          </p>
+          <p>
+            <strong>Sign In to a Site…</strong> in <strong>Settings › Accounts</strong> opens the
+            site in the helper’s Google Chrome, or in Firefox when Chrome isn’t installed, and gives
+            you control there. Backstage starts it only when no agent’s command or background job is
+            running. Until you finish, agents are paused and can’t see the helper’s screen: their
+            screenshots, element and window reads, the live picture in their apps and the pictures
+            of their actions all answer <code class="whole">busy</code>, held by you. Sign in as
+            usual; switching to your password manager or covering the viewer keeps control with you.
+            Choose <strong>Done</strong> and the site joins your accounts: a new one starts at Ask
+            Before Sending, so agents ask you before sending there, and one already listed keeps the
+            level you gave it. <strong>Cancel</strong> adds nothing. Either way agents go on as
+            before, and a Stop you chose meanwhile stays.
+          </p>
+          <p>
+            When an agent asks before sending, Backstage’s menu bar icon says Waiting for you, the
+            question shows in the menu bar panel and over the main window’s Screen, and a
+            notification tells you unless you are looking at Backstage. Choose
+            <strong>Just This Once</strong>, <strong>Allow for This Task</strong> or
+            <strong>Deny</strong>. A question you don’t answer ends after two minutes and nothing is
+            sent; the agent asks again if it still needs to.
+          </p>
+          <p>
+            An account’s <strong>Forget…</strong> and <strong>Reset…</strong> work the same way.
+            Forget opens the browser’s settings for that site’s data, and Reset its page for
+            clearing all of its data. Delete it there and choose <strong>Done</strong>. Backstage
+            can’t see what you deleted, so it then asks whether to remove the account from the list
+            too.
+          </p>
+          <p>
+            Backstage also looks at the start of a file for a private key, a keychain, or a database
+            of passwords, cookies or logins, whatever the file is called, and searches an app it
+            copies whole for files with the names above. It doesn’t recognize every secret: a
+            password in a text file passes. The
+            <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
+              >full list</a
+            >
+            is in Helper files and environment.
+          </p>
+          <h2 id="settings-and-practical-limits">
+            <a href="#settings-and-practical-limits">Settings and practical limits</a>
+          </h2>
+          <p>
+            Open <strong>Settings</strong> from the menu bar, or click the helper’s line at the foot
+            of the main window’s sidebar to open it on <strong>Helper</strong>. Its pages are:
+          </p>
+          <ul>
+            <li>
+              <strong>Helper</strong>: the helper account, whether it is ready to act with
+              <strong>Check Again</strong>, and <strong>Recover…</strong> and
+              <strong>Log Out…</strong> for when something goes wrong.
+            </li>
+            <li>
+              <strong>General</strong>: opening Backstage at login, the menu bar’s icon, how often
+              the helper’s screen updates, saving battery, muting the helper, and notifications.
+            </li>
+            <li>
+              <strong>Activity</strong>: keeping pictures of agent actions, how long, how much typed
+              text beside them, and the pictures stored on this Mac with
+              <strong>Delete All…</strong>.
+            </li>
+            <li>
+              <strong>Accounts</strong>: the accounts agents act in, each with its own page for how
+              freely they act there and its sign-in actions. An app shows its own icon; a site shows
+              its icon, which Backstage reads from the site itself, without your cookies or sign-in,
+              and keeps for 30 days.
+            </li>
+            <li><strong>Privacy</strong>: keeping your home folder private from the helper.</li>
+            <li>
+              <strong>Integrations</strong>: connecting coding agents, and the projects whose
+              <code class="whole">AGENTS.md</code> has Backstage’s section.
+            </li>
+            <li>
+              <strong>About</strong>: the version, software updates, whether Backstage checks for
+              them by itself, and <strong>Getting Started</strong>.
+            </li>
+          </ul>
+          <p>Keep these limits in mind when choosing a task:</p>
+          <ul>
+            <li>
+              Open apps with <code class="whole">backstage open</code>. A click on a Dock icon
+              launches that app, so <code class="whole">--app</code> and
+              <code class="whole">--pid</code> refuse a click, scroll or drag on the Dock. Dragging
+              works for window movement, sliders and text selection, but does not provide native
+              file or item drag and drop. With <code class="whole">--app</code> or
+              <code class="whole">--window</code>, a drag may drop on the empty desktop only when it
+              starts on the window’s title bar and so moves the window; a drop on a desktop widget,
+              the Dock or another window is still refused.
+            </li>
+            <li>
+              Native Save and Open panels can be inert without authenticated Screen Sharing. Compact
+              <code class="whole">doctor</code> warns; <code>capabilities.nativeDialogs</code> in
+              <code class="whole">doctor --verbose</code> is dated evidence, not connection
+              detection, and <code class="whole">ready</code> only means basic readiness. Cancel an
+              unqualified panel with Escape, create files through
+              <code class="whole">backstage run</code>, and open files directly with
+              <code>backstage open --app TextEdit PATH</code>. Use a new filename in the helper’s
+              home to avoid overwriting work. Cmd+S can save an existing writable file in place;
+              verify its bytes through <code class="whole">run</code>.
+            </li>
+            <li>
+              Use Google Chrome or Firefox for hidden browser work, for example
+              <code>backstage open --app &quot;Google Chrome&quot; http://localhost:3000</code> with
+              your local server running. Safari and other WebKit views can remain blank without
+              Screen Sharing. <code class="whole">capabilities.webContent</code> in
+              <code class="whole">doctor --verbose</code> reports this constraint. Opening a URL
+              without <code class="whole">--app</code> uses the default browser.
+            </li>
+            <li>
+              Save working files in the helper’s home rather than an app copy staged under
+              <code>/Users/Shared/Backstage/Open</code>, which the helper can only read.
+              <a href="#what-the-helper-shares">What the helper shares</a> covers files, sound and
+              other apps.
+            </li>
+            <li>
+              Log the helper in at the screen and switch back (<code class="whole"
+                >backstage switch</code
+              >), never through Screen Sharing. After a Screen Sharing login macOS treats the helper
+              as the account at your screen, and a macOS service in your own login then restarts
+              over and over and slowly slows your Mac, even after the helper logs out.
+              <code class="whole">backstage doctor</code> warns when this happens; to fix it, lock
+              your screen, choose Switch User and log back in as yourself.
+            </li>
+            <li>
+              The helper shares your Mac’s process list. Use
+              <code>backstage close --app NAME</code> instead of a broad process-killing command.
+            </li>
+          </ul>
+          <p>
+            Coordinate any lock, sleep, logout or user switch with the person using the Mac. These
+            transitions can interrupt the helper’s session and change whether input is allowed.
+          </p>
+          <p class="source">
+            <a href="https://github.com/platret/backstage/blob/main/docs/using-backstage.md"
+              >This page on GitHub</a
+            >
+          </p>
+          <nav class="turn" aria-label="Previous and next guide">
+            <a class="back" href="/guides/agents/"><span>Previous</span>Agent connections</a
+            ><a class="on" href="/guides/troubleshooting/"><span>Next</span>Troubleshooting</a>
+          </nav>
+        </article>
+        <nav class="parts" aria-label="On this page" data-parts>
+          <p>On this page</p>
+          <ul>
+            <li><a href="#test-an-app">Test an app</a></li>
+            <li><a href="#watch-the-helper">Watch the helper</a></li>
+            <li><a href="#take-control-or-stop-agents">Take control or stop agents</a></li>
+            <li><a href="#what-the-helper-shares">What the helper shares</a></li>
+            <li><a href="#settings-and-practical-limits">Settings and practical limits</a></li>
+          </ul>
+        </nav>
+      </div>
+    </main>
+    <div class="foot">
+      <footer>
+        <p>
+          Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on
+          <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.
+        </p>
+        <p>
+          <a href="/guides/">Guides</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/platret/backstage">GitHub</a>
+          <a href="https://github.com/platret/backstage/blob/main/LICENSE">License</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

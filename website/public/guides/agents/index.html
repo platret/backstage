@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en" class="docs">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Connect Claude Code, Codex and other agents to Backstage</title>
+    <meta
+      name="description"
+      content="Connect Claude, Codex, Grok Build, opencode or Pi, and check that your agent can reach Backstage."
+    />
+    <link rel="canonical" href="https://backstage.alexplatret.com/guides/agents/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/touch-icon.png" />
+    <meta name="theme-color" content="#24060d" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Backstage" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://backstage.alexplatret.com/guides/agents/" />
+    <meta property="og:title" content="Connect Claude Code, Codex and other agents to Backstage" />
+    <meta
+      property="og:description"
+      content="Connect Claude, Codex, Grok Build, opencode or Pi, and check that your agent can reach Backstage."
+    />
+    <meta property="og:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A stage with red curtains, the words “A hidden second user on your Mac, for AI.” and a laptop whose desktop is drawn aside like a curtain."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Connect Claude Code, Codex and other agents to Backstage" />
+    <meta
+      name="twitter:description"
+      content="Connect Claude, Codex, Grok Build, opencode or Pi, and check that your agent can reach Backstage."
+    />
+    <meta name="twitter:image" content="https://backstage.alexplatret.com/img/share.jpg" />
+    <link rel="preload" href="/fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/guides.css" />
+    <script src="/boot.js"></script>
+    <script src="/bar.js" type="module"></script>
+    <script src="/guides.js" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="nav acting" data-bar>
+      <a class="brand" href="/"
+        ><img src="/img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a aria-current="true" href="/guides/">Guides</a>
+        <a href="/changelog/">Changelog</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
+    <main id="main">
+      <div class="stage"><h1>Agent connections</h1></div>
+      <div class="sheet reading">
+        <div class="jump" data-jump>
+          <details class="all" name="jump">
+            <summary>Guides</summary>
+            <nav aria-label="Guides">
+              <ul>
+                <li>
+                  <span>Start here</span>
+                  <ul>
+                    <li><a href="/guides/getting-started/">Getting started</a></li>
+                    <li><a aria-current="page" href="/guides/agents/">Agent connections</a></li>
+                    <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look after it</span>
+                  <ul>
+                    <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                    <li><a href="/guides/maintenance/">Maintenance</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>Look it up</span>
+                  <ul>
+                    <li><a href="/guides/cli/">Command-line guide</a></li>
+                    <li><a href="/guides/configuration/">Configuration</a></li>
+                  </ul>
+                </li>
+                <li>
+                  <span>What’s new</span>
+                  <ul>
+                    <li><a href="/changelog/">Changelog</a></li>
+                  </ul>
+                </li>
+              </ul>
+            </nav>
+          </details>
+          <details name="jump">
+            <summary>On this page</summary>
+            <nav aria-label="On this page">
+              <ul>
+                <li><a href="#connect-a-host">Connect a host</a></li>
+                <li>
+                  <a href="#several-agents-and-time-limits">Several agents and time limits</a>
+                </li>
+                <li><a href="#verify-the-connection">Verify the connection</a></li>
+                <li><a href="#add-project-instructions">Add project instructions</a></li>
+                <li><a href="#if-a-connection-is-missing">If a connection is missing</a></li>
+              </ul>
+            </nav>
+          </details>
+        </div>
+        <nav class="side" aria-label="Guides">
+          <ul>
+            <li>
+              <span>Start here</span>
+              <ul>
+                <li><a href="/guides/getting-started/">Getting started</a></li>
+                <li><a aria-current="page" href="/guides/agents/">Agent connections</a></li>
+                <li><a href="/guides/using-backstage/">Using Backstage</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look after it</span>
+              <ul>
+                <li><a href="/guides/troubleshooting/">Troubleshooting</a></li>
+                <li><a href="/guides/maintenance/">Maintenance</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>Look it up</span>
+              <ul>
+                <li><a href="/guides/cli/">Command-line guide</a></li>
+                <li><a href="/guides/configuration/">Configuration</a></li>
+              </ul>
+            </li>
+            <li>
+              <span>What’s new</span>
+              <ul>
+                <li><a href="/changelog/">Changelog</a></li>
+              </ul>
+            </li>
+          </ul>
+        </nav>
+        <article class="prose">
+          <p>
+            Backstage connects supported agent hosts to the helper on your Mac. A connection gives
+            the host Backstage’s tools or packaged instructions; it does not replace
+            <a href="/guides/getting-started/">helper setup</a>. This guide explains how to connect
+            each host, verify it and choose a viewing route.
+          </p>
+          <h2 id="connect-a-host"><a href="#connect-a-host">Connect a host</a></h2>
+          <p>
+            Install the host you want to use first. You can connect it in Backstage’s
+            <strong>Settings &gt; Integrations</strong>, or use the CLI:
+          </p>
+          <div class="code" data-code>
+            <pre><code>backstage agents install
+backstage agents status</code></pre>
+          </div>
+          <p>
+            With no selectors, <code class="whole">install</code> connects the supported hosts
+            Backstage finds on your Mac. Use a selector to change only one host. The same selectors
+            work with <code class="whole">remove</code>, for example
+            <code>backstage agents remove --pi</code> disconnects Pi.
+          </p>
+          <table class="cards" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">Host</th>
+                <th role="columnheader" scope="col">Install selector</th>
+                <th role="columnheader" scope="col">What Backstage installs</th>
+                <th role="columnheader" scope="col">Refresh after connecting</th>
+                <th role="columnheader" scope="col">Viewing route</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>Claude Code</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--claude</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    The bundled Backstage plugin through a local marketplace, with skills, MCP and
+                    session hooks.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>Start a new Claude Code session.</div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>
+                    <code class="whole">/backstage-screen</code> where the host supports the pane,
+                    or the native Backstage viewer.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>Claude Desktop</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--app</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    A <code class="whole">backstage</code> MCP entry in the app’s configuration.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>Quit and reopen Claude, then start a new conversation.</div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>
+                    <code class="whole">show_screen</code> through the desktop connector when the
+                    host supports Backstage’s embedded view, or the native viewer.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>Codex</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--codex</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    The bundled Backstage plugin through a local marketplace, with skills, MCP and
+                    session hooks.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>
+                    Start a new session or task. Review the plugin’s hook trust prompt if shown.
+                  </div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>
+                    <code class="whole">show_screen</code> in the Codex app when embedded views are
+                    supported, or the native viewer.
+                  </div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>opencode</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--opencode</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    A linked plugin with the Backstage skill, MCP connection and session brief.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>
+                    Restart opencode after connecting, disconnecting or updating the plugin.
+                  </div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>The native viewer. <code class="whole">show_screen</code> returns text.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>Pi</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--pi</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    The bundled Pi package with the Backstage skill, MCP connection and session
+                    brief.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>Start a fresh Pi session or use <code class="whole">/reload</code>.</div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>The native viewer. <code class="whole">show_screen</code> returns text.</div>
+                </td>
+              </tr>
+              <tr role="row">
+                <td role="cell" data-name="Host"><div>Grok Build</div></td>
+                <td role="cell" data-name="Install selector">
+                  <div><code class="whole">--grok-build</code></div>
+                </td>
+                <td role="cell" data-name="What Backstage installs">
+                  <div>
+                    A copied local plugin with the Backstage skills, guarded MCP connection and Grok
+                    Build hooks.
+                  </div>
+                </td>
+                <td role="cell" data-name="Refresh after connecting">
+                  <div>
+                    Reload the Grok Build window, or start a new Grok Build Agent CLI session.
+                  </div>
+                </td>
+                <td role="cell" data-name="Viewing route">
+                  <div>Embedded view in the IDE; native viewer in the Agent CLI.</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>For example, to connect only Claude Desktop:</p>
+          <div class="code" data-code>
+            <pre><code>backstage agents install --app
+backstage agents status</code></pre>
+          </div>
+          <p>
+            Claude Desktop reads its configuration when it starts, so a new chat without restarting
+            the app may still use the old connection. Backstage preserves other settings and refuses
+            to overwrite an unrelated MCP entry also named <code class="whole">backstage</code>.
+          </p>
+          <p>
+            Backstage’s <strong>Settings &gt; Integrations</strong> groups Claude Code and Claude
+            Desktop into one <strong>Claude</strong> row. The CLI reports them separately as
+            <code class="whole">claude</code> and <code class="whole">claude-app</code>. The row’s
+            switch is on while any installed part is connected; when only some are, it says
+            <strong>Partly connected</strong> and offers <strong>Connect</strong> to finish. Use
+            <code class="whole">backstage agents status</code> when you need to see which part needs
+            attention.
+          </p>
+          <h3 id="grok-build"><a href="#grok-build">Grok Build</a></h3>
+          <p>
+            Grok Build is the new name of Cursor; <code class="whole">--cursor</code> still works as
+            its selector. Connect Grok Build with
+            <code>backstage agents install --grok-build</code>. The Grok Build app and its separate
+            Agent CLI share one Backstage row; either can be installed on its own. The newer
+            <code class="whole">grok</code> terminal tool loads its plugins from another folder and
+            is not covered yet. The editor’s <code class="whole">cursor</code> launcher is different
+            from Grok Build Agent’s <code class="whole">agent</code> or
+            <code class="whole">cursor-agent</code> executable.
+          </p>
+          <p>Grok Build’s embedded view sets up its own controls before enabling them.</p>
+          <p>
+            Grok Build currently offers inline presentation rather than fullscreen. Use
+            <strong>Controls</strong> to expand the embedded view and reach the screen, the activity
+            with its pictures and person controls, then <strong>Collapse</strong> to return to the
+            compact card. If a view expires after 15 minutes without requests or cannot establish
+            private controls, reload that view. Backstage does not silently replace expired
+            authority. The native viewer remains available independently.
+          </p>
+          <p>
+            The agent uses the Backstage CLI for GUI tasks, subject to Backstage’s existing helper
+            and input checks. After a Backstage update, reload Grok Build fully or end the old Agent
+            session before using the refreshed connection; an existing MCP process can retain its
+            previous tool set.
+          </p>
+          <p>
+            Backstage copies its own plugin to <code>~/.cursor/plugins/local/backstage</code>. It
+            keeps ownership and interrupted-operation records beside the local plugin directory, in
+            <code>~/.cursor/plugins/.backstage-state</code>. It does not edit Grok Build’s MCP
+            settings, user rules or marketplace cache. A link from the local plugin directory into
+            Backstage.app would not load in Grok Build, so Backstage maintains a real copy and
+            refreshes it after a Backstage update.
+          </p>
+          <p>
+            <strong>Configured</strong> in Backstage’s app, or
+            <code class="whole">connected: true</code> in CLI status, means that Backstage verified
+            its registration files. It does not prove that the current Grok Build session loaded
+            them. Reload the window or start a new Agent session, then check
+            <strong>Customize</strong> for the Backstage plugin, skills and MCP server. Grok Build
+            can require ordinary workspace trust and tool approvals. Permit the Backstage commands
+            and tools you intend to use through Grok Build’s supported approval controls.
+          </p>
+          <p>
+            Grok Build’s enterprise policy can disable local plugin imports. An installed
+            marketplace plugin with the same name can also take precedence over the local copy. If
+            Backstage is configured but missing in a fresh session, check those settings rather than
+            reconnecting repeatedly. Backstage cannot determine every host policy from its
+            registration files. See
+            <a href="https://docs.grok.com/build/agents-window/plugins"
+              >Grok Build’s plugin guide</a
+            >
+            for the loader and policy rules.
+          </p>
+          <p>
+            The local integration runs Backstage on this Mac. A remote SSH session or Cloud Agent
+            executing tools on another machine does not gain access to this Mac’s helper from a
+            local plugin. Grok Build uses the Backstage CLI to open apps and send actions; the MCP
+            connection supplies status and the viewing route.
+          </p>
+          <p>
+            Use <code class="whole">backstage agents project</code> in a project to add Backstage’s
+            maintained section to <code class="whole">AGENTS.md</code>. Backstage does not generate
+            <code class="whole">.cursorrules</code> or edit global Grok Build rules.
+          </p>
+          <h2 id="several-agents-and-time-limits">
+            <a href="#several-agents-and-time-limits">Several agents and time limits</a>
+          </h2>
+          <p>
+            More than one agent, on the same host or different ones, can use the helper at the same
+            time. Backstage lets one input or other change happen at a time: such a command waits
+            its turn, up to 30 seconds (<code class="whole">--wait SECONDS</code>, or
+            <code class="whole">BACKSTAGE_WAIT</code>), and waiting commands go in the order they
+            began. Programs agents start with <code class="whole">backstage run</code> (up to 8)
+            keep running beside them. Agents pass <code class="whole">--app NAME</code> to keyboard
+            and pointer commands, so nothing is sent when another agent’s app is in front, and close
+            only what they opened.
+          </p>
+          <p>
+            Backstage tells agents’ sessions apart by themselves. Claude Code, Codex and Pi give
+            each command their session id; opencode’s comes from Backstage’s plugin. Grok Build
+            commands carry no session yet. <code class="whole">BACKSTAGE_SESSION=NAME</code> names
+            the work of a command that has no host session, such as a script or a Grok Build agent;
+            a host session id the command inherits always wins over it, so within one host session
+            use <code class="whole">BACKSTAGE_TASK</code> to keep work apart. Within a session,
+            <code class="whole">BACKSTAGE_TASK=NAME</code> keeps one part of the work apart:
+            Backstage records the copies, environment plans and apps that task made on its own, and
+            <code class="whole">backstage activity</code> lists them per task. Subagents share their
+            parent’s session, so subagents working side by side put their own
+            <code class="whole">BACKSTAGE_TASK=NAME</code> on every command, cleanup included. A
+            plain <code class="whole">backstage cleanup</code> covers the whole session, every task
+            included; keep the same <code class="whole">BACKSTAGE_TASK</code> through cleanup, and
+            check the preview’s session, task and steps before <code class="whole">--apply</code>.
+            Sessions and tasks grant no authority: they never decide what an agent may do, but they
+            do select whose work a cleanup or listing covers. Each host also stops a shell command
+            that runs too long, and a stop in the middle of a change can leave its outcome unknown,
+            which blocks every agent until the agent whose command it was, or you, runs
+            <code class="whole">backstage restart</code>. So agents keep each shell call under their
+            host’s limit; the
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/limits.md"
+              >bundled limits reference</a
+            >
+            gives each host’s.
+          </p>
+          <h2 id="verify-the-connection">
+            <a href="#verify-the-connection">Verify the connection</a>
+          </h2>
+          <p>
+            First run <code class="whole">backstage doctor --json</code> and check for
+            <code class="whole">ready: true</code>. Then run
+            <code class="whole">backstage agents status</code> and check the host you connected.
+            These are separate checks: a connected plugin does not make a logged-out helper ready.
+            After refreshing the host, ask the agent to check Backstage’s status. For a host with
+            embedded viewing, ask it to use Backstage’s <code class="whole">show_screen</code> tool.
+            Confirm that you see a changing helper picture and that the activity loads. A saved
+            screenshot or a newly opened native window does not verify the embedded view.
+          </p>
+          <p>
+            In Claude Desktop, use the desktop Backstage connector for the embedded view. Claude’s
+            different task types can use different tool connections. A tool name appearing in a
+            conversation does not prove that connection supports the view. If the card reports that
+            the view is unavailable, check the selected connection and start a fresh conversation
+            after refreshing it.
+          </p>
+          <p>For any host, you can watch independently with:</p>
+          <div class="code" data-code>
+            <pre><code>backstage monitor</code></pre>
+          </div>
+          <p>
+            This opens a separate Backstage window. The menu bar panel also shows the helper.
+            Neither route requires the conversation to render an embedded card.
+          </p>
+          <h2 id="add-project-instructions">
+            <a href="#add-project-instructions">Add project instructions</a>
+          </h2>
+          <p>
+            The plugin supplies general Backstage instructions. You can also add a short Backstage
+            section to a project’s own agent instructions so agents know when to use the helper for
+            that project.
+          </p>
+          <p>From the project directory, run:</p>
+          <div class="code" data-code>
+            <pre><code>backstage agents project .</code></pre>
+          </div>
+          <p>
+            This writes or updates Backstage’s section in <code class="whole">AGENTS.md</code>. It
+            also updates an existing, separate <code class="whole">CLAUDE.md</code> when that file
+            does not already include <code class="whole">AGENTS.md</code>. Read the resulting diff
+            before committing it. Other project instructions remain in place.
+          </p>
+          <p>You can also add the same section yourself:</p>
+          <div class="code tall" data-code>
+            <pre><code>## Test on screen with Backstage
+
+This Mac has Backstage: a hidden second macOS login (the helper) where you can run
+and test apps without touching my desktop, windows, keyboard or mouse.
+
+- When a change affects anything on screen (a window, dialog, menu, the menu
+  bar, how an app behaves), test it in the helper before saying it works.
+- If the backstage skill is loaded, follow it. Otherwise run `backstage agent-guide`
+  once per session and follow it; `backstage agent-guide --commands` lists every
+  command. Start with `backstage doctor &amp;&amp; backstage windows`; if it is not ready, run
+  the Backstage commands it suggests, and tell me only what needs me.
+- Build, then `backstage open path/to/App.app` and `backstage wait --app NAME`. Check
+  the change with `backstage elements --app NAME` and
+  `backstage screenshot --app NAME`, show me the screenshots, and
+  `backstage close --app NAME` for each app you opened when you are done.
+- If the app needs my settings or files, copy only those into the helper
+  yourself with `backstage environment`. When you are done, run `backstage cleanup`,
+  then `backstage cleanup --apply`, to roll the copies back. Never ask me to copy
+  anything.
+- Never test on my own desktop and never change privacy permissions. If an
+  action's outcome is unknown, never repeat it: take a screenshot, run
+  `backstage restart` only if that action was yours, look again, and tell me.</code></pre>
+          </div>
+          <p>To remove those project instructions later:</p>
+          <div class="code" data-code>
+            <pre><code>backstage agents forget .</code></pre>
+          </div>
+          <p>
+            This removes Backstage’s sections and forgets the project in Backstage’s list. A file
+            containing only that section may be removed. It does not disconnect the host’s plugin.
+            Use <code class="whole">backstage agents remove</code> with the appropriate selector to
+            do that.
+          </p>
+          <h2 id="if-a-connection-is-missing">
+            <a href="#if-a-connection-is-missing">If a connection is missing</a>
+          </h2>
+          <p>
+            Check <code class="whole">backstage agents status</code>, confirm the correct host is
+            installed, and reconnect only that host with its selector. Then follow the refresh step
+            in the table. Existing tasks may retain the tools they had when they started.
+          </p>
+          <p>
+            If the CLI reports a conflicting plugin or configuration entry, inspect that conflict
+            before changing it. Backstage keeps unrelated entries instead of replacing them. For Pi,
+            a personal skill named <code class="whole">backstage</code> takes precedence over the
+            bundled skill. For opencode, a regular <code class="whole">backstage.js</code> file or
+            an unrelated plugin link can prevent Backstage from installing its link. The
+            <a
+              href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/troubleshooting.md"
+              >bundled troubleshooting guide</a
+            >
+            covers these cases.
+          </p>
+          <p>
+            For Grok Build, Backstage preserves an unrelated destination, a changed managed file and
+            any extra personal files. Move that plugin aside yourself before reconnecting; Backstage
+            will not recursively delete it. An interrupted connection is reported by status without
+            changing files. Run <code>backstage agents install --grok-build</code> or
+            <code>backstage agents remove --grok-build</code> to recover that recorded operation.
+            Removal can clean up Backstage’s owned registration even after Grok Build itself is
+            uninstalled. Reload Grok Build afterward; an existing session may retain tools from
+            before removal.
+          </p>
+          <p>
+            If a tool works but the picture or another pane fails, record which host, task type and
+            connection you used, along with the displayed error. Check the native viewer to
+            distinguish a host viewing problem from an unavailable helper. Do not loosen Backstage’s
+            connection or input checks to make a card load.
+          </p>
+          <p class="source">
+            <a href="https://github.com/platret/backstage/blob/main/docs/agents.md"
+              >This page on GitHub</a
+            >
+          </p>
+          <nav class="turn" aria-label="Previous and next guide">
+            <a class="back" href="/guides/getting-started/"><span>Previous</span>Getting started</a
+            ><a class="on" href="/guides/using-backstage/"><span>Next</span>Using Backstage</a>
+          </nav>
+        </article>
+        <nav class="parts" aria-label="On this page" data-parts>
+          <p>On this page</p>
+          <ul>
+            <li><a href="#connect-a-host">Connect a host</a></li>
+            <li><a href="#several-agents-and-time-limits">Several agents and time limits</a></li>
+            <li><a href="#verify-the-connection">Verify the connection</a></li>
+            <li><a href="#add-project-instructions">Add project instructions</a></li>
+            <li><a href="#if-a-connection-is-missing">If a connection is missing</a></li>
+          </ul>
+        </nav>
+      </div>
+    </main>
+    <div class="foot">
+      <footer>
+        <p>
+          Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on
+          <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.
+        </p>
+        <p>
+          <a href="/guides/">Guides</a>
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/platret/backstage">GitHub</a>
+          <a href="https://github.com/platret/backstage/blob/main/LICENSE">License</a>
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>

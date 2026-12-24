@@ -3,4 +3,31 @@
   <url>
     <loc>https://backstage.alexplatret.com/</loc>
   </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/getting-started/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/agents/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/using-backstage/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/troubleshooting/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/maintenance/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/cli/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/guides/configuration/</loc>
+  </url>
+  <url>
+    <loc>https://backstage.alexplatret.com/changelog/</loc>
+  </url>
 </urlset>

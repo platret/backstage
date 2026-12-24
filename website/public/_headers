@@ -28,6 +28,9 @@
 /img/create.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/img/drape.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /img/front-narrow.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
