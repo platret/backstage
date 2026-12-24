@@ -2,7 +2,7 @@
   const page = document.documentElement;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const roomy = matchMedia('(min-height: 540px)').matches;
-  page.classList.add('scripted');
+  page.classList.add('scripted', 'playable');
   page.classList.toggle('live', roomy && !still);
   const handheld =
     /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
@@ -15,6 +15,7 @@
   addEventListener(
     'error',
     ({ target }) => {
+      if (target.matches?.('[data-play]')) page.classList.remove('playable');
       if (target === window || target.matches?.('[data-main]')) fall();
     },
     true,
