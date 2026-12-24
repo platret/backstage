@@ -10,7 +10,10 @@ const rise = (from, to, value) => {
   return share * share * (3 - 2 * share);
 };
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const page = document.documentElement;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const roomy = matchMedia('(min-height: 540px)');
+const coarse = matchMedia('(pointer: coarse)');
 const slim = matchMedia('(max-width: 860px)');
 
 const story = one('[data-story]');
@@ -18,6 +21,7 @@ const hero = one('[data-hero]');
 const mac = one('[data-mac]');
 const front = one('[data-front]');
 const behind = one('[data-behind]');
+const lineup = one('[data-lines]');
 const finale = one('[data-finale]');
 const lines = all('[data-lines] li');
 const switcher = one('[data-users]');
@@ -40,7 +44,7 @@ const stage = hang(one('[data-velvet]'), {
   pleats: () => (slim.matches ? 5 : 9),
   slack: 1,
   sharpness: 1,
-  open: calm ? 1 : 0,
+  open: 0,
   feel: softly,
 });
 
@@ -50,7 +54,7 @@ const closing = hang(one('[data-closing]'), {
   pleats: () => (slim.matches ? 5 : 10),
   slack: 1,
   sharpness: 1,
-  open: calm ? 0 : 1,
+  open: 1,
   feel: softly,
 });
 
@@ -125,6 +129,7 @@ function act(seconds) {
   one('[data-flash]').style.opacity = clock >= 6.9 ? Math.max(0, 0.75 - (clock - 6.9) * 2) : 0;
 }
 
+let calm = !page.classList.contains('live');
 let lift = 0;
 
 function measure() {
@@ -135,7 +140,7 @@ function measure() {
   paper.width = Math.round(width * scale * sharp);
   paper.height = Math.round(height * scale * sharp);
   printed = '';
-  lift = hero.offsetTop + hero.offsetHeight - mac.offsetTop;
+  lift = mac.offsetTop - lineup.offsetTop - lineup.offsetHeight - (slim.matches ? 16 : 8);
 }
 
 const progress = () => clamp(scrollY / (story.offsetHeight - innerHeight));
@@ -146,7 +151,7 @@ function scene(at) {
   hero.style.transform = `translateY(${-leaving * 90}px)`;
   hero.inert = at > 0.07;
   const settled = rise(0, 0.13, at);
-  mac.style.transform = `translateY(${(1 - settled) * lift}px) scale(${mix(0.94, 1, settled)})`;
+  mac.style.transform = `translateY(${-settled * lift}px) scale(${mix(0.94, 1, settled)})`;
   switcher.style.opacity = rise(0.09, 0.14, at);
   switcher.inert = at < 0.1;
   const chapter = CHAPTERS.findLastIndex((start) => at >= start - 0.03);
@@ -164,6 +169,7 @@ function peek(time) {
 }
 
 let before = 0;
+let frame = 0;
 let began = null;
 let moved = scrollY;
 let drawnBack = false;
@@ -209,12 +215,33 @@ function tick(now) {
     closing.hem.speed -= kick * 1.2;
     closing.draw(seconds, time);
   }
-  requestAnimationFrame(tick);
+  page.classList.add('ready');
+}
+
+function loop(now) {
+  try {
+    tick(now);
+    frame = requestAnimationFrame(loop);
+  } catch (error) {
+    page.classList.remove('scripted', 'live');
+    unset();
+    console.error(error);
+  }
+}
+
+function unset() {
+  for (const part of [hero, mac, switcher]) {
+    part.removeAttribute('style');
+    part.inert = false;
+  }
 }
 
 function rest() {
+  unset();
   measure();
+  stage?.set(1);
   stage?.draw(0, 0);
+  closing?.set(0);
   closing?.draw(0, 0);
   agent.clock = 3.4;
   agent.x.jump(aim('[data-slot]')[0]);
@@ -270,16 +297,36 @@ all('[data-download]').forEach((link) =>
   }),
 );
 
-await document.fonts.load('450 20px Figtree');
-if (calm) {
-  rest();
-  addEventListener('resize', rest);
-} else {
+let width = innerWidth;
+
+function start() {
+  width = innerWidth;
+  calm = still.matches || !roomy.matches;
+  page.classList.toggle('live', !calm);
+  cancelAnimationFrame(frame);
+  if (calm) {
+    rest();
+    page.classList.add('ready');
+    return;
+  }
   measure();
-  addEventListener('resize', measure);
   scroll.jump(progress());
-  requestAnimationFrame((now) => {
+  frame = requestAnimationFrame((now) => {
     before = now;
-    tick(now);
+    loop(now);
   });
 }
+
+const refit = () => (calm ? rest() : measure());
+
+await Promise.race([
+  document.fonts.load('450 20px Figtree').catch(() => {}),
+  new Promise((done) => setTimeout(done, 1500)),
+]);
+start();
+addEventListener('resize', refit);
+document.fonts.addEventListener('loadingdone', refit);
+still.addEventListener('change', start);
+roomy.addEventListener('change', () => {
+  if (!coarse.matches || innerWidth !== width) start();
+});
