@@ -24,25 +24,41 @@
     <link rel="stylesheet" href="style.css" />
     <script src="boot.js"></script>
     <script src="main.js" type="module" data-main></script>
+    <script src="bar.js" type="module"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav" data-bar>
+      <a class="brand" href="/"
+        ><img src="img/icon.svg" alt="" width="32" height="32" /><span>Backstage</span></a
+      >
+      <nav aria-label="Main">
+        <a href="#setup">Setup</a>
+        <a href="#questions">Questions</a>
+        <a class="wide" href="https://github.com/platret/backstage">GitHub</a>
+      </nav>
+      <div class="get">
+        <a
+          class="button fetch"
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download</a
+        >
+        <a
+          class="button send"
+          data-send
+          href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+          >Send to Mac</a
+        >
+      </div>
+      <p class="note" data-note aria-live="polite"></p>
+    </header>
 
     <main id="main">
       <section class="story" data-story>
         <div class="pin">
           <canvas class="velvet" data-velvet aria-hidden="true"></canvas>
-
-          <header class="nav">
-            <a class="brand" href="/"
-              ><img src="img/icon.svg" alt="" width="32" height="32" />Backstage</a
-            >
-            <nav aria-label="Main">
-              <a class="wide" href="#setup">Setup</a>
-              <a class="wide" href="#questions">Questions</a>
-              <a href="https://github.com/platret/backstage">GitHub</a>
-            </nav>
-          </header>
 
           <div class="hero" data-hero>
             <h1>A hidden second user on your Mac, for AI.</h1>
@@ -51,13 +67,26 @@
               there. Your screen, mouse and keyboard stay yours.
             </p>
             <a
-              class="button"
+              class="button fetch"
               data-download
               href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
               >Download for Mac</a
             >
+            <a
+              class="button send"
+              data-send
+              href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+              >Send it to my Mac</a
+            >
             <p class="small" data-after aria-live="polite">
               Free and open source. Needs macOS 14 or later.
+            </p>
+            <p class="small anyway">
+              <a
+                data-download
+                href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+                >Download it here anyway</a
+              >
             </p>
           </div>
 
@@ -348,12 +377,25 @@
       <img src="img/icon.svg" alt="" width="88" height="88" />
       <h2>Let your agent work backstage.</h2>
       <a
-        class="button"
+        class="button fetch"
         data-download
         href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
         >Download for Mac</a
       >
+      <a
+        class="button send"
+        data-send
+        href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+        >Send it to my Mac</a
+      >
       <p class="small" data-after aria-live="polite">Free. Needs macOS 14 or later.</p>
+      <p class="small anyway">
+        <a
+          data-download
+          href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+          >Download it here anyway</a
+        >
+      </p>
       <footer>
         <p>
           Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on

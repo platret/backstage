@@ -4,6 +4,10 @@
   const roomy = matchMedia('(min-height: 540px)').matches;
   page.classList.add('scripted');
   page.classList.toggle('live', roomy && !still);
+  const handheld =
+    /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  page.classList.toggle('away', handheld);
 
   const fall = () => {
     if (!page.classList.contains('ready')) page.classList.remove('scripted', 'live');

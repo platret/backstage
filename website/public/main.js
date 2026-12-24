@@ -290,13 +290,6 @@ choices.forEach((choice, index) =>
   }),
 );
 
-all('[data-download]').forEach((link) =>
-  link.addEventListener('click', () => {
-    const note = link.parentElement.querySelector('[data-after]');
-    note.textContent = 'Downloading. Open Backstage.dmg, then drag Backstage into Applications.';
-  }),
-);
-
 let width = innerWidth;
 
 function start() {
