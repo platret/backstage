@@ -874,7 +874,59 @@ html:not(.playable) .choice button {
   }
 }
 
-@media (max-width: 600px) {
+@media (min-width: 560px) and (max-width: 860px) and (max-height: 540px) {
+  .laptop {
+    width: 100%;
+    grid-template-columns: minmax(0, calc((100svh - 128px) * 4 / 3)) minmax(272px, 1fr);
+    column-gap: 12px;
+    align-items: center;
+  }
+
+  .laptop > .screen {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+
+  .laptop > .deck {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+
+  .dock {
+    order: 0;
+    grid-area: 1 / 2 / 3 / 3;
+    justify-self: center;
+    height: auto;
+    min-height: 184px;
+    margin: 0;
+    container: dock / inline-size;
+  }
+
+  @container dock (max-width: 360px) {
+    .dock > * {
+      grid-area: 1 / 1;
+    }
+
+    .dock > .panel {
+      position: relative;
+      width: 100%;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: none;
+    }
+
+    .dock .status {
+      grid-area: 1 / 1;
+    }
+
+    .dock .picture {
+      grid-area: 2 / 1 / 3 / -1;
+      justify-self: center;
+      height: min(100svh - 268px, (100cqw - 24px) * 0.75);
+    }
+  }
+}
+
+@media (max-width: 600px), (min-width: 560px) and (max-width: 860px) and (max-height: 540px) {
   .room {
     --u: 2.55cqw;
   }

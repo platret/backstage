@@ -5,6 +5,7 @@ const page = document.documentElement;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const slim = matchMedia('(max-width: 860px)');
 const small = matchMedia('(max-width: 600px)');
+const beside = matchMedia('(min-width: 560px) and (max-width: 860px) and (max-height: 540px)');
 const theatre = document.querySelector('[data-theatre]');
 const part = (name, within = theatre) => within.querySelector(`[data-${name}]`);
 
@@ -284,7 +285,7 @@ function work(seconds) {
 function tell() {
   const word = now.held ? 'You have control' : now.stopped ? 'Stopped' : 'Working';
   const line = now.held
-    ? slim.matches
+    ? slim.matches && !beside.matches
       ? 'The agent waits. Tap in the window above.'
       : 'The agent waits'
     : now.stopped
@@ -368,7 +369,7 @@ function take() {
   settle();
   changed = false;
   send(theirs, slim.matches ? [87, 8] : [55, 86]);
-  const [x, y] = small.matches ? [43, 27] : slim.matches ? [72, 13] : [60, 74];
+  const [x, y] = small.matches || beside.matches ? [43, 27] : slim.matches ? [72, 13] : [60, 74];
   mine.x.jump(x);
   mine.y.jump(y);
   change(
@@ -554,6 +555,7 @@ function measure() {
   if (curtain) curtain.fit();
   else [cloth.width, cloth.height] = [paper.width, paper.height];
   printed = '';
+  tell();
   place();
   if (step?.go) send(theirs, middle(part(step.go, room)));
   wake();
