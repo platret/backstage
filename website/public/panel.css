@@ -637,18 +637,25 @@ html:not(.playable) .choice button {
 
   .choices {
     margin: 24px 0 20px;
-    grid-template-columns: 1fr 1fr 1.4fr;
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .choices::before {
+  .choice {
+    padding: 8px 0;
+  }
+
+  .playable .choices {
+    grid-template-columns: 1fr 1fr 1.4fr;
+  }
+
+  .playable .choices::before {
     content: '';
     grid-area: 1 / 1 / 2 / -1;
     border-radius: 999px;
     background: #e9e0e1;
   }
 
-  .choice {
+  .playable .choice {
     display: contents;
   }
 
