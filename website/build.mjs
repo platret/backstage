@@ -172,8 +172,10 @@ function read(markdown, file) {
         return `<code${kind}>${escape(text)}</code>`;
       },
       code({ text }) {
-        const kind = text.split('\n').length > 6 ? 'code tall' : 'code';
-        return `<div class="${kind}" data-code><pre><code>${escape(text)}</code></pre></div>`;
+        const lines = text.split('\n').length;
+        const kind = lines > 6 ? 'code tall' : lines === 1 ? 'code single' : 'code';
+        const inner = lines === 1 ? escape(text).replace(/\/(?=\w)/g, '/<wbr />') : escape(text);
+        return `<div class="${kind}" data-code><pre><code>${inner}</code></pre></div>`;
       },
       table({ header, rows }) {
         const names = header.map(({ tokens }) => this.parser.parseInline(tokens));

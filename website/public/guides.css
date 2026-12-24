@@ -309,6 +309,12 @@
   line-height: 26px;
 }
 
+.single code {
+  width: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .tall {
   grid-template-columns: minmax(0, 1fr);
 }

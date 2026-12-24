@@ -169,7 +169,7 @@
             <code>/path/to/build/Example.app</code> with your app bundle and
             <code class="whole">Example</code> with its running app name.
           </p>
-          <div class="code" data-code>
+          <div class="code single" data-code>
             <pre><code>backstage doctor --json</code></pre>
           </div>
           <p>
@@ -267,7 +267,7 @@ backstage element check --ref 8123abc.7</code></pre>
             changes.
           </p>
           <p>When you finish, close this app:</p>
-          <div class="code" data-code>
+          <div class="code single" data-code>
             <pre><code>backstage close --app Example</code></pre>
           </div>
           <p>
@@ -575,8 +575,8 @@ backstage cleanup --apply</code></pre>
               >Helper files and environment</a
             >. To bring back a file the task made, such as an export or a PDF:
           </p>
-          <div class="code" data-code>
-            <pre><code>backstage collect backstage-work/report.pdf</code></pre>
+          <div class="code single" data-code>
+            <pre><code>backstage collect backstage-work/<wbr />report.pdf</code></pre>
           </div>
           <p>The reply gives the path of the copy on your side. Nothing else comes back.</p>
           <p>
@@ -621,8 +621,8 @@ backstage cleanup --apply</code></pre>
             account name. Uninstalling Backstage leaves it in place and prints that line.
           </p>
           <p>To make only one folder private instead:</p>
-          <div class="code" data-code>
-            <pre><code>chmod go-rwx ~/code</code></pre>
+          <div class="code single" data-code>
+            <pre><code>chmod go-rwx ~/<wbr />code</code></pre>
           </div>
           <p>Backstage still opens builds from a private folder: it copies them for the helper.</p>
           <p>
