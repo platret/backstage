@@ -143,6 +143,10 @@ function begin() {
 
 let lift = 0;
 
+function level() {
+  lift = mac.offsetTop - lineup.offsetTop - lineup.offsetHeight - (slim.matches ? 16 : 8);
+}
+
 function measure() {
   for (const cloth of [stage, closing, desktop]) cloth?.fit();
   const { width, height } = layout(slim.matches);
@@ -151,7 +155,7 @@ function measure() {
   paper.width = Math.round(width * scale * sharp);
   paper.height = Math.round(height * scale * sharp);
   printed = '';
-  lift = mac.offsetTop - lineup.offsetTop - lineup.offsetHeight - (slim.matches ? 16 : 8);
+  level();
 }
 
 const progress = () => clamp(scrollY / (story.offsetHeight - innerHeight));
@@ -215,7 +219,8 @@ function tick(now) {
     writing.time = clock;
     writing.caret = paused || clock % 1.1 < 0.65;
     writing.replies = at > 0.79 ? 2 : at > 0.2 ? 1 : 0;
-    if (parted < 0.2 && !paused) writing.typed = Math.min(SPEECH.length, writing.typed + seconds * 13);
+    if (parted < 0.2 && !paused)
+      writing.typed = Math.min(SPEECH.length, writing.typed + seconds * 13);
     print();
     if (desktop) {
       desktop.top.goal = Math.max(parted, waiting) || -0.03;
@@ -342,6 +347,7 @@ await Promise.race([
 ]);
 start();
 addEventListener('resize', refit);
+new ResizeObserver(level).observe(hero);
 document.fonts.addEventListener('loadingdone', refit);
 still.addEventListener('change', start);
 roomy.addEventListener('change', () => {
