@@ -298,27 +298,6 @@ pause.addEventListener('click', () => {
   pause.setAttribute('aria-label', `${paused ? 'Play' : 'Pause'} the moving picture`);
 });
 
-const choices = all('[data-switch] button');
-const panels = all('[data-switch] img');
-
-function choose(index) {
-  choices.forEach((choice, i) => choice.setAttribute('aria-pressed', String(i === index)));
-  panels.forEach((panel, i) => panel.classList.toggle('on', i === index));
-}
-
-function reveal(choice) {
-  const [from, to] = [choice.getBoundingClientRect(), one('.panels').getBoundingClientRect()];
-  const hidden = Math.min(to.bottom + 16 - innerHeight, from.top - 90);
-  if (hidden > 0) scrollBy({ top: hidden, behavior: calm ? 'auto' : 'smooth' });
-}
-
-choices.forEach((choice, index) =>
-  choice.addEventListener('click', () => {
-    choose(index);
-    if (slim.matches) reveal(choice);
-  }),
-);
-
 let width = innerWidth;
 
 function start() {

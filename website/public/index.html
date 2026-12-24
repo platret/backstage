@@ -62,9 +62,11 @@
     </script>
     <link rel="preload" href="fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="panel.css" />
     <script src="boot.js"></script>
     <script src="main.js" type="module" data-main></script>
     <script src="bar.js" type="module"></script>
+    <script src="panel.js" type="module" data-play></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -284,63 +286,200 @@
           </div>
         </section>
 
-        <section class="block tinted" id="control">
-          <div class="control" data-switch>
-            <div class="words">
-              <h2>Hidden, <span>never out of your hands.</span></h2>
-              <p class="lead">Backstage sits in your menu bar.</p>
-              <div class="choices">
-                <div class="choice">
-                  <button type="button" aria-pressed="true" aria-describedby="about-watch">
-                    Watch
+        <section class="block tinted try" id="control">
+          <h2>Hidden, <span>never out of your hands.</span></h2>
+          <p class="lead">
+            Backstage sits in your menu bar.
+            <span class="invite"
+              >Try it on this Mac: an agent is testing a made-up app behind the desktop.</span
+            >
+          </p>
+          <div class="choices" data-choices>
+            <div class="choice">
+              <button type="button" data-choice="watch" aria-describedby="about-watch">
+                Watch
+              </button>
+              <p id="about-watch">
+                A live picture of the hidden desktop, and which agent is using it. The others wait
+                their turn.
+              </p>
+            </div>
+            <div class="choice">
+              <button type="button" data-choice="stop" aria-describedby="about-stop">Stop</button>
+              <p id="about-stop">
+                One click stops every agent. They stay stopped until you press Resume.
+              </p>
+            </div>
+            <div class="choice">
+              <button type="button" data-choice="control" aria-describedby="about-control">
+                Take control
+              </button>
+              <p id="about-control">
+                Use your own mouse and keyboard on the hidden desktop, then give it back.
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="theatre"
+            data-theatre
+            role="group"
+            aria-label="Try it: an agent works behind your desktop"
+          >
+            <p class="unseen" data-said aria-live="polite"></p>
+            <div class="laptop">
+              <div class="dock">
+                <button
+                  type="button"
+                  class="opener"
+                  data-opener
+                  aria-expanded="false"
+                  aria-controls="panel"
+                >
+                  <img src="img/icon.svg" alt="" /><b>Backstage</b> <span>Open the panel</span>
+                </button>
+                <div
+                  class="panel"
+                  id="panel"
+                  data-panel
+                  role="group"
+                  aria-label="Backstage’s panel"
+                  tabindex="-1"
+                  inert
+                >
+                  <div class="status">
+                    <p class="word" data-word>Working</p>
+                    <p class="line" data-line>Looking at the screen</p>
+                  </div>
+                  <button type="button" class="shut" data-shut aria-label="Close the panel">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M7 7l10 10M17 7L7 17" />
+                    </svg>
                   </button>
-                  <p id="about-watch">
-                    A live picture of the hidden desktop, and which agent is using it. The others
-                    wait their turn.
-                  </p>
-                </div>
-                <div class="choice">
-                  <button type="button" aria-pressed="false" aria-describedby="about-stop">
-                    Stop
-                  </button>
-                  <p id="about-stop">
-                    One click stops every agent. They stay stopped until you press Resume.
-                  </p>
-                </div>
-                <div class="choice">
-                  <button type="button" aria-pressed="false" aria-describedby="about-control">
-                    Take control
-                  </button>
-                  <p id="about-control">
-                    Use your own mouse and keyboard on the hidden desktop, then give it back.
-                  </p>
+                  <div class="picture" data-picture aria-hidden="true"></div>
+                  <div class="recent">
+                    <p>Recent</p>
+                    <ul data-recent></ul>
+                  </div>
+                  <div class="keys">
+                    <button type="button" data-agent>Stop</button>
+                    <button type="button" data-lead>Open Backstage</button>
+                  </div>
                 </div>
               </div>
+              <div class="screen" data-glass>
+                <div
+                  class="behind room"
+                  data-room
+                  role="group"
+                  aria-label="The hidden desktop"
+                  inert
+                >
+                  <div class="menu" aria-hidden="true">
+                    <b>Harbour Sauna</b><span>File</span><span>Edit</span><span>View</span>
+                    <span class="who"><img src="img/icon.svg" alt="" />Backstage</span>
+                  </div>
+                  <div class="app" data-app>
+                    <button
+                      type="button"
+                      class="bar"
+                      data-grip
+                      aria-label="Harbour Sauna window. Move it with the arrow keys."
+                    >
+                      <i></i><i></i><i></i><span>Harbour Sauna, test build</span>
+                    </button>
+                    <div class="booking">
+                      <p class="title">Book the sauna</p>
+                      <label class="row">
+                        <span>Name</span>
+                        <input
+                          type="text"
+                          data-name
+                          maxlength="14"
+                          autocomplete="off"
+                          autocapitalize="words"
+                          spellcheck="false"
+                          enterkeyhint="done"
+                        />
+                      </label>
+                      <div class="row">
+                        <span>Guests</span>
+                        <span class="count">
+                          <button type="button" data-fewer aria-label="One guest fewer">−</button>
+                          <output data-guests>2</output>
+                          <button type="button" data-more aria-label="One guest more">+</button>
+                        </span>
+                      </div>
+                      <div class="row">
+                        <span>Saturday</span>
+                        <span class="times">
+                          <button type="button" data-slot="17:00" aria-pressed="false">
+                            17:00
+                          </button>
+                          <button type="button" data-slot="18:30" aria-pressed="false">
+                            18:30
+                          </button>
+                          <button type="button" data-slot="20:00" aria-pressed="false">
+                            20:00
+                          </button>
+                        </span>
+                      </div>
+                      <div class="row total"><span>Total</span><strong data-price>€36</strong></div>
+                      <button type="button" class="book" data-book>Book</button>
+                    </div>
+                  </div>
+                  <div class="pointer" data-theirs aria-hidden="true">
+                    <svg viewBox="0 0 74 100">
+                      <path
+                        d="M0 7A6.700 6.700 0 0 1 11.400 2.200L72 62A6.700 6.700 0 0 1 67 74H33L11 98A6.700 6.700 0 0 1 0 93Z"
+                      />
+                    </svg>
+                    <span>Your agent</span>
+                  </div>
+                  <div class="pointer mine" data-mine aria-hidden="true">
+                    <svg viewBox="0 0 74 100">
+                      <path
+                        d="M0 7A6.700 6.700 0 0 1 11.400 2.200L72 62A6.700 6.700 0 0 1 67 74H33L11 98A6.700 6.700 0 0 1 0 93Z"
+                      />
+                    </svg>
+                    <span>You</span>
+                  </div>
+                  <div class="flash" data-flash aria-hidden="true"></div>
+                </div>
+                <canvas class="front" data-cloth aria-hidden="true"></canvas>
+              </div>
+              <div class="deck"></div>
             </div>
-            <div class="panels">
-              <img
-                class="on"
-                src="img/watch.webp"
-                alt="The menu bar panel with a live picture and three agents"
-                width="346"
-                height="501"
-                loading="lazy"
-              />
-              <img
-                src="img/stop.webp"
-                alt="The panel after pressing Stop, with a Resume button"
-                width="346"
-                height="423"
-                loading="lazy"
-              />
-              <img
-                src="img/control.webp"
-                alt="The panel while you have control, with a Give Back button"
-                width="346"
-                height="423"
-                loading="lazy"
-              />
-            </div>
+            <button type="button" class="halt" data-halt aria-label="Pause the moving picture">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="bars" d="M7 5h3.500v14H7ZM13.500 5H17v14h-3.500Z" />
+                <path class="play" d="M8 5l11 7-11 7Z" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="panels">
+            <img
+              src="img/watch.webp"
+              alt="The menu bar panel with a live picture and three agents"
+              width="346"
+              height="501"
+              loading="lazy"
+            />
+            <img
+              src="img/stop.webp"
+              alt="The panel after pressing Stop, with a Resume button"
+              width="346"
+              height="423"
+              loading="lazy"
+            />
+            <img
+              src="img/control.webp"
+              alt="The panel while you have control, with a Give Back button"
+              width="346"
+              height="423"
+              loading="lazy"
+            />
           </div>
         </section>
 
