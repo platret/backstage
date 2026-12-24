@@ -1449,6 +1449,7 @@ footer {
 
   footer {
     justify-content: center;
+    align-items: baseline;
   }
 
   footer > p:last-child {
