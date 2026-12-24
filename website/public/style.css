@@ -1154,6 +1154,8 @@ details p {
 }
 
 .finale {
+  --dusk: 340px;
+  --spot: 620px;
   position: relative;
   min-height: calc(100svh - var(--bar));
   padding: 96px 24px 32px;
@@ -1173,8 +1175,12 @@ details p {
   inset: 0;
   z-index: 1;
   background:
-    radial-gradient(min(620px, 90%) 46% at 50% 50%, rgb(36 6 13 / 0.62), transparent),
-    linear-gradient(transparent 70%, rgb(36 6 13 / 0.72));
+    radial-gradient(var(--spot) 46% at 50% 50%, rgb(36 6 13 / 0.62), transparent),
+    linear-gradient(
+      transparent calc(100% - var(--dusk)),
+      rgb(36 6 13 / 0.6) calc(100% - var(--dusk) * 0.6),
+      rgb(36 6 13 / 0.76)
+    );
 }
 
 .finale > :not(.velvet) {
@@ -1348,6 +1354,11 @@ footer {
 }
 
 @media (max-width: 600px) {
+  .finale {
+    --dusk: 580px;
+    --spot: 90%;
+  }
+
   .views .window {
     aspect-ratio: 1040 / 770;
   }
