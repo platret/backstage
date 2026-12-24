@@ -250,7 +250,18 @@ function choose(index) {
   panels.forEach((panel, i) => panel.classList.toggle('on', i === index));
 }
 
-choices.forEach((choice, index) => choice.addEventListener('click', () => choose(index)));
+function reveal(choice) {
+  const [from, to] = [choice.getBoundingClientRect(), one('.panels').getBoundingClientRect()];
+  const hidden = Math.min(to.bottom + 16 - innerHeight, from.top - 90);
+  if (hidden > 0) scrollBy({ top: hidden, behavior: calm ? 'auto' : 'smooth' });
+}
+
+choices.forEach((choice, index) =>
+  choice.addEventListener('click', () => {
+    choose(index);
+    if (slim.matches) reveal(choice);
+  }),
+);
 
 all('[data-download]').forEach((link) =>
   link.addEventListener('click', () => {

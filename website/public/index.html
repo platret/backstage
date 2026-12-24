@@ -221,25 +221,31 @@
               <h2>Hidden, <span>never out of your hands.</span></h2>
               <p class="lead">Backstage sits in your menu bar.</p>
               <div class="choices">
-                <button type="button" aria-pressed="true">
-                  <b>Watch</b>
-                  <span
-                    >A live picture of the hidden desktop, and which agent is using it. The others
-                    wait their turn.</span
-                  >
-                </button>
-                <button type="button" aria-pressed="false">
-                  <b>Stop</b>
-                  <span
-                    >One click stops every agent. They stay stopped until you press Resume.</span
-                  >
-                </button>
-                <button type="button" aria-pressed="false">
-                  <b>Take control</b>
-                  <span
-                    >Use your own mouse and keyboard on the hidden desktop, then give it back.</span
-                  >
-                </button>
+                <div class="choice">
+                  <button type="button" aria-pressed="true" aria-describedby="about-watch">
+                    Watch
+                  </button>
+                  <p id="about-watch">
+                    A live picture of the hidden desktop, and which agent is using it. The others
+                    wait their turn.
+                  </p>
+                </div>
+                <div class="choice">
+                  <button type="button" aria-pressed="false" aria-describedby="about-stop">
+                    Stop
+                  </button>
+                  <p id="about-stop">
+                    One click stops every agent. They stay stopped until you press Resume.
+                  </p>
+                </div>
+                <div class="choice">
+                  <button type="button" aria-pressed="false" aria-describedby="about-control">
+                    Take control
+                  </button>
+                  <p id="about-control">
+                    Use your own mouse and keyboard on the hidden desktop, then give it back.
+                  </p>
+                </div>
               </div>
             </div>
             <div class="panels">
