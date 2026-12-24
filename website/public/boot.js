@@ -21,5 +21,10 @@
     true,
   );
   addEventListener('unhandledrejection', fall);
-  setTimeout(fall, 8000);
+  let left = 16;
+  const waiting = setInterval(() => {
+    if (document.hidden || --left > 0) return;
+    clearInterval(waiting);
+    fall();
+  }, 500);
 }
