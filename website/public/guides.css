@@ -764,6 +764,10 @@
     text-align: center;
   }
 
+  .foot footer > p:last-child a {
+    padding: 10px 0;
+  }
+
   .stage {
     min-height: 236px;
     padding-bottom: 44px;
