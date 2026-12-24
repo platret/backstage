@@ -1210,6 +1210,10 @@ details p {
   padding-top: calc(var(--bar) + 24px);
 }
 
+.missing::before {
+  content: none;
+}
+
 .missing > img {
   margin-top: 0;
 }
