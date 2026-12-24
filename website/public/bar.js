@@ -18,6 +18,7 @@ function shown(place) {
 }
 
 function look() {
+  if (!story) return bar.classList.toggle('solid', scrollY > 8);
   const across = story.getBoundingClientRect();
   const told = -across.top / (across.height - innerHeight);
   const live = page.classList.contains('live');
