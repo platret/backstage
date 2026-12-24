@@ -811,11 +811,12 @@
     line-height: 24px;
   }
 
-  .prose :is(table, tbody, tr) {
+  .prose table:not(.both),
+  .prose table:not(.both) :is(tbody, tr) {
     display: block;
   }
 
-  .prose thead {
+  .prose table:not(.both) thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -823,31 +824,31 @@
     clip-path: inset(50%);
   }
 
-  .prose tbody tr {
+  .prose table:not(.both) tbody tr {
     padding: 16px 0;
     border-top: 1px solid var(--line);
   }
 
-  .prose tbody tr:last-child {
+  .prose table:not(.both) tbody tr:last-child {
     border-bottom: 1px solid var(--line);
   }
 
-  .prose table tr td:is(:first-child, :last-child, :nth-child(n)) {
+  .prose table:not(.both) tr td:nth-child(n) {
     display: block;
     width: auto;
     padding: 0;
     border: 0;
   }
 
-  .prose td:first-child {
+  .prose table:not(.both) td:first-child {
     font-weight: 650;
   }
 
-  .prose td + td {
+  .prose table:not(.both) tr td + td {
     margin-top: 6px;
   }
 
-  .prose :is(.wide, .cards) td + td {
+  .prose table:is(.wide, .cards) tr td + td {
     margin-top: 10px;
   }
 
@@ -856,6 +857,18 @@
     display: block;
     color: var(--ink-quiet);
     font-size: 14px;
+  }
+
+  .both {
+    table-layout: fixed;
+  }
+
+  .prose .both :is(th, td) {
+    padding-right: 14px;
+  }
+
+  .prose .both .whole {
+    white-space: normal;
   }
 
   .turn a {

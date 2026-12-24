@@ -177,7 +177,9 @@ function read(markdown, file) {
       },
       table({ header, rows }) {
         const names = header.map(({ tokens }) => this.parser.parseInline(tokens));
-        const kind = names.length > 3 ? 'cards' : names.length > 2 ? 'wide' : 'pairs';
+        const keyed = rows.every(([first]) => first.tokens[0]?.type === 'codespan');
+        const two = keyed ? 'pairs' : 'both';
+        const kind = names.length > 3 ? 'cards' : names.length > 2 ? 'wide' : two;
         const top = names.map((name) => `<th role="columnheader" scope="col">${name}</th>`);
         const body = rows.map((row) => {
           const cells = row.map(
