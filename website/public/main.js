@@ -100,7 +100,7 @@ const agent = {
 };
 
 function aim(selector) {
-  if (!selector) return [66, 80];
+  if (!selector) return slim.matches ? [74, 84] : [66, 80];
   const [box, frame] = [one(selector).getBoundingClientRect(), behind.getBoundingClientRect()];
   return [
     ((box.left + box.width * 0.55 - frame.left) / frame.width) * 100,
@@ -243,13 +243,13 @@ function rest() {
   stage?.draw(0, 0);
   closing?.set(0);
   closing?.draw(0, 0);
-  agent.clock = 3.4;
-  agent.x.jump(aim('[data-slot]')[0]);
-  agent.y.jump(aim('[data-slot]')[1]);
-  act(0.2);
+  agent.clock = 6.4;
+  agent.x.jump(aim()[0]);
+  agent.y.jump(aim()[1]);
+  act(0);
   Object.assign(writing, { typed: SPEECH.length, replies: 1, caret: false });
   print();
-  show('2', 0.62);
+  show('2', 0.86);
 }
 
 function show(chapter, open) {

@@ -541,10 +541,10 @@ h2 span {
 
 .pointer span {
   position: absolute;
-  left: calc(2.1 * var(--u));
-  top: calc(3 * var(--u));
+  right: calc(100% - 0.6 * var(--u));
+  top: calc(3.5 * var(--u));
   padding: 0.3em 0.8em;
-  border-radius: 0.2em 1em 1em;
+  border-radius: 1em 0.2em 1em 1em;
   background: var(--stage-top);
   color: var(--cream);
   font-size: 0.95em;
@@ -1143,11 +1143,6 @@ footer {
 
   .setup .window {
     width: 100%;
-  }
-
-  .pointer span {
-    left: calc(-5 * var(--u));
-    top: calc(4.4 * var(--u));
   }
 
   .control {
