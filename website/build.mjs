@@ -14,6 +14,10 @@ const website = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(website);
 const pages = join(website, 'public');
 const checking = process.argv.includes('--check');
+const front = join(pages, 'index.html');
+const [others] =
+  (await readFile(front, 'utf8')).match(/<section class="more"[\s\S]*?<\/section>/) ?? [];
+if (!others) throw new Error('index.html has no "More by Alex" section');
 
 const GROUPS = [
   {
@@ -259,7 +263,8 @@ function shell({ path, title, about, body, here }) {
     <main id="main">${body}</main>
     <div class="foot">
       <footer>
-        <p>Backstage is made by <a href="https://alexplatret.com">Alex</a>, who also makes <a href="https://tabbit.alexplatret.com">Tabbit</a> for Mac. It is based on <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.</p>
+        ${others}
+        <p>Backstage is made by <a href="https://alexplatret.com">Alex</a>. It is based on <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.</p>
         <p>
           <a href="/guides/">Guides</a>
           <a href="/changelog/">Changelog</a>
@@ -433,7 +438,7 @@ const cargo = await readFile(join(repo, 'Cargo.toml'), 'utf8');
 const version = cargo.match(/^version = "(.+)"$/m)[1];
 const made = [overview(), ...guides.map(guidePage), await changes(version)];
 
-const options = await resolveConfig(join(pages, 'index.html'));
+const options = await resolveConfig(front);
 for (const { path, html } of made) {
   await keep(join(pages, path, 'index.html'), await format(html, { ...options, parser: 'html' }));
 }
@@ -454,7 +459,6 @@ ${places.map((path) => `  <url>\n    <loc>${SITE}${path}</loc>\n  </url>`).join(
 `,
 );
 
-const front = join(pages, 'index.html');
 const stamped = (await readFile(front, 'utf8')).replace(
   /(<(\w+)[^>]*\sdata-version[^>]*>)[^<]*(<\/\2>)/g,
   `$1${version}$3`,

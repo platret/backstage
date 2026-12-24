@@ -19,7 +19,7 @@ npm ci
 npm run build
 ```
 
-`build.mjs` writes `public/guides/`, `public/changelog/` and `public/sitemap.xml`, and puts the version from `Cargo.toml` into every `data-version` element of `public/index.html`. Don't edit the made pages by hand. A second run changes nothing. `npm run check` writes nothing and fails when a page is out of date.
+`build.mjs` writes `public/guides/`, `public/changelog/` and `public/sitemap.xml`, and puts the version from `Cargo.toml` into every `data-version` element of `public/index.html`. It also copies the “More by Alex” strip from `public/index.html` into the footer of every made page. Don't edit the made pages by hand. A second run changes nothing. `npm run check` writes nothing and fails when a page is out of date.
 
 The list at the top of `build.mjs` says which files of `docs/` are published, in which order, with the title and description search engines show. Links to a published guide go to its page, and links to any other file go to GitHub. The build stops when a link or heading it needs is missing, or when `CHANGELOG.md` has no dated section for the version in `Cargo.toml`. Only the versions above "History from Atlas" are shown.
 
