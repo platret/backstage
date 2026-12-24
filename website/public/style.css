@@ -1415,6 +1415,12 @@ footer {
   }
 }
 
+@media (forced-colors: active) {
+  :is(.button, .command button, .choice button, .copy, .poster .play) {
+    border: 1px solid ButtonText;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
