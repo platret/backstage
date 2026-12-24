@@ -169,11 +169,20 @@ html:not(.scripted) .command button {
 }
 
 @media (min-width: 861px) {
-  .setup picture,
+  .led .window,
   .asked {
     position: sticky;
     top: calc(var(--bar) + 40px);
+  }
+
+  .asked {
     align-self: start;
+  }
+}
+
+@media (min-width: 1320px) {
+  .views .window {
+    width: 110%;
   }
 }
 

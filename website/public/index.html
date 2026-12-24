@@ -71,6 +71,7 @@
     <script src="panel.js" type="module" data-play></script>
     <script src="film.js" type="module"></script>
     <script src="install.js" type="module"></script>
+    <script src="setup.js" type="module"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -413,66 +414,111 @@
         </section>
 
         <section class="block setup" id="setup">
-          <div>
-            <h2>Set it up once. <span>Then just ask.</span></h2>
-            <ol>
-              <li>
-                <h3>Create the second user</h3>
-                <p>
-                  Backstage makes a standard account for it, called the helper, or uses one you
-                  choose. macOS asks you to approve the account and a background service.
-                </p>
-              </li>
-              <li>
-                <h3>Log in to it once</h3>
-                <p>
-                  Backstage shows you how to switch over. Keep the helper’s password: you log in
-                  there again after every restart of your Mac.
-                </p>
-              </li>
-              <li>
-                <h3>Allow two permissions there</h3>
-                <p>
-                  Accessibility lets Backstage click and type in the helper. Screen Recording lets
-                  it take pictures of that screen. Backstage leads you to both in System Settings.
-                </p>
-              </li>
-              <li>
-                <h3>Switch back, and leave it logged in</h3>
-                <p>
-                  Backstage checks that the helper keeps running behind your desktop and that both
-                  permissions work.
-                </p>
-              </li>
-              <li>
-                <h3>Connect your agent</h3>
-                <p>Pick the ones you use. You can change this later in Settings.</p>
-              </li>
-              <li>
-                <h3>Ask</h3>
-                <p>
-                  “Open the app you just built and check that booking works.” The answer comes back
-                  with screenshots to prove it.
-                </p>
-              </li>
-            </ol>
+          <div class="walk" data-walk>
+            <div>
+              <h2>Set it up once. <span>Then just ask.</span></h2>
+              <ol>
+                <li>
+                  <h3>Create the second user</h3>
+                  <p>
+                    Backstage makes a standard account for it, called the helper, or uses one you
+                    choose. macOS asks you to approve the account and a background service.
+                  </p>
+                </li>
+                <li>
+                  <h3>Log in to it once</h3>
+                  <p>
+                    Backstage shows you how to switch over. Keep the helper’s password: you log in
+                    there again after every restart of your Mac.
+                  </p>
+                </li>
+                <li>
+                  <h3>Allow two permissions there</h3>
+                  <p>
+                    Accessibility lets Backstage click and type in the helper. Screen Recording lets
+                    it take pictures of that screen. Backstage leads you to both in System Settings.
+                  </p>
+                </li>
+                <li>
+                  <h3>Switch back, and leave it logged in</h3>
+                  <p>
+                    Backstage checks that the helper keeps running behind your desktop and that both
+                    permissions work.
+                  </p>
+                </li>
+                <li>
+                  <h3>Connect your agent</h3>
+                  <p>Pick the ones you use. You can change this later in Settings.</p>
+                </li>
+                <li>
+                  <h3>Ask</h3>
+                  <p>
+                    “Open the app you just built and check that booking works.” The answer comes
+                    back with screenshots to prove it.
+                  </p>
+                </li>
+              </ol>
+            </div>
+            <div class="views" data-views>
+              <div class="window">
+                <img
+                  class="view"
+                  src="img/create.webp"
+                  alt="Backstage’s setup window: a form for the helper account’s name and password"
+                  width="1440"
+                  height="1090"
+                  loading="lazy"
+                />
+                <img
+                  class="view"
+                  src="img/log-in.webp"
+                  alt="The setup window: log in to the Backstage account, Backstage opens there, allow it twice and switch back"
+                  width="1440"
+                  height="1090"
+                  loading="lazy"
+                />
+                <img
+                  class="view"
+                  src="img/allow.webp"
+                  alt="The setup window in the helper: Accessibility is allowed, Screen Recording is next"
+                  width="1440"
+                  height="1090"
+                  loading="lazy"
+                />
+                <img
+                  class="view"
+                  src="img/checked.webp"
+                  alt="The setup window: the account is logged in, Backstage runs there, both permissions and a test screenshot passed"
+                  width="1440"
+                  height="1090"
+                  loading="lazy"
+                />
+                <img
+                  class="view"
+                  src="img/agents.webp"
+                  alt="The setup window with a switch each for Claude, Codex, opencode, Pi and Grok Build"
+                  width="1440"
+                  height="1090"
+                  loading="lazy"
+                />
+                <picture class="view">
+                  <source
+                    media="(max-width: 600px)"
+                    srcset="img/set-phone.webp"
+                    width="1040"
+                    height="770"
+                  />
+                  <img
+                    src="img/set.webp"
+                    alt="The last setup window: “You’re set.” Backstage lives in the menu bar now"
+                    width="1440"
+                    height="1090"
+                    loading="lazy"
+                  />
+                </picture>
+              </div>
+            </div>
           </div>
-          <picture>
-            <source
-              media="(max-width: 600px)"
-              srcset="img/create-phone.webp"
-              width="912"
-              height="604"
-            />
-            <img
-              class="window"
-              src="img/create.webp"
-              alt="Backstage’s setup screen for creating the helper account"
-              width="1440"
-              height="1090"
-              loading="lazy"
-            />
-          </picture>
           <div class="hosts">
             <p>Works with</p>
             <ul>

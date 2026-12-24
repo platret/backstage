@@ -892,11 +892,13 @@ details p {
 }
 
 .setup {
+  overflow: clip;
+}
+
+.walk {
   display: grid;
   grid-template-columns: 5fr 7fr;
   gap: 40px 72px;
-  align-items: center;
-  overflow: clip;
 }
 
 .setup ol {
@@ -942,19 +944,54 @@ details p {
   margin-top: 4px;
 }
 
-.setup .window {
-  display: block;
-  width: 110%;
-  height: auto;
+.views .window {
+  position: relative;
+  aspect-ratio: 1440 / 1090;
+  overflow: hidden;
   border-radius: 22px;
+  background: #f5f5f8;
   box-shadow:
     0 0 0 1px rgb(36 6 13 / 0.08),
     0 40px 80px -30px rgb(80 14 28 / 0.4);
 }
 
+.view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s;
+}
+
+.view img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.walk:not(.led) .view:first-child,
+.view.on {
+  visibility: visible;
+  opacity: 1;
+}
+
+.led li::before {
+  transition:
+    background 0.3s,
+    color 0.3s;
+}
+
+.led li:not(.on)::before {
+  background: #f6e3e4;
+  color: var(--red);
+}
+
 .hosts {
-  grid-column: 1 / -1;
-  margin-top: 40px;
+  margin-top: 56px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1258,15 +1295,26 @@ footer {
     top: calc(var(--bar) + 9svh);
   }
 
-  .setup,
+  .walk,
   .private,
   #questions {
     grid-template-columns: minmax(0, 1fr);
     gap: 44px;
   }
 
-  .setup .window {
-    width: 100%;
+  .view {
+    display: none;
+  }
+
+  .walk .view:last-child {
+    display: block;
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .led li:not(.on)::before {
+    background: var(--red);
+    color: #fff;
   }
 
   .sheet {
@@ -1290,6 +1338,10 @@ footer {
 }
 
 @media (max-width: 600px) {
+  .views .window {
+    aspect-ratio: 1040 / 770;
+  }
+
   .nav {
     padding: 0 16px;
   }
@@ -1365,7 +1417,7 @@ footer {
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .setup .window {
+    .views .window {
       animation: arrive linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 38%;

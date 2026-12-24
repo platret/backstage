@@ -13,6 +13,15 @@
 /favicon.ico
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/img/agents.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/allow.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/checked.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /img/claude.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
@@ -20,9 +29,6 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /img/control.webp
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
-/img/create-phone.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /img/create.webp
@@ -41,6 +47,15 @@
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /img/icon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/log-in.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/set.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/set-phone.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /img/share.jpg
