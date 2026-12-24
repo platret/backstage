@@ -279,10 +279,13 @@ function rest() {
   act(0);
   Object.assign(writing, { typed: SPEECH.length, replies: 1, caret: false });
   print();
-  show('2', 0.86);
+  show(...picked);
 }
 
+let picked = ['2', 0.86];
+
 function show(chapter, open) {
+  picked = [chapter, open];
   desktop?.set(open);
   desktop?.draw(0, 0);
   users.forEach((user) =>
