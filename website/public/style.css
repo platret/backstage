@@ -1419,6 +1419,16 @@ footer {
   }
 }
 
+@media (max-width: 740px) {
+  .finale {
+    --dusk: 580px;
+  }
+
+  .more ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 660px) {
   .wide {
     display: none;
@@ -1427,12 +1437,7 @@ footer {
 
 @media (max-width: 600px) {
   .finale {
-    --dusk: 580px;
     --spot: 90%;
-  }
-
-  .more ul {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .views .window {
