@@ -1467,6 +1467,29 @@ footer {
     font-size: 15px;
   }
 
+  .live .pin {
+    --words: clamp(112px, 18svh, 168px);
+    --mac: min(94vw, (100svh - var(--bar) - 9svh - var(--words) - 116px) * 1.3);
+    --rest: calc(100svh - var(--bar) - var(--words) - var(--mac) * 0.75 - 130px);
+  }
+
+  .live .lines {
+    top: calc(var(--bar) + var(--rest) / 2);
+  }
+
+  .live .lines h2 {
+    font-size: clamp(28px, 4svh, 34px);
+  }
+
+  .live .mac {
+    width: var(--mac);
+  }
+
+  .live .users,
+  .live .pause {
+    bottom: calc(22px + var(--rest) / 2);
+  }
+
   .live .users {
     left: calc(50% - 28px);
   }
