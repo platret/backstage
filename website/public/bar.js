@@ -20,10 +20,9 @@ function shown(place) {
 function look() {
   const across = story.getBoundingClientRect();
   const told = -across.top / (across.height - innerHeight);
-  const past = page.classList.contains('live')
-    ? told > 0.05
-    : shown(hero).getBoundingClientRect().bottom < bar.offsetHeight;
-  bar.classList.toggle('solid', across.bottom - 60 < bar.offsetHeight);
+  const live = page.classList.contains('live');
+  const past = live ? told > 0.05 : shown(hero).getBoundingClientRect().bottom < bar.offsetHeight;
+  bar.classList.toggle('solid', live ? across.bottom - 60 < bar.offsetHeight : scrollY > 8);
   bar.classList.toggle('acting', past && shown(finale).getBoundingClientRect().top > innerHeight);
 }
 
