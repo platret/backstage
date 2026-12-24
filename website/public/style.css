@@ -753,6 +753,7 @@ details p {
 }
 
 .setup .window {
+  display: block;
   width: 110%;
   height: auto;
   border-radius: 22px;
@@ -1120,7 +1121,7 @@ footer {
   }
 
   .setup .window {
-    width: 128%;
+    width: 100%;
   }
 
   .pointer span {
