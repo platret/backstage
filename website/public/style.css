@@ -278,7 +278,7 @@ h2 span {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  height: 36px;
+  height: max(36px, 1.2em + 4px);
   margin: -2px;
   padding: 2px;
   overflow: hidden;
@@ -289,6 +289,7 @@ h2 span {
 }
 
 .brand img {
+  margin: max(0px, 0.6em - 16px) 0;
   border-radius: 8px;
   box-shadow: 0 0 0 1.5px rgb(255 245 234 / 0.5);
 }
