@@ -1,6 +1,6 @@
 # Backstage website
 
-A static page in `public/`, with no build step. Look at it locally:
+A static site in `public/`: the page itself, written by hand, and the guides and changelog, which `build.mjs` makes from the Markdown in this repository. The made pages are committed, so publishing needs no build. Look at it locally:
 
 ```sh
 python3 -m http.server 4173 -d website/public
@@ -9,6 +9,23 @@ python3 -m http.server 4173 -d website/public
 `npx wrangler dev`, run in this folder, serves it the way Cloudflare does, with `_headers` and the page for a wrong address (`404.html`).
 
 `wrangler.jsonc` publishes it to backstage.alexplatret.com with `npx wrangler deploy`, run in this folder. The download buttons fetch `Backstage.dmg` from the newest GitHub release, so publish a release first.
+
+## Guides and changelog
+
+After a change to one of the published guides, `CHANGELOG.md` or the version in `Cargo.toml`, make the pages again in this folder and commit the result:
+
+```sh
+npm ci
+npm run build
+```
+
+`build.mjs` writes `public/guides/`, `public/changelog/` and `public/sitemap.xml`, and puts the version from `Cargo.toml` into every `data-version` element of `public/index.html`. Don't edit the made pages by hand. A second run changes nothing. `npm run check` writes nothing and fails when a page is out of date.
+
+The list at the top of `build.mjs` says which files of `docs/` are published, in which order, with the title and description search engines show. Links to a published guide go to its page, and links to any other file go to GitHub. The build stops when a link or heading it needs is missing, or when `CHANGELOG.md` has no dated section for the version in `Cargo.toml`. Only the versions above "History from Atlas" are shown.
+
+`guides.css` and `guides.js` belong to these pages, on top of `style.css`, `boot.js` and `bar.js`. `img/drape.webp` is one side of the curtain, drawn once with `curtain.js`.
+
+## Scripts and files
 
 `boot.js` runs before the first paint and decides whether the page moves (`live`) or stays still, and whether it is read on a phone or iPad (`away`). `curtain.js` draws the cloth (a small WebGL shader moved by springs), `desktop.js` draws your own desktop onto it, and `main.js` ties both to the scroll position. `panel.js` and `panel.css` are the Mac you can try under “Hidden, never out of your hands”: a made-up app, an agent that works from what it finds in it, and the menu bar panel with the app's own words (`Working`, `Stopped`, `You have control`). As in the app, Take Control comes after Open Backstage. When `panel.js` can't load, the three panel pictures stand there instead. `bar.js` runs the bar at the top, the downloads and sending the page to a Mac. With reduced motion, in a window under 540 px high, or without scripts, the page is still and complete.
 
