@@ -14,6 +14,8 @@ python3 -m http.server 4173 -d website/public
 
 `img/front-wide.webp` and `img/front-narrow.webp` are the first picture `desktop.js` paints, shown until the scripts have loaded. Make them again when that picture changes.
 
+`film.js` plays the launch film in `film/`. Cloudflare's static files don't answer range requests, which Safari needs for video and every browser needs for jumping, so the film is fetched whole after the click and played from memory. That is why the security policy allows `blob:` for media. `run.mp4` (1280x720) and `run-phone.mp4` (960x540) are encodes of the same film, with a key frame at the start of every chapter; the chapter times are in `data-at`. `install.js` runs the copy buttons. The two commands and the setup steps repeat `README.md` and `docs/getting-started.md`, so change them there first.
+
 `_headers` names each file it lets browsers keep, because a rule with a `*` would also apply to a file that is missing. Add a line there for a new picture. The font is kept for a year, so a new version needs a new file name. The security policy allows files from this site only: no inline scripts or styles, and nothing loaded from another address.
 
 The icon is a copy of `agents/backstage/assets/backstage.svg`. The panel pictures and the setup picture come from `node scripts/render-app.mjs OUT --only panel,onboarding`.

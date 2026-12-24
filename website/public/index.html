@@ -64,11 +64,13 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="panel.css" />
     <link rel="stylesheet" href="film.css" />
+    <link rel="stylesheet" href="install.css" />
     <script src="boot.js"></script>
     <script src="main.js" type="module" data-main></script>
     <script src="bar.js" type="module"></script>
     <script src="panel.js" type="module" data-play></script>
     <script src="film.js" type="module"></script>
+    <script src="install.js" type="module"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -313,6 +315,107 @@
               <p>One click on Stop in the menu bar, and the curtain closes.</p>
             </li>
           </ol>
+        </section>
+
+        <section class="block install" id="install">
+          <h2>Get Backstage. <span>Three ways, one app.</span></h2>
+          <p class="lead">You need macOS 14 or later and an administrator account.</p>
+          <div class="ways">
+            <div class="way" data-install>
+              <div>
+                <h3>Disk image</h3>
+                <p>Open it and drag Backstage into Applications. Then open Backstage from there.</p>
+              </div>
+              <div class="take">
+                <a
+                  class="button fetch"
+                  data-download
+                  href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+                  >Download Backstage.dmg</a
+                >
+                <a
+                  class="button send"
+                  data-send
+                  href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
+                  >Send it to my Mac</a
+                >
+                <p class="small" data-after aria-live="polite">
+                  Free and open source. Update it later with <code>backstage update</code>.
+                </p>
+                <p class="small anyway">
+                  <a
+                    data-download
+                    href="https://github.com/platret/backstage/releases/latest/download/Backstage.dmg"
+                    >Download it here anyway</a
+                  >
+                </p>
+              </div>
+            </div>
+            <div class="way">
+              <div>
+                <h3>Terminal</h3>
+                <p>
+                  Checks the download’s checksum, signature and notarization, then opens Backstage
+                  for setup. Run it in your own account, without <code>sudo</code>.
+                </p>
+              </div>
+              <div class="command">
+                <code id="by-terminal"
+                  >curl -fsSL https://raw.githubusercontent.com/<wbr />platret/<wbr />backstage/main/install.sh
+                  | sh</code
+                >
+                <button
+                  type="button"
+                  data-copy="by-terminal"
+                  data-name="Terminal"
+                  aria-label="Copy the Terminal command"
+                >
+                  <svg class="sheets" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <rect x="7" y="7" width="10" height="10" rx="2.500" />
+                    <path
+                      d="M13 7V5.500A2.500 2.500 0 0 0 10.500 3h-5A2.500 2.500 0 0 0 3 5.500v5A2.500 2.500 0 0 0 5.500 13H7"
+                    />
+                  </svg>
+                  <svg class="tick" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <path d="m4 10.500 4 4 8-9" />
+                  </svg>
+                  <span data-words>Copy</span>
+                </button>
+              </div>
+            </div>
+            <div class="way">
+              <div>
+                <h3>Homebrew</h3>
+                <p>
+                  The first half tells Homebrew to trust Backstage’s own tap. Afterwards, open
+                  Backstage from Applications.
+                </p>
+              </div>
+              <div class="command">
+                <code id="by-homebrew"
+                  >brew trust platret/tap &amp;&amp; brew install --cask platret/tap/backstage</code
+                >
+                <button
+                  type="button"
+                  data-copy="by-homebrew"
+                  data-name="Homebrew"
+                  aria-label="Copy the Homebrew command"
+                >
+                  <svg class="sheets" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <rect x="7" y="7" width="10" height="10" rx="2.500" />
+                    <path
+                      d="M13 7V5.500A2.500 2.500 0 0 0 10.500 3h-5A2.500 2.500 0 0 0 3 5.500v5A2.500 2.500 0 0 0 5.500 13H7"
+                    />
+                  </svg>
+                  <svg class="tick" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <path d="m4 10.500 4 4 8-9" />
+                  </svg>
+                  <span data-words>Copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="unseen" data-said role="status"></p>
         </section>
 
         <section class="block setup" id="setup">

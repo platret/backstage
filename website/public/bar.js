@@ -36,7 +36,9 @@ function soon() {
 
 let clearing = 0;
 function tell(link, words) {
-  const near = link.closest('[data-hero], [data-finale]')?.querySelector('[data-after]');
+  const near = link
+    .closest('[data-hero], [data-install], [data-finale]')
+    ?.querySelector('[data-after]');
   (near ?? note).textContent = words;
   if (near) return;
   clearTimeout(clearing);

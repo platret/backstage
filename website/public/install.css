@@ -1,0 +1,172 @@
+.install {
+  background: var(--tint);
+}
+
+.install > .lead {
+  margin-top: 16px;
+}
+
+.ways {
+  margin-top: 56px;
+}
+
+.way {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 20px 72px;
+  align-items: center;
+  padding: 36px 0;
+  border-top: 1px solid #ddd2d3;
+}
+
+.way:last-child {
+  border-bottom: 1px solid #ddd2d3;
+}
+
+.way > div > p {
+  margin-top: 4px;
+  max-width: 30em;
+  color: var(--ink-quiet);
+  text-wrap: pretty;
+}
+
+.install .button {
+  background: var(--red);
+  color: #fff;
+}
+
+.install .take .small {
+  margin-top: 12px;
+  color: var(--ink-quiet);
+  text-wrap: pretty;
+}
+
+.install .anyway {
+  margin-top: 0;
+}
+
+.install .anyway a {
+  padding-inline: 0;
+}
+
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 14px 14px 24px;
+  border-radius: 20px;
+  background: var(--stage-top);
+  color: var(--cream);
+}
+
+.command code {
+  font:
+    500 14px/1.65 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  overflow-wrap: break-word;
+}
+
+.command button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 116px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: scale 0.5s var(--settle);
+}
+
+.command button:active {
+  scale: 0.96;
+  transition-duration: 0.12s;
+}
+
+.command button:focus-visible {
+  outline-color: var(--cream);
+  border-radius: 999px;
+}
+
+.command svg {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.command .tick,
+.copied .sheets {
+  display: none;
+}
+
+.copied .tick {
+  display: block;
+  stroke: var(--red);
+  stroke-width: 2.4;
+}
+
+html:not(.scripted) .command button {
+  display: none;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.install p code {
+  font:
+    500 0.88em/1.5 ui-monospace,
+    'SF Mono',
+    Menlo,
+    monospace;
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  background: rgb(36 6 13 / 0.06);
+  color: var(--ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (max-width: 860px) {
+  .way {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 0;
+  }
+
+  .ways {
+    margin-top: 36px;
+  }
+}
+
+@media (max-width: 600px) {
+  .command {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .command code {
+    font-size: 13px;
+  }
+
+  .command button {
+    width: 100%;
+  }
+}
