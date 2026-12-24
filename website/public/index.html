@@ -63,10 +63,12 @@
     <link rel="preload" href="fonts/figtree.1.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="panel.css" />
+    <link rel="stylesheet" href="film.css" />
     <script src="boot.js"></script>
     <script src="main.js" type="module" data-main></script>
     <script src="bar.js" type="module"></script>
     <script src="panel.js" type="module" data-play></script>
+    <script src="film.js" type="module"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -120,6 +122,7 @@
               href="mailto:?subject=Backstage%20for%20Mac&amp;body=Open%20this%20on%20your%20Mac%20to%20download%20Backstage%3A%0Ahttps%3A%2F%2Fbackstage.alexplatret.com%2F"
               >Send it to my Mac</a
             >
+            <a class="watch" data-watch href="#film">Watch the film</a>
             <p class="small" data-after aria-live="polite">
               Free and open source. Needs macOS 14 or later.
             </p>
@@ -215,6 +218,103 @@
       </section>
 
       <div class="sheet">
+        <section class="block film" id="film">
+          <div class="top">
+            <h2>Watch a real run. <span>29 seconds, with music.</span></h2>
+            <p class="lead">
+              This is real Claude Code on a demo app. The bug was planted, the run is sped up and
+              shortened, and the pointers are drawn on top.
+            </p>
+          </div>
+          <div class="player" data-player>
+            <video
+              controls
+              playsinline
+              preload="none"
+              width="1280"
+              height="720"
+              aria-label="Launch film of Backstage, 29 seconds, music without speech"
+            >
+              <source src="film/run-phone.mp4" type="video/mp4" media="(max-width: 600px)" />
+              <source src="film/run.mp4" type="video/mp4" />
+            </video>
+            <button type="button" class="poster" data-poster>
+              <img
+                src="film/poster.webp"
+                srcset="film/poster-phone.webp 900w, film/poster.webp 1600w"
+                sizes="(max-width: 600px) 100vw, 1160px"
+                alt=""
+                width="1600"
+                height="900"
+                loading="lazy"
+              />
+              <span class="play"
+                ><svg viewBox="0 0 16 18" width="16" height="18" aria-hidden="true">
+                  <path
+                    d="M1 1.800v14.400a1 1 0 0 0 1.500.900l12.300-7.200a1 1 0 0 0 0-1.800L2.500.900A1 1 0 0 0 1 1.800Z"
+                  /></svg
+                ><span data-label>Play the film</span></span
+              >
+            </button>
+          </div>
+          <p class="trouble" data-trouble role="status"></p>
+          <ol class="chapters" aria-label="What happens in the film. Each title plays its part.">
+            <li>
+              <button type="button" data-at="0">
+                <span>Your agent needs your Mac</span> <time datetime="PT0S">0:00</time>
+              </button>
+              <p>So do you. It clicks in front of you, and the words you type land in its app.</p>
+            </li>
+            <li>
+              <button type="button" data-at="6.3">
+                <span>Backstage gives it its own</span> <time datetime="PT6S">0:06</time>
+              </button>
+              <p>Your desktop draws aside. The agent gets a desktop to itself, behind yours.</p>
+            </li>
+            <li>
+              <button type="button" data-at="10.45">
+                <span>You ask</span> <time datetime="PT10S">0:10</time>
+              </button>
+              <p>“Try to book 3 seats in my app. Fix what breaks.”</p>
+            </li>
+            <li>
+              <button type="button" data-at="12.7">
+                <span>You keep typing</span> <time datetime="PT12S">0:12</time>
+              </button>
+              <p>
+                You go on with your story while the agent works in the app on the other desktop.
+              </p>
+            </li>
+            <li>
+              <button type="button" data-at="14.4">
+                <span>It finds the bug</span> <time datetime="PT14S">0:14</time>
+              </button>
+              <p>It picks seats C5, C6 and C7 and clicks “Book seats”. Nothing happens.</p>
+            </li>
+            <li>
+              <button type="button" data-at="17.5">
+                <span>It fixes the bug</span> <time datetime="PT17S">0:17</time>
+              </button>
+              <p>
+                One character was missing in Checkout.swift. It adds it, opens the app again and
+                picks the seats once more.
+              </p>
+            </li>
+            <li>
+              <button type="button" data-at="20.3">
+                <span>It brings back proof</span> <time datetime="PT20S">0:20</time>
+              </button>
+              <p>This time the seats are booked, and you get the picture that shows it.</p>
+            </li>
+            <li>
+              <button type="button" data-at="21.8">
+                <span>Stop it any time</span> <time datetime="PT21S">0:21</time>
+              </button>
+              <p>One click on Stop in the menu bar, and the curtain closes.</p>
+            </li>
+          </ol>
+        </section>
+
         <section class="block setup" id="setup">
           <div>
             <h2>Set it up once. <span>Then just ask.</span></h2>
