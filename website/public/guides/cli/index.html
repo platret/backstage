@@ -654,7 +654,7 @@ backstage environment rollback --help</code></pre>
             helper’s shell, rather than your own shell, expands its variables:
           </p>
           <div class="code single" data-code>
-            <pre><code>backstage run -- /<wbr />bin/<wbr />sh -c 'ls &quot;$HOME/<wbr />backstage-work&quot;'</code></pre>
+            <pre><code>backstage run <span class="flag">--</span> /<wbr />bin/<wbr />sh <span class="flag">-c</span> 'ls &quot;$HOME/<wbr />backstage-work&quot;'</code></pre>
           </div>
           <p>
             This example expects a <code class="whole">backstage-work</code> folder in the helper. A

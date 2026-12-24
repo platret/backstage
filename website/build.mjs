@@ -130,6 +130,10 @@ const anchor = (text) =>
 
 const wanted = [];
 
+function flagged(text) {
+  return escape(text).replace(/(^| )(-[\w-]+)/g, '$1<span class="flag">$2</span>');
+}
+
 function follow(href, file) {
   if (/^[a-z]+:/i.test(href)) return href;
   const [path, hash = ''] = href.split('#');
@@ -169,13 +173,14 @@ function read(markdown, file) {
       },
       codespan({ text }) {
         const kind = text.length < 25 ? ' class="whole"' : '';
-        const inner = escape(text).replace(/(^| )(-[\w-]+)/g, '$1<span class="flag">$2</span>');
+        const inner = flagged(text);
         return `<code${kind}>${inner}</code>`;
       },
       code({ text }) {
         const lines = text.split('\n').length;
         const kind = lines > 6 ? 'code tall' : lines === 1 ? 'code single' : 'code';
-        const inner = lines === 1 ? escape(text).replace(/\/(?=\w)/g, '/<wbr />') : escape(text);
+        const inner =
+          lines === 1 ? flagged(text).replace(/(?<!<)\/(?=\w)/g, '/<wbr />') : escape(text);
         return `<div class="${kind}" data-code><pre><code>${inner}</code></pre></div>`;
       },
       table({ header, rows }) {

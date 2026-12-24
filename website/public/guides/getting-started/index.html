@@ -195,7 +195,7 @@
             command with <code class="whole">sudo</code>.
           </p>
           <div class="code single" data-code>
-            <pre><code>curl -fsSL https://<wbr />raw.githubusercontent.com/<wbr />platret/<wbr />backstage/<wbr />main/<wbr />install.sh | sh</code></pre>
+            <pre><code>curl <span class="flag">-fsSL</span> https://<wbr />raw.githubusercontent.com/<wbr />platret/<wbr />backstage/<wbr />main/<wbr />install.sh | sh</code></pre>
           </div>
           <p>
             The installer checks the download’s checksum, Developer ID signature and notarization.
@@ -212,7 +212,7 @@
             <code class="whole">backstage init</code>.
           </p>
           <div class="code single" data-code>
-            <pre><code>brew trust platret/<wbr />tap &amp;&amp; brew install --cask platret/<wbr />tap/<wbr />backstage</code></pre>
+            <pre><code>brew trust platret/<wbr />tap &amp;&amp; brew install <span class="flag">--cask</span> platret/<wbr />tap/<wbr />backstage</code></pre>
           </div>
           <p>
             However you installed it, Backstage updates itself with
@@ -272,7 +272,7 @@ backstage --version</code></pre>
           <h2 id="check-the-result"><a href="#check-the-result">Check the result</a></h2>
           <p>From your own account, run:</p>
           <div class="code single" data-code>
-            <pre><code>backstage doctor --json</code></pre>
+            <pre><code>backstage doctor <span class="flag">--json</span></code></pre>
           </div>
           <p>
             Continue when the result has <code class="whole">ready: true</code>. A result with
