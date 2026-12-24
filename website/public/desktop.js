@@ -122,7 +122,10 @@ function bubble(pen, [x, y, width], lines, { mine = false, picture = false } = {
   return y + tall + 12;
 }
 
-function chat(pen, place, replies, time) {
+const ASK = ['Can you check that booking', 'works in my new app?'];
+const ANSWER = ['Booking works. One bug: the price', 'stays at €36 for four guests.'];
+
+function chat(pen, place, { replies, time, ask = ASK, answer = ANSWER }) {
   const [x, y, width, height] = place;
   const picture = height > 500;
   pane(pen, place, 'Your agent', '#fbfcfc');
@@ -130,10 +133,10 @@ function chat(pen, place, replies, time) {
   const add = (lines, how) => {
     next = bubble(pen, [x, next, width], lines, how);
   };
-  add(['Can you check that booking', 'works in my new app?'], { mine: true });
+  add(ask, { mine: true });
   if (replies > 0) add(['On it. I’ll do that backstage.']);
   if (replies > 1) {
-    add(['Booking works. One bug: the price', 'stays at €36 for four guests.'], { picture });
+    add(answer, { picture });
   } else if (replies > 0) {
     [0, 1, 2].forEach((i) => {
       const lift = Math.max(0, Math.sin(time * 5 - i * 0.8)) * 5;
@@ -144,12 +147,11 @@ function chat(pen, place, replies, time) {
   say(pen, 'Message', x + 36, y + height - 33, { size: 16, fill: QUIET });
 }
 
-export function paint(canvas, narrow, { typed, caret, replies, time }) {
-  const scene = layout(narrow);
+export function paint(canvas, narrow, { typed, caret, ...talk }, scene = layout(narrow)) {
   const pen = canvas.getContext('2d');
   pen.setTransform(canvas.width / scene.width, 0, 0, canvas.height / scene.height, 0, 0);
   wallpaper(pen, scene);
   paper(pen, scene.paper, typed, caret);
-  chat(pen, scene.chat, replies, time);
+  chat(pen, scene.chat, talk);
   menu(pen, scene.width);
 }
