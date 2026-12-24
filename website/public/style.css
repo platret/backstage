@@ -813,14 +813,20 @@ h2 span {
   padding-bottom: 0;
 }
 
+.live .pin {
+  --words: clamp(112px, 18svh, 168px);
+  --mac: min(1120px, 92vw, (100svh - var(--bar) - var(--words) - 116px) * 1.58);
+  --rest: max(0px, 100svh - var(--bar) - var(--words) - var(--mac) * 0.625 - 126px);
+}
+
 .live .hero {
   will-change: transform, opacity;
 }
 
 .live .lines {
   position: absolute;
-  inset: var(--bar) 0 auto;
-  height: clamp(112px, 18svh, 168px);
+  inset: calc(var(--bar) + var(--rest) / 2) 0 auto;
+  height: var(--words);
   align-content: center;
 }
 
@@ -845,7 +851,7 @@ h2 span {
 }
 
 .live .mac {
-  width: min(1120px, 92vw, (100svh - var(--bar) - clamp(112px, 18svh, 168px) - 116px) * 1.58);
+  width: var(--mac);
   transform: scale(0.94);
   transform-origin: 50% 0;
 }
@@ -866,7 +872,7 @@ html:not(.scripted) :is(.users, .velvet, .front) {
   opacity: 0;
   position: absolute;
   left: 50%;
-  bottom: 22px;
+  bottom: calc(22px + var(--rest) / 2);
   margin: 0;
   translate: -50% 0;
 }
@@ -1378,12 +1384,13 @@ footer {
     background-image: url('img/front-narrow.webp');
   }
 
-  .live .mac {
-    width: min(94vw, (100svh - var(--bar) - 9svh - clamp(112px, 18svh, 168px) - 116px) * 1.3);
+  .live .pin {
+    --mac: min(94vw, (100svh - var(--bar) - 9svh - var(--words) - 116px) * 1.3);
+    --rest: calc(100svh - var(--bar) - var(--words) - var(--mac) * 0.75 - 130px);
   }
 
-  .live .lines {
-    top: calc(var(--bar) + 9svh);
+  .live .pause {
+    bottom: calc(22px + var(--rest) / 2);
   }
 
   .walk,
@@ -1492,27 +1499,8 @@ footer {
     font-size: 15px;
   }
 
-  .live .pin {
-    --words: clamp(112px, 18svh, 168px);
-    --mac: min(94vw, (100svh - var(--bar) - 9svh - var(--words) - 116px) * 1.3);
-    --rest: calc(100svh - var(--bar) - var(--words) - var(--mac) * 0.75 - 130px);
-  }
-
-  .live .lines {
-    top: calc(var(--bar) + var(--rest) / 2);
-  }
-
   .live .lines h2 {
     font-size: clamp(28px, 4svh, 34px);
-  }
-
-  .live .mac {
-    width: var(--mac);
-  }
-
-  .live .users,
-  .live .pause {
-    bottom: calc(22px + var(--rest) / 2);
   }
 
   .live .users {
@@ -1564,8 +1552,9 @@ footer {
     font-size: clamp(40px, 5vw, 64px);
   }
 
-  .live .lines {
-    height: 96px;
+  .live .pin {
+    --words: 96px;
+    --mac: min(92vw, (100svh - var(--bar) - 96px - 92px) * 1.58);
   }
 
   .live .lines h2 {
@@ -1574,10 +1563,6 @@ footer {
 
   .live .lines p {
     margin-top: 4px;
-  }
-
-  .live .mac {
-    width: min(92vw, (100svh - var(--bar) - 96px - 92px) * 1.58);
   }
 
   .live .users,
