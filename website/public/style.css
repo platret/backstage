@@ -1226,7 +1226,7 @@ details p {
 
 .finale {
   position: relative;
-  min-height: 92svh;
+  min-height: calc(100svh - var(--bar));
   padding: 96px 24px 32px;
   display: flex;
   flex-direction: column;
