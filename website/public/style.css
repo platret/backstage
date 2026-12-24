@@ -1268,7 +1268,7 @@ footer > p:last-child a {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px 32px;
+  gap: 8px 32px;
 }
 
 .more li {
@@ -1286,6 +1286,10 @@ footer > p:last-child a {
 
 .more a {
   font-weight: 650;
+  text-decoration-thickness: 1px;
+  transition:
+    color 0.16s var(--glide),
+    text-decoration-thickness 0.16s var(--glide);
 }
 
 .more a::after {
@@ -1299,8 +1303,16 @@ footer > p:last-child a {
   text-wrap: balance;
 }
 
-.more a:hover {
+@media (hover: hover) {
+  .more a:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.more a:active {
+  color: var(--cream-quiet);
   text-decoration-thickness: 2px;
+  transition-duration: 0.12s;
 }
 
 .more a:focus-visible {
