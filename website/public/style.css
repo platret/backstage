@@ -1328,8 +1328,16 @@ footer {
     justify-content: center;
   }
 
-  footer p:last-child a:first-child {
+  footer p:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 20px;
+  }
+
+  footer p:last-child a {
     margin-left: 0;
+    padding: 10px 0;
   }
 }
 
