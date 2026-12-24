@@ -166,7 +166,10 @@
           </h2>
           <p>Backstage chooses configuration in this order:</p>
           <ol>
-            <li>An explicit <code class="whole">--config FILE</code> argument.</li>
+            <li>
+              An explicit
+              <code class="whole"><span class="flag">--config</span> FILE</code> argument.
+            </li>
             <li><code class="whole">BACKSTAGE_CONFIG</code>, if set.</li>
             <li>
               For an installed executable inside Backstage.app,
@@ -288,10 +291,11 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
             at a time that type text. They stay on your Mac in the
             <code class="whole">before</code> folder of <code class="whole">output_dir</code>, for
             <code class="whole">keep_days</code> and 500 MB in all;
-            <code>backstage cleanup --apply</code> also removes the ones its session took. No agent
-            is given one: agents’ replies and <code class="whole">backstage activity</code> never
-            name them. Backstage’s <strong>Settings &gt; Activity</strong> writes these settings,
-            changing only that line of the file, and can delete every picture.
+            <code>backstage cleanup <span class="flag">--apply</span></code> also removes the ones
+            its session took. No agent is given one: agents’ replies and
+            <code class="whole">backstage activity</code> never name them. Backstage’s
+            <strong>Settings &gt; Activity</strong> writes these settings, changing only that line
+            of the file, and can delete every picture.
           </p>
           <p>
             The
@@ -302,8 +306,9 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
             <code class="whole">/tmp</code> socket paths and local
             <code class="whole">runs</code> directory are examples, not universal installation
             defaults. Do not copy its helper identity into an existing installation.
-            <code>backstage setup --helper NAME</code> can inspect a proposed setup for an existing
-            account; replace <code class="whole">NAME</code> with that account’s short name.
+            <code>backstage setup <span class="flag">--helper</span> NAME</code> can inspect a
+            proposed setup for an existing account; replace <code class="whole">NAME</code> with
+            that account’s short name.
           </p>
           <h2 id="how-paths-resolve"><a href="#how-paths-resolve">How paths resolve</a></h2>
           <p>
@@ -459,7 +464,8 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
                 </td>
                 <td role="cell" data-name="Effect">
                   <div>
-                    Selects the settings file unless <code class="whole">--config</code> is given.
+                    Selects the settings file unless
+                    <code class="whole"><span class="flag">--config</span></code> is given.
                   </div>
                 </td>
               </tr>
@@ -472,7 +478,7 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
                     <code class="whole">1</code>, <code class="whole">true</code> or
                     <code class="whole">yes</code> selects JSON; <code class="whole">0</code>,
                     <code class="whole">false</code> or <code class="whole">no</code> selects text.
-                    <code class="whole">--json</code> takes precedence.
+                    <code class="whole"><span class="flag">--json</span></code> takes precedence.
                   </div>
                 </td>
               </tr>
@@ -507,7 +513,7 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
                 <td role="cell" data-name="Effect">
                   <div>
                     Selects a release tag for <code class="whole">install.sh</code>. The CLI updater
-                    uses <code class="whole">--version TAG</code> instead.
+                    uses <code class="whole"><span class="flag">--version</span> TAG</code> instead.
                   </div>
                 </td>
               </tr>
@@ -540,7 +546,7 @@ typed_text_limit = 80           # all typed text unless set</code></pre>
                 <td role="cell" data-name="Effect">
                   <div>
                     Seconds a command waits its turn; 0 answers at once.
-                    <code class="whole">--wait</code> takes precedence.
+                    <code class="whole"><span class="flag">--wait</span></code> takes precedence.
                   </div>
                 </td>
               </tr>

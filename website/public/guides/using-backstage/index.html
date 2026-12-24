@@ -205,12 +205,15 @@ backstage screenshot</code></pre>
           <p>
             The named click refuses missing or ambiguous targets. Each listing also names its
             <code class="whole">look</code>, such as <code class="whole">8123abc</code>.
-            <code>backstage click --app Example --ref 8123abc.12</code> clicks the element with
-            <code class="whole">index</code> 12 in that listing: that very element where it is now,
-            with the same checks as a named click. Backstage never matches a reference again by its
-            name or position: when the listing has expired, the app or Backstage’s input service
-            restarted, or the element was replaced, changed or moved, the click is refused with
-            <code class="whole">performed: 0</code> and tells you to run
+            <code
+              >backstage click <span class="flag">--app</span> Example
+              <span class="flag">--ref</span> 8123abc.12</code
+            >
+            clicks the element with <code class="whole">index</code> 12 in that listing: that very
+            element where it is now, with the same checks as a named click. Backstage never matches
+            a reference again by its name or position: when the listing has expired, the app or
+            Backstage’s input service restarted, or the element was replaced, changed or moved, the
+            click is refused with <code class="whole">performed: 0</code> and tells you to run
             <code class="whole">backstage elements</code> again. Inspect the second screenshot to
             check the result. A successful input response confirms delivery, not that the app did
             what you intended. Check the resulting screen, accessibility elements or saved file
@@ -227,11 +230,11 @@ backstage element check --ref 8123abc.7</code></pre>
           </div>
           <p>
             The actions are <code class="whole">press</code>,
-            <code class="whole">set-value --value TEXT</code>, <code class="whole">check</code>,
-            <code class="whole">uncheck</code>,
-            <code class="whole">pick --option LOOK.INDEX</code> (an option listed under that
-            control), <code class="whole">expand</code>, <code class="whole">collapse</code> and
-            <code class="whole">scroll-into-view</code>, and
+            <code class="whole">set-value <span class="flag">--value</span> TEXT</code>,
+            <code class="whole">check</code>, <code class="whole">uncheck</code>,
+            <code class="whole">pick <span class="flag">--option</span> LOOK.INDEX</code> (an option
+            listed under that control), <code class="whole">expand</code>,
+            <code class="whole">collapse</code> and <code class="whole">scroll-into-view</code>, and
             <code class="whole">backstage input</code> takes them as actions of those types. The
             element is found again and proven the same as a referenced click finds it, its window
             must not be blocked by a sheet or modal dialog, and it is proven once more just before
@@ -261,10 +264,10 @@ backstage element check --ref 8123abc.7</code></pre>
             are display points measured from the top-left corner. Convert screenshot pixel
             coordinates with the result’s <code class="whole">origin</code> and
             <code class="whole">pointsPerPixel</code>: point = origin + pixel × pointsPerPixel.
-            <code>backstage screenshot --app NAME</code> or
-            <code class="whole">--region X,Y,W,H</code> takes a smaller picture of one app’s windows
-            or one part of the display. Do not reuse coordinates after the window or display
-            changes.
+            <code>backstage screenshot <span class="flag">--app</span> NAME</code> or
+            <code class="whole"><span class="flag">--region</span> X,Y,W,H</code> takes a smaller
+            picture of one app’s windows or one part of the display. Do not reuse coordinates after
+            the window or display changes.
           </p>
           <p>When you finish, close this app:</p>
           <div class="code single" data-code>
@@ -304,10 +307,10 @@ backstage cleanup --apply</code></pre>
             moved aside more than 7 days ago. It waits while you have control, while another agent
             needs the helper and while agents are stopped. What it could not undo yet is named by
             <code class="whole">backstage doctor</code> and
-            <code>backstage cleanup --session KEY</code>, and it tries again by itself. Claude Code
-            says when a session ends; for other agents Backstage goes by their process being gone. A
-            session of a tool Backstage cannot see ending keeps its copies until a cleanup is asked
-            for.
+            <code>backstage cleanup <span class="flag">--session</span> KEY</code>, and it tries
+            again by itself. Claude Code says when a session ends; for other agents Backstage goes
+            by their process being gone. A session of a tool Backstage cannot see ending keeps its
+            copies until a cleanup is asked for.
           </p>
           <p>
             Use the
@@ -397,7 +400,9 @@ backstage cleanup --apply</code></pre>
             host support.
           </p>
           <p>
-            To watch inside a Rex terminal pane, use <code>backstage monitor --terminal</code>. The
+            To watch inside a Rex terminal pane, use
+            <code>backstage monitor <span class="flag">--terminal</span></code
+            >. The
             <a href="https://github.com/platret/backstage/blob/main/docs/terminal-viewer.md"
               >terminal viewer guide</a
             >
@@ -423,7 +428,8 @@ backstage cleanup --apply</code></pre>
             <strong>Stop</strong> cancels agent input underway and blocks further agent actions. It
             is separate from pausing the picture and from taking control. Use
             <strong>Resume</strong> when you want agents to act again. An agent must not resume
-            itself after you stop it. The terminal viewer (<code>backstage monitor --terminal</code
+            itself after you stop it. The terminal viewer (<code
+              >backstage monitor <span class="flag">--terminal</span></code
             >) is your tool too: like Stop and Resume, it holds against agents using Backstage’s
             commands, not against a shell that runs it for them.
           </p>
@@ -617,8 +623,11 @@ backstage cleanup --apply</code></pre>
           </ul>
           <p>
             To undo it without the app, run
-            <code>chmod -a &quot;user:HELPER deny list,search&quot; ~</code> with the helper’s
-            account name. Uninstalling Backstage leaves it in place and prints that line.
+            <code
+              >chmod <span class="flag">-a</span> &quot;user:HELPER deny list,search&quot; ~</code
+            >
+            with the helper’s account name. Uninstalling Backstage leaves it in place and prints
+            that line.
           </p>
           <p>To make only one folder private instead:</p>
           <div class="code single" data-code>
@@ -725,32 +734,38 @@ backstage cleanup --apply</code></pre>
           <ul>
             <li>
               Open apps with <code class="whole">backstage open</code>. A click on a Dock icon
-              launches that app, so <code class="whole">--app</code> and
-              <code class="whole">--pid</code> refuse a click, scroll or drag on the Dock. Dragging
-              works for window movement, sliders and text selection, but does not provide native
-              file or item drag and drop. With <code class="whole">--app</code> or
-              <code class="whole">--window</code>, a drag may drop on the empty desktop only when it
-              starts on the window’s title bar and so moves the window; a drop on a desktop widget,
-              the Dock or another window is still refused.
+              launches that app, so <code class="whole"><span class="flag">--app</span></code> and
+              <code class="whole"><span class="flag">--pid</span></code> refuse a click, scroll or
+              drag on the Dock. Dragging works for window movement, sliders and text selection, but
+              does not provide native file or item drag and drop. With
+              <code class="whole"><span class="flag">--app</span></code> or
+              <code class="whole"><span class="flag">--window</span></code
+              >, a drag may drop on the empty desktop only when it starts on the window’s title bar
+              and so moves the window; a drop on a desktop widget, the Dock or another window is
+              still refused.
             </li>
             <li>
               Native Save and Open panels can be inert without authenticated Screen Sharing. Compact
               <code class="whole">doctor</code> warns; <code>capabilities.nativeDialogs</code> in
-              <code class="whole">doctor --verbose</code> is dated evidence, not connection
-              detection, and <code class="whole">ready</code> only means basic readiness. Cancel an
-              unqualified panel with Escape, create files through
+              <code class="whole">doctor <span class="flag">--verbose</span></code> is dated
+              evidence, not connection detection, and <code class="whole">ready</code> only means
+              basic readiness. Cancel an unqualified panel with Escape, create files through
               <code class="whole">backstage run</code>, and open files directly with
-              <code>backstage open --app TextEdit PATH</code>. Use a new filename in the helper’s
-              home to avoid overwriting work. Cmd+S can save an existing writable file in place;
-              verify its bytes through <code class="whole">run</code>.
+              <code>backstage open <span class="flag">--app</span> TextEdit PATH</code>. Use a new
+              filename in the helper’s home to avoid overwriting work. Cmd+S can save an existing
+              writable file in place; verify its bytes through <code class="whole">run</code>.
             </li>
             <li>
               Use Google Chrome or Firefox for hidden browser work, for example
-              <code>backstage open --app &quot;Google Chrome&quot; http://localhost:3000</code> with
-              your local server running. Safari and other WebKit views can remain blank without
+              <code
+                >backstage open <span class="flag">--app</span> &quot;Google Chrome&quot;
+                http://localhost:3000</code
+              >
+              with your local server running. Safari and other WebKit views can remain blank without
               Screen Sharing. <code class="whole">capabilities.webContent</code> in
-              <code class="whole">doctor --verbose</code> reports this constraint. Opening a URL
-              without <code class="whole">--app</code> uses the default browser.
+              <code class="whole">doctor <span class="flag">--verbose</span></code> reports this
+              constraint. Opening a URL without
+              <code class="whole"><span class="flag">--app</span></code> uses the default browser.
             </li>
             <li>
               Save working files in the helper’s home rather than an app copy staged under
@@ -769,7 +784,8 @@ backstage cleanup --apply</code></pre>
             </li>
             <li>
               The helper shares your Mac’s process list. Use
-              <code>backstage close --app NAME</code> instead of a broad process-killing command.
+              <code>backstage close <span class="flag">--app</span> NAME</code> instead of a broad
+              process-killing command.
             </li>
           </ul>
           <p>

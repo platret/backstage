@@ -177,7 +177,7 @@ backstage agents status</code></pre>
             With no selectors, <code class="whole">install</code> connects the supported hosts
             Backstage finds on your Mac. Use a selector to change only one host. The same selectors
             work with <code class="whole">remove</code>, for example
-            <code>backstage agents remove --pi</code> disconnects Pi.
+            <code>backstage agents remove <span class="flag">--pi</span></code> disconnects Pi.
           </p>
           <table class="cards" role="table">
             <thead role="rowgroup">
@@ -193,7 +193,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>Claude Code</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--claude</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--claude</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -214,7 +216,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>Claude Desktop</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--app</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--app</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -234,7 +238,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>Codex</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--codex</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--codex</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -257,7 +263,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>opencode</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--opencode</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--opencode</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -276,7 +284,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>Pi</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--pi</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--pi</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -294,7 +304,9 @@ backstage agents status</code></pre>
               <tr role="row">
                 <td role="cell" data-name="Host"><div>Grok Build</div></td>
                 <td role="cell" data-name="Install selector">
-                  <div><code class="whole">--grok-build</code></div>
+                  <div>
+                    <code class="whole"><span class="flag">--grok-build</span></code>
+                  </div>
                 </td>
                 <td role="cell" data-name="What Backstage installs">
                   <div>
@@ -334,14 +346,15 @@ backstage agents status</code></pre>
           </p>
           <h3 id="grok-build"><a href="#grok-build">Grok Build</a></h3>
           <p>
-            Grok Build is the new name of Cursor; <code class="whole">--cursor</code> still works as
-            its selector. Connect Grok Build with
-            <code>backstage agents install --grok-build</code>. The Grok Build app and its separate
-            Agent CLI share one Backstage row; either can be installed on its own. The newer
-            <code class="whole">grok</code> terminal tool loads its plugins from another folder and
-            is not covered yet. The editor’s <code class="whole">cursor</code> launcher is different
-            from Grok Build Agent’s <code class="whole">agent</code> or
-            <code class="whole">cursor-agent</code> executable.
+            Grok Build is the new name of Cursor;
+            <code class="whole"><span class="flag">--cursor</span></code> still works as its
+            selector. Connect Grok Build with
+            <code>backstage agents install <span class="flag">--grok-build</span></code
+            >. The Grok Build app and its separate Agent CLI share one Backstage row; either can be
+            installed on its own. The newer <code class="whole">grok</code> terminal tool loads its
+            plugins from another folder and is not covered yet. The editor’s
+            <code class="whole">cursor</code> launcher is different from Grok Build Agent’s
+            <code class="whole">agent</code> or <code class="whole">cursor-agent</code> executable.
           </p>
           <p>Grok Build’s embedded view sets up its own controls before enabling them.</p>
           <p>
@@ -403,12 +416,14 @@ backstage agents status</code></pre>
           <p>
             More than one agent, on the same host or different ones, can use the helper at the same
             time. Backstage lets one input or other change happen at a time: such a command waits
-            its turn, up to 30 seconds (<code class="whole">--wait SECONDS</code>, or
-            <code class="whole">BACKSTAGE_WAIT</code>), and waiting commands go in the order they
-            began. Programs agents start with <code class="whole">backstage run</code> (up to 8)
-            keep running beside them. Agents pass <code class="whole">--app NAME</code> to keyboard
-            and pointer commands, so nothing is sent when another agent’s app is in front, and close
-            only what they opened.
+            its turn, up to 30 seconds (<code class="whole"
+              ><span class="flag">--wait</span> SECONDS</code
+            >, or <code class="whole">BACKSTAGE_WAIT</code>), and waiting commands go in the order
+            they began. Programs agents start with <code class="whole">backstage run</code> (up to
+            8) keep running beside them. Agents pass
+            <code class="whole"><span class="flag">--app</span> NAME</code> to keyboard and pointer
+            commands, so nothing is sent when another agent’s app is in front, and close only what
+            they opened.
           </p>
           <p>
             Backstage tells agents’ sessions apart by themselves. Claude Code, Codex and Pi give
@@ -424,11 +439,12 @@ backstage agents status</code></pre>
             <code class="whole">BACKSTAGE_TASK=NAME</code> on every command, cleanup included. A
             plain <code class="whole">backstage cleanup</code> covers the whole session, every task
             included; keep the same <code class="whole">BACKSTAGE_TASK</code> through cleanup, and
-            check the preview’s session, task and steps before <code class="whole">--apply</code>.
-            Sessions and tasks grant no authority: they never decide what an agent may do, but they
-            do select whose work a cleanup or listing covers. Each host also stops a shell command
-            that runs too long, and a stop in the middle of a change can leave its outcome unknown,
-            which blocks every agent until the agent whose command it was, or you, runs
+            check the preview’s session, task and steps before
+            <code class="whole"><span class="flag">--apply</span></code
+            >. Sessions and tasks grant no authority: they never decide what an agent may do, but
+            they do select whose work a cleanup or listing covers. Each host also stops a shell
+            command that runs too long, and a stop in the middle of a change can leave its outcome
+            unknown, which blocks every agent until the agent whose command it was, or you, runs
             <code class="whole">backstage restart</code>. So agents keep each shell call under their
             host’s limit; the
             <a
@@ -441,8 +457,9 @@ backstage agents status</code></pre>
             <a href="#verify-the-connection">Verify the connection</a>
           </h2>
           <p>
-            First run <code class="whole">backstage doctor --json</code> and check for
-            <code class="whole">ready: true</code>. Then run
+            First run
+            <code class="whole">backstage doctor <span class="flag">--json</span></code> and check
+            for <code class="whole">ready: true</code>. Then run
             <code class="whole">backstage agents status</code> and check the host you connected.
             These are separate checks: a connected plugin does not make a logged-out helper ready.
             After refreshing the host, ask the agent to check Backstage’s status. For a host with
@@ -542,11 +559,12 @@ and test apps without touching my desktop, windows, keyboard or mouse.
             For Grok Build, Backstage preserves an unrelated destination, a changed managed file and
             any extra personal files. Move that plugin aside yourself before reconnecting; Backstage
             will not recursively delete it. An interrupted connection is reported by status without
-            changing files. Run <code>backstage agents install --grok-build</code> or
-            <code>backstage agents remove --grok-build</code> to recover that recorded operation.
-            Removal can clean up Backstage’s owned registration even after Grok Build itself is
-            uninstalled. Reload Grok Build afterward; an existing session may retain tools from
-            before removal.
+            changing files. Run
+            <code>backstage agents install <span class="flag">--grok-build</span></code> or
+            <code>backstage agents remove <span class="flag">--grok-build</span></code> to recover
+            that recorded operation. Removal can clean up Backstage’s owned registration even after
+            Grok Build itself is uninstalled. Reload Grok Build afterward; an existing session may
+            retain tools from before removal.
           </p>
           <p>
             If a tool works but the picture or another pane fails, record which host, task type and

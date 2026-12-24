@@ -169,7 +169,8 @@ function read(markdown, file) {
       },
       codespan({ text }) {
         const kind = text.length < 25 ? ' class="whole"' : '';
-        return `<code${kind}>${escape(text)}</code>`;
+        const inner = escape(text).replace(/(^| )(-[\w-]+)/g, '$1<span class="flag">$2</span>');
+        return `<code${kind}>${inner}</code>`;
       },
       code({ text }) {
         const lines = text.split('\n').length;

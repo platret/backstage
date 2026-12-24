@@ -168,9 +168,9 @@
           <h2 id="find-a-command"><a href="#find-a-command">Find a command</a></h2>
           <p>
             <code class="whole">backstage</code> alone or
-            <code class="whole">backstage --help</code> shows the command groups. Add
-            <code class="whole">--help</code> at any level to read its options without performing
-            the operation:
+            <code class="whole">backstage <span class="flag">--help</span></code> shows the command
+            groups. Add <code class="whole"><span class="flag">--help</span></code> at any level to
+            read its options without performing the operation:
           </p>
           <div class="code" data-code>
             <pre><code>backstage --help
@@ -206,9 +206,10 @@ backstage environment rollback --help</code></pre>
                   <div>
                     Check readiness and read the next steps. In JSON mode, a ready helper answers
                     only <code class="whole">ready</code> and any warnings.
-                    <code class="whole">--verbose</code> includes every check and the full status;
-                    <code class="whole">--login-timing</code> reports the recent login’s timing
-                    instead.
+                    <code class="whole"><span class="flag">--verbose</span></code> includes every
+                    check and the full status;
+                    <code class="whole"><span class="flag">--login-timing</span></code> reports the
+                    recent login’s timing instead.
                   </div>
                 </td>
               </tr>
@@ -226,9 +227,11 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Start the menu bar panel. <code class="whole">--login on</code>,
-                    <code class="whole">--login off</code> and
-                    <code class="whole">--login status</code> manage Open at Login.
+                    Start the menu bar panel.
+                    <code class="whole"><span class="flag">--login</span> on</code>,
+                    <code class="whole"><span class="flag">--login</span> off</code> and
+                    <code class="whole"><span class="flag">--login</span> status</code> manage Open
+                    at Login.
                   </div>
                 </td>
               </tr>
@@ -236,17 +239,18 @@ backstage environment rollback --help</code></pre>
           </table>
           <p>
             <code class="whole">backstage agents status</code> reports connections, and
-            <code>backstage agents status --brief</code> gives a short session summary.
-            <code class="whole">install</code> and <code class="whole">remove</code> accept host
-            selectors. <code class="whole">project DIR</code> adds project instructions;
+            <code>backstage agents status <span class="flag">--brief</span></code> gives a short
+            session summary. <code class="whole">install</code> and
+            <code class="whole">remove</code> accept host selectors.
+            <code class="whole">project DIR</code> adds project instructions;
             <code class="whole">forget DIR</code> removes Backstage’s sections. See the
             <a href="/guides/agents/">connection guide</a> for the selectors and refresh steps.
           </p>
           <p>
-            <code class="whole">--grok-build</code> selects the local Grok Build connection. Its
-            status checks registration files; verify actual loading in a fresh Grok Build session.
-            An owned Grok Build registration can be removed even if the host has already been
-            uninstalled.
+            <code class="whole"><span class="flag">--grok-build</span></code> selects the local Grok
+            Build connection. Its status checks registration files; verify actual loading in a fresh
+            Grok Build session. An owned Grok Build registration can be removed even if the host has
+            already been uninstalled.
           </p>
           <h3 id="look-at-the-helper"><a href="#look-at-the-helper">Look at the helper</a></h3>
           <table class="pairs" role="table">
@@ -265,15 +269,19 @@ backstage environment rollback --help</code></pre>
                   <div>
                     Save a PNG and report its path, origin and coordinate scale.
                     <code class="whole">capture</code> is an alias;
-                    <code class="whole">--app</code> or <code class="whole">--pid</code> shows one
-                    app’s windows, <code class="whole">--region X,Y,W,H</code> one part of the
-                    display, and <code class="whole">--max-dimension</code> limits the longer image
-                    edge (0 for the full size). Unless it is given, a picture has at most one pixel
-                    per display point and at most 1456 px on its longer side, so a Retina display
-                    costs no more than a standard one. When nothing changed since the last
-                    screenshot of the same view, the reply says
+                    <code class="whole"><span class="flag">--app</span></code> or
+                    <code class="whole"><span class="flag">--pid</span></code> shows one app’s
+                    windows,
+                    <code class="whole"><span class="flag">--region</span> X,Y,W,H</code> one part
+                    of the display, and
+                    <code class="whole"><span class="flag">--max-dimension</span></code> limits the
+                    longer image edge (0 for the full size). Unless it is given, a picture has at
+                    most one pixel per display point and at most 1456 px on its longer side, so a
+                    Retina display costs no more than a standard one. When nothing changed since the
+                    last screenshot of the same view, the reply says
                     <code class="whole">unchanged: true</code> and names the earlier file;
-                    <code class="whole">--new-file</code> saves a new one anyway.
+                    <code class="whole"><span class="flag">--new-file</span></code> saves a new one
+                    anyway.
                   </div>
                 </td>
               </tr>
@@ -282,7 +290,11 @@ backstage environment rollback --help</code></pre>
                   <div><code class="whole">windows</code></div>
                 </td>
                 <td role="cell" data-name="Use it to">
-                  <div>List windows, optionally filtered by <code class="whole">--app</code>.</div>
+                  <div>
+                    List windows, optionally filtered by
+                    <code class="whole"><span class="flag">--app</span></code
+                    >.
+                  </div>
                 </td>
               </tr>
               <tr role="row">
@@ -293,17 +305,21 @@ backstage environment rollback --help</code></pre>
                   <div>
                     Inspect accessibility elements by app, role or name: 50 at most (<code
                       class="whole"
-                      >--max</code
+                      ><span class="flag">--max</span></code
                     >
-                    changes it). Repeat <code class="whole">--name</code> for any of several names;
-                    <code class="whole">--page</code> keeps only what a web page shows;
-                    <code class="whole">--values</code> keeps each element’s role, name, value and
-                    state; <code class="whole">--full</code> shows every attribute. A
-                    <code class="whole">--name</code> that matches nothing lists the closest names
-                    in <code class="whole">candidates</code>, and with several names
+                    changes it). Repeat
+                    <code class="whole"><span class="flag">--name</span></code> for any of several
+                    names; <code class="whole"><span class="flag">--page</span></code> keeps only
+                    what a web page shows;
+                    <code class="whole"><span class="flag">--values</span></code> keeps each
+                    element’s role, name, value and state;
+                    <code class="whole"><span class="flag">--full</span></code> shows every
+                    attribute. A <code class="whole"><span class="flag">--name</span></code> that
+                    matches nothing lists the closest names in
+                    <code class="whole">candidates</code>, and with several names
                     <code class="whole">unmatched</code> says which.
                     <code class="whole">look</code> names the listing for
-                    <code class="whole">click --ref LOOK.INDEX</code>.
+                    <code class="whole">click <span class="flag">--ref</span> LOOK.INDEX</code>.
                   </div>
                 </td>
               </tr>
@@ -314,8 +330,9 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     List running helper apps and their names: apps with a Dock icon and menu bar
-                    apps that are not part of macOS. <code class="whole">--all</code> adds macOS’s
-                    own background processes.
+                    apps that are not part of macOS.
+                    <code class="whole"><span class="flag">--all</span></code> adds macOS’s own
+                    background processes.
                   </div>
                 </td>
               </tr>
@@ -335,9 +352,10 @@ backstage environment rollback --help</code></pre>
                   <div>
                     List what this agent session did in the helper: recent actions, screenshots,
                     open copies, applied environment plans and unknown outcomes.
-                    <code class="whole">--all</code> lists every session’s;
-                    <code class="whole">--session KEY</code> another one’s. Claude Code, Codex,
-                    opencode and Pi name their session themselves; set
+                    <code class="whole"><span class="flag">--all</span></code> lists every
+                    session’s;
+                    <code class="whole"><span class="flag">--session</span> KEY</code> another
+                    one’s. Claude Code, Codex, opencode and Pi name their session themselves; set
                     <code class="whole">BACKSTAGE_SESSION=NAME</code> elsewhere. Each task named
                     with <code class="whole">BACKSTAGE_TASK=NAME</code> is listed with what it left.
                   </div>
@@ -354,14 +372,19 @@ backstage environment rollback --help</code></pre>
           </p>
           <p>
             Read web pages with
-            <code>backstage elements --app &quot;Google Chrome&quot; --name LABEL</code>, or the
-            whole page without the browser’s controls with <code class="whole">--page</code>; use
-            named clicks and <code class="whole">type --field LABEL</code>, and screenshots to check
-            visibility. Secure field values are omitted. Default listings omit empty groups before
-            applying <code class="whole">--max</code>; only
-            <code class="whole">scanned</code> counts them. <code class="whole">--full</code> and
-            filters keep them. <code class="whole">scanIncomplete</code> and
-            <code class="whole">scan</code> report unread content or limits.
+            <code
+              >backstage elements <span class="flag">--app</span> &quot;Google Chrome&quot;
+              <span class="flag">--name</span> LABEL</code
+            >, or the whole page without the browser’s controls with
+            <code class="whole"><span class="flag">--page</span></code
+            >; use named clicks and
+            <code class="whole">type <span class="flag">--field</span> LABEL</code>, and screenshots
+            to check visibility. Secure field values are omitted. Default listings omit empty groups
+            before applying <code class="whole"><span class="flag">--max</span></code
+            >; only <code class="whole">scanned</code> counts them.
+            <code class="whole"><span class="flag">--full</span></code> and filters keep them.
+            <code class="whole">scanIncomplete</code> and <code class="whole">scan</code> report
+            unread content or limits.
           </p>
           <h3 id="act-in-the-helper"><a href="#act-in-the-helper">Act in the helper</a></h3>
           <table class="pairs" role="table">
@@ -379,9 +402,10 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Bring a named element or window forward, check it, then click. With a point,
-                    <code class="whole">--app</code> sends it only into that app,
-                    <code class="whole">--window</code> only into that window. With
-                    <code class="whole">--ref LOOK.INDEX</code> from
+                    <code class="whole"><span class="flag">--app</span></code> sends it only into
+                    that app, <code class="whole"><span class="flag">--window</span></code> only
+                    into that window. With
+                    <code class="whole"><span class="flag">--ref</span> LOOK.INDEX</code> from
                     <code class="whole">elements</code>, it clicks that very element, or refuses
                     when it is gone or changed.
                   </div>
@@ -393,12 +417,13 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Act on an element of a listing, <code class="whole">--ref LOOK.INDEX</code> from
+                    Act on an element of a listing,
+                    <code class="whole"><span class="flag">--ref</span> LOOK.INDEX</code> from
                     <code class="whole">elements</code>, through Accessibility:
                     <code class="whole">press</code>,
-                    <code class="whole">set-value --value TEXT</code>,
+                    <code class="whole">set-value <span class="flag">--value</span> TEXT</code>,
                     <code class="whole">check</code>, <code class="whole">uncheck</code>,
-                    <code class="whole">pick --option LOOK.INDEX</code>,
+                    <code class="whole">pick <span class="flag">--option</span> LOOK.INDEX</code>,
                     <code class="whole">expand</code>, <code class="whole">collapse</code> or
                     <code class="whole">scroll-into-view</code>. No pointer or key event is sent and
                     nothing takes focus; an element already as asked is left alone.
@@ -416,10 +441,13 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Type text from an argument or <code class="whole">--stdin</code>.
-                    <code class="whole">--app</code> sends it only into that app,
-                    <code class="whole">--window</code> selects a document and
-                    <code class="whole">--field</code> establishes a named field where supported.
+                    Type text from an argument or
+                    <code class="whole"><span class="flag">--stdin</span></code
+                    >. <code class="whole"><span class="flag">--app</span></code> sends it only into
+                    that app, <code class="whole"><span class="flag">--window</span></code> selects
+                    a document and
+                    <code class="whole"><span class="flag">--field</span></code> establishes a named
+                    field where supported.
                   </div>
                 </td>
               </tr>
@@ -430,9 +458,11 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Press keys or chords such as <code class="whole">cmd+s</code> or
-                    <code class="whole">escape return</code>. <code class="whole">--app</code> sends
-                    them only into that app; <code class="whole">--window</code> and
-                    <code class="whole">--field</code> are checked before the first key.
+                    <code class="whole">escape return</code>.
+                    <code class="whole"><span class="flag">--app</span></code> sends them only into
+                    that app; <code class="whole"><span class="flag">--window</span></code> and
+                    <code class="whole"><span class="flag">--field</span></code> are checked before
+                    the first key.
                   </div>
                 </td>
               </tr>
@@ -451,8 +481,9 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Drag between two points. Native file and item drag and drop is not supported.
-                    <code class="whole">--app</code> sends it only into that app,
-                    <code class="whole">--window</code> only from that window.
+                    <code class="whole"><span class="flag">--app</span></code> sends it only into
+                    that app, <code class="whole"><span class="flag">--window</span></code> only
+                    from that window.
                   </div>
                 </td>
               </tr>
@@ -462,9 +493,12 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Scroll at a point with <code class="whole">--dx</code> or
-                    <code class="whole">--dy</code>. <code class="whole">--app</code> sends it only
-                    into that app, <code class="whole">--window</code> only into that window.
+                    Scroll at a point with
+                    <code class="whole"><span class="flag">--dx</span></code> or
+                    <code class="whole"><span class="flag">--dy</span></code
+                    >. <code class="whole"><span class="flag">--app</span></code> sends it only into
+                    that app, <code class="whole"><span class="flag">--window</span></code> only
+                    into that window.
                   </div>
                 </td>
               </tr>
@@ -475,8 +509,9 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Send a bounded JSON array of actions, directly or from
-                    <code class="whole">@actions.json</code>. <code class="whole">--app</code> sends
-                    them only into that app.
+                    <code class="whole">@actions.json</code>.
+                    <code class="whole"><span class="flag">--app</span></code> sends them only into
+                    that app.
                   </div>
                 </td>
               </tr>
@@ -486,13 +521,14 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Open an app, file or URL in the helper. <code class="whole">--app</code> selects
-                    an app; <code class="whole">--env NAME=VALUE</code> passes a launch variable.
-                    Web pages for a Chromium browser that is already running open in a window of
-                    their own. When a browser that was already running shows exactly one new window,
-                    Backstage notes it so <code class="whole">cleanup</code> can close it. An app
-                    this task installed opens before any other of its name, and one cleanup moved
-                    aside never does.
+                    Open an app, file or URL in the helper.
+                    <code class="whole"><span class="flag">--app</span></code> selects an app;
+                    <code class="whole"><span class="flag">--env</span> NAME=VALUE</code> passes a
+                    launch variable. Web pages for a Chromium browser that is already running open
+                    in a window of their own. When a browser that was already running shows exactly
+                    one new window, Backstage notes it so <code class="whole">cleanup</code> can
+                    close it. An app this task installed opens before any other of its name, and one
+                    cleanup moved aside never does.
                   </div>
                 </td>
               </tr>
@@ -502,10 +538,12 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Quit one app with <code class="whole">--app</code>, by the name it shows or its
-                    bundle’s file name, as <code class="whole">open</code> takes it.
-                    <code class="whole">--all</code> quits every app left open, another agent’s too.
-                    In an agent session it leaves another session’s copies.
+                    Quit one app with <code class="whole"><span class="flag">--app</span></code
+                    >, by the name it shows or its bundle’s file name, as
+                    <code class="whole">open</code> takes it.
+                    <code class="whole"><span class="flag">--all</span></code> quits every app left
+                    open, another agent’s too. In an agent session it leaves another session’s
+                    copies.
                   </div>
                 </td>
               </tr>
@@ -515,13 +553,16 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    See what this task left in the helper; <code class="whole">--apply</code> quits
-                    what runs from its copies and installs, rolls its copies into the helper back
-                    newest first, moves its installs aside in the helper (held, then removed after 7
-                    days), removes its copies, closes the browser windows it opened unless someone
-                    else may have used them, and reports what it kept; apps opened by name that
-                    still run are listed, not quit. <code class="whole">--session KEY</code> covers
-                    an ended session’s work, <code class="whole">--task KEY</code> one task.
+                    See what this task left in the helper;
+                    <code class="whole"><span class="flag">--apply</span></code> quits what runs
+                    from its copies and installs, rolls its copies into the helper back newest
+                    first, moves its installs aside in the helper (held, then removed after 7 days),
+                    removes its copies, closes the browser windows it opened unless someone else may
+                    have used them, and reports what it kept; apps opened by name that still run are
+                    listed, not quit.
+                    <code class="whole"><span class="flag">--session</span> KEY</code> covers an
+                    ended session’s work,
+                    <code class="whole"><span class="flag">--task</span> KEY</code> one task.
                   </div>
                 </td>
               </tr>
@@ -531,12 +572,16 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Wait for a matching window to appear or, with <code class="whole">--gone</code>,
-                    disappear. With <code class="whole">--name</code> or
-                    <code class="whole">--role</code>, wait for an element:
-                    <code class="whole">--state exists</code>, <code class="whole">gone</code>,
-                    <code class="whole">enabled</code> or <code class="whole">visible</code>, or
-                    <code class="whole">--value TEXT</code>.
+                    Wait for a matching window to appear or, with
+                    <code class="whole"><span class="flag">--gone</span></code
+                    >, disappear. With
+                    <code class="whole"><span class="flag">--name</span></code> or
+                    <code class="whole"><span class="flag">--role</span></code
+                    >, wait for an element:
+                    <code class="whole"><span class="flag">--state</span> exists</code>,
+                    <code class="whole">gone</code>, <code class="whole">enabled</code> or
+                    <code class="whole">visible</code>, or
+                    <code class="whole"><span class="flag">--value</span> TEXT</code>.
                   </div>
                 </td>
               </tr>
@@ -559,21 +604,21 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Keep a server or worker running in the helper:
-                    <code>job start -- PROGRAM ARGS</code> starts it in a session and process group
-                    of its own and returns its <code class="whole">id</code> (<code class="whole"
-                      >--name</code
-                    >, <code class="whole">--timeout</code> up to a day, an hour unless given);
-                    <code class="whole">job list</code> shows this task’s jobs (<code class="whole"
-                      >--all</code
-                    >
-                    every job), <code class="whole">job log ID</code> the end of its output (<code
-                      class="whole"
-                      >--task KEY</code
+                    <code>job start <span class="flag">--</span> PROGRAM ARGS</code> starts it in a
+                    session and process group of its own and returns its
+                    <code class="whole">id</code> (<code class="whole"
+                      ><span class="flag">--name</span></code
+                    >, <code class="whole"><span class="flag">--timeout</span></code> up to a day,
+                    an hour unless given); <code class="whole">job list</code> shows this task’s
+                    jobs (<code class="whole"><span class="flag">--all</span></code> every job),
+                    <code class="whole">job log ID</code> the end of its output (<code class="whole"
+                      ><span class="flag">--task</span> KEY</code
                     >
                     for another task’s job), and <code class="whole">job stop ID</code> ends it by
-                    its identity, TERM then KILL after <code class="whole">--grace</code> seconds,
-                    saying which processes still run. The person’s Stop, the helper coming on screen
-                    and its time limit end it too.
+                    its identity, TERM then KILL after
+                    <code class="whole"><span class="flag">--grace</span></code> seconds, saying
+                    which processes still run. The person’s Stop, the helper coming on screen and
+                    its time limit end it too.
                   </div>
                 </td>
               </tr>
@@ -586,8 +631,9 @@ backstage environment rollback --help</code></pre>
                     Copy regular files the helper owns, in its home or
                     <code class="whole">/tmp</code>, into Backstage’s private folder and reply with
                     each copy’s path, size and SHA-256. At most 16 files and 1 GiB a call, 64 MiB a
-                    file unless <code class="whole">--max-size</code> allows up to 1G. The files in
-                    the helper are left as they are.
+                    file unless
+                    <code class="whole"><span class="flag">--max-size</span></code> allows up to 1G.
+                    The files in the helper are left as they are.
                   </div>
                 </td>
               </tr>
@@ -596,14 +642,16 @@ backstage environment rollback --help</code></pre>
           <p>
             Check the screen before acting, and verify the effect afterward. The
             <a href="/guides/using-backstage/">daily use guide</a> shows a complete open, inspect,
-            act and close sequence. <code class="whole">close --all</code> is broader than closing
+            act and close sequence.
+            <code class="whole">close <span class="flag">--all</span></code> is broader than closing
             the app you are testing: it includes ordinary app bundles and non-Apple menu bar apps,
             another agent’s too, while leaving Backstage and macOS system apps alone.
           </p>
           <p>
-            <code class="whole">run</code> takes the program after <code class="whole">--</code>.
-            The command starts in the helper’s home. Quote a shell expression so that the helper’s
-            shell, rather than your own shell, expands its variables:
+            <code class="whole">run</code> takes the program after
+            <code class="whole"><span class="flag">--</span></code
+            >. The command starts in the helper’s home. Quote a shell expression so that the
+            helper’s shell, rather than your own shell, expands its variables:
           </p>
           <div class="code single" data-code>
             <pre><code>backstage run -- /<wbr />bin/<wbr />sh -c 'ls &quot;$HOME/<wbr />backstage-work&quot;'</code></pre>
@@ -611,10 +659,10 @@ backstage environment rollback --help</code></pre>
           <p>
             This example expects a <code class="whole">backstage-work</code> folder in the helper. A
             missing folder is a child-command failure. The default command timeout is 20 seconds;
-            <code class="whole">--timeout</code> accepts 1 to 600 seconds. Time the Mac spends
-            asleep does not count towards a command’s or a job’s timeout. An agent keeps the
-            timeout, plus any wait for its turn and about 10 seconds for Backstage to stop the
-            command and send its output, under its host’s shell time limit (see
+            <code class="whole"><span class="flag">--timeout</span></code> accepts 1 to 600 seconds.
+            Time the Mac spends asleep does not count towards a command’s or a job’s timeout. An
+            agent keeps the timeout, plus any wait for its turn and about 10 seconds for Backstage
+            to stop the command and send its output, under its host’s shell time limit (see
             <a href="/guides/agents/#several-agents-and-time-limits">Agent connections</a>). See
             <a href="https://github.com/platret/backstage/blob/main/docs/environment.md"
               >Helper files and environment</a
@@ -635,13 +683,14 @@ backstage environment rollback --help</code></pre>
             <code class="whole">click</code>, <code class="whole">scroll</code>,
             <code class="whole">drag</code> (at its start) or <code class="whole">move</code> use
             the window that was on top at that point, through the same window checks. An explicit
-            <code class="whole">--app</code> or <code class="whole">--window</code> bypasses this
-            memory; named controls, fields, keys and typing are unchanged. With nothing remembered,
-            or when the point was not on an app window, behavior is unchanged. An identified window
-            that closed, changed owner or cannot be validated as the same process instance refuses
-            input; a changed helper session also refuses. After a window moves, look again. Redrawn
-            content in the same window is not detected. Coordinates remain display points, including
-            for cropped screenshots: convert pixels using <code class="whole">origin</code> and
+            <code class="whole"><span class="flag">--app</span></code> or
+            <code class="whole"><span class="flag">--window</span></code> bypasses this memory;
+            named controls, fields, keys and typing are unchanged. With nothing remembered, or when
+            the point was not on an app window, behavior is unchanged. An identified window that
+            closed, changed owner or cannot be validated as the same process instance refuses input;
+            a changed helper session also refuses. After a window moves, look again. Redrawn content
+            in the same window is not detected. Coordinates remain display points, including for
+            cropped screenshots: convert pixels using <code class="whole">origin</code> and
             <code class="whole">pointsPerPixel</code> above.
           </p>
           <p>
@@ -669,10 +718,12 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Check selected tools with <code class="whole">--tool</code> and apps with
-                    <code class="whole">--app</code>. Tool checks execute a
-                    <code class="whole">--version</code> probe; app sign-in and launch are not
-                    verified.
+                    Check selected tools with
+                    <code class="whole"><span class="flag">--tool</span></code> and apps with
+                    <code class="whole"><span class="flag">--app</span></code
+                    >. Tool checks execute a
+                    <code class="whole"><span class="flag">--version</span></code> probe; app
+                    sign-in and launch are not verified.
                   </div>
                 </td>
               </tr>
@@ -696,10 +747,11 @@ backstage environment rollback --help</code></pre>
                   <div>
                     Install an <code class="whole">.app</code> into the helper’s
                     <code class="whole">~/Applications</code> for this task, never over anything
-                    already there, registered so <code class="whole">open --app NAME</code> finds
-                    it. <code class="whole">cleanup --apply</code> moves it aside in the helper
-                    unless it changed, and it is removed 7 days later. Needs an agent session (or
-                    <code class="whole">BACKSTAGE_SESSION</code>).
+                    already there, registered so
+                    <code class="whole">open <span class="flag">--app</span> NAME</code> finds it.
+                    <code class="whole">cleanup <span class="flag">--apply</span></code> moves it
+                    aside in the helper unless it changed, and it is removed 7 days later. Needs an
+                    agent session (or <code class="whole">BACKSTAGE_SESSION</code>).
                   </div>
                 </td>
               </tr>
@@ -747,7 +799,7 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Lock the screen so you can choose another login.
-                    <code class="whole">--list</code> only lists accounts.
+                    <code class="whole"><span class="flag">--list</span></code> only lists accounts.
                   </div>
                 </td>
               </tr>
@@ -757,8 +809,9 @@ backstage environment rollback --help</code></pre>
                 </td>
                 <td role="cell" data-name="Use it to">
                   <div>
-                    Open Backstage’s native viewer, or use <code class="whole">--terminal</code> for
-                    a Kitty graphics terminal pane.
+                    Open Backstage’s native viewer, or use
+                    <code class="whole"><span class="flag">--terminal</span></code> for a Kitty
+                    graphics terminal pane.
                   </div>
                 </td>
               </tr>
@@ -795,8 +848,8 @@ backstage environment rollback --help</code></pre>
           </table>
           <p>
             Coordinate switching, locking and logging out with the person at the Mac.
-            <code class="whole">logout --force</code> can discard unsaved work. Do not use recovery
-            to repeat an action whose outcome is unknown. Follow
+            <code class="whole">logout <span class="flag">--force</span></code> can discard unsaved
+            work. Do not use recovery to repeat an action whose outcome is unknown. Follow
             <a href="/guides/troubleshooting/">Troubleshooting</a>.
           </p>
           <h3 id="look-after-backstage">
@@ -877,9 +930,12 @@ backstage environment rollback --help</code></pre>
                 <td role="cell" data-name="Use it to">
                   <div>
                     Print the Markdown guide supplied to agents.
-                    <code class="whole">--skill</code> prints the short version the agent plugins
-                    load, <code class="whole">--commands</code> every command and its options,
-                    <code class="whole">--errors</code> what each error code means.
+                    <code class="whole"><span class="flag">--skill</span></code> prints the short
+                    version the agent plugins load,
+                    <code class="whole"><span class="flag">--commands</span></code> every command
+                    and its options,
+                    <code class="whole"><span class="flag">--errors</span></code> what each error
+                    code means.
                   </div>
                 </td>
               </tr>
@@ -894,28 +950,31 @@ backstage environment rollback --help</code></pre>
             <a href="#global-options-and-output">Global options and output</a>
           </h2>
           <p>
-            <code class="whole">--config FILE</code> selects a settings file and takes precedence
-            over <code class="whole">BACKSTAGE_CONFIG</code>.
-            <code class="whole">--json</code> requests JSON output. Both are global options, so you
-            can put them before or after a subcommand, but before the
-            <code class="whole">--</code> that begins a child command’s arguments.
+            <code class="whole"><span class="flag">--config</span> FILE</code> selects a settings
+            file and takes precedence over <code class="whole">BACKSTAGE_CONFIG</code>.
+            <code class="whole"><span class="flag">--json</span></code> requests JSON output. Both
+            are global options, so you can put them before or after a subcommand, but before the
+            <code class="whole"><span class="flag">--</span></code> that begins a child command’s
+            arguments.
           </p>
           <p>
-            <code class="whole">--allow-disrupt</code> permits service replacement while other
-            sessions or background jobs are active. It applies to updates, restarts and setup
-            repairs; it preserves controller exclusion and pending-outcome checks. Without it,
-            another session’s Backstage use within two minutes, a holder, a waiter, a running
-            command or a background job defers replacement. The caller’s own recent activity is
-            excluded. <code class="whole">update --force</code> only permits reinstalling a release
-            that is not newer. See <a href="/guides/maintenance/">Maintenance</a> for examples.
+            <code class="whole"><span class="flag">--allow-disrupt</span></code> permits service
+            replacement while other sessions or background jobs are active. It applies to updates,
+            restarts and setup repairs; it preserves controller exclusion and pending-outcome
+            checks. Without it, another session’s Backstage use within two minutes, a holder, a
+            waiter, a running command or a background job defers replacement. The caller’s own
+            recent activity is excluded.
+            <code class="whole">update <span class="flag">--force</span></code> only permits
+            reinstalling a release that is not newer. See
+            <a href="/guides/maintenance/">Maintenance</a> for examples.
           </p>
           <p>
             Ordinary command results are readable text in a terminal and JSON when redirected or
             piped. <code class="whole">BACKSTAGE_JSON</code> can override that default; explicit
-            <code class="whole">--json</code> wins. Help, version and
-            <code>backstage agents status --brief</code> output are text, and
-            <code class="whole">backstage agent-guide</code> prints Markdown. Interactive setup and
-            commands that open a UI are not a stream of JSON results.
+            <code class="whole"><span class="flag">--json</span></code> wins. Help, version and
+            <code>backstage agents status <span class="flag">--brief</span></code> output are text,
+            and <code class="whole">backstage agent-guide</code> prints Markdown. Interactive setup
+            and commands that open a UI are not a stream of JSON results.
           </p>
           <p>
             In JSON mode, each result is one line of JSON. A returned action result goes to stdout,
@@ -926,7 +985,7 @@ backstage environment rollback --help</code></pre>
             <code class="whole">holder</code>: <code class="whole">person</code> or
             <code class="whole">agent</code>. Commands that change the helper first wait up to 30
             seconds for another Backstage command, in the order they began (<code class="whole"
-              >--wait SECONDS</code
+              ><span class="flag">--wait</span> SECONDS</code
             >
             or <code class="whole">BACKSTAGE_WAIT</code>, up to 600, 0 for none), and
             <code class="whole">busy</code> then carries <code class="whole">waited</code>, the

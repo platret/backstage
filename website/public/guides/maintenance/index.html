@@ -172,7 +172,9 @@
               <tr role="row">
                 <td role="cell" data-name="What you want"><div>Check for a release</div></td>
                 <td role="cell" data-name="Start here">
-                  <div><code class="whole">backstage update --check</code></div>
+                  <div>
+                    <code class="whole">backstage update <span class="flag">--check</span></code>
+                  </div>
                 </td>
               </tr>
               <tr role="row">
@@ -185,7 +187,7 @@
                 <td role="cell" data-name="What you want"><div>Diagnose a helper problem</div></td>
                 <td role="cell" data-name="Start here">
                   <div>
-                    <code class="whole">backstage doctor --json</code> and
+                    <code class="whole">backstage doctor <span class="flag">--json</span></code> and
                     <a href="/guides/troubleshooting/">Troubleshooting</a>
                   </div>
                 </td>
@@ -203,7 +205,9 @@
                   <div>Remove Backstage and delete the helper account and its files</div>
                 </td>
                 <td role="cell" data-name="Start here">
-                  <div><code>backstage uninstall --remove-helper</code></div>
+                  <div>
+                    <code>backstage uninstall <span class="flag">--remove-helper</span></code>
+                  </div>
                 </td>
               </tr>
               <tr role="row">
@@ -211,7 +215,9 @@
                   <div>Remove Backstage while keeping configuration, records and logs</div>
                 </td>
                 <td role="cell" data-name="Start here">
-                  <div><code>backstage uninstall --keep-config</code></div>
+                  <div>
+                    <code>backstage uninstall <span class="flag">--keep-config</span></code>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -245,12 +251,13 @@
             <pre><code>backstage update --allow-disrupt</code></pre>
           </div>
           <p>
-            <code class="whole">--allow-disrupt</code> does not take control away from a viewer or a
-            running command, and does not clear unknown outcomes. Those safeguards still apply.
-            <code class="whole">--force</code> keeps its existing meaning: reinstall a release even
-            when it is not newer. It does not permit interrupting active work.
-            <code class="whole">backstage update --check</code> only checks release information and
-            does not need the helper to be idle.
+            <code class="whole"><span class="flag">--allow-disrupt</span></code> does not take
+            control away from a viewer or a running command, and does not clear unknown outcomes.
+            Those safeguards still apply.
+            <code class="whole"><span class="flag">--force</span></code> keeps its existing meaning:
+            reinstall a release even when it is not newer. It does not permit interrupting active
+            work. <code class="whole">backstage update <span class="flag">--check</span></code> only
+            checks release information and does not need the helper to be idle.
           </p>
           <p>
             The normal update verifies the archive checksum, Developer ID signature, notarization
@@ -266,10 +273,11 @@ backstage doctor --json</code></pre>
           </div>
           <p>
             Proceed with helper work when <code class="whole">ready</code> is true.
-            <code class="whole">update --version TAG</code> chooses a specific release, and
-            <code class="whole">--force</code> allows reinstalling a release that is not newer.
-            These are deliberate version-management choices, not fixes for missing permissions or a
-            logged-out helper.
+            <code class="whole">update <span class="flag">--version</span> TAG</code> chooses a
+            specific release, and
+            <code class="whole"><span class="flag">--force</span></code> allows reinstalling a
+            release that is not newer. These are deliberate version-management choices, not fixes
+            for missing permissions or a logged-out helper.
           </p>
           <p>
             If the app was replaced but moving the helper onto it failed, Backstage keeps a handover
@@ -282,7 +290,8 @@ backstage doctor --json</code></pre>
             <a href="#repair-without-reinstalling">Repair without reinstalling</a>
           </h2>
           <p>
-            Start with <code class="whole">backstage doctor --json</code> and read
+            Start with
+            <code class="whole">backstage doctor <span class="flag">--json</span></code> and read
             <code class="whole">nextSteps</code>. A logged-out helper needs you to log in once and
             switch back. Missing consent needs approval in the helper’s System Settings. Neither
             case calls for deleting the account.
@@ -300,19 +309,21 @@ backstage doctor --json</code></pre>
           <p>
             The same active-work check protects <code class="whole">restart</code>, replacement of a
             stale input service by <code class="whole">start-input</code>, and service replacement
-            during <code class="whole">init</code> and <code class="whole">setup --apply</code>. The
-            app’s recovery paths use it too. When you intend to interrupt active sessions or
+            during <code class="whole">init</code> and
+            <code class="whole">setup <span class="flag">--apply</span></code
+            >. The app’s recovery paths use it too. When you intend to interrupt active sessions or
             background jobs, run the needed CLI command with
-            <code class="whole">--allow-disrupt</code>, for example
-            <code>backstage restart --allow-disrupt</code>.
+            <code class="whole"><span class="flag">--allow-disrupt</span></code
+            >, for example <code>backstage restart <span class="flag">--allow-disrupt</span></code
+            >.
           </p>
           <p>
             For an interrupted setup or a managed-layout repair,
             <code class="whole">backstage setup</code> inspects the current state.
-            <code class="whole">backstage setup --apply</code> finishes or re-checks the first setup
-            <code class="whole">backstage init</code> started. Use these advanced operations for the
-            setup issue Backstage reports. Guided first-time setup remains
-            <code class="whole">backstage init</code> or the app’s setup window.
+            <code class="whole">backstage setup <span class="flag">--apply</span></code> finishes or
+            re-checks the first setup <code class="whole">backstage init</code> started. Use these
+            advanced operations for the setup issue Backstage reports. Guided first-time setup
+            remains <code class="whole">backstage init</code> or the app’s setup window.
           </p>
           <h2 id="records-backstage-keeps">
             <a href="#records-backstage-keeps">Records Backstage keeps</a>
@@ -349,14 +360,18 @@ backstage doctor --json</code></pre>
           </p>
           <p>
             If you installed Backstage with Homebrew, run
-            <code>brew uninstall --cask --force backstage</code> afterwards. It removes Homebrew’s
-            <code class="whole">backstage</code> link and its record of the cask;
-            <code class="whole">--force</code> is needed because Backstage.app is already in the
-            Trash.
+            <code
+              >brew uninstall <span class="flag">--cask</span>
+              <span class="flag">--force</span> backstage</code
+            >
+            afterwards. It removes Homebrew’s <code class="whole">backstage</code> link and its
+            record of the cask; <code class="whole"><span class="flag">--force</span></code> is
+            needed because Backstage.app is already in the Trash.
           </p>
           <p>
-            To keep those settings and records, use <code>backstage uninstall --keep-config</code>.
-            This also preserves Backstage’s caches. A checkout’s configuration or another custom
+            To keep those settings and records, use
+            <code>backstage uninstall <span class="flag">--keep-config</span></code
+            >. This also preserves Backstage’s caches. A checkout’s configuration or another custom
             settings file is not removed by the normal installed-settings cleanup. A custom capture
             directory outside Application Support is not part of that directory’s removal.
           </p>
@@ -373,9 +388,9 @@ backstage doctor --json</code></pre>
             why. Do not substitute a guessed UID or delete another account to complete removal.
           </p>
           <p>
-            <code class="whole">--yes</code> skips Backstage’s questions. It does not skip macOS
-            authorization, identity checks or logout requirements. Use it only when you have already
-            chosen the removal options and accepted their effects.
+            <code class="whole"><span class="flag">--yes</span></code> skips Backstage’s questions.
+            It does not skip macOS authorization, identity checks or logout requirements. Use it
+            only when you have already chosen the removal options and accepted their effects.
           </p>
           <h2 id="what-removal-does-not-reset">
             <a href="#what-removal-does-not-reset">What removal does not reset</a>
@@ -384,11 +399,12 @@ backstage doctor --json</code></pre>
           <ul>
             <li>
               The helper account and its application data remain unless you choose
-              <code class="whole">--remove-helper</code>. So do test apps
-              <code class="whole">backstage install-app</code> put in the helper’s
-              <code class="whole">~/Applications</code> and their install records: clean them up
-              with <code>backstage cleanup --apply</code> first, which moves them aside in the
-              helper’s <code>~/.config/backstage/installs/held</code> and removes them 7 days later.
+              <code class="whole"><span class="flag">--remove-helper</span></code
+              >. So do test apps <code class="whole">backstage install-app</code> put in the
+              helper’s <code class="whole">~/Applications</code> and their install records: clean
+              them up with <code>backstage cleanup <span class="flag">--apply</span></code> first,
+              which moves them aside in the helper’s
+              <code>~/.config/backstage/installs/held</code> and removes them 7 days later.
             </li>
             <li>
               macOS privacy approvals and Backstage’s user-default preferences are not cleared.

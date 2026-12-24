@@ -217,9 +217,10 @@
         </nav>
         <article class="prose">
           <p>
-            Start with the exact error and <code class="whole">backstage doctor --json</code>. Read
-            <code class="whole">ready</code>, <code class="whole">nextSteps</code> and any warnings
-            before choosing a fix. This page groups common symptoms by task; the
+            Start with the exact error and
+            <code class="whole">backstage doctor <span class="flag">--json</span></code
+            >. Read <code class="whole">ready</code>, <code class="whole">nextSteps</code> and any
+            warnings before choosing a fix. This page groups common symptoms by task; the
             <a
               href="https://github.com/platret/backstage/blob/main/agents/backstage/skills/backstage/references/troubleshooting.md"
               >bundled error-code reference</a
@@ -245,7 +246,7 @@
           <p>
             If Backstage says it is not set up, inspect
             <code class="whole">backstage config</code> and any
-            <code class="whole">--config</code> argument or
+            <code class="whole"><span class="flag">--config</span></code> argument or
             <code class="whole">BACKSTAGE_CONFIG</code> value you selected. An installed app uses
             <code class="whole">~/.config/backstage.toml</code>, while a development executable may
             use a checkout-local file. See <a href="/guides/configuration/">Configuration</a>.
@@ -263,9 +264,9 @@
           <p>
             After a Mac restart, the helper needs one login before it can run tasks. Log in to that
             account, then switch back to your own account without logging the helper out. Run
-            <code class="whole">backstage doctor --json</code> again. Do not rerun
-            <code class="whole">backstage init</code> merely because the helper is logged out; run
-            it when <code class="whole">doctor</code> says that setup is not finished.
+            <code class="whole">backstage doctor <span class="flag">--json</span></code> again. Do
+            not rerun <code class="whole">backstage init</code> merely because the helper is logged
+            out; run it when <code class="whole">doctor</code> says that setup is not finished.
           </p>
           <p>
             If the helper is currently on screen, return to your own account. Backstage refuses
@@ -341,12 +342,15 @@
             it is resumed or killed. When <code class="whole">busy</code> carries
             <code class="whole">waited</code>, the agent’s command already waited that long, up to
             30 seconds by default; try again later, or pass a longer
-            <code class="whole">--wait</code> (<code class="whole">--wait 0</code> answers at once).
-            <code class="whole">busy</code> with
+            <code class="whole"><span class="flag">--wait</span></code> (<code class="whole"
+              ><span class="flag">--wait</span> 0</code
+            >
+            answers at once). <code class="whole">busy</code> with
             <code class="whole">running: &quot;command&quot;</code> and no
             <code class="whole">waited</code> comes at once: 8 commands agents started already run,
-            or recovery met one that runs, and a longer <code class="whole">--wait</code> does not
-            change that. If the person selected <strong>Take Control</strong>, they must use
+            or recovery met one that runs, and a longer
+            <code class="whole"><span class="flag">--wait</span></code> does not change that. If the
+            person selected <strong>Take Control</strong>, they must use
             <strong>Give Back</strong> or <strong>Control-Shift-Esc</strong> before agents can take
             over. While the person signs the helper in to an account, every look at its screen
             (screenshots, elements, windows, waits and the live picture) answers
@@ -367,15 +371,15 @@
           <p>
             <code class="whole">job</code> means a background job was refused or is still stopping;
             <code class="whole">reason</code> says why. <code class="whole">other-task</code> names
-            the task whose job it is: stop it with <code class="whole">--task KEY</code> only to
-            clean up after that task’s session was lost. After
-            <code class="whole">unobserved</code> for one job, Backstage could not read that job’s
-            processes and sent it nothing; try again. A stop of every job that answers
-            <code class="whole">unobserved</code> with <code class="whole">uncertain: true</code> is
-            different: Backstage could not read every job record, so the jobs it could read may
-            already be stopping, and others may still run.
-            <code class="whole">backstage job list --all</code> refuses until the records can be
-            read again. After <code class="whole">identity</code> or
+            the task whose job it is: stop it with
+            <code class="whole"><span class="flag">--task</span> KEY</code> only to clean up after
+            that task’s session was lost. After <code class="whole">unobserved</code> for one job,
+            Backstage could not read that job’s processes and sent it nothing; try again. A stop of
+            every job that answers <code class="whole">unobserved</code> with
+            <code class="whole">uncertain: true</code> is different: Backstage could not read every
+            job record, so the jobs it could read may already be stopping, and others may still run.
+            <code class="whole">backstage job list <span class="flag">--all</span></code> refuses
+            until the records can be read again. After <code class="whole">identity</code> or
             <code class="whole">other-account</code>, nothing was signalled: the process is no
             longer the one Backstage started, or part of it runs as another account. Tell the
             person, and never end it another way. <code class="whole">still-stopping</code> means
@@ -388,7 +392,8 @@
             and its session, so Backstage never stops it and may not list it. When the person’s
             Stop, a log-out or an uninstall says some jobs could not be stopped, their processes no
             longer matched them, could not be seen, or their records could not be read, and nothing
-            was signalled to those jobs; <code class="whole">backstage job list --all</code> shows
+            was signalled to those jobs;
+            <code class="whole">backstage job list <span class="flag">--all</span></code> shows
             them. When it says Backstage could not confirm that every background job was stopped,
             the jobs it knew may already be stopping and others may still run.
           </p>
@@ -429,15 +434,17 @@
             Several agents can use one helper. Their input and other changes take turns, one at a
             time; programs agents start with <code class="whole">backstage run</code> (up to 8) keep
             running beside them. Between one agent’s commands another may bring its own window
-            forward, so agents pass <code class="whole">--app NAME</code> to
+            forward, so agents pass
+            <code class="whole"><span class="flag">--app</span> NAME</code> to
             <code class="whole">type</code>, <code class="whole">key</code>,
             <code class="whole">scroll</code>, <code class="whole">drag</code> and coordinate
             <code class="whole">click</code>: Backstage then sends nothing and answers
             <code class="whole">focus-changed</code> when another app would get the input.
-            <code class="whole">--app</code> checks the app, not the window; in an app two agents
-            share, <code class="whole">--window NUMBER</code> checks the window too. Agents close
-            only what they opened. Subagents share their parent’s session, so each one beside its
-            siblings runs every command, cleanup included, with its own
+            <code class="whole"><span class="flag">--app</span></code> checks the app, not the
+            window; in an app two agents share,
+            <code class="whole"><span class="flag">--window</span> NUMBER</code> checks the window
+            too. Agents close only what they opened. Subagents share their parent’s session, so each
+            one beside its siblings runs every command, cleanup included, with its own
             <code class="whole">BACKSTAGE_TASK=NAME</code>.
           </p>
           <p>
@@ -535,31 +542,32 @@
             Native Save and Open panels can be inert without authenticated Screen Sharing. Compact
             <code class="whole">doctor</code> warns even when <code class="whole">ready</code> is
             true; <code>capabilities.nativeDialogs</code> in
-            <code class="whole">doctor --verbose</code> reports a dated check, not the current
-            connection. A definitely disabled named control returns
+            <code class="whole">doctor <span class="flag">--verbose</span></code> reports a dated
+            check, not the current connection. A definitely disabled named control returns
             <code class="whole">code: input</code>, <code class="whole">uncertain: false</code>, and
             sends no input. Cancel Save/Open with Escape and create files through
             <code class="whole">backstage run</code> or open them directly with
-            <code>backstage open --app TextEdit PATH</code>. Use a fresh filename in the helper’s
-            writable home, outside Desktop/Documents/Downloads and the read-only
-            <code>/Users/Shared/Backstage/Open</code>. Cmd+S can save an existing writable file in
-            place; verify bytes with <code class="whole">run</code>. Raw coordinate clicks and
-            Return can still report success while a panel ignores them: do not retry an inert
+            <code>backstage open <span class="flag">--app</span> TextEdit PATH</code>. Use a fresh
+            filename in the helper’s writable home, outside Desktop/Documents/Downloads and the
+            read-only <code>/Users/Shared/Backstage/Open</code>. Cmd+S can save an existing writable
+            file in place; verify bytes with <code class="whole">run</code>. Raw coordinate clicks
+            and Return can still report success while a panel ignores them: do not retry an inert
             confirmation or wait indefinitely. A file workaround does not qualify the panel flow.
           </p>
           <p>
             Use Google Chrome or Firefox for a web app in the hidden helper. Safari and other WebKit
             views can remain blank without Screen Sharing. Treat a blank page as untested and do not
-            retry it. Pass <code class="whole">--app</code> when opening a URL so the default
-            browser does not decide the result.
+            retry it. Pass <code class="whole"><span class="flag">--app</span></code> when opening a
+            URL so the default browser does not decide the result.
             <code class="whole">capabilities.webContent</code> in
-            <code class="whole">doctor --verbose</code> is static guidance, not proof that the page
-            loaded. See
+            <code class="whole">doctor <span class="flag">--verbose</span></code> is static
+            guidance, not proof that the page loaded. See
             <a href="/guides/using-backstage/#settings-and-practical-limits">practical limits</a>.
           </p>
           <p>
-            If a named click fails, run <code>backstage elements --app NAME</code> and check its
-            role and label. A hidden or ambiguous element is refused. When a name matches nothing or
+            If a named click fails, run
+            <code>backstage elements <span class="flag">--app</span> NAME</code> and check its role
+            and label. A hidden or ambiguous element is refused. When a name matches nothing or
             several elements, the error’s <code class="whole">candidates</code> lists up to five
             with their role, name and click point. When the scan was incomplete, its
             <code class="whole">scan</code> says why. <code class="whole">withheld</code> among its
@@ -603,11 +611,12 @@
           </p>
           <p>
             The menu bar takes any free local port, so another program cannot keep it from starting.
-            Only <code class="whole">--port PORT</code> ties
+            Only <code class="whole"><span class="flag">--port</span> PORT</code> ties
             <code class="whole">backstage menubar</code> or
             <code class="whole">backstage monitor</code> to one port; if that reports
-            <code class="whole">port-in-use</code>, leave out <code class="whole">--port</code> or
-            name another. Commands and agents find the menu bar by itself, whatever its port.
+            <code class="whole">port-in-use</code>, leave out
+            <code class="whole"><span class="flag">--port</span></code> or name another. Commands
+            and agents find the menu bar by itself, whatever its port.
           </p>
           <h2 id="the-agent-cannot-find-backstage">
             <a href="#the-agent-cannot-find-backstage">The agent cannot find Backstage</a>
@@ -628,11 +637,12 @@
           </p>
           <p>
             If a Grok Build connection was interrupted, status reports that fact without repairing
-            files. Run <code>backstage agents install --grok-build</code> or
-            <code>backstage agents remove --grok-build</code> to recover. If it reports personal or
-            changed files, inspect them and move the conflicting plugin aside yourself before
-            reconnecting. Backstage preserves those files and does not silently replace a personal
-            plugin.
+            files. Run
+            <code>backstage agents install <span class="flag">--grok-build</span></code> or
+            <code>backstage agents remove <span class="flag">--grok-build</span></code> to recover.
+            If it reports personal or changed files, inspect them and move the conflicting plugin
+            aside yourself before reconnecting. Backstage preserves those files and does not
+            silently replace a personal plugin.
           </p>
           <p>
             Tool availability and helper readiness are separate. Check both before changing the
