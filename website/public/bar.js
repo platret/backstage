@@ -23,7 +23,7 @@ function look() {
   const told = -across.top / (across.height - innerHeight);
   const live = page.classList.contains('live');
   const past = live ? told > 0.05 : shown(hero).getBoundingClientRect().bottom < bar.offsetHeight;
-  bar.classList.toggle('solid', live ? across.bottom - 60 < bar.offsetHeight : scrollY > 8);
+  bar.classList.toggle('solid', live ? across.bottom < innerHeight - 8 : scrollY > 8);
   bar.classList.toggle('acting', past && shown(finale).getBoundingClientRect().top > innerHeight);
 }
 
