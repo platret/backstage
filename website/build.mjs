@@ -251,7 +251,7 @@ function shell({ path, title, about, body, here }) {
     <main id="main">${body}</main>
     <div class="foot">
       <footer>
-        <p>Backstage is made by <a href="https://alexplatret.com">Alex Platret</a>, based on <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.</p>
+        <p>Backstage is made by <a href="https://alexplatret.com">Alex</a>, who also makes <a href="https://tabbit.alexplatret.com">Tabbit</a> for Mac. It is based on <a href="https://github.com/InsaneArts/atlas">Atlas</a> by InsaneArts.</p>
         <p>
           <a href="/guides/">Guides</a>
           <a href="/changelog/">Changelog</a>
