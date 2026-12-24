@@ -26,6 +26,7 @@ const finale = one('[data-finale]');
 const lines = all('[data-lines] li');
 const switcher = one('[data-users]');
 const users = all('[data-users] button');
+const pause = one('[data-pause]');
 
 const CHAPTERS = [0.13, 0.34, 0.56, 0.78];
 
@@ -130,6 +131,16 @@ function act(seconds) {
 }
 
 let calm = !page.classList.contains('live');
+const DONE = 6.4;
+
+function begin() {
+  agent.clock = paused ? DONE : 0;
+  if (!paused) return;
+  const [x, y] = aim();
+  agent.x.jump(x);
+  agent.y.jump(y);
+}
+
 let lift = 0;
 
 function measure() {
@@ -171,6 +182,10 @@ function peek(time) {
 let before = 0;
 let frame = 0;
 let began = null;
+let clock = 0;
+let paused = false;
+let closed = 0;
+let sway = 0;
 let moved = scrollY;
 let drawnBack = false;
 
@@ -179,6 +194,7 @@ function tick(now) {
   before = now;
   began ??= now;
   const time = (now - began) / 1000;
+  if (!paused) clock += seconds;
   const kick = (scrollY - moved) / innerHeight;
   moved = scrollY;
 
@@ -189,21 +205,21 @@ function tick(now) {
     if (stage) {
       stage.top.goal = time > 0.2 ? 1 : 0;
       stage.hem.speed -= kick * 1.6;
-      stage.draw(seconds, time);
+      stage.draw(seconds, clock);
     }
     const parted = rise(0.3, 0.38, at) - rise(0.75, 0.82, at);
-    const waiting = at < 0.06 && time > 2 ? peek(time) : 0;
-    if (parted > 0.3 && !drawnBack) agent.clock = 0;
+    const waiting = at < 0.06 && clock > 2 && !paused ? peek(clock) : 0;
+    if (parted > 0.3 && !drawnBack) begin();
     drawnBack = parted > 0.3;
-    act(seconds);
-    writing.time = time;
-    writing.caret = time % 1.1 < 0.65;
+    act(paused ? 0 : seconds);
+    writing.time = clock;
+    writing.caret = paused || clock % 1.1 < 0.65;
     writing.replies = at > 0.79 ? 2 : at > 0.2 ? 1 : 0;
-    if (parted < 0.2) writing.typed = Math.min(SPEECH.length, writing.typed + seconds * 13);
+    if (parted < 0.2 && !paused) writing.typed = Math.min(SPEECH.length, writing.typed + seconds * 13);
     print();
     if (desktop) {
       desktop.top.goal = Math.max(parted, waiting) || -0.03;
-      desktop.draw(seconds, time);
+      desktop.draw(seconds, clock);
     } else {
       front.style.display = 'none';
     }
@@ -213,7 +229,9 @@ function tick(now) {
   if (closing && end.top < innerHeight) {
     closing.top.goal = end.top < innerHeight * 0.45 ? 0 : 1;
     closing.hem.speed -= kick * 1.2;
-    closing.draw(seconds, time);
+    closed = Math.abs(kick) > 0.001 ? 0 : closed + seconds;
+    if (!paused) sway += seconds * clamp(2 - closed / 2);
+    closing.draw(seconds, sway);
   }
   page.classList.add('ready');
 }
@@ -243,7 +261,7 @@ function rest() {
   stage?.draw(0, 0);
   closing?.set(0);
   closing?.draw(0, 0);
-  agent.clock = 6.4;
+  agent.clock = DONE;
   agent.x.jump(aim()[0]);
   agent.y.jump(aim()[1]);
   act(0);
@@ -268,6 +286,12 @@ users.forEach((user) =>
     scrollTo({ top, behavior: 'smooth' });
   }),
 );
+
+pause.addEventListener('click', () => {
+  paused = !paused;
+  page.classList.toggle('paused', paused);
+  pause.setAttribute('aria-label', `${paused ? 'Play' : 'Pause'} the moving picture`);
+});
 
 const choices = all('[data-switch] button');
 const panels = all('[data-switch] img');

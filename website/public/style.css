@@ -18,22 +18,21 @@
 }
 
 @keyframes beam {
-  0%,
-  100% {
+  from {
     --beam-x: 20%;
-    --beam-y: 12%;
+    --beam-y: 0%;
   }
-  22% {
+  34% {
     --beam-x: 62%;
-    --beam-y: 37%;
+    --beam-y: 34%;
   }
-  48% {
+  66% {
     --beam-x: 30%;
     --beam-y: 63%;
   }
-  72% {
-    --beam-x: 48%;
-    --beam-y: 88%;
+  to {
+    --beam-x: 40%;
+    --beam-y: 100%;
   }
 }
 
@@ -726,6 +725,56 @@ h2 span {
   color: var(--ink);
 }
 
+.pause {
+  display: none;
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  margin: 5px 0;
+  padding: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(36 6 13 / 0.72);
+  cursor: pointer;
+  transition:
+    background 0.35s,
+    scale 0.5s var(--settle);
+}
+
+.live.ready .pause {
+  display: block;
+}
+
+.pause:hover {
+  background: rgb(36 6 13 / 0.95);
+}
+
+.pause:active {
+  scale: 0.94;
+  transition-duration: 0.12s;
+}
+
+.pause:focus-visible {
+  border-radius: 50%;
+}
+
+.pause svg {
+  display: block;
+  fill: var(--cream);
+}
+
+.pause .play,
+.paused .bars {
+  display: none;
+}
+
+.paused .play {
+  display: inline;
+}
+
 .face {
   width: 34px;
   height: 34px;
@@ -1080,7 +1129,6 @@ details p {
   );
   -webkit-background-clip: text;
   background-clip: text;
-  animation: beam 11s ease-in-out infinite;
 }
 
 .private h2 span,
@@ -1432,6 +1480,14 @@ footer {
   .get .button {
     font-size: 15px;
   }
+
+  .live .users {
+    left: calc(50% - 28px);
+  }
+
+  .pause {
+    right: 16px;
+  }
 }
 
 @media (max-height: 700px) and (min-width: 861px) {
@@ -1455,7 +1511,8 @@ footer {
     width: min(92vw, (100svh - var(--bar) - 96px - 92px) * 1.58);
   }
 
-  .live .users {
+  .live .users,
+  .pause {
     bottom: 12px;
   }
 }
@@ -1477,6 +1534,12 @@ footer {
       animation: arrive linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 38%;
+    }
+
+    .private ul {
+      animation: beam linear both;
+      animation-timeline: view();
+      animation-range: entry 40% exit 40%;
     }
   }
 }
