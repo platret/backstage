@@ -130,6 +130,7 @@ function act(seconds) {
   one('[data-flash]').style.opacity = clock >= 6.9 ? Math.max(0, 0.75 - (clock - 6.9) * 2) : 0;
 }
 
+let late = false;
 let calm = !page.classList.contains('live');
 const DONE = 6.4;
 
@@ -308,7 +309,8 @@ let width = innerWidth;
 
 function start() {
   width = innerWidth;
-  calm = still.matches || !roomy.matches;
+  calm = still.matches || !roomy.matches || late;
+  page.classList.add('scripted');
   page.classList.toggle('live', !calm);
   cancelAnimationFrame(frame);
   if (calm) {
@@ -330,6 +332,7 @@ await Promise.race([
   document.fonts.load('450 20px Figtree').catch(() => {}),
   new Promise((done) => setTimeout(done, 1500)),
 ]);
+late = !page.classList.contains('scripted') && scrollY > 0;
 start();
 addEventListener('resize', refit);
 new ResizeObserver(level).observe(hero);
