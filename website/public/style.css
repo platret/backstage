@@ -1269,6 +1269,29 @@ details p {
   margin-top: 14px;
 }
 
+.missing {
+  min-height: 100svh;
+  justify-content: center;
+  padding-top: calc(var(--bar) + 24px);
+}
+
+.missing > img {
+  margin-top: 0;
+}
+
+.missing h1 {
+  max-width: 11em;
+  margin-top: 28px;
+  font-size: clamp(40px, 6vw, 84px);
+  text-shadow: 0 2px 24px rgb(36 6 13 / 0.6);
+}
+
+.missing .lead {
+  margin: 18px 0 30px;
+  color: #f9e1d8;
+  text-wrap: balance;
+}
+
 footer {
   width: 100%;
   max-width: 1160px;

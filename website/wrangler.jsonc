@@ -1,7 +1,7 @@
 {
   "name": "backstage",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "not_found_handling": "404-page" },
   "routes": [{ "pattern": "backstage.alexplatret.com", "custom_domain": true }],
   "workers_dev": false,
   "observability": { "enabled": false },
