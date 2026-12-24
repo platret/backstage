@@ -246,7 +246,14 @@ html:not(.scripted) .chapters button {
 
 @media (max-width: 600px) {
   .watch {
-    padding-block: 14px 0;
+    display: block;
+    width: max-content;
+    margin: 4px auto 0;
+    padding-block: 9px 7px;
+  }
+
+  .hero .small {
+    margin-top: 0;
   }
 
   .film .player {

@@ -1224,9 +1224,18 @@ footer {
     translate: calc(-18px - var(--get)) 0;
   }
 
+  .hero {
+    padding-bottom: 20px;
+  }
+
   .hero .lead {
+    margin: 18px auto 22px;
     font-size: 17px;
     line-height: 1.45;
+  }
+
+  .live.ready:not(.told) .pause {
+    display: none;
   }
 
   .screen {

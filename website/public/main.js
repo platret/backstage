@@ -165,6 +165,7 @@ function scene(at) {
   hero.style.opacity = 1 - rise(0.01, 0.07, at);
   hero.style.transform = `translateY(${-leaving * 90}px)`;
   hero.inert = at > 0.07;
+  page.classList.toggle('told', at > 0.08);
   const settled = rise(0, 0.13, at);
   mac.style.transform = `translateY(${-settled * lift}px) scale(${mix(0.94, 1, settled)})`;
   switcher.style.opacity = rise(0.09, 0.14, at);
@@ -176,6 +177,11 @@ function scene(at) {
   });
   const shown = chapter === 1 || chapter === 2;
   users.forEach((user, i) => user.setAttribute('aria-pressed', String(shown === (i === 1))));
+}
+
+function pace() {
+  if (!slim.matches || page.classList.contains('told')) return 1;
+  return clamp((5.2 - clock) * 2);
 }
 
 function peek(time) {
@@ -198,7 +204,8 @@ function tick(now) {
   before = now;
   began ??= now;
   const time = (now - began) / 1000;
-  if (!paused) clock += seconds;
+  const lively = paused ? 0 : seconds * pace();
+  clock += lively;
   const kick = (scrollY - moved) / innerHeight;
   moved = scrollY;
 
@@ -219,8 +226,7 @@ function tick(now) {
     writing.time = clock;
     writing.caret = paused || clock % 1.1 < 0.65;
     writing.replies = at > 0.79 ? 2 : at > 0.2 ? 1 : 0;
-    if (parted < 0.2 && !paused)
-      writing.typed = Math.min(SPEECH.length, writing.typed + seconds * 13);
+    if (parted < 0.2) writing.typed = Math.min(SPEECH.length, writing.typed + lively * 13);
     print();
     if (desktop) {
       desktop.top.goal = Math.max(parted, waiting) || -0.03;
