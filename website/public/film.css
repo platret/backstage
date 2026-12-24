@@ -41,8 +41,8 @@
   border-radius: inherit;
 }
 
-html:not(.scripted) .player video {
-  background: url('film/poster.webp') 50% / cover;
+.player:has(.still) video {
+  display: none;
 }
 
 .player:has(video:focus-visible) {
@@ -67,7 +67,8 @@ html:not(.scripted) .player video {
   cursor: pointer;
 }
 
-.armed .poster {
+.armed .poster,
+.still {
   display: block;
 }
 
@@ -86,7 +87,7 @@ html:not(.scripted) .player video {
 .poster .play {
   position: absolute;
   left: 50%;
-  top: 52%;
+  bottom: 36px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -101,7 +102,7 @@ html:not(.scripted) .player video {
   font-size: 19px;
   font-weight: 650;
   white-space: nowrap;
-  translate: -50% -50%;
+  translate: -50% 0;
   box-shadow: 0 16px 34px -12px rgb(36 6 13 / 0.7);
   transition: scale 0.5s var(--settle);
 }
@@ -194,9 +195,15 @@ html:not(.scripted) .player video {
   inset: 2px -10px -10px;
 }
 
-.chapters button:hover span,
 .chapters [aria-current] span {
   color: var(--red);
+}
+
+@media (hover: hover) {
+  .chapters button:hover span {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .chapters button:focus-visible {
@@ -266,9 +273,7 @@ html:not(.scripted) .chapters button {
   }
 
   .poster .play {
-    top: auto;
     bottom: 14px;
-    translate: -50% 0;
     min-width: 176px;
     min-height: 46px;
     padding: 0 22px;
