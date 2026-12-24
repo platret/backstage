@@ -6,8 +6,14 @@ A static page in `public/`, with no build step. Look at it locally:
 python3 -m http.server 4173 -d website/public
 ```
 
+`npx wrangler dev`, run in this folder, serves it the way Cloudflare does, with `_headers` and the page for a wrong address (`404.html`).
+
 `wrangler.jsonc` publishes it to backstage.alexplatret.com with `npx wrangler deploy`, run in this folder. The download buttons fetch `Backstage.dmg` from the newest GitHub release, so publish a release first.
 
-`curtain.js` draws the cloth (a small WebGL shader moved by springs), `desktop.js` draws your own desktop onto it, and `main.js` ties both to the scroll position. With reduced motion, or without scripts, the page is still and complete.
+`boot.js` runs before the first paint and decides whether the page moves (`live`) or stays still, and whether it is read on a phone or iPad (`away`). `curtain.js` draws the cloth (a small WebGL shader moved by springs), `desktop.js` draws your own desktop onto it, and `main.js` ties both to the scroll position. `bar.js` runs the bar at the top, the downloads and sending the page to a Mac. With reduced motion, in a window under 540 px high, or without scripts, the page is still and complete.
+
+`img/front-wide.webp` and `img/front-narrow.webp` are the first picture `desktop.js` paints, shown until the scripts have loaded. Make them again when that picture changes.
+
+`_headers` names each file it lets browsers keep, because a rule with a `*` would also apply to a file that is missing. Add a line there for a new picture. The font is kept for a year, so a new version needs a new file name. The security policy allows files from this site only: no inline scripts or styles, and nothing loaded from another address.
 
 The icon is a copy of `agents/backstage/assets/backstage.svg`. The panel pictures and the setup picture come from `node scripts/render-app.mjs OUT --only panel,onboarding`.

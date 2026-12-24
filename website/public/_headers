@@ -1,0 +1,53 @@
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=15552000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/fonts/figtree.1.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/claude.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/codex.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/control.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/create-phone.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/create.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/front-narrow.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/front-wide.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/grok-build.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/icon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/share.jpg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/stop.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/img/watch.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
